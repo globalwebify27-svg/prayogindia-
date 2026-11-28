@@ -23,22 +23,9 @@ function generateOrderNumber(): string {
   return `PRG-${year}-${randomDigits}`;
 }
 
-async function generateInvoiceNumber(): Promise<string> {
+function generateInvoiceNumber(): string {
   const year = new Date().getFullYear();
-  try {
-    const count = await db.invoice.count();
-    const seq = String(count + 1).padStart(5, "0");
-    const baseNum = `INV-${year}-${seq}`;
-    const exists = await db.invoice.findUnique({
-      where: { invoiceNumber: baseNum },
-    });
-    if (exists) {
-      return `INV-${year}-${Date.now().toString().slice(-6)}`;
-    }
-    return baseNum;
-  } catch {
-    return `INV-${year}-${Date.now().toString().slice(-6)}`;
-  }
+  return `INV-${year}-${Math.floor(100000 + Math.random() * 900000)}`;
 }
 
 /**
@@ -284,29 +271,49 @@ export async function POST(request: Request) {
     let dbCart: any = null;
 
     if (clientItems && Array.isArray(clientItems) && clientItems.length > 0) {
-      const fallbackProd = await db.product.findFirst({
-        where: { inStock: true },
+      const pIds = clientItems
+        .map((i) => i.productId || i.id)
+        .filter((id): id is string => typeof id === "string" && id.trim().length > 0);
+      const pSkus = clientItems
+        .map((i) => i.productSku || i.sku)
+        .filter((sku): sku is string => typeof sku === "string" && sku.trim().length > 0);
+      const pNames = clientItems
+        .map((i) => i.productName || i.name)
+        .filter((n): n is string => typeof n === "string" && n.trim().length > 0);
+
+      const dbProducts = await db.product.findMany({
+        where: {
+          OR: [
+            ...(pIds.length > 0 ? [{ id: { in: pIds } }] : []),
+            ...(pSkus.length > 0 ? [{ sku: { in: pSkus } }] : []),
+            ...(pNames.length > 0 ? [{ name: { in: pNames } }] : []),
+          ],
+        },
         include: { variants: true },
       });
+
+      const fallbackProd =
+        dbProducts.length === 0
+          ? await db.product.findFirst({
+              where: { inStock: true },
+              include: { variants: true },
+            })
+          : null;
 
       for (const item of clientItems) {
         const qty = Math.max(1, Number(item.quantity) || 1);
         const itemPrice = Math.max(0, Number(item.price) || 0);
 
-        let dbProd = await db.product.findFirst({
-          where: {
-            OR: [
-              { id: item.productId || item.id || "" },
-              { sku: item.productSku || item.sku || "" },
-              { name: item.productName || item.name || "" },
-            ],
-          },
-          include: { variants: true },
-        });
-
-        if (!dbProd && fallbackProd) {
-          dbProd = fallbackProd;
-        }
+        const dbProd =
+          dbProducts.find(
+            (p) =>
+              (item.productId && p.id === item.productId) ||
+              (item.id && p.id === item.id) ||
+              (item.productSku && p.sku === item.productSku) ||
+              (item.sku && p.sku === item.sku) ||
+              (item.productName && p.name.toLowerCase() === item.productName.toLowerCase()) ||
+              (item.name && p.name.toLowerCase() === item.name.toLowerCase()),
+          ) || fallbackProd;
 
         if (dbProd) {
           let resolvedVariantId: string | null = null;
@@ -538,15 +545,10 @@ export async function POST(request: Request) {
 
     // Generate Unique Order Number
     const year = new Date().getFullYear();
-    let newOrderNumber = isMobileAppOrder
-      ? `PRG-APP-${year}-${Math.floor(1000 + Math.random() * 9000)}`
-      : generateOrderNumber();
-    const existingOrderNum = await db.order.findUnique({
-      where: { orderNumber: newOrderNumber },
-    });
-    if (existingOrderNum) {
-      newOrderNumber = `${newOrderNumber}-${Math.floor(Math.random() * 100)}`;
-    }
+    const randDigits = Math.floor(1000 + Math.random() * 9000);
+    const newOrderNumber = isMobileAppOrder
+      ? `PRG-APP-${year}-${randDigits}`
+      : `PRG-${year}-${randDigits}`;
 
     const isCod = paymentMethod === "cod";
     const initialOrderStatus = isCod
@@ -606,52 +608,57 @@ export async function POST(request: Request) {
       const ranchiBranch = await tx.store.findFirst({
         where: { OR: [{ code: "RANCHI" }, { isCentralHub: true }] },
       });
-      if (ranchiBranch) {
+      if (ranchiBranch && order.items.length > 0) {
+        const itemPIds = order.items.map((i) => i.productId);
+        const inventories = await tx.storeInventory.findMany({
+          where: {
+            storeId: ranchiBranch.id,
+            productId: { in: itemPIds },
+          },
+        });
+        const invMap = new Map(inventories.map((inv) => [inv.productId, inv]));
+        const invUpdates: Promise<any>[] = [];
+
         for (const item of order.items) {
-          const inv = await tx.storeInventory.findUnique({
-            where: {
-              storeId_productId: {
-                storeId: ranchiBranch.id,
-                productId: item.productId,
-              },
-            },
-          });
+          const inv = invMap.get(item.productId);
           if (inv) {
             const newQty = Math.max(0, inv.quantity - item.quantity);
-            const newAvailable = Math.max(
-              0,
-              inv.availableQuantity - item.quantity,
-            );
-            await tx.storeInventory.update({
-              where: { id: inv.id },
-              data: {
-                quantity: newQty,
-                availableQuantity: newAvailable,
-                status:
-                  newQty === 0
-                    ? "OUT_OF_STOCK"
-                    : newQty <= inv.lowStockThreshold
+            const newAvailable = Math.max(0, inv.availableQuantity - item.quantity);
+            invUpdates.push(
+              tx.storeInventory.update({
+                where: { id: inv.id },
+                data: {
+                  quantity: newQty,
+                  availableQuantity: newAvailable,
+                  status:
+                    newQty === 0
+                      ? "OUT_OF_STOCK"
+                      : newQty <= inv.lowStockThreshold
                       ? "LOW_STOCK"
                       : "IN_STOCK",
-              },
-            });
-            await tx.inventoryTransaction.create({
-              data: {
-                storeId: ranchiBranch.id,
-                productId: item.productId,
-                orderId: order.id,
-                transactionType: "ONLINE_FULFILLMENT",
-                quantityBefore: inv.quantity,
-                quantityChange: -item.quantity,
-                quantityAfter: newQty,
-                userId: dbUser.id,
-                referenceId: order.orderNumber,
-                notes: isMobileAppOrder
-                  ? `[MOBILE_APP] Mobile App order ${order.orderNumber} fulfillment from central hub`
-                  : `[WEBSITE] Website order ${order.orderNumber} fulfillment from central hub`,
-              },
-            });
+                },
+              }),
+              tx.inventoryTransaction.create({
+                data: {
+                  storeId: ranchiBranch.id,
+                  productId: item.productId,
+                  orderId: order.id,
+                  transactionType: "ONLINE_FULFILLMENT",
+                  quantityBefore: inv.quantity,
+                  quantityChange: -item.quantity,
+                  quantityAfter: newQty,
+                  userId: dbUser.id,
+                  referenceId: order.orderNumber,
+                  notes: isMobileAppOrder
+                    ? `[MOBILE_APP] Mobile App order ${order.orderNumber} fulfillment from central hub`
+                    : `[WEBSITE] Website order ${order.orderNumber} fulfillment from central hub`,
+                },
+              })
+            );
           }
+        }
+        if (invUpdates.length > 0) {
+          await Promise.all(invUpdates);
         }
       }
 
@@ -791,52 +798,61 @@ export async function POST(request: Request) {
       timeout: 30000,
     });
 
-    // 5. Post-transaction: Reward point operations via raw SQL (safe from stale Prisma client)
-    if (!isGuestCheckout) {
+    // 5. Post-transaction: Reward point operations via raw SQL (parallelized for maximum speed)
+    if (!isGuestCheckout && dbUser) {
       try {
         const typeCode = getCustomerTypeCode(newOrder.customerType);
         const earned = calculateEarnedRewards(newOrder.totalAmount, typeCode);
+        const postOps: Promise<any>[] = [];
 
         if (sanitizedPointsUsed > 0) {
-          await db.$executeRawUnsafe(
-            `UPDATE "User" SET "rewardPoints" = GREATEST(0, COALESCE("rewardPoints", 0) - $1), "updatedAt" = NOW() WHERE "id" = $2`,
-            sanitizedPointsUsed, dbUser.id
+          postOps.push(
+            db.$executeRawUnsafe(
+              `UPDATE "User" SET "rewardPoints" = GREATEST(0, COALESCE("rewardPoints", 0) - $1), "updatedAt" = NOW() WHERE "id" = $2`,
+              sanitizedPointsUsed, dbUser.id
+            ),
+            db.rewardTransaction.create({
+              data: {
+                userId: dbUser.id,
+                orderId: newOrder.id,
+                type: "REDEEMED",
+                points: -sanitizedPointsUsed,
+                balanceBefore: 0,
+                balanceAfter: 0,
+                description: `Redeemed ${sanitizedPointsUsed} Prayog Coins on order #${newOrder.orderNumber}`,
+                referenceType: "CHECKOUT_REDEEM",
+                referenceId: newOrder.orderNumber,
+              },
+            }).catch(() => {})
           );
-          await db.rewardTransaction.create({
-            data: {
-              userId: dbUser.id,
-              orderId: newOrder.id,
-              type: "REDEEMED",
-              points: -sanitizedPointsUsed,
-              balanceBefore: 0,
-              balanceAfter: 0,
-              description: `Redeemed ${sanitizedPointsUsed} Prayog Coins on order #${newOrder.orderNumber}`,
-              referenceType: "CHECKOUT_REDEEM",
-              referenceId: newOrder.orderNumber,
-            },
-          }).catch(() => {});
         }
 
         if (earned.coinsEarned > 0) {
-          await db.$executeRawUnsafe(
-            `UPDATE "User" SET "rewardPoints" = COALESCE("rewardPoints", 0) + $1, "updatedAt" = NOW() WHERE "id" = $2`,
-            earned.coinsEarned, dbUser.id
+          postOps.push(
+            db.$executeRawUnsafe(
+              `UPDATE "User" SET "rewardPoints" = COALESCE("rewardPoints", 0) + $1, "updatedAt" = NOW() WHERE "id" = $2`,
+              earned.coinsEarned, dbUser.id
+            ),
+            db.rewardTransaction.create({
+              data: {
+                userId: dbUser.id,
+                orderId: newOrder.id,
+                type: "EARNED",
+                points: earned.coinsEarned,
+                balanceBefore: 0,
+                balanceAfter: earned.coinsEarned,
+                description: `Earned ${earned.coinsEarned} Prayog Coins on order ${newOrder.orderNumber}`,
+              },
+            }).catch(() => {}),
+            db.order.update({
+              where: { id: newOrder.id },
+              data: { rewardPointsEarned: earned.coinsEarned },
+            }).catch(() => {})
           );
-          await db.rewardTransaction.create({
-            data: {
-              userId: dbUser.id,
-              orderId: newOrder.id,
-              type: "EARNED",
-              points: earned.coinsEarned,
-              balanceBefore: 0,
-              balanceAfter: earned.coinsEarned,
-              description: `Earned ${earned.coinsEarned} Prayog Coins on order ${newOrder.orderNumber}`,
-            },
-          }).catch(() => {});
-          await db.order.update({
-            where: { id: newOrder.id },
-            data: { rewardPointsEarned: earned.coinsEarned },
-          }).catch(() => {});
+        }
+
+        if (postOps.length > 0) {
+          await Promise.all(postOps);
         }
       } catch (rewardErr: any) {
         console.warn("[Orders] Post-transaction reward update failed (non-fatal):", rewardErr?.message);

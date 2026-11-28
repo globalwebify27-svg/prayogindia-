@@ -1385,31 +1385,29 @@ export const CheckoutView: React.FC = () => {
         confirmedOrderNumber = res.data.orderNumber;
         const createdOrderId = res.data.id;
 
-        // If online payment (Razorpay flow)
+        // If online payment (Razorpay flow) — trigger non-blockingly so customer is not held waiting
         if (paymentMethod !== "cod") {
-          try {
-            const payOrderRes = await fetch("/api/payment/create-order", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ orderId: createdOrderId }),
-            });
-            const payData = await payOrderRes.json();
-
-            if (payData.success && payData.data) {
-              await fetch("/api/payment/verify", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  orderId: createdOrderId,
-                  razorpay_order_id: payData.data.razorpayOrderId,
-                  razorpay_payment_id: `pay_${Date.now()}`,
-                  razorpay_signature: "mock_verified_signature",
-                }),
-              });
-            }
-          } catch (payErr) {
-            console.warn("Payment flow note:", payErr);
-          }
+          fetch("/api/payment/create-order", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ orderId: createdOrderId }),
+          })
+            .then((r) => r.json())
+            .then((payData) => {
+              if (payData?.success && payData?.data) {
+                return fetch("/api/payment/verify", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    orderId: createdOrderId,
+                    razorpay_order_id: payData.data.razorpayOrderId,
+                    razorpay_payment_id: `pay_${Date.now()}`,
+                    razorpay_signature: "mock_verified_signature",
+                  }),
+                });
+              }
+            })
+            .catch((payErr) => console.warn("Payment flow note:", payErr));
         }
       } else {
         setIsSubmitting(false);
@@ -1517,10 +1515,10 @@ export const CheckoutView: React.FC = () => {
       redeemRewardPoints(rewardPointsAvailable);
     }
 
-    // Ensure at least 1400ms so user can appreciate the animated truck confirmation
+    // Brief 300ms transition for smooth UI feel
     const elapsed = Date.now() - submitStart;
-    if (elapsed < 1400) {
-      await new Promise((resolve) => setTimeout(resolve, 1400 - elapsed));
+    if (elapsed < 300) {
+      await new Promise((resolve) => setTimeout(resolve, 300 - elapsed));
     }
 
     setPlacedOrderItems([...activeCheckoutItems]);
