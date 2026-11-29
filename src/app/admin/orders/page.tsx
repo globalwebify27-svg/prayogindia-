@@ -1234,7 +1234,7 @@ export default function AdminOrdersPage() {
                           )}
                         </div>
 
-                        {/* Courier & Weight */}
+                        {/* Courier Provider */}
                         <div className="text-[10.5px] text-slate-500 flex items-center gap-1 mt-1 font-medium">
                           {ord.freightMode === "Air Freight" ? (
                             <Plane className="w-3 h-3 text-blue-600 shrink-0" />
@@ -1245,10 +1245,6 @@ export default function AdminOrdersPage() {
                             {ordChannel === "WALK_IN"
                               ? ord.courierProvider || "Store Counter"
                               : ord.courierProvider || "Delhivery Surface"}
-                          </span>
-                          <span>•</span>
-                          <span className="font-semibold text-slate-700">
-                            {ord.weightGm || 250} gm
                           </span>
                         </div>
 
