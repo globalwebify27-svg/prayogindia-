@@ -30,6 +30,9 @@ import {
   Check,
   Phone,
   MessageCircle,
+  Mail,
+  CreditCard,
+  ExternalLink,
 } from "lucide-react";
 
 type OrderDateFilterType =
@@ -350,6 +353,19 @@ export default function AdminOrdersPage() {
 
   // Copy Order Number Feedback
   const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
+
+  // Copy Address Feedback
+  const [copiedAddress, setCopiedAddress] = useState(false);
+  const handleCopyAddress = (addrText: string) => {
+    if (!addrText) return;
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(addrText).catch(() => {});
+    }
+    setCopiedAddress(true);
+    setTimeout(() => {
+      setCopiedAddress(false);
+    }, 2000);
+  };
 
   const handleCopyOrderNumber = (orderNum: string) => {
     if (!orderNum) return;
@@ -1409,217 +1425,488 @@ export default function AdminOrdersPage() {
         )}
       </div>
 
-      {/* 4. Section 31 Order Shipping Information Modal */}
-      {selectedOrderForShipping && (
-        <div className="fixed inset-0 z-50 overflow-hidden flex items-center justify-center p-4">
-          <div
-            onClick={() => setSelectedOrderForShipping(null)}
-            className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs animate-in fade-in"
-          />
-          <div className="relative max-w-2xl w-full bg-white rounded-3xl p-6 sm:p-8 shadow-2xl z-10 space-y-5 text-xs animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#00AEEF]">
-                  Section 31 · Compliance &amp; Courier Logistics Details
-                </span>
-                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                  <span>Order Shipping Inspection:</span>
-                  <span className="font-mono text-[#00AEEF]">
-                    {selectedOrderForShipping.orderNumber}
-                  </span>
-                </h3>
-              </div>
-              <button
-                onClick={() => setSelectedOrderForShipping(null)}
-                className="text-slate-400 hover:text-slate-700 font-bold p-1 text-base"
-              >
-                ✕
-              </button>
-            </div>
+      {/* 4. Order Details & Picking Inspection Modal */}
+      {selectedOrderForShipping && (() => {
+        const ord = selectedOrderForShipping;
+        const orderTs = getOrderTimestamp(ord);
+        const formattedPlacedDate = orderTs
+          ? new Date(orderTs).toLocaleDateString("en-US", {
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            }) +
+            " at " +
+            new Date(orderTs).toLocaleTimeString("en-US", {
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true,
+            })
+          : ord.date || "Recently";
 
-            {/* Section 31 Checklist Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl space-y-1">
-                <span className="text-[10px] font-black uppercase text-slate-400 block">
-                  Consignment Weight
-                </span>
-                <div className="text-sm font-black text-slate-900">
-                  {selectedOrderForShipping.weightGm} Grams
-                </div>
-                <div className="text-[10px] text-slate-500">
-                  {(selectedOrderForShipping.weightGm / 1000).toFixed(2)} KG
-                  Volumetric
-                </div>
-              </div>
+        const orderStatus = (ord.status || "ORDER_PLACED").toUpperCase();
+        const isCancelled = orderStatus.includes("CANCEL");
+        const isDelivered = orderStatus.includes("DELIVER");
+        const isConfirmed =
+          orderStatus.includes("CONFIRM") ||
+          orderStatus.includes("PAID") ||
+          orderStatus.includes("DISPATCH") ||
+          orderStatus.includes("SHIPPED");
 
-              <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl space-y-1">
-                <span className="text-[10px] font-black uppercase text-slate-400 block">
-                  Courier Provider
-                </span>
-                <div className="text-sm font-black text-slate-900">
-                  {selectedOrderForShipping.courierProvider}
-                </div>
-                <div className="text-[10px] text-[#00AEEF] font-bold">
-                  API Verified
-                </div>
-              </div>
+        const statusBadgeClass = isCancelled
+          ? "bg-rose-50 text-rose-600 border-rose-200"
+          : isDelivered || isConfirmed
+          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+          : "bg-amber-50 text-amber-700 border-amber-200";
 
-              <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl space-y-1">
-                <span className="text-[10px] font-black uppercase text-slate-400 block">
-                  Air / Surface Mode
-                </span>
-                <div className="text-sm font-black text-slate-900">
-                  {selectedOrderForShipping.freightMode}
-                </div>
-                <div className="text-[10px] text-emerald-600 font-bold">
-                  DGCA Compliant
-                </div>
-              </div>
+        const customerName =
+          ord.user?.name || ord.customerName || "Customer";
+        const rawPhone = String(ord.user?.phone || ord.customerPhone || "");
+        const customerPhoneDigits = rawPhone.replace(/\D/g, "");
+        const customerPhone =
+          customerPhoneDigits.length >= 10
+            ? `+91 ${customerPhoneDigits.slice(-10)}`
+            : rawPhone || null;
+        const customerEmail =
+          ord.user?.email || ord.customerEmail || null;
 
-              <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl space-y-1">
-                <span className="text-[10px] font-black uppercase text-slate-400 block">
-                  Restricted Item
-                </span>
-                <div className="text-sm font-black text-slate-900 flex items-center gap-1">
-                  {selectedOrderForShipping.hasRestrictedItem ? (
-                    <span className="text-amber-800 font-extrabold">
-                      YES (Battery / Haz)
+        const shippingAddrText =
+          formatCustomerAddress(ord.shippingAddress) ||
+          ord.shippingAddress ||
+          "";
+
+        const payMethodLower = (ord.paymentMethod || "").toLowerCase();
+        const isCod = payMethodLower.includes("cod");
+        const isBankTransfer =
+          payMethodLower.includes("neft") ||
+          payMethodLower.includes("rtgs") ||
+          payMethodLower.includes("bank");
+        const isPayU = payMethodLower.includes("payu");
+        const isUpi = payMethodLower.includes("upi");
+
+        const paymentMethodLabel = isCod
+          ? "CASH ON DELIVERY (COD)"
+          : isBankTransfer
+          ? "BANK TRANSFER (NEFT/RTGS)"
+          : isPayU
+          ? "PREPAID (PAYU)"
+          : isUpi
+          ? "PREPAID (UPI)"
+          : (ord.paymentMethod || "PREPAID").toUpperCase();
+
+        const isPaid = (ord.paymentStatus || "").toUpperCase() === "PAID";
+        const paymentStatusMessage = isCancelled
+          ? "Order Cancelled"
+          : isPaid
+          ? "Payment Confirmed"
+          : isCod
+          ? "Cash on Delivery (Pending Collection)"
+          : "Pending Verification";
+
+        const totalAmount = Number(ord.totalAmount || 0);
+        const items = Array.isArray(ord.items) ? ord.items : [];
+        const itemsSubtotal = items.reduce(
+          (acc: number, item: any) =>
+            acc +
+            (item.qty || item.quantity || 1) *
+              (item.price || item.unitPrice || 0),
+          0
+        );
+        const subtotal = itemsSubtotal > 0 ? itemsSubtotal : totalAmount;
+        const shippingCost =
+          ord.shippingCost != null
+            ? Number(ord.shippingCost)
+            : totalAmount > subtotal
+            ? totalAmount - subtotal
+            : 0;
+        const taxAmount =
+          ord.taxAmount != null ? Number(ord.taxAmount) : 0;
+        const totalUnits = items.reduce(
+          (acc: number, item: any) =>
+            acc + (item.qty || item.quantity || 1),
+          0
+        );
+
+        return (
+          <div className="fixed inset-0 z-50 overflow-hidden flex items-center justify-center p-4">
+            <div
+              onClick={() => setSelectedOrderForShipping(null)}
+              className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs animate-in fade-in"
+            />
+            <div className="relative max-w-3xl w-full bg-white rounded-3xl p-6 sm:p-7 shadow-2xl z-10 space-y-4 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
+              {/* Header */}
+              <div className="flex items-start justify-between pb-3 border-b border-slate-100">
+                <div>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight font-mono">
+                      ORDER #{ord.orderNumber}
+                    </h2>
+                    <span
+                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wide border ${statusBadgeClass}`}
+                    >
+                      {ord.status?.replace(/_/g, " ")}
                     </span>
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Placed on {formattedPlacedDate}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrderForShipping(null)}
+                  className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                  title="Close modal"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Two Column Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Left Card: Customer Details */}
+                <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
+                        CUSTOMER DETAILS
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {customerPhoneDigits.length >= 10 && (
+                          <>
+                            <a
+                              href={`https://wa.me/91${customerPhoneDigits.slice(
+                                -10
+                              )}?text=${encodeURIComponent(
+                                `Hello ${customerName}, regarding your Prayog India Order #${ord.orderNumber}:`
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-2.5 py-1 rounded-lg inline-flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              <span>WhatsApp</span>
+                            </a>
+                            <a
+                              href={`tel:+91${customerPhoneDigits.slice(-10)}`}
+                              className="p-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
+                              title="Call Customer"
+                            >
+                              <Phone className="w-3.5 h-3.5" />
+                            </a>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-3 space-y-1">
+                      <div className="text-sm font-bold text-slate-900">
+                        {customerName}
+                      </div>
+                      {customerPhone && (
+                        <div className="text-xs text-slate-600 flex items-center gap-1.5 font-mono">
+                          <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>{customerPhone}</span>
+                        </div>
+                      )}
+                      {customerEmail && (
+                        <div className="text-xs text-slate-600 flex items-center gap-1.5">
+                          <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>{customerEmail}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 mt-3 border-t border-slate-100">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                        SHIPPING ADDRESS
+                      </span>
+                      {shippingAddrText && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyAddress(shippingAddrText)}
+                          className="text-[11px] font-bold text-slate-500 hover:text-slate-900 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                        >
+                          {copiedAddress ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-600" />
+                              <span className="text-emerald-600">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-600 leading-relaxed font-medium">
+                      {shippingAddrText ||
+                        "In-Store Counter Collection / Store Pickup"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Right Card: Payment Summary */}
+                <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
+                  <div>
+                    <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider block mb-2">
+                      PAYMENT SUMMARY
+                    </span>
+
+                    <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                        <CreditCard className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>{paymentMethodLabel}</span>
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
+                          isPaid
+                            ? "bg-emerald-100 text-emerald-800"
+                            : isCancelled
+                            ? "bg-rose-100 text-rose-800"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {ord.paymentStatus || (isPaid ? "PAID" : "PENDING")}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5 text-xs text-slate-600 mt-2.5">
+                      <div className="flex items-center justify-between">
+                        <span>Subtotal:</span>
+                        <span className="font-mono font-medium">
+                          ₹{subtotal.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>Shipping:</span>
+                        <span className="font-mono font-medium">
+                          {shippingCost > 0
+                            ? `₹${shippingCost.toLocaleString("en-IN")}`
+                            : "FREE"}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>Tax:</span>
+                        <span className="font-mono font-medium">
+                          {taxAmount > 0
+                            ? `₹${taxAmount.toLocaleString("en-IN")}`
+                            : "18% GST Incl."}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-2.5 mt-2.5 border-t border-slate-100">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-black text-slate-900">
+                        Total Amount:
+                      </span>
+                      <span className="text-base font-black text-slate-900 font-mono">
+                        ₹{totalAmount.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between mt-1 text-xs">
+                      <span className="font-bold text-slate-600">
+                        Payment Status:
+                      </span>
+                      <span
+                        className={`font-bold ${
+                          isPaid
+                            ? "text-emerald-600"
+                            : isCancelled
+                            ? "text-rose-600"
+                            : "text-amber-600"
+                        }`}
+                      >
+                        {paymentStatusMessage}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Middle Section: Items to Pick & Pack */}
+              <div className="overflow-hidden rounded-2xl border border-slate-200">
+                <div className="bg-[#0B1528] px-4 py-3 flex items-center justify-between text-white flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-black uppercase tracking-wider text-white">
+                      ITEMS TO PICK &amp; PACK
+                    </span>
+                    <span className="bg-amber-500 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide">
+                      {totalUnits} {totalUnits === 1 ? "Unit" : "Units"}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-300 font-medium flex items-center gap-2 flex-wrap">
+                    <span>
+                      Consignment: {ord.weightGm || "250"}g
+                    </span>
+                    <span>•</span>
+                    <span>{ord.courierProvider || "Delhivery Surface"}</span>
+                    <span>•</span>
+                    <span className="text-emerald-400 font-semibold">
+                      {ord.freightMode || "Surface Express"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="bg-white divide-y divide-slate-100 p-3 sm:p-4 space-y-3">
+                  {items.length === 0 ? (
+                    <div className="text-center py-6 text-slate-400 text-xs">
+                      No packaged items registered for this order.
+                    </div>
                   ) : (
-                    <span className="text-emerald-700 font-extrabold">
-                      NO (Standard)
-                    </span>
+                    items.map((item: any, idx: number) => {
+                      const itemTitle =
+                        item.name || item.productName || "Product Item";
+                      const itemQty = item.qty || item.quantity || 1;
+                      const itemPrice = item.price || item.unitPrice || 0;
+                      const lineTotal = itemQty * itemPrice;
+
+                      return (
+                        <div
+                          key={idx}
+                          className="flex items-start sm:items-center justify-between gap-3 pt-3 first:pt-0"
+                        >
+                          <div className="flex items-start sm:items-center gap-3">
+                            <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200 relative overflow-hidden flex items-center justify-center shrink-0">
+                              <span className="absolute top-0 left-0 bg-slate-900 text-white text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-br">
+                                #{idx + 1}
+                              </span>
+                              {item.image ? (
+                                <img
+                                  src={item.image}
+                                  alt={itemTitle}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <Package className="w-6 h-6 text-slate-400" />
+                              )}
+                            </div>
+
+                            <div>
+                              <div className="font-bold text-slate-900 text-xs sm:text-sm flex items-center gap-1.5 flex-wrap">
+                                <span>{itemTitle}</span>
+                                {item.weightGrams ? (
+                                  <span className="text-[10px] text-slate-500 font-mono bg-slate-100 px-1.5 py-0.2 rounded">
+                                    {item.weightGrams}g
+                                  </span>
+                                ) : null}
+                                {item.isRestricted && (
+                                  <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-black uppercase">
+                                    Battery
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
+                                <span>SKU: {item.sku || "N/A"}</span>
+                                {item.variant && (
+                                  <span>• Variant: {item.variant}</span>
+                                )}
+                              </div>
+
+                              {item.slug ? (
+                                <a
+                                  href={`/products/${item.slug}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[10px] font-bold text-[#005CA9] hover:underline inline-flex items-center gap-1 mt-1 uppercase tracking-wider"
+                                >
+                                  <span>VIEW PHOTOS &amp; SPECS</span>
+                                  <ExternalLink className="w-2.5 h-2.5" />
+                                </a>
+                              ) : (
+                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1 block">
+                                  Standard Catalog Spec
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="text-right shrink-0">
+                            <div className="font-bold text-slate-900 text-sm font-mono">
+                              ₹{lineTotal.toLocaleString("en-IN")}
+                            </div>
+                            {itemQty > 1 && (
+                              <div className="text-[10px] text-slate-400 font-mono">
+                                {itemQty} × ₹{itemPrice.toLocaleString("en-IN")}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
                   )}
                 </div>
               </div>
 
-              <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl space-y-1">
-                <span className="text-[10px] font-black uppercase text-slate-400 block">
-                  AWB Number
-                </span>
-                <div className="font-mono text-xs font-black text-[#00AEEF]">
-                  {selectedOrderForShipping.awbNumber}
+              {/* Battery / DGCA Warning Card if applicable */}
+              {ord.hasRestrictedItem && (
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 space-y-1 text-amber-900 text-xs">
+                  <div className="font-black flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Battery Consignment Protection Active</span>
+                  </div>
+                  <p className="text-[11px] text-amber-800 leading-relaxed font-medium">
+                    {ord.restrictedItemReason || "Restricted items detected"}.
+                    Aviation air freight was restricted; order is routed via
+                    ground surface linehaul to prevent courier AWB
+                    cancellation or airport customs rejection.
+                  </p>
                 </div>
-                <div className="text-[10px] text-slate-500">
-                  Barcode Assigned
-                </div>
-              </div>
+              )}
 
-              <div className="bg-slate-50 border border-slate-200 p-3 rounded-2xl space-y-1">
-                <span className="text-[10px] font-black uppercase text-slate-400 block">
-                  Delivery Status
-                </span>
-                <div className="text-xs font-black text-emerald-600">
-                  {selectedOrderForShipping.deliveryStatus || "Manifest Created"}
+              {/* Footer */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (ord.id) {
+                        window.open(`/account/orders/${ord.id}`, "_blank");
+                      } else {
+                        window.print();
+                      }
+                    }}
+                    className="text-xs font-bold text-slate-700 hover:text-slate-900 inline-flex items-center gap-1.5 cursor-pointer uppercase tracking-wider transition-colors"
+                  >
+                    <span>OPEN FULL ORDER PAGE &amp; INVOICE</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                <div className="text-[10px] text-slate-400">
-                  {selectedOrderForShipping.trackingStatus || "Ready for Dispatch"}
-                </div>
-              </div>
-            </div>
 
-            {/* Restricted Item Detailed Explanation */}
-            {selectedOrderForShipping.hasRestrictedItem && (
-              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-1 text-amber-900">
-                <div className="font-black text-xs flex items-center gap-1.5">
-                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                  <span>Battery Consignment Protection Active</span>
-                </div>
-                <p className="text-[11px] text-amber-800 leading-relaxed font-medium">
-                  {selectedOrderForShipping.restrictedItemReason}. Aviation air
-                  freight was prohibited automatically at checkout; booking was
-                  routed via ground surface linehaul to prevent courier AWB
-                  cancellation or airport customs rejection.
-                </p>
-              </div>
-            )}
-
-            {/* Itemized Manifest */}
-            <div className="space-y-2">
-              <span className="font-black text-slate-900 text-xs uppercase tracking-wider block">
-                Packaged Consignment Items (
-                {selectedOrderForShipping.items?.length || 0})
-              </span>
-              <div className="bg-slate-50 rounded-2xl border border-slate-200 divide-y divide-slate-100 p-2">
-                {selectedOrderForShipping.items?.map(
-                  (item: any, idx: number) => (
-                    <div
-                      key={idx}
-                      className="p-2 flex items-center justify-between text-xs"
+                <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                  {customerPhoneDigits.length >= 10 && (
+                    <a
+                      href={`https://wa.me/91${customerPhoneDigits.slice(
+                        -10
+                      )}?text=${encodeURIComponent(
+                        `Hello ${customerName}, regarding your Prayog India Order #${ord.orderNumber}:`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-2xs cursor-pointer uppercase tracking-wider transition-colors"
                     >
-                      <div className="flex items-center gap-2">
-                        <Package className="w-4 h-4 text-slate-400 shrink-0" />
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-bold text-slate-900">
-                            {item.name || item.productName || "Product Item"}
-                          </span>
-                          {item.weightGrams ? (
-                            <span className="text-[10px] text-slate-500 font-mono bg-slate-100 px-1 py-0.2 rounded">
-                              {item.weightGrams}g
-                            </span>
-                          ) : null}
-                        </div>
-                        {item.isRestricted && (
-                          <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-black uppercase">
-                            Battery
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-right">
-                        <span className="font-mono text-slate-600 font-bold">
-                          {item.qty || item.quantity || 1}x
-                        </span>
-                        <span className="font-black text-slate-900 ml-2">
-                          ₹{((item.qty || item.quantity || 1) * (item.price || 0)).toLocaleString()}
-                        </span>
-                      </div>
-                    </div>
-                  ),
-                )}
+                      <MessageCircle className="w-4 h-4" />
+                      <span>WHATSAPP CUSTOMER</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrderForShipping(null)}
+                    className="bg-slate-900 hover:bg-black text-white font-bold text-xs px-5 py-2 rounded-xl uppercase tracking-wider cursor-pointer transition-colors"
+                  >
+                    CLOSE
+                  </button>
+                </div>
               </div>
-            </div>
-
-            {/* Delivery Destination Address Card */}
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-1">
-              <span className="text-[10px] font-black uppercase text-slate-400 block">
-                Destination Delivery Hub:
-              </span>
-              <div className="font-black text-slate-900 text-xs">
-                {selectedOrderForShipping.user?.name}
-              </div>
-              <div className="text-slate-600 font-medium">
-                {selectedOrderForShipping.shippingAddress}
-              </div>
-              <div className="text-slate-500 font-mono text-[11px]">
-                Tel: {selectedOrderForShipping.user?.phone}
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setSelectedOrderForShipping(null)}
-                className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold uppercase tracking-wider text-xs cursor-pointer"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  alert(
-                    `Printing compliant DGCA shipping manifest for order ${selectedOrderForShipping.orderNumber}`,
-                  );
-                  setSelectedOrderForShipping(null);
-                }}
-                className="px-6 py-2.5 bg-[#00AEEF] hover:bg-[#0096D6] text-white rounded-xl font-black uppercase tracking-wider text-xs flex items-center gap-1.5 shadow-md cursor-pointer"
-              >
-                <Printer className="w-4 h-4 text-[#FFC20E]" />
-                <span>Print Logistics Manifest</span>
-              </button>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
