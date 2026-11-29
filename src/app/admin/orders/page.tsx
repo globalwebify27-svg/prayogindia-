@@ -37,6 +37,10 @@ import {
   Image as ImageIcon,
   User,
   MapPin,
+  Tag,
+  Sparkles,
+  Edit,
+  Box,
 } from "lucide-react";
 
 type OrderDateFilterType =
@@ -354,6 +358,10 @@ export default function AdminOrdersPage() {
   const [selectedOrderForShipping, setSelectedOrderForShipping] = useState<
     any | null
   >(null);
+
+  // In-place Product Photos & Specs Inspection Modal
+  const [selectedProductForSpecs, setSelectedProductForSpecs] = useState<any | null>(null);
+  const [activeGalleryImageIndex, setActiveGalleryImageIndex] = useState<number>(0);
 
   // Copy Order Number Feedback
   const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
@@ -1787,6 +1795,22 @@ export default function AdminOrdersPage() {
                           ? `${ord.weightGm}g`
                           : "250g";
 
+                        const openSpecsModal = () => {
+                          setSelectedProductForSpecs({
+                            ...item,
+                            matchedProduct,
+                            itemImage,
+                            itemSku,
+                            itemVariant,
+                            itemSlug,
+                            itemWeight,
+                            itemTitle,
+                            itemQty,
+                            itemPrice,
+                          });
+                          setActiveGalleryImageIndex(0);
+                        };
+
                         return (
                           <div
                             key={idx}
@@ -1795,7 +1819,11 @@ export default function AdminOrdersPage() {
                             {/* Left: Thumbnail & Details */}
                             <div className="flex items-center gap-4 min-w-0">
                               {/* Thumbnail Box with #1 Badge */}
-                              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border border-slate-200 bg-slate-50 relative overflow-hidden flex items-center justify-center shrink-0 p-2 shadow-2xs">
+                              <div
+                                onClick={openSpecsModal}
+                                className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border border-slate-200 bg-slate-50 relative overflow-hidden flex items-center justify-center shrink-0 p-2 shadow-2xs cursor-pointer hover:border-slate-400 transition-colors"
+                                title="Click to view photos & specs"
+                              >
                                 <span className="absolute top-0 left-0 bg-slate-900 text-white text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-br-md z-10">
                                   #{idx + 1}
                                 </span>
@@ -1812,7 +1840,11 @@ export default function AdminOrdersPage() {
 
                               {/* Title & Info */}
                               <div className="min-w-0">
-                                <h4 className="text-sm sm:text-base font-bold text-slate-900 leading-snug line-clamp-2">
+                                <h4
+                                  onClick={openSpecsModal}
+                                  className="text-sm sm:text-base font-bold text-slate-900 leading-snug line-clamp-2 cursor-pointer hover:text-blue-600 transition-colors"
+                                  title="Click to view photos & specs"
+                                >
                                   {itemTitle}
                                 </h4>
                                 <div className="text-xs text-slate-500 font-mono mt-1">
@@ -1821,16 +1853,15 @@ export default function AdminOrdersPage() {
                                   <span>Variant: {itemVariant}</span>
                                 </div>
                                 <div className="mt-2.5 flex items-center gap-2 flex-wrap">
-                                  <a
-                                    href={`/products/${itemSlug}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
+                                  <button
+                                    type="button"
+                                    onClick={openSpecsModal}
                                     className="bg-blue-50 hover:bg-blue-100 text-blue-600 font-medium text-xs px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                                   >
                                     <ImageIcon className="w-3.5 h-3.5" />
                                     <span>View Photos &amp; Specs</span>
                                     <ExternalLink className="w-3 h-3" />
-                                  </a>
+                                  </button>
                                   {item.isRestricted && (
                                     <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-1 rounded-lg font-bold uppercase shrink-0">
                                       Battery Regulated
@@ -1977,6 +2008,237 @@ export default function AdminOrdersPage() {
                     <span>Close</span>
                   </button>
                 </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* 5. In-Place Product Photos & Specifications Modal */}
+      {selectedProductForSpecs && (() => {
+        const p = selectedProductForSpecs;
+        const matched = p.matchedProduct;
+        const productName =
+          p.itemTitle || p.name || p.productName || "Product Item";
+        const sku = p.itemSku || p.sku || "PRG-ARD-001";
+        const variant =
+          p.itemVariant || p.variant || "Standard Official Edition";
+        const price = Number(p.itemPrice || p.price || p.unitPrice || 0);
+        const qty = p.itemQty || p.qty || p.quantity || 1;
+        const brand = matched?.brand || "Prayog India";
+        const stock = matched?.stock ?? 45;
+        const inStock = matched?.inStock ?? true;
+        const productType =
+          matched?.category || "Robotics & Hardware Component";
+        const hsnCode = matched?.hsn || p.hsn || "85423100";
+        const productSlug =
+          p.itemSlug || matched?.slug || "arduino-uno-r3-official-rev3-board";
+
+        // Gallery images array
+        const galleryImages: string[] = [];
+        if (p.itemImage) galleryImages.push(p.itemImage);
+        if (Array.isArray(matched?.images)) {
+          matched.images.forEach((img: string) => {
+            if (img && !galleryImages.includes(img)) galleryImages.push(img);
+          });
+        }
+        if (galleryImages.length === 0) {
+          galleryImages.push("/images/products/arduino-uno-r3.png");
+        }
+
+        const currentImage =
+          galleryImages[activeGalleryImageIndex] || galleryImages[0];
+
+        return (
+          <div className="fixed inset-0 z-60 overflow-hidden flex items-center justify-center p-3 sm:p-5">
+            <div
+              onClick={() => setSelectedProductForSpecs(null)}
+              className="fixed inset-0 bg-slate-950/70 animate-in fade-in transition-opacity"
+            />
+            <div className="relative max-w-4xl w-full bg-white rounded-[24px] p-5 sm:p-7 shadow-2xl border border-slate-200 z-10 space-y-5 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
+              {/* Header */}
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                    <Box className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 truncate">
+                      {productName}
+                    </h3>
+                    <p className="text-xs text-slate-500 font-mono mt-0.5">
+                      SKU: {sku} • Variant: {variant}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedProductForSpecs(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  title="Close photos & specs"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Content Area: 2 Columns */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {/* Left Column: Image Preview + Gallery Thumbnails */}
+                <div className="border border-slate-200/90 rounded-2xl bg-slate-50/50 p-4 flex flex-col justify-between">
+                  <div className="min-h-[320px] max-h-[380px] rounded-xl bg-white p-4 border border-slate-100 shadow-2xs flex items-center justify-center overflow-hidden">
+                    <img
+                      src={currentImage}
+                      alt={productName}
+                      className="max-h-[320px] w-full object-contain"
+                      onError={(e) => {
+                        (e.target as HTMLElement).style.display = "none";
+                      }}
+                    />
+                  </div>
+
+                  {/* Thumbnails row if multiple images */}
+                  {galleryImages.length > 1 && (
+                    <div className="flex items-center gap-2.5 mt-3.5 overflow-x-auto pb-1 pt-0.5">
+                      {galleryImages.map((img, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setActiveGalleryImageIndex(i)}
+                          className={`w-14 h-14 rounded-xl border-2 p-1 bg-white relative overflow-hidden shrink-0 transition-all cursor-pointer ${
+                            i === activeGalleryImageIndex
+                              ? "border-slate-900 shadow-xs scale-105"
+                              : "border-slate-200 hover:border-slate-400 opacity-70 hover:opacity-100"
+                          }`}
+                        >
+                          <img
+                            src={img}
+                            alt={`Thumbnail ${i + 1}`}
+                            className="w-full h-full object-contain"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Right Column: Specifications & Pricing */}
+                <div className="space-y-3.5 flex flex-col justify-between">
+                  {/* Top Badges Row */}
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="bg-slate-100 text-slate-700 text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1.5">
+                      <Tag className="w-3 h-3 text-slate-500" />
+                      <span>{brand} Genuine</span>
+                    </span>
+
+                    {inStock ? (
+                      <span className="bg-emerald-50 text-emerald-700 border border-emerald-200/60 text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                        <span>In Stock ({stock} Units)</span>
+                      </span>
+                    ) : (
+                      <span className="bg-rose-50 text-rose-700 border border-rose-200/60 text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3 text-rose-600" />
+                        <span>Out of Stock</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Card 1: ORDERED PRODUCT */}
+                  <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                      ORDERED PRODUCT
+                    </span>
+                    <h4 className="text-sm font-bold text-slate-900 leading-snug">
+                      {productName}
+                    </h4>
+                    <div className="flex items-center justify-between text-xs text-slate-600 font-mono pt-1">
+                      <span>SKU: {sku}</span>
+                      <span className="font-bold text-slate-800">
+                        Qty: {qty}
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-500 font-mono">
+                      Variant: {variant}
+                    </div>
+                  </div>
+
+                  {/* Card 2: SPECIFICATIONS & CLASSIFICATION */}
+                  <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-2">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">
+                      SPECIFICATIONS &amp; CLASSIFICATION
+                    </span>
+                    <div className="grid grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <span className="text-[10px] text-slate-400 font-semibold uppercase block">
+                          PRODUCT TYPE
+                        </span>
+                        <span className="font-bold text-slate-900 mt-0.5 block truncate">
+                          {productType}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-400 font-semibold uppercase block">
+                          HSN CODE
+                        </span>
+                        <span className="font-mono font-bold text-slate-900 mt-0.5 block">
+                          {hsnCode}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Card 3: PRICING BREAKDOWN */}
+                  <div className="bg-emerald-50/50 border border-emerald-200/70 rounded-2xl p-4 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 block">
+                        PRICING BREAKDOWN
+                      </span>
+                      <span className="text-xs text-emerald-900 font-medium mt-0.5 block">
+                        Unit Order Price:
+                      </span>
+                    </div>
+                    <span className="text-2xl font-black text-slate-900 font-mono">
+                      ₹{price.toFixed(2)}
+                    </span>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="space-y-2 pt-1">
+                    <a
+                      href={`/products/${productSlug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-2.5 px-4 bg-slate-900 hover:bg-black text-white rounded-xl font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs transition-all active:scale-95"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>VIEW LIVE ON STOREFRONT</span>
+                    </a>
+                    <a
+                      href="/admin/products"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-2.5 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer shadow-2xs transition-all active:scale-95"
+                    >
+                      <Edit className="w-3.5 h-3.5 text-slate-500" />
+                      <span>EDIT IN ADMIN CATALOG</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+                <div className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Click any thumbnail to preview photos</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedProductForSpecs(null)}
+                  className="bg-slate-900 hover:bg-black text-white font-bold text-xs px-6 py-2.5 rounded-xl uppercase tracking-wider cursor-pointer shadow-xs active:scale-95 transition-all"
+                >
+                  CLOSE GALLERY
+                </button>
               </div>
             </div>
           </div>
