@@ -1438,7 +1438,7 @@ export default function AdminOrdersPage() {
       </div>
 
       {/* 4. Order Details & Picking Inspection Modal */}
-      {selectedOrderForShipping && (() => {
+      {selectedOrderForShipping && !selectedProductForSpecs && (() => {
         const ord = selectedOrderForShipping;
         const orderTs = getOrderTimestamp(ord);
         const formattedPlacedDate = orderTs
