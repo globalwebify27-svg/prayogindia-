@@ -789,39 +789,115 @@ export const UnifiedAuthService = {
       existingUser = UserDB.findUserByIdentity("google", googleSub);
     }
 
-    // If already linked, login immediately
-    if (existingUser) {
-      const userPayload: AuthSessionUser = {
-        id: existingUser.id,
-        name: existingUser.name && !existingUser.name.startsWith("Customer ") ? existingUser.name : (profile.name || "Prayog Customer"),
-        email: existingUser.email && !existingUser.email.includes("@otp.") ? existingUser.email : (profile.email || ""),
-        phone: existingUser.phone || "",
-        role: existingUser.role === "ADMIN" ? "ADMIN" : "CUSTOMER",
-        customerType: existingUser.customerType || "Registered Customer",
-        companyName: existingUser.companyName || null,
-        gstin: existingUser.gstin || null,
-        rewardPoints: existingUser.rewardPoints ?? 100,
-        avatarUrl: profile.picture,
-      };
+    // 2. If not found by googleSub, look up customer by profile email
+    const cleanEmail = profile.email?.trim().toLowerCase() || "";
+    if (!existingUser && cleanEmail) {
+      if (isDatabaseAvailable()) {
+        try {
+          const userByEmail = await db.user.findFirst({
+            where: { email: { equals: cleanEmail, mode: "insensitive" } },
+          });
+          if (userByEmail) {
+            existingUser = userByEmail;
+            await db.customerAuthIdentity.upsert({
+              where: {
+                provider_providerUserId: {
+                  provider: "google",
+                  providerUserId: googleSub,
+                },
+              },
+              update: { userId: userByEmail.id, verified: true },
+              create: {
+                userId: userByEmail.id,
+                provider: "google",
+                providerUserId: googleSub,
+                verified: true,
+              },
+            }).catch(() => {});
+          }
+        } catch (_) {}
+      }
 
-      const sessionToken = await signSessionToken(userPayload, "7d");
-      UserDB.createSession(existingUser.id, sessionToken.slice(-16), deviceInfo || "Google OAuth Web");
-
-      return {
-        success: true,
-        message: "Authenticated successfully with Google.",
-        isLinked: true,
-        user: userPayload,
-        sessionToken,
-      };
+      if (!existingUser) {
+        const userByEmail = UserDB.findByEmailOrPhone(cleanEmail);
+        if (userByEmail) {
+          existingUser = userByEmail;
+          try {
+            UserDB.linkIdentity(userByEmail.id, "google", googleSub, true);
+          } catch (_) {}
+        }
+      }
     }
 
-    // Not linked yet: Customer must verify their mobile number before linking
+    // 3. If still not found, create new verified Google customer account directly
+    if (!existingUser) {
+      if (isDatabaseAvailable()) {
+        try {
+          const newUser = await db.user.create({
+            data: {
+              name: profile.name || "Prayog Customer",
+              email: cleanEmail || null,
+              phone: "",
+              passwordHash: "",
+              mobileVerified: false,
+              role: "CUSTOMER",
+              customerType: "B2C",
+              rewardPoints: 100,
+            },
+          });
+          await db.customerAuthIdentity.create({
+            data: {
+              userId: newUser.id,
+              provider: "google",
+              providerUserId: googleSub,
+              verified: true,
+            },
+          }).catch(() => {});
+          existingUser = newUser;
+        } catch (_) {}
+      }
+
+      if (!existingUser) {
+        const newUser = UserDB.create({
+          name: profile.name || "Prayog Customer",
+          email: cleanEmail,
+          phone: "",
+          passwordHash: "",
+          customerType: "Registered Customer",
+          rewardPoints: 100,
+          mobileVerified: false,
+        });
+        try {
+          UserDB.linkIdentity(newUser.id, "google", googleSub, true);
+        } catch (_) {}
+        existingUser = newUser;
+      }
+    }
+
+    // 4. Guaranteed authenticated customer: Issue session token immediately
+    const userPayload: AuthSessionUser = {
+      id: existingUser.id,
+      name: existingUser.name && !existingUser.name.startsWith("Customer ") ? existingUser.name : (profile.name || "Prayog Customer"),
+      email: existingUser.email && !existingUser.email.includes("@otp.") && !existingUser.email.includes("@prayogindia.local") ? existingUser.email : (profile.email || ""),
+      phone: existingUser.phone || "",
+      mobileVerified: Boolean(existingUser.mobileVerified),
+      role: existingUser.role === "ADMIN" ? "ADMIN" : "CUSTOMER",
+      customerType: existingUser.customerType || "Registered Customer",
+      companyName: existingUser.companyName || null,
+      gstin: existingUser.gstin || null,
+      rewardPoints: existingUser.rewardPoints ?? 100,
+      avatarUrl: profile.picture,
+    };
+
+    const sessionToken = await signSessionToken(userPayload, "7d");
+    UserDB.createSession(existingUser.id, sessionToken.slice(-16), deviceInfo || "Google OAuth Web");
+
     return {
       success: true,
-      message: "Google account verified. Please verify your mobile number to link your Prayog customer account.",
-      isLinked: false,
-      pendingGoogleSub: googleSub,
+      message: "Authenticated successfully with Google.",
+      isLinked: true,
+      user: userPayload,
+      sessionToken,
     };
   },
 

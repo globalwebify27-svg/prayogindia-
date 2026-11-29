@@ -279,6 +279,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
           name: data.user.name,
           email: data.user.email || "",
           phone: data.user.phone || "",
+          mobileVerified: Boolean(data.user.mobileVerified),
           customerType: data.user.customerType || "Registered Customer",
           companyName: data.user.companyName,
           gstin: data.user.gstin,
@@ -623,27 +624,17 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
 
       const googleData = await googleRes.json();
 
-      if (googleData.success && googleData.isLinked && googleData.user) {
+      if (googleData.success && googleData.user) {
         loginUser({
           id: googleData.user.id,
           name: googleData.user.name,
           email: googleData.user.email || "",
           phone: googleData.user.phone || "",
+          mobileVerified: Boolean(googleData.user.mobileVerified),
           customerType: googleData.user.customerType || "Registered Customer",
           rewardPoints: typeof googleData.user.rewardPoints === "number" ? googleData.user.rewardPoints : 100,
         });
         router.push(targetRedirect);
-        return;
-      }
-
-      // 2. If not linked, prompt customer to verify mobile number to link account
-      if (googleData.success && !googleData.isLinked) {
-        setSuccessMsg(googleData.message || "Google identity verified. Please verify your mobile number to link your account.");
-        setMode("login");
-        setLoginStep("identifier");
-        if (fbUser.phoneNumber) {
-          setIdentifier(fbUser.phoneNumber.replace(/\D/g, "").slice(-10));
-        }
         return;
       }
 

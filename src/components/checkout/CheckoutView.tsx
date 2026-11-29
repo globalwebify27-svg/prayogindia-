@@ -220,15 +220,16 @@ export const CheckoutView: React.FC = () => {
   const [customerMobile, setCustomerMobile] = useState(
     user?.phone?.replace(/\D/g, "").slice(-10) || "",
   );
-  const isPhoneLocked = Boolean(
-    isLoggedIn &&
-      user?.phone &&
+  const hasVerifiedPhone = Boolean(
+    user?.phone &&
+      user?.mobileVerified !== false &&
       user.phone.replace(/\D/g, "").length >= 10,
   );
+  const isPhoneLocked = Boolean(isLoggedIn && hasVerifiedPhone);
   const hasInitializedMobileRef = React.useRef(false);
   const mobileInputRef = React.useRef<HTMLInputElement>(null);
   const emailInputRef = React.useRef<HTMLInputElement>(null);
-  const [isPhoneVerified, setIsPhoneVerified] = useState(true);
+  const [isPhoneVerified, setIsPhoneVerified] = useState<boolean>(() => hasVerifiedPhone);
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [checkoutOtp, setCheckoutOtp] = useState("");
   const [otpSending, setOtpSending] = useState(false);
@@ -273,7 +274,12 @@ export const CheckoutView: React.FC = () => {
         setAddrFormPhone(cleanP);
         hasInitializedMobileRef.current = true;
       }
-      setIsPhoneVerified(true);
+      const verified = Boolean(
+        user.phone &&
+          user.mobileVerified !== false &&
+          user.phone.replace(/\D/g, "").length >= 10,
+      );
+      setIsPhoneVerified(verified);
     }
   }, [user]);
 
@@ -413,14 +419,15 @@ export const CheckoutView: React.FC = () => {
     const clean = val.replace(/\D/g, "").slice(0, 10);
     setCustomerMobile(clean);
     setAddrFormPhone(clean);
-    setIsPhoneVerified(true);
+    setIsPhoneVerified(false);
     hasInitializedMobileRef.current = true;
   };
 
   const handleSendCheckoutOtp = async () => {
     setOtpError(null);
     setOtpMessage(null);
-    if (!customerMobile || customerMobile.length < 10) {
+    const targetPhone = customerMobile || addrFormPhone;
+    if (!targetPhone || targetPhone.length < 10) {
       setOtpError("Please enter a valid 10-digit mobile phone number first.");
       return;
     }
@@ -429,12 +436,12 @@ export const CheckoutView: React.FC = () => {
       const res = await fetch("/api/auth/otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "send", phone: customerMobile }),
+        body: JSON.stringify({ action: "send", phone: targetPhone }),
       });
       const data = await res.json();
       if (data.success) {
-        setOtpMessage(data.message || `OTP sent to +91 ${customerMobile}`);
-        if (data.otp) setCheckoutReceivedOtp(data.otp);
+        setOtpMessage(data.message || `OTP sent to +91 ${targetPhone}`);
+        if (data.otp || data.testOtp) setCheckoutReceivedOtp(data.otp || data.testOtp);
         setShowOtpModal(true);
       } else {
         setOtpError(data.message || "Failed to send OTP.");
@@ -448,18 +455,19 @@ export const CheckoutView: React.FC = () => {
 
   const handleVerifyCheckoutOtp = async () => {
     setOtpError(null);
-    if (!checkoutOtp.trim() || checkoutOtp.trim().length !== 6) {
-      setOtpError("Please enter the 6-digit OTP code.");
+    if (!checkoutOtp.trim() || checkoutOtp.trim().length < 4) {
+      setOtpError("Please enter the OTP verification code.");
       return;
     }
     setOtpVerifying(true);
+    const targetPhone = customerMobile || addrFormPhone;
     try {
       const res = await fetch("/api/auth/otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "verify",
-          phone: customerMobile,
+          phone: targetPhone,
           code: checkoutOtp.trim(),
         }),
       });
@@ -469,6 +477,16 @@ export const CheckoutView: React.FC = () => {
         setShowOtpModal(false);
         setCheckoutOtp("");
         setValidationError(null);
+        const verifiedPhone = data.user?.phone || `+91 ${targetPhone}`;
+        updateUser({
+          phone: verifiedPhone,
+          mobileVerified: true,
+        });
+        handleSaveAddressForm();
+        setCheckoutStep("summary");
+        if (typeof window !== "undefined") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
       } else {
         setOtpError(data.message || "Invalid or expired OTP passcode.");
       }
@@ -762,6 +780,17 @@ export const CheckoutView: React.FC = () => {
   };
 
   const handleSaveAndDeliver = () => {
+    const effectivePhone = (customerMobile || addrFormPhone || "").replace(/\D/g, "");
+    if (!effectivePhone || effectivePhone.length < 10) {
+      setValidationError("Please enter a valid 10-digit mobile phone number for delivery updates.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (!isPhoneVerified && !isPhoneLocked) {
+      handleSendCheckoutOtp();
+      setShowOtpModal(true);
+      return;
+    }
     const saved = handleSaveAddressForm();
     if (!saved) return;
     setCheckoutStep("summary");
@@ -771,6 +800,18 @@ export const CheckoutView: React.FC = () => {
   };
 
   const handleProceedToSummary = () => {
+    const effectivePhone = (customerMobile || addrFormPhone || "").replace(/\D/g, "");
+    if (!effectivePhone || effectivePhone.length < 10) {
+      setValidationError("Please enter a valid 10-digit mobile phone number for delivery updates.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (!isPhoneVerified && !isPhoneLocked) {
+      handleSendCheckoutOtp();
+      setShowOtpModal(true);
+      return;
+    }
+
     // If the address form is actively open (editing or adding or empty), save it first
     if (isEditingAddress || isAddingNewAddress || addresses.length === 0) {
       const saved = handleSaveAddressForm();
@@ -2677,11 +2718,20 @@ export const CheckoutView: React.FC = () => {
                         <label className="block text-[11px] font-semibold text-slate-600">
                           Mobile Number <span className="text-red-500">*</span>
                         </label>
-                        {isPhoneLocked ? (
+                        {isPhoneLocked || isPhoneVerified ? (
                           <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/60">
                             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                             Verified
                           </span>
+                        ) : customerMobile && customerMobile.length === 10 ? (
+                          <button
+                            type="button"
+                            onClick={handleSendCheckoutOtp}
+                            disabled={otpSending}
+                            className="text-[11px] font-bold text-[#2563EB] hover:text-blue-700 hover:underline cursor-pointer flex items-center gap-1"
+                          >
+                            <span>{otpSending ? "Sending OTP..." : "Verify via OTP"}</span>
+                          </button>
                         ) : customerMobile ? (
                           <button
                             type="button"
@@ -3898,7 +3948,7 @@ export const CheckoutView: React.FC = () => {
 
             <div className="space-y-1.5 text-xs">
               <label className="font-extrabold text-slate-700 block">
-                Enter 6-Digit Code
+                Enter Verification Code
               </label>
               <input
                 type="text"
@@ -3916,7 +3966,7 @@ export const CheckoutView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleVerifyCheckoutOtp}
-                disabled={checkoutOtp.length < 6 || otpVerifying}
+                disabled={checkoutOtp.length < 4 || otpVerifying}
                 className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] disabled:opacity-50 text-white py-3 rounded-xl font-black text-xs uppercase tracking-wider transition-all shadow-md shadow-blue-500/20 active:scale-95 cursor-pointer"
               >
                 {otpVerifying ? "Verifying..." : "Confirm & Verify"}

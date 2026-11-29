@@ -38,6 +38,7 @@ export function sanitizeUser(user: {
   name: string;
   email?: string | null;
   phone: string;
+  mobileVerified?: boolean;
   role?: string;
   customerType?: string;
   companyName?: string | null;
@@ -49,6 +50,7 @@ export function sanitizeUser(user: {
     name: user.name,
     email: user.email || "",
     phone: user.phone,
+    mobileVerified: Boolean(user.mobileVerified),
     role: user.role === "ADMIN" ? "ADMIN" : "CUSTOMER",
     customerType: user.customerType || "Registered Customer",
     companyName: user.companyName ?? null,

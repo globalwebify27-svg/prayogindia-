@@ -7,6 +7,7 @@ export interface AuthSessionUser {
   name: string;
   email: string;
   phone: string;
+  mobileVerified?: boolean;
   role: "CUSTOMER" | "ADMIN";
   customerType?: string;
   companyName?: string | null;

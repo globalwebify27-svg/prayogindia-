@@ -139,21 +139,24 @@ describe("Prayog India Unified Customer Authentication & Account Management", ()
   describe("2. Google OAuth and Account Linking", () => {
     const testGoogleSub = "google_sub_987654321_unique";
 
-    it("returns isLinked: false when a Google identity is not yet connected", async () => {
+    it("authenticates and creates customer account directly on Google login for new users", async () => {
+      const newGoogleSub = "google_sub_new_customer_999";
       const googleReq = new Request("http://localhost:3000/api/auth/google", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          sub: testGoogleSub,
-          email: "rohan.google@example.com",
+          sub: newGoogleSub,
+          email: "rohan.google.new@example.com",
           name: "Rohan Google",
         }),
       });
       const googleRes = await googleAuthPOST(googleReq);
       expect(googleRes.status).toBe(200);
       const data = await googleRes.json();
-      expect(data.isLinked).toBe(false);
-      expect(data.pendingGoogleSub).toBe(testGoogleSub);
+      expect(data.isLinked).toBe(true);
+      expect(data.user).toBeDefined();
+      expect(data.user.email).toBe("rohan.google.new@example.com");
+      expect(data.sessionToken).toBeDefined();
     });
 
     it("links Google identity to verified customer account", async () => {

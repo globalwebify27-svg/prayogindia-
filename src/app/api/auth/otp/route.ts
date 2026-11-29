@@ -3,7 +3,7 @@ import { UserDB } from "@/lib/userDB";
 import { sendSMS } from "@/lib/smsService";
 import { db, isDatabaseAvailable } from "@/lib/db";
 import { signSessionToken } from "@/lib/jwt";
-import { AuthSessionUser } from "@/lib/authUtils";
+import { AuthSessionUser, getAuthenticatedCustomer } from "@/lib/authUtils";
 
 // Server-side in-memory OTP storage for validation
 const OTP_STORE = new Map<string, { code: string; expiresAt: number }>();
@@ -96,6 +96,84 @@ export async function POST(request: Request) {
 
       // Clear consumed OTP
       OTP_STORE.delete(cleanPhone);
+
+      // If user is already authenticated (e.g. signed in via Google or Email and verifying phone at checkout or profile)
+      const currentAuthUser = await getAuthenticatedCustomer();
+      const targetUserId = currentAuthUser?.id || body.userId;
+
+      if (targetUserId) {
+        let updatedUser: any = null;
+        if (isDatabaseAvailable()) {
+          try {
+            updatedUser = await db.user.update({
+              where: { id: targetUserId },
+              data: {
+                phone: `+91 ${cleanPhone}`,
+                mobileVerified: true,
+              },
+            });
+            await db.customerAuthIdentity.upsert({
+              where: {
+                provider_providerUserId: {
+                  provider: "mobile",
+                  providerUserId: cleanPhone,
+                },
+              },
+              update: { userId: targetUserId, verified: true },
+              create: {
+                userId: targetUserId,
+                provider: "mobile",
+                providerUserId: cleanPhone,
+                verified: true,
+              },
+            }).catch(() => {});
+          } catch (updateErr) {
+            console.warn("DB update phone during OTP verification:", updateErr);
+          }
+        }
+
+        try {
+          UserDB.createOrUpdate({
+            id: targetUserId,
+            phone: `+91 ${cleanPhone}`,
+            mobileVerified: true,
+          });
+          UserDB.linkIdentity(targetUserId, "mobile", cleanPhone, true);
+        } catch (_) {}
+
+        const finalUserPayload: AuthSessionUser = {
+          id: targetUserId,
+          name: updatedUser?.name || currentAuthUser?.name || "Prayog Customer",
+          email: updatedUser?.email || currentAuthUser?.email || "",
+          phone: `+91 ${cleanPhone}`,
+          mobileVerified: true,
+          role: (updatedUser?.role || currentAuthUser?.role || "CUSTOMER") as any,
+          customerType: updatedUser?.customerType || currentAuthUser?.customerType || "Registered Customer",
+          companyName: updatedUser?.companyName || currentAuthUser?.companyName || null,
+          gstin: updatedUser?.gstin || currentAuthUser?.gstin || null,
+          rewardPoints: updatedUser?.rewardPoints ?? currentAuthUser?.rewardPoints ?? 100,
+        };
+
+        const sessionToken = await signSessionToken(finalUserPayload, "7d");
+        const response = NextResponse.json({
+          success: true,
+          message: `Phone number +91 ${cleanPhone} verified successfully.`,
+          phone: `+91 ${cleanPhone}`,
+          user: finalUserPayload,
+        });
+
+        response.cookies.set({
+          name: "prayog_customer_session",
+          value: sessionToken,
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          maxAge: 60 * 60 * 24 * 7,
+        });
+
+        return response;
+      }
 
       // Lookup or register in DB & UserDB
       let existingDbUser: any = null;

@@ -87,6 +87,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             name: data.user.name,
             email: data.user.email,
             phone: data.user.phone || "",
+            mobileVerified: Boolean(data.user.mobileVerified),
             customerType: data.user.customerType || "Registered Customer",
             companyName: data.user.companyName,
             gstin: data.user.gstin,
