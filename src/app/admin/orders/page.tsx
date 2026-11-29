@@ -1545,9 +1545,9 @@ export default function AdminOrdersPage() {
           <div className="fixed inset-0 z-50 overflow-hidden flex items-center justify-center p-3 sm:p-5">
             <div
               onClick={() => setSelectedOrderForShipping(null)}
-              className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs animate-in fade-in transition-opacity"
+              className="fixed inset-0 bg-slate-900/60 animate-in fade-in transition-opacity"
             />
-            <div className="relative max-w-5xl w-full bg-slate-50/60 rounded-[24px] p-5 sm:p-7 shadow-[0_20px_50px_rgba(0,0,0,0.25)] border border-slate-200/80 z-10 space-y-5 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
+            <div className="relative max-w-5xl w-full bg-[#F8FAFC] rounded-[24px] p-6 sm:p-8 shadow-2xl border border-slate-200 z-10 space-y-5 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
               {/* Modal Top Header Bar */}
               <div className="flex items-center justify-between pb-1">
                 <div className="flex items-center gap-2.5 flex-wrap">
