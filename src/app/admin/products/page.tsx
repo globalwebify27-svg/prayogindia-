@@ -1192,6 +1192,32 @@ export default function AdminProductsPage() {
     setShowCreateModal(true);
   };
 
+  // Automatically open product edit modal if navigated with ?edit=... or ?editSku=...
+  const autoEditHandledRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const editParam =
+      params.get("edit") || params.get("editSku") || params.get("productId");
+    if (!editParam) return;
+
+    if (autoEditHandledRef.current === editParam) return;
+
+    const cleanQuery = decodeURIComponent(editParam).toLowerCase().trim();
+    const found = products.find(
+      (p) =>
+        (p.id && String(p.id).toLowerCase() === cleanQuery) ||
+        (p.sku && String(p.sku).toLowerCase() === cleanQuery) ||
+        (p.slug && String(p.slug).toLowerCase() === cleanQuery) ||
+        (p.name && p.name.toLowerCase().includes(cleanQuery))
+    );
+
+    if (found) {
+      autoEditHandledRef.current = editParam;
+      handleOpenEdit(found);
+    }
+  }, [products]);
+
   // Submit Product (Create or Edit)
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -2214,7 +2214,9 @@ export default function AdminOrdersPage() {
                       <span>VIEW LIVE ON STOREFRONT</span>
                     </a>
                     <a
-                      href="/admin/products"
+                      href={`/admin/products?edit=${encodeURIComponent(
+                        matched?.id || sku || productSlug || productName
+                      )}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="w-full py-2.5 px-4 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer shadow-2xs transition-all active:scale-95"
