@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { UserDB } from "@/lib/userDB";
-import { RESET_TOKENS } from "../forgot-password/route";
+import { RESET_TOKENS } from "@/lib/resetTokenStore";
 import { getSecurityHeaders } from "@/lib/security";
 
 export async function POST(request: Request) {

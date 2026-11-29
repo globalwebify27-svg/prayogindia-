@@ -5,38 +5,7 @@ import { sendSMS } from "@/lib/smsService";
 import { sendEmail } from "@/lib/email";
 import { getSecurityHeaders } from "@/lib/security";
 
-// Global singleton map for reset tokens across hot reloads
-const globalForResetTokens = globalThis as unknown as {
-  passwordResetTokens:
-    | Map<
-        string,
-        {
-          code: string;
-          userId: string;
-          email?: string;
-          phone?: string;
-          expiresAt: number;
-        }
-      >
-    | undefined;
-};
-
-export const RESET_TOKENS =
-  globalForResetTokens.passwordResetTokens ??
-  new Map<
-    string,
-    {
-      code: string;
-      userId: string;
-      email?: string;
-      phone?: string;
-      expiresAt: number;
-    }
-  >();
-
-if (process.env.NODE_ENV !== "production") {
-  globalForResetTokens.passwordResetTokens = RESET_TOKENS;
-}
+import { RESET_TOKENS } from "@/lib/resetTokenStore";
 
 export async function POST(request: Request) {
   const headers = getSecurityHeaders();

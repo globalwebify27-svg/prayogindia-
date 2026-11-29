@@ -26,6 +26,10 @@ import {
   Quote,
   ArrowRight,
   Calendar,
+  Copy,
+  Check,
+  Phone,
+  MessageCircle,
 } from "lucide-react";
 
 type OrderDateFilterType =
@@ -125,6 +129,39 @@ const ORDER_STATUSES = [
   "DELIVERED",
   "CANCELLED",
 ];
+
+function getStatusPillClasses(status: string): string {
+  const s = (status || "").toUpperCase();
+  if (s.includes("DELIVERED") || s.includes("CONFIRMED")) {
+    return "bg-emerald-50 text-emerald-700 border-emerald-300";
+  }
+  if (
+    s.includes("SHIPPED") ||
+    s.includes("PACKED") ||
+    s.includes("OUT_FOR_DELIVERY")
+  ) {
+    return "bg-sky-50 text-sky-700 border-sky-300";
+  }
+  if (s.includes("PROCESSING")) {
+    return "bg-blue-50 text-blue-700 border-blue-300";
+  }
+  if (s.includes("CANCEL")) {
+    return "bg-rose-50 text-rose-700 border-rose-300";
+  }
+  return "bg-amber-50 text-amber-800 border-amber-300";
+}
+
+function formatCustomerAddress(rawAddr?: string): string {
+  if (!rawAddr) return "";
+  let clean = rawAddr
+    .replace(/Phone:\s*(\+91\s*)?\d+/gi, "")
+    .replace(/Tel:\s*(\+91\s*)?\d+/gi, "")
+    .replace(/,\s*,/g, ",")
+    .trim()
+    .replace(/^,\s*/, "")
+    .replace(/,\s*$/, "");
+  return clean;
+}
 
 type OrderChannelType = "WEBSITE" | "MOBILE_APP" | "WALK_IN";
 
@@ -310,6 +347,20 @@ export default function AdminOrdersPage() {
   const [selectedOrderForShipping, setSelectedOrderForShipping] = useState<
     any | null
   >(null);
+
+  // Copy Order Number Feedback
+  const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
+
+  const handleCopyOrderNumber = (orderNum: string) => {
+    if (!orderNum) return;
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(orderNum).catch(() => {});
+    }
+    setCopiedOrderId(orderNum);
+    setTimeout(() => {
+      setCopiedOrderId((prev) => (prev === orderNum ? null : prev));
+    }, 2000);
+  };
 
   /**
    * Fetch orders from the API with strict search and status filtering.
@@ -880,28 +931,27 @@ export default function AdminOrdersPage() {
       <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-2xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-black uppercase text-[10px] tracking-wider">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10.5px] tracking-wider">
               <tr>
-                <th className="p-4">Order # &amp; Source</th>
-                <th className="p-4">Customer Details</th>
-                <th className="p-4">Total Value</th>
-                <th className="p-4">Weight / Freight</th>
-                <th className="p-4">Restricted Item?</th>
-                <th className="p-4">Courier &amp; AWB</th>
-                <th className="p-4">Order Status</th>
-                <th className="p-4 text-right">Shipping Info</th>
+                <th className="p-4">Order ID</th>
+                <th className="p-4">Date</th>
+                <th className="p-4">Customer</th>
+                <th className="p-4">Payment</th>
+                <th className="p-4">Total</th>
+                <th className="p-4">Status</th>
+                <th className="p-4 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-400">
+                  <td colSpan={7} className="py-12 text-center text-slate-400">
                     Loading customer orders...
                   </td>
                 </tr>
               ) : filteredOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-16 text-center">
+                  <td colSpan={7} className="py-16 text-center">
                     <div className="max-w-sm mx-auto space-y-3 px-4">
                       <Search className="w-10 h-10 text-slate-300 mx-auto" />
                       <div className="font-extrabold text-slate-800 text-sm">
@@ -956,198 +1006,306 @@ export default function AdminOrdersPage() {
                       ordDate.getDate() === new Date().getDate()
                     : false;
 
+                  const formattedDate =
+                    orderTs > 0
+                      ? {
+                          dateStr: new Date(orderTs).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          }),
+                          timeStr: new Date(orderTs).toLocaleTimeString("en-US", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            hour12: true,
+                          }),
+                        }
+                      : {
+                          dateStr: ord.date || "Recent Order",
+                          timeStr: "",
+                        };
+
+                  const customerName =
+                    ord.user?.name ||
+                    ord.customerName ||
+                    (ordChannel === "WALK_IN"
+                      ? "Walk-in Customer"
+                      : "Guest Customer");
+
+                  const rawPhone = String(
+                    ord.user?.phone || ord.customerPhone || ""
+                  );
+                  const customerPhoneDigits = rawPhone.replace(/\D/g, "");
+
+                  const cleanAddress = formatCustomerAddress(ord.shippingAddress);
+
+                  const payMethodLower = (ord.paymentMethod || "").toLowerCase();
+                  const isCod = payMethodLower.includes("cod");
+                  const isBankTransfer =
+                    payMethodLower.includes("neft") ||
+                    payMethodLower.includes("rtgs") ||
+                    payMethodLower.includes("bank");
+
+                  const cleanPaymentGateway = (ord.paymentMethod || "ONLINE")
+                    .toUpperCase()
+                    .replace(/_/g, " ");
+
                   return (
                     <tr
                       key={ord.id}
-                      className="hover:bg-slate-50/80 transition-colors"
+                      className="hover:bg-slate-50/70 transition-colors"
                     >
-                      {/* Order No & Source */}
-                      <td className="p-4">
-                        <div className="font-mono font-black text-slate-900 flex items-center gap-1.5">
-                          <ShoppingBag className="w-3.5 h-3.5 text-[#00AEEF]" />
-                          <span>{ord.orderNumber}</span>
+                      {/* 1. ORDER ID */}
+                      <td className="p-4 align-top whitespace-nowrap">
+                        <div className="flex items-center gap-1.5 font-mono font-bold text-slate-900 text-xs">
+                          <span>#{ord.orderNumber}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyOrderNumber(ord.orderNumber)}
+                            title={
+                              copiedOrderId === ord.orderNumber
+                                ? "Copied to clipboard!"
+                                : "Copy Order ID"
+                            }
+                            className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors cursor-pointer"
+                          >
+                            {copiedOrderId === ord.orderNumber ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </button>
                         </div>
-                        <div className="text-[10px] text-slate-400 font-mono mt-0.5 flex items-center gap-1.5 flex-wrap">
-                          <span>
-                            {orderTs > 0
-                              ? new Date(orderTs).toLocaleDateString("en-IN", {
-                                  day: "2-digit",
-                                  month: "short",
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })
-                              : ord.date || "Recent Order"}
-                          </span>
-                          {isOrderToday && (
-                            <span className="bg-emerald-100 text-emerald-800 text-[9px] font-black px-1.5 py-0.2 rounded uppercase tracking-wider">
-                              Today
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+
+                        <div className="mt-1 flex items-center gap-1 flex-wrap">
                           {ordChannel === "WEBSITE" ? (
-                            <span className="inline-flex items-center gap-1 bg-sky-50 text-[#005CA9] border border-sky-200/90 px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider">
+                            <span className="inline-flex items-center gap-1 bg-sky-50 text-[#005CA9] border border-sky-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
                               Website Online
                             </span>
                           ) : ordChannel === "WALK_IN" ? (
-                            <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200/90 px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider">
-                              {ord.orderNumber?.includes("PAT") || ord.shippingAddress?.includes("Patna") ? "Patna Store" : ord.orderNumber?.includes("RAN") || ord.shippingAddress?.includes("Ranchi") ? "Ranchi Hub" : ord.orderNumber?.includes("DEL") || ord.shippingAddress?.includes("Delhi") ? "Delhi Branch" : "Store POS"} Walk-in
+                            <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
+                              {ord.orderNumber?.includes("PAT") ||
+                              ord.shippingAddress?.includes("Patna")
+                                ? "Patna Store"
+                                : ord.orderNumber?.includes("RAN") ||
+                                  ord.shippingAddress?.includes("Ranchi")
+                                ? "Ranchi Hub"
+                                : ord.orderNumber?.includes("DEL") ||
+                                  ord.shippingAddress?.includes("Delhi")
+                                ? "Delhi Branch"
+                                : "Store POS"}{" "}
+                              Walk-in
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 bg-purple-50 text-purple-800 border border-purple-200/90 px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider">
+                            <span className="inline-flex items-center gap-1 bg-purple-50 text-purple-800 border border-purple-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
                               Mobile App
                             </span>
                           )}
                         </div>
+
                         {ord.quotation && (
                           <div className="mt-1">
-                            <span className="text-[10px] font-mono font-bold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-0.5 rounded-md">
+                            <span className="text-[9.5px] font-mono font-bold bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.2 rounded">
                               Quote #{ord.quotation.quoteNumber}
                             </span>
                           </div>
                         )}
                       </td>
 
-                      {/* Customer */}
-                      <td className="p-4">
-                        <div className="font-extrabold text-slate-900 flex items-center gap-1.5 flex-wrap">
-                          <span>
-                            {ord.user?.name ||
-                              ord.customerName ||
-                              (ordChannel === "WALK_IN"
-                                ? "Walk-in Customer"
-                                : "Guest Customer")}
-                          </span>
-                          {(ord.customerType === "GUEST" ||
-                            ord.user?.customerType === "GUEST" ||
-                            (!ord.user && ordChannel !== "WALK_IN")) ? (
-                            <span className="bg-zinc-100 text-zinc-700 border border-zinc-300 text-[9px] font-bold px-1.5 py-0.2 rounded uppercase">
-                              Guest Customer
-                            </span>
-                          ) : ordChannel === "WALK_IN" ? (
-                            <span className="bg-amber-100 text-amber-800 border border-amber-300 text-[9px] font-bold px-1.5 py-0.2 rounded uppercase">
-                              Walk-in POS
-                            </span>
-                          ) : null}
+                      {/* 2. DATE */}
+                      <td className="p-4 align-top whitespace-nowrap">
+                        <div className="font-semibold text-slate-900 text-xs">
+                          {formattedDate.dateStr}
                         </div>
-                        <div className="text-[10px] text-slate-400 font-mono">
-                          {ord.user?.phone ||
-                            ord.customerPhone ||
-                            (ordChannel === "WALK_IN" ? "In-Store Counter" : "Online Checkout")}
+                        <div className="text-[11px] text-slate-400 font-mono mt-0.5 flex items-center gap-1.5">
+                          <span>{formattedDate.timeStr}</span>
+                          {isOrderToday && (
+                            <span className="bg-emerald-100 text-emerald-800 text-[9px] font-black px-1.5 py-0.2 rounded uppercase tracking-wider">
+                              Today
+                            </span>
+                          )}
                         </div>
                       </td>
 
-                      {/* Total Amount & Payment Status */}
-                      <td className="p-4">
-                        <div className="font-black text-slate-900 text-sm">
-                          ₹{ord.totalAmount?.toLocaleString()}
+                      {/* 3. CUSTOMER */}
+                      <td className="p-4 align-top max-w-[260px]">
+                        <div className="font-bold text-slate-900 text-xs flex items-center gap-1.5 flex-wrap">
+                          <span>{customerName}</span>
+                          {ord.customerType === "GUEST" ||
+                          ord.user?.customerType === "GUEST" ||
+                          (!ord.user && ordChannel !== "WALK_IN") ? (
+                            <span className="bg-zinc-100 text-zinc-600 border border-zinc-200 text-[9px] font-bold px-1 rounded uppercase">
+                              Guest
+                            </span>
+                          ) : ordChannel === "WALK_IN" ? (
+                            <span className="bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-bold px-1 rounded uppercase">
+                              POS
+                            </span>
+                          ) : null}
                         </div>
-                        <div className="text-[10px] mt-0.5">
-                          {ord.paymentMethod?.toLowerCase().includes("neft") ||
-                          ord.paymentMethod?.toLowerCase().includes("rtgs") ||
-                          ord.paymentMethod?.toLowerCase().includes("bank") ? (
+
+                        {cleanAddress ? (
+                          <div
+                            className="text-[11px] text-slate-500 line-clamp-2 mt-0.5 leading-tight"
+                            title={ord.shippingAddress}
+                          >
+                            {cleanAddress}
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-slate-400 italic mt-0.5">
+                            {ordChannel === "WALK_IN"
+                              ? "In-Store Counter Collection"
+                              : "Online Order Delivery"}
+                          </div>
+                        )}
+
+                        {customerPhoneDigits.length >= 10 ? (
+                          <div className="text-[11px] text-slate-600 font-mono mt-1 flex items-center gap-2">
+                            <span>+91 {customerPhoneDigits.slice(-10)}</span>
                             <a
-                              href={`/admin/payments?search=${encodeURIComponent(ord.orderNumber)}`}
+                              href={`https://wa.me/91${customerPhoneDigits.slice(
+                                -10
+                              )}?text=${encodeURIComponent(
+                                `Hello ${customerName}, regarding your Prayog India Order #${ord.orderNumber}:`
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Chat on WhatsApp"
+                              className="p-1 rounded text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                            </a>
+                            <a
+                              href={`tel:+91${customerPhoneDigits.slice(-10)}`}
+                              title="Call Customer"
+                              className="p-1 rounded text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                            >
+                              <Phone className="w-3.5 h-3.5" />
+                            </a>
+                          </div>
+                        ) : (
+                          <div className="text-[10px] text-slate-400 font-mono mt-1">
+                            {ordChannel === "WALK_IN"
+                              ? "In-Store Counter"
+                              : "Direct Online Order"}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* 4. PAYMENT & LOGISTICS */}
+                      <td className="p-4 align-top">
+                        <div className="font-bold text-slate-900 text-xs">
+                          {isCod
+                            ? "CASH ON DELIVERY"
+                            : isBankTransfer
+                            ? "BANK TRANSFER"
+                            : "PREPAID"}
+                        </div>
+
+                        <div className="text-[11px] mt-0.5">
+                          {isBankTransfer ? (
+                            <a
+                              href={`/admin/payments?search=${encodeURIComponent(
+                                ord.orderNumber
+                              )}`}
                               className="inline-flex items-center gap-1 font-bold text-[#005CA9] hover:underline"
                               title="Review in Bank Verification Desk"
                             >
-                              <span>{ord.paymentMethod}</span>
                               <span
-                                className={`px-1.5 py-0.2 rounded text-[9px] font-black ${
+                                className={`px-1.5 py-0.2 rounded text-[9.5px] font-black ${
                                   ord.paymentStatus === "PAID"
                                     ? "bg-emerald-100 text-emerald-800"
                                     : "bg-amber-100 text-amber-800"
                                 }`}
                               >
                                 {ord.paymentStatus === "PAID"
-                                  ? "VERIFIED"
+                                  ? "PAID (VERIFIED)"
                                   : "PENDING UTR"}
                               </span>
                             </a>
+                          ) : ord.paymentStatus === "PAID" ? (
+                            <span className="font-bold text-emerald-600">
+                              PAID ({cleanPaymentGateway})
+                            </span>
                           ) : (
-                            <span className="text-slate-500 font-medium">
-                              {ord.paymentMethod || "Online"} ·{" "}
-                              {ord.paymentStatus || "PENDING"}
+                            <span className="font-semibold text-slate-500">
+                              PENDING ({cleanPaymentGateway})
                             </span>
                           )}
                         </div>
-                      </td>
 
-                      {/* Section 31 Weight & Freight Mode */}
-                      <td className="p-4">
-                        <div className="font-bold text-slate-900">
-                          {ord.weightGm || 500} gm
-                        </div>
-                        <div className="flex items-center gap-1 text-[10px] font-black uppercase text-slate-500 mt-0.5">
+                        {/* Courier & Weight */}
+                        <div className="text-[10.5px] text-slate-500 flex items-center gap-1 mt-1 font-medium">
                           {ord.freightMode === "Air Freight" ? (
-                            <span className="text-blue-600 flex items-center gap-0.5">
-                              <Plane className="w-3 h-3" /> Air
-                            </span>
+                            <Plane className="w-3 h-3 text-blue-600 shrink-0" />
                           ) : (
-                            <span className="text-emerald-700 flex items-center gap-0.5">
-                              <Truck className="w-3 h-3" /> Surface
-                            </span>
+                            <Truck className="w-3 h-3 text-emerald-600 shrink-0" />
                           )}
+                          <span>
+                            {ordChannel === "WALK_IN"
+                              ? ord.courierProvider || "Store Counter"
+                              : ord.courierProvider || "Delhivery Surface"}
+                          </span>
+                          <span>•</span>
+                          <span className="font-semibold text-slate-700">
+                            {ord.weightGm || 250} gm
+                          </span>
                         </div>
-                      </td>
 
-                      {/* Section 31 Restricted Item YES / NO */}
-                      <td className="p-4">
-                        {ord.hasRestrictedItem ? (
-                          <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">
-                            <AlertTriangle className="w-3 h-3 text-amber-600" />
-                            <span>YES (Battery)</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">
-                            <span>NO</span>
-                          </span>
+                        {/* Restricted Item if applicable */}
+                        {ord.hasRestrictedItem && (
+                          <div className="mt-1">
+                            <span className="inline-flex items-center gap-0.5 bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.2 rounded text-[9px] font-bold">
+                              <AlertTriangle className="w-2.5 h-2.5 text-amber-600" />
+                              <span>Battery (DGCA)</span>
+                            </span>
+                          </div>
                         )}
                       </td>
 
-                      {/* Section 31 Courier & AWB */}
-                      <td className="p-4">
-                        <div className="font-extrabold text-slate-900">
-                          {ordChannel === "WALK_IN"
-                            ? ord.courierProvider || "In-Store Counter"
-                            : ord.courierProvider || "Delhivery Surface"}
-                        </div>
-                        <div className="font-mono text-xs font-black text-[#00AEEF]">
-                          {ordChannel === "WALK_IN"
-                            ? ord.awbNumber || "Counter Handover"
-                            : ord.awbNumber || "PENDING AWB"}
+                      {/* 5. TOTAL */}
+                      <td className="p-4 align-top whitespace-nowrap">
+                        <div className="font-extrabold text-slate-900 text-sm">
+                          ₹{ord.totalAmount?.toLocaleString("en-IN")}
                         </div>
                       </td>
 
-                    {/* Order Status Selector */}
-                    <td className="p-4">
-                      <select
-                        value={ord.status}
-                        onChange={(e) =>
-                          handleStatusChange(ord.id, e.target.value)
-                        }
-                        className="bg-blue-50 text-blue-800 border border-blue-200 rounded-xl px-2.5 py-1 text-[11px] font-extrabold focus:outline-none cursor-pointer"
-                      >
-                        {ORDER_STATUSES.map((st) => (
-                          <option key={st} value={st}>
-                            {st.replace(/_/g, " ")}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
+                      {/* 6. STATUS */}
+                      <td className="p-4 align-top whitespace-nowrap">
+                        <div className="relative inline-block">
+                          <select
+                            value={ord.status}
+                            onChange={(e) =>
+                              handleStatusChange(ord.id, e.target.value)
+                            }
+                            className={`appearance-none font-bold text-[11px] pl-3 pr-6 py-1 rounded-full border cursor-pointer focus:outline-none transition-all shadow-2xs tracking-wide uppercase ${getStatusPillClasses(
+                              ord.status
+                            )}`}
+                          >
+                            {ORDER_STATUSES.map((st) => (
+                              <option key={st} value={st}>
+                                {st.replace(/_/g, " ")}
+                              </option>
+                            ))}
+                          </select>
+                          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-[9px]">
+                            ▼
+                          </span>
+                        </div>
+                      </td>
 
-                    {/* Actions: View Section 31 Details */}
-                    <td className="p-4 text-right">
-                      <button
-                        onClick={() => setSelectedOrderForShipping(ord)}
-                        className="px-3 py-1.5 bg-[#00AEEF] hover:bg-[#0096D6] text-white rounded-xl font-black text-[11px] uppercase tracking-wider transition-all shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Shipping Info</span>
-                      </button>
-                    </td>
-                  </tr>
-                );
+                      {/* 7. ACTIONS */}
+                      <td className="p-4 align-top text-center whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOrderForShipping(ord)}
+                          className="bg-neutral-900 hover:bg-black text-white px-4 py-1.5 rounded-md font-bold text-xs uppercase tracking-wider transition-all shadow-xs inline-flex items-center justify-center gap-1 cursor-pointer active:scale-95"
+                        >
+                          <span>VIEW</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
               })
             )}
           </tbody>
