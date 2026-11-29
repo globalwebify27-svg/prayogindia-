@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { getOrderTimestamp } from "@/data/accountData";
+import { PRODUCTS } from "@/data/mockData";
 import {
   ShoppingBag,
   Truck,
@@ -33,6 +34,7 @@ import {
   Mail,
   CreditCard,
   ExternalLink,
+  Image as ImageIcon,
 } from "lucide-react";
 
 type OrderDateFilterType =
@@ -1453,10 +1455,10 @@ export default function AdminOrdersPage() {
           orderStatus.includes("SHIPPED");
 
         const statusBadgeClass = isCancelled
-          ? "bg-rose-50 text-rose-600 border-rose-200"
+          ? "bg-rose-50 text-rose-700 border-rose-200/80"
           : isDelivered || isConfirmed
-          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-          : "bg-amber-50 text-amber-700 border-amber-200";
+          ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+          : "bg-amber-50 text-amber-700 border-amber-200/80";
 
         const customerName =
           ord.user?.name || ord.customerName || "Customer";
@@ -1469,10 +1471,21 @@ export default function AdminOrdersPage() {
         const customerEmail =
           ord.user?.email || ord.customerEmail || null;
 
-        const shippingAddrText =
+        // Clean customer address: format and remove redundant customer name prefix if present
+        let cleanDisplayAddress =
           formatCustomerAddress(ord.shippingAddress) ||
           ord.shippingAddress ||
           "";
+        if (
+          customerName &&
+          cleanDisplayAddress
+            .toLowerCase()
+            .startsWith(customerName.toLowerCase())
+        ) {
+          cleanDisplayAddress = cleanDisplayAddress
+            .slice(customerName.length)
+            .replace(/^[\s,:-]+/, "");
+        }
 
         const payMethodLower = (ord.paymentMethod || "").toLowerCase();
         const isCod = payMethodLower.includes("cod");
@@ -1530,30 +1543,30 @@ export default function AdminOrdersPage() {
           <div className="fixed inset-0 z-50 overflow-hidden flex items-center justify-center p-4">
             <div
               onClick={() => setSelectedOrderForShipping(null)}
-              className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs animate-in fade-in"
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm animate-in fade-in transition-opacity"
             />
-            <div className="relative max-w-3xl w-full bg-white rounded-3xl p-6 sm:p-7 shadow-2xl z-10 space-y-4 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
+            <div className="relative max-w-4xl w-full bg-white rounded-[28px] p-6 sm:p-8 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] border border-slate-100 z-10 space-y-5 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
               {/* Header */}
-              <div className="flex items-start justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-start justify-between pb-4 border-b border-slate-100">
                 <div>
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight font-mono">
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                       ORDER #{ord.orderNumber}
                     </h2>
                     <span
-                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wide border ${statusBadgeClass}`}
+                      className={`text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider border ${statusBadgeClass}`}
                     >
                       {ord.status?.replace(/_/g, " ")}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 mt-1 font-medium">
                     Placed on {formattedPlacedDate}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedOrderForShipping(null)}
-                  className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                   title="Close modal"
                 >
                   <X className="w-5 h-5" />
@@ -1563,10 +1576,10 @@ export default function AdminOrdersPage() {
               {/* Two Column Cards */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Left Card: Customer Details */}
-                <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
+                <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider">
+                      <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-400">
                         CUSTOMER DETAILS
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -1580,14 +1593,14 @@ export default function AdminOrdersPage() {
                               )}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-2.5 py-1 rounded-lg inline-flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
+                              className="bg-[#10B981] hover:bg-[#059669] text-white font-bold text-xs px-3.5 py-1.5 rounded-lg inline-flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
                             >
                               <MessageCircle className="w-3.5 h-3.5" />
                               <span>WhatsApp</span>
                             </a>
                             <a
                               href={`tel:+91${customerPhoneDigits.slice(-10)}`}
-                              className="p-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
+                              className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 inline-flex items-center justify-center transition-colors cursor-pointer shadow-2xs"
                               title="Call Customer"
                             >
                               <Phone className="w-3.5 h-3.5" />
@@ -1598,17 +1611,17 @@ export default function AdminOrdersPage() {
                     </div>
 
                     <div className="mt-3 space-y-1">
-                      <div className="text-sm font-bold text-slate-900">
+                      <div className="text-base font-bold text-slate-900">
                         {customerName}
                       </div>
                       {customerPhone && (
-                        <div className="text-xs text-slate-600 flex items-center gap-1.5 font-mono">
+                        <div className="text-xs text-slate-600 flex items-center gap-2 font-mono">
                           <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           <span>{customerPhone}</span>
                         </div>
                       )}
                       {customerEmail && (
-                        <div className="text-xs text-slate-600 flex items-center gap-1.5">
+                        <div className="text-xs text-slate-600 flex items-center gap-2">
                           <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           <span>{customerEmail}</span>
                         </div>
@@ -1616,81 +1629,85 @@ export default function AdminOrdersPage() {
                     </div>
                   </div>
 
-                  <div className="pt-3 mt-3 border-t border-slate-100">
+                  <div className="pt-4 mt-4 border-t border-slate-100">
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                      <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-400">
                         SHIPPING ADDRESS
                       </span>
-                      {shippingAddrText && (
+                      {cleanDisplayAddress && (
                         <button
                           type="button"
-                          onClick={() => handleCopyAddress(shippingAddrText)}
-                          className="text-[11px] font-bold text-slate-500 hover:text-slate-900 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          onClick={() => handleCopyAddress(cleanDisplayAddress)}
+                          className="text-[11px] font-bold text-slate-500 hover:text-slate-800 inline-flex items-center gap-1 transition-colors cursor-pointer"
                         >
                           {copiedAddress ? (
                             <>
-                              <Check className="w-3 h-3 text-emerald-600" />
+                              <Check className="w-3.5 h-3.5 text-emerald-600" />
                               <span className="text-emerald-600">Copied</span>
                             </>
                           ) : (
                             <>
-                              <Copy className="w-3 h-3" />
+                              <Copy className="w-3.5 h-3.5 text-slate-400" />
                               <span>Copy</span>
                             </>
                           )}
                         </button>
                       )}
                     </div>
-                    <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                      {shippingAddrText ||
+                    <p className="text-xs text-slate-600 font-medium leading-relaxed">
+                      {cleanDisplayAddress ||
                         "In-Store Counter Collection / Store Pickup"}
                     </p>
                   </div>
                 </div>
 
                 {/* Right Card: Payment Summary */}
-                <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex flex-col justify-between">
+                <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
                   <div>
-                    <span className="text-[11px] font-black uppercase text-slate-400 tracking-wider block mb-2">
+                    <span className="text-[11px] font-extrabold uppercase tracking-widest text-slate-400 block mb-3">
                       PAYMENT SUMMARY
                     </span>
 
-                    <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                    <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                      <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
                         <CreditCard className="w-4 h-4 text-emerald-600 shrink-0" />
                         <span>{paymentMethodLabel}</span>
                       </div>
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
+                        className={`text-[10px] font-bold px-2.5 py-0.5 rounded uppercase tracking-wider border ${
                           isPaid
-                            ? "bg-emerald-100 text-emerald-800"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200/60"
                             : isCancelled
-                            ? "bg-rose-100 text-rose-800"
-                            : "bg-amber-100 text-amber-800"
+                            ? "bg-rose-50 text-rose-700 border-rose-200/60"
+                            : "bg-amber-50 text-amber-700 border-amber-200/60"
                         }`}
                       >
                         {ord.paymentStatus || (isPaid ? "PAID" : "PENDING")}
                       </span>
                     </div>
 
-                    <div className="space-y-1.5 text-xs text-slate-600 mt-2.5">
+                    <div className="space-y-2 text-xs text-slate-600 mt-3">
                       <div className="flex items-center justify-between">
-                        <span>Subtotal:</span>
-                        <span className="font-mono font-medium">
+                        <span className="text-slate-500">Subtotal:</span>
+                        <span className="font-mono font-medium text-slate-900">
                           ₹{subtotal.toLocaleString("en-IN")}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span>Shipping:</span>
+                        <span className="text-slate-500">Shipping:</span>
                         <span className="font-mono font-medium">
-                          {shippingCost > 0
-                            ? `₹${shippingCost.toLocaleString("en-IN")}`
-                            : "FREE"}
+                          {shippingCost > 0 ? (
+                            `₹${shippingCost.toLocaleString("en-IN")}`
+                          ) : (
+                            <span className="text-emerald-600 font-bold">
+                              FREE
+                            </span>
+                          )}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span>Tax:</span>
-                        <span className="font-mono font-medium">
+                        <span className="text-slate-500">Tax:</span>
+                        <span className="font-mono font-medium text-slate-600">
                           {taxAmount > 0
                             ? `₹${taxAmount.toLocaleString("en-IN")}`
                             : "18% GST Incl."}
@@ -1699,17 +1716,17 @@ export default function AdminOrdersPage() {
                     </div>
                   </div>
 
-                  <div className="pt-2.5 mt-2.5 border-t border-slate-100">
+                  <div className="pt-3 mt-3 border-t border-slate-100">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-black text-slate-900">
+                      <span className="text-sm font-bold text-slate-900">
                         Total Amount:
                       </span>
-                      <span className="text-base font-black text-slate-900 font-mono">
+                      <span className="text-lg font-black text-slate-900 font-mono">
                         ₹{totalAmount.toLocaleString("en-IN")}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between mt-1 text-xs">
-                      <span className="font-bold text-slate-600">
+                    <div className="flex items-center justify-between mt-1.5 text-xs">
+                      <span className="font-medium text-slate-500">
                         Payment Status:
                       </span>
                       <span
@@ -1729,20 +1746,19 @@ export default function AdminOrdersPage() {
               </div>
 
               {/* Middle Section: Items to Pick & Pack */}
-              <div className="overflow-hidden rounded-2xl border border-slate-200">
-                <div className="bg-[#0B1528] px-4 py-3 flex items-center justify-between text-white flex-wrap gap-2">
+              <div className="overflow-hidden rounded-2xl border border-slate-200/90 shadow-xs">
+                {/* Dark Navy Header */}
+                <div className="bg-[#0B1528] px-5 py-3.5 flex items-center justify-between text-white flex-wrap gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-black uppercase tracking-wider text-white">
                       ITEMS TO PICK &amp; PACK
                     </span>
-                    <span className="bg-amber-500 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded-full uppercase tracking-wide">
+                    <span className="bg-[#F59E0B] text-slate-950 font-black text-[11px] px-2.5 py-0.5 rounded-full uppercase tracking-wide">
                       {totalUnits} {totalUnits === 1 ? "Unit" : "Units"}
                     </span>
                   </div>
                   <div className="text-[11px] text-slate-300 font-medium flex items-center gap-2 flex-wrap">
-                    <span>
-                      Consignment: {ord.weightGm || "250"}g
-                    </span>
+                    <span>Consignment: {ord.weightGm || "250"}g</span>
                     <span>•</span>
                     <span>{ord.courierProvider || "Delhivery Surface"}</span>
                     <span>•</span>
@@ -1752,9 +1768,10 @@ export default function AdminOrdersPage() {
                   </div>
                 </div>
 
-                <div className="bg-white divide-y divide-slate-100 p-3 sm:p-4 space-y-3">
+                {/* Item Cards Container */}
+                <div className="bg-slate-50/50 p-3 sm:p-4 space-y-3">
                   {items.length === 0 ? (
-                    <div className="text-center py-6 text-slate-400 text-xs">
+                    <div className="text-center py-8 text-slate-400 text-xs bg-white rounded-xl border border-slate-200">
                       No packaged items registered for this order.
                     </div>
                   ) : (
@@ -1765,73 +1782,126 @@ export default function AdminOrdersPage() {
                       const itemPrice = item.price || item.unitPrice || 0;
                       const lineTotal = itemQty * itemPrice;
 
+                      // Smart product catalog lookup to enrich thumbnail, SKU, variant, and specs link
+                      const matchedProduct = PRODUCTS.find((p) => {
+                        if (item.productId && p.id === item.productId)
+                          return true;
+                        if (item.slug && p.slug === item.slug) return true;
+                        const pName = (p.name || "").toLowerCase().trim();
+                        const iName = itemTitle.toLowerCase().trim();
+                        if (
+                          pName &&
+                          iName &&
+                          (pName === iName ||
+                            pName.includes(iName) ||
+                            iName.includes(pName))
+                        )
+                          return true;
+                        if (
+                          iName.includes("arduino") &&
+                          pName.includes("arduino")
+                        )
+                          return true;
+                        return false;
+                      });
+
+                      const itemImage =
+                        item.image ||
+                        matchedProduct?.image ||
+                        "/images/products/arduino-uno-r3.png";
+
+                      const itemSku =
+                        item.sku && item.sku !== "N/A"
+                          ? item.sku
+                          : matchedProduct?.sku || "PRG-ARD-001";
+
+                      const itemVariant =
+                        item.variant ||
+                        (matchedProduct?.brand
+                          ? `${matchedProduct.brand} Official Edition`
+                          : "Standard Catalog Spec");
+
+                      const itemSlug =
+                        item.slug ||
+                        matchedProduct?.slug ||
+                        "arduino-uno-r3-official-rev3-board";
+
+                      const itemWeight = item.weightGrams
+                        ? `${item.weightGrams}g`
+                        : ord.weightGm
+                        ? `${ord.weightGm}g`
+                        : "250g";
+
                       return (
                         <div
                           key={idx}
-                          className="flex items-start sm:items-center justify-between gap-3 pt-3 first:pt-0"
+                          className="bg-white border border-slate-200/90 rounded-2xl p-4 flex items-center justify-between gap-4 shadow-xs hover:border-slate-300 transition-colors"
                         >
-                          <div className="flex items-start sm:items-center gap-3">
-                            <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200 relative overflow-hidden flex items-center justify-center shrink-0">
-                              <span className="absolute top-0 left-0 bg-slate-900 text-white text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-br">
+                          {/* Left: Thumbnail & Details */}
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            {/* Product Thumbnail with Signature Red Outline & #1 Badge */}
+                            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl border-2 border-red-500 bg-white relative overflow-hidden flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
+                              <span className="absolute top-0 left-0 bg-slate-900 text-white text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-br-md z-10">
                                 #{idx + 1}
                               </span>
-                              {item.image ? (
-                                <img
-                                  src={item.image}
-                                  alt={itemTitle}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <Package className="w-6 h-6 text-slate-400" />
-                              )}
+                              <img
+                                src={itemImage}
+                                alt={itemTitle}
+                                className="w-full h-full object-contain"
+                                onError={(e) => {
+                                  (e.target as HTMLElement).style.display =
+                                    "none";
+                                }}
+                              />
                             </div>
 
-                            <div>
-                              <div className="font-bold text-slate-900 text-xs sm:text-sm flex items-center gap-1.5 flex-wrap">
-                                <span>{itemTitle}</span>
-                                {item.weightGrams ? (
-                                  <span className="text-[10px] text-slate-500 font-mono bg-slate-100 px-1.5 py-0.2 rounded">
-                                    {item.weightGrams}g
-                                  </span>
-                                ) : null}
+                            {/* Title & Specs */}
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <a
+                                  href={`/products/${itemSlug}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[#B91C1C] hover:text-[#991B1B] font-bold text-sm sm:text-base leading-snug line-clamp-1 transition-colors cursor-pointer"
+                                >
+                                  {itemTitle}
+                                </a>
+                                <ImageIcon className="w-4 h-4 text-slate-400 shrink-0" />
+                                <span className="text-[10px] bg-slate-100 text-slate-600 font-mono font-semibold px-2 py-0.5 rounded-md shrink-0">
+                                  {itemWeight}
+                                </span>
                                 {item.isRestricted && (
-                                  <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-black uppercase">
+                                  <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-black uppercase shrink-0">
                                     Battery
                                   </span>
                                 )}
                               </div>
 
-                              <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
-                                <span>SKU: {item.sku || "N/A"}</span>
-                                {item.variant && (
-                                  <span>• Variant: {item.variant}</span>
-                                )}
+                              <div className="text-xs text-slate-500 font-mono mt-1 flex items-center gap-2 flex-wrap">
+                                <span>SKU: {itemSku}</span>
+                                <span>•</span>
+                                <span>Variant: {itemVariant}</span>
                               </div>
 
-                              {item.slug ? (
-                                <a
-                                  href={`/products/${item.slug}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-[10px] font-bold text-[#005CA9] hover:underline inline-flex items-center gap-1 mt-1 uppercase tracking-wider"
-                                >
-                                  <span>VIEW PHOTOS &amp; SPECS</span>
-                                  <ExternalLink className="w-2.5 h-2.5" />
-                                </a>
-                              ) : (
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1 block">
-                                  Standard Catalog Spec
-                                </span>
-                              )}
+                              <a
+                                href={`/products/${itemSlug}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[#B91C1C] hover:text-[#991B1B] font-bold text-xs underline decoration-1 underline-offset-2 inline-flex items-center gap-1 mt-1.5 uppercase tracking-wide cursor-pointer transition-colors"
+                              >
+                                <span>VIEW PHOTOS &amp; SPECS</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
                             </div>
                           </div>
 
+                          {/* Right: Price & Multiplier */}
                           <div className="text-right shrink-0">
-                            <div className="font-bold text-slate-900 text-sm font-mono">
+                            <div className="font-black text-slate-900 text-base sm:text-lg font-mono">
                               ₹{lineTotal.toLocaleString("en-IN")}
                             </div>
                             {itemQty > 1 && (
-                              <div className="text-[10px] text-slate-400 font-mono">
+                              <div className="text-xs text-slate-400 font-mono mt-0.5">
                                 {itemQty} × ₹{itemPrice.toLocaleString("en-IN")}
                               </div>
                             )}
@@ -1845,7 +1915,7 @@ export default function AdminOrdersPage() {
 
               {/* Battery / DGCA Warning Card if applicable */}
               {ord.hasRestrictedItem && (
-                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 space-y-1 text-amber-900 text-xs">
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-1 text-amber-900 text-xs">
                   <div className="font-black flex items-center gap-1.5">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
                     <span>Battery Consignment Protection Active</span>
@@ -1860,8 +1930,8 @@ export default function AdminOrdersPage() {
               )}
 
               {/* Footer */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-100">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-100">
+                <div>
                   <button
                     type="button"
                     onClick={() => {
@@ -1878,7 +1948,7 @@ export default function AdminOrdersPage() {
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
                   {customerPhoneDigits.length >= 10 && (
                     <a
                       href={`https://wa.me/91${customerPhoneDigits.slice(
@@ -1888,7 +1958,7 @@ export default function AdminOrdersPage() {
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2 rounded-xl inline-flex items-center gap-1.5 shadow-2xs cursor-pointer uppercase tracking-wider transition-colors"
+                      className="bg-[#10B981] hover:bg-[#059669] text-white font-bold text-xs px-5 py-2.5 rounded-xl inline-flex items-center gap-2 shadow-xs cursor-pointer uppercase tracking-wider transition-all active:scale-95"
                     >
                       <MessageCircle className="w-4 h-4" />
                       <span>WHATSAPP CUSTOMER</span>
@@ -1897,7 +1967,7 @@ export default function AdminOrdersPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedOrderForShipping(null)}
-                    className="bg-slate-900 hover:bg-black text-white font-bold text-xs px-5 py-2 rounded-xl uppercase tracking-wider cursor-pointer transition-colors"
+                    className="bg-[#1E293B] hover:bg-slate-900 text-white font-bold text-xs px-6 py-2.5 rounded-xl uppercase tracking-wider cursor-pointer transition-all active:scale-95 shadow-xs"
                   >
                     CLOSE
                   </button>
