@@ -204,19 +204,27 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {/* ── Right-Side Floating Action Icons (Smooth Slide-In on Card Hover) ── */}
         <div className="absolute top-2 right-2 z-30 flex flex-col gap-1.5 opacity-0 translate-x-2 pointer-events-none group-hover:opacity-100 group-hover:translate-x-0 group-hover:pointer-events-auto transition-all duration-300 ease-out">
           {/* 1. Quick View / Zoom */}
-          <button
-            type="button"
-            onClick={handleQuickView}
-            className="w-7 h-7 rounded-full bg-white/95 backdrop-blur-xs border border-slate-200/90 shadow-sm flex items-center justify-center text-slate-700 hover:text-[#2563EB] hover:border-blue-300 hover:bg-blue-50/80 active:scale-90 transition-all cursor-pointer"
-            title="Quick View"
-            aria-label="Quick View"
-          >
-            <Maximize2 className="w-3.5 h-3.5 stroke-[2.2]" />
-          </button>
+          <div className="relative group/quick flex items-center justify-end">
+            <button
+              type="button"
+              onClick={handleQuickView}
+              className="w-7 h-7 rounded-full bg-white/95 backdrop-blur-xs border border-slate-200/90 shadow-sm flex items-center justify-center text-slate-700 hover:text-[#2563EB] hover:border-blue-300 hover:bg-blue-50/80 active:scale-90 transition-all cursor-pointer"
+              aria-label="Quick View"
+            >
+              <Maximize2 className="w-3.5 h-3.5 stroke-[2.2]" />
+            </button>
 
+            {/* Quick View Tooltip (Positioned to the left to prevent clipping) */}
+            <div className="absolute right-full top-1/2 -translate-y-1/2 mr-2 pointer-events-none opacity-0 translate-x-1 group-hover/quick:opacity-100 group-hover/quick:translate-x-0 transition-all duration-150 z-50 flex items-center drop-shadow-md">
+              <span className="bg-[#18181B] text-white text-[11px] font-medium px-2.5 py-1 rounded-md whitespace-nowrap select-none">
+                Quick View
+              </span>
+              <div className="w-0 h-0 border-y-[4px] border-y-transparent border-l-[4px] border-l-[#18181B] shrink-0" />
+            </div>
+          </div>
 
-          {/* 3. Wishlist Heart with Reference Tooltip */}
-          <div className="relative group/wish">
+          {/* 2. Wishlist Heart with Reference Tooltip */}
+          <div className="relative group/wish flex items-center justify-end">
             <button
               type="button"
               onClick={handleToggleWishlist}
@@ -234,12 +242,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               />
             </button>
 
-            {/* Tooltip matching Reference Screenshot (Image 3) */}
-            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover/wish:flex flex-col items-center pointer-events-none z-50">
-              <span className="bg-[#18181B] text-white text-[11px] font-medium px-3 py-1.5 rounded-lg shadow-xl whitespace-nowrap">
+            {/* Tooltip positioned to the left to prevent clipping by card overflow */}
+            <div className="absolute right-full top-1/2 -translate-y-1/2 mr-2 pointer-events-none opacity-0 translate-x-1 group-hover/wish:opacity-100 group-hover/wish:translate-x-0 transition-all duration-150 z-50 flex items-center drop-shadow-md">
+              <span className="bg-[#18181B] text-white text-[11px] font-medium px-2.5 py-1 rounded-md whitespace-nowrap select-none">
                 {itemIsWishlisted ? "Remove from wishlist" : "Add to wishlist"}
               </span>
-              <div className="w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-[#18181B]" />
+              <div className="w-0 h-0 border-y-[4px] border-y-transparent border-l-[4px] border-l-[#18181B] shrink-0" />
             </div>
           </div>
         </div>
