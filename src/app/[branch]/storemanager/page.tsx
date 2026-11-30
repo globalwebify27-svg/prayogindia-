@@ -118,7 +118,7 @@ function BranchStoreManagerLoginForm() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="STORE MANAGER USERNAME"
-                  className="w-full bg-white text-slate-900 px-4 py-3.5 rounded-lg text-xs font-semibold placeholder:text-slate-400 placeholder:font-bold placeholder:tracking-widest uppercase focus:outline-none focus:ring-2 focus:ring-[#F26522] shadow-sm transition-all"
+                  className="w-full bg-white text-slate-900 px-4 py-3.5 rounded-lg text-xs font-semibold placeholder:text-slate-400 placeholder:font-bold placeholder:tracking-widest placeholder:uppercase normal-case focus:outline-none focus:ring-2 focus:ring-[#F26522] shadow-sm transition-all"
                 />
               </div>
 
@@ -129,7 +129,7 @@ function BranchStoreManagerLoginForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="PASSWORD"
-                  className="w-full bg-white text-slate-900 pl-4 pr-11 py-3.5 rounded-lg text-xs font-semibold placeholder:text-slate-400 placeholder:font-bold placeholder:tracking-widest uppercase focus:outline-none focus:ring-2 focus:ring-[#F26522] shadow-sm transition-all"
+                  className="w-full bg-white text-slate-900 pl-4 pr-11 py-3.5 rounded-lg text-xs font-semibold placeholder:text-slate-400 placeholder:font-bold placeholder:tracking-widest placeholder:uppercase normal-case focus:outline-none focus:ring-2 focus:ring-[#F26522] shadow-sm transition-all"
                 />
                 <button
                   type="button"

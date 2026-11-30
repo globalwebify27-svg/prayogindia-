@@ -119,7 +119,7 @@ function BranchDeviceLoginForm() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="DEVICE CODE OR USERNAME (e.g. TAB-PATNA-ABHISHEK_TAB)"
-                  className="w-full bg-white text-slate-900 px-4 py-3.5 rounded-lg text-xs font-semibold placeholder:text-slate-400 placeholder:font-bold placeholder:tracking-wider uppercase focus:outline-none focus:ring-2 focus:ring-[#F26522] shadow-sm transition-all"
+                  className="w-full bg-white text-slate-900 px-4 py-3.5 rounded-lg text-xs font-semibold placeholder:text-slate-400 placeholder:font-bold placeholder:tracking-wider placeholder:uppercase normal-case focus:outline-none focus:ring-2 focus:ring-[#F26522] shadow-sm transition-all"
                 />
               </div>
 
@@ -130,7 +130,7 @@ function BranchDeviceLoginForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="DEVICE PASSWORD / PIN (e.g. kiosk123)"
-                  className="w-full bg-white text-slate-900 pl-4 pr-11 py-3.5 rounded-lg text-xs font-semibold placeholder:text-slate-400 placeholder:font-bold placeholder:tracking-wider uppercase focus:outline-none focus:ring-2 focus:ring-[#F26522] shadow-sm transition-all"
+                  className="w-full bg-white text-slate-900 pl-4 pr-11 py-3.5 rounded-lg text-xs font-semibold placeholder:text-slate-400 placeholder:font-bold placeholder:tracking-wider placeholder:uppercase normal-case focus:outline-none focus:ring-2 focus:ring-[#F26522] shadow-sm transition-all"
                 />
                 <button
                   type="button"
