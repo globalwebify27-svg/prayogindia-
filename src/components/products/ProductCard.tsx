@@ -325,23 +325,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             {product.name}
           </h3>
 
-          {/* Rating Stars + Review Count */}
-          <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-slate-500 pt-0.5">
-            <div className="flex items-center text-amber-500 gap-0.5">
-              {[...Array(5)].map((_, i) => (
-                <Star
-                  key={i}
-                  className={`w-2.5 h-2.5 sm:w-3 sm:h-3 ${
-                    i < Math.floor(product.rating || 4)
-                      ? "fill-amber-400 text-amber-400"
-                      : "fill-slate-200 text-slate-200"
-                  }`}
-                />
-              ))}
-            </div>
-            <span className="text-[9px] sm:text-[10px] font-semibold text-slate-600">
-              {product.reviews || 35}
-            </span>
+          {/* Rating Stars */}
+          <div className="flex items-center text-amber-500 gap-0.5 pt-0.5">
+            {[...Array(5)].map((_, i) => (
+              <Star
+                key={i}
+                className={`w-2.5 h-2.5 sm:w-3 sm:h-3 ${
+                  i < Math.floor(product.rating || 4)
+                    ? "fill-amber-400 text-amber-400"
+                    : "fill-slate-200 text-slate-200"
+                }`}
+              />
+            ))}
           </div>
 
           {/* Deal Tag / Stock Advisory Slot */}
