@@ -569,7 +569,7 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
           </div>
 
           {/* Right: Quantity Capsule Selector (Beside Price - mapped in lockstep with cart and bottom bar) */}
-          <div className={`flex items-center border border-slate-200 rounded-full h-10 sm:h-11 bg-white shadow-2xs overflow-hidden shrink-0 ${currentQuantityInCart > 0 ? "sm:hidden" : ""}`}>
+          <div className="flex items-center border border-slate-200 rounded-full h-10 sm:h-11 bg-white shadow-2xs overflow-hidden shrink-0">
             <button
               type="button"
               onClick={handleDecreaseQuantity}

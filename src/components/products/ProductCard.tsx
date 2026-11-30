@@ -188,12 +188,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     <div
       id={`product-card-${product.id}`}
       className={cn(
-        "group bg-white rounded-xl sm:rounded-2xl border border-slate-200/90 p-1.5 sm:p-3 flex flex-col justify-between hover:border-[#2563EB] hover:shadow-lg transition-all duration-300 relative overflow-hidden font-sans h-full w-full min-h-[290px] sm:min-h-[350px]",
+        "group bg-white rounded-xl sm:rounded-2xl border border-slate-200/90 flex flex-col justify-between hover:border-[#2563EB] hover:shadow-lg transition-all duration-300 relative overflow-hidden font-sans h-full w-full min-h-[290px] sm:min-h-[350px]",
         className
       )}
     >
-      {/* ── Top: Product Image with Smooth Hover Swap & Floating Action Icons ── */}
-      <div className="relative aspect-[1/0.88] sm:aspect-square w-full mb-1 sm:mb-2 flex items-center justify-center overflow-hidden rounded-lg sm:rounded-xl bg-slate-50/70">
+      {/* ── Top: Product Image with Smooth Hover Swap & Floating Action Icons (Edge-to-edge, zero padding) ── */}
+      <div className="relative aspect-[1/0.88] sm:aspect-square w-full flex items-center justify-center overflow-hidden bg-slate-50/70 border-b border-slate-100">
         {/* Discount Badge in Top-Left (if discount > 5%) */}
         {discountPercent > 5 && (
           <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-20 bg-[#FF3B30] text-white text-[9px] sm:text-[10px] font-extrabold px-1 sm:px-1.5 py-0.5 rounded-sm sm:rounded-lg shadow-xs pointer-events-none">
@@ -302,7 +302,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         </Link>
       </div>
 
-      {/* ── Card Body (Amazon / Myntra Style Grid Card Layout) ── */}
+      {/* ── Card Content Container (Clean padding below flush edge-to-edge image) ── */}
+      <div className="p-2 sm:p-3 flex-1 flex flex-col justify-between">
+        {/* ── Card Body (Amazon / Myntra Style Grid Card Layout) ── */}
       <Link
         href={`/products/${product.slug || product.id}`}
         onClick={() => recordProductView(product)}
@@ -437,6 +439,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <span className="truncate">Out of Stock — Inquire on WhatsApp</span>
           </a>
         )}
+      </div>
       </div>
     </div>
   );
