@@ -25,17 +25,65 @@ const nextConfig: NextConfig = {
         destination: '/account/wishlist',
         permanent: true,
       },
-    ];
-  },
-  async rewrites() {
-    return [
+      {
+        source: '/storemanager',
+        destination: '/ranchi/storemanager',
+        permanent: true,
+      },
+      {
+        source: '/storemanager/:branch',
+        destination: '/:branch/storemanager',
+        permanent: true,
+      },
+      {
+        source: '/terms',
+        destination: '/about#terms',
+        permanent: true,
+      },
       {
         source: '/terms-of-service',
-        destination: '/terms',
+        destination: '/about#terms',
+        permanent: true,
+      },
+      {
+        source: '/privacy',
+        destination: '/about#privacy',
+        permanent: true,
       },
       {
         source: '/privacy-policy',
-        destination: '/privacy',
+        destination: '/about#privacy',
+        permanent: true,
+      },
+      {
+        source: '/shipping',
+        destination: '/about#shipping',
+        permanent: true,
+      },
+      {
+        source: '/returns',
+        destination: '/about#returns',
+        permanent: true,
+      },
+      {
+        source: '/warranty',
+        destination: '/about#warranty',
+        permanent: true,
+      },
+      {
+        source: '/disclaimer',
+        destination: '/about#disclaimer',
+        permanent: true,
+      },
+      {
+        source: '/cookies',
+        destination: '/about#cookies',
+        permanent: true,
+      },
+      {
+        source: '/checkout-flow-preview',
+        destination: '/checkout',
+        permanent: false,
       },
     ];
   },

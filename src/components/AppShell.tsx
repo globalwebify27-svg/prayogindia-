@@ -15,13 +15,14 @@ import {
   selectCartCount,
   selectWishlistCount,
 } from "@/store";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { haptic } from "@/utils/haptics";
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const pathname = usePathname();
+  const router = useRouter();
 
   // ── Fine-grained Zustand store subscriptions
   const cart = useCartStore((s) => s.cart);
@@ -70,7 +71,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({
         }}
         onOpenWishlist={() => {
           haptic.light();
-          openCart();
+          router.push("/account/wishlist");
         }}
         onOpenSearch={() => {}}
         onOpenB2BModal={() => {
