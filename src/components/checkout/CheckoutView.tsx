@@ -54,6 +54,7 @@ import {
   Plus,
   Edit3,
   Gift,
+  Coins,
   Sparkles,
   Eye,
   EyeOff,
@@ -2572,6 +2573,36 @@ export const CheckoutView: React.FC = () => {
               </div>
             )}
 
+            {/* Redeem Coins Option (Mobile First Top Summary) */}
+            {rewardPointsAvailable > 0 && (
+              <label
+                onClick={() => setUseRewardPoints(!useRewardPoints)}
+                className={`flex items-center justify-between gap-2.5 p-2.5 rounded-xl border text-xs cursor-pointer select-none transition-all ${
+                  useRewardPoints
+                    ? "bg-blue-50/80 border-blue-200 text-[#2563EB]"
+                    : "bg-slate-50 border-slate-200/80 text-slate-700 hover:bg-slate-100/60"
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <input
+                    type="checkbox"
+                    checked={useRewardPoints}
+                    onChange={() => {}}
+                    className="w-4 h-4 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer"
+                  />
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Coins className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span className="text-xs font-semibold truncate">
+                      Redeem {rewardPointsAvailable} Coins (Save ₹{rewardDiscount})
+                    </span>
+                  </div>
+                </div>
+                <span className="text-xs font-bold text-emerald-600 shrink-0">
+                  -₹{rewardDiscount}
+                </span>
+              </label>
+            )}
+
             {/* 2. Order Items List */}
             <div className="divide-y divide-slate-100">
               {activeCheckoutItems.map((item, idx) => {
@@ -3570,9 +3601,9 @@ export const CheckoutView: React.FC = () => {
                 </div>
               </div>
 
-              {/* Section 4: Coins & Loyalty Perks */}
+              {/* Section 4: Coins & Loyalty Perks (Desktop view; mobile is in top Order Summary) */}
               {(rewardPointsAvailable > 0 || !isLoggedIn) && (
-                <div className="p-3 sm:p-4 bg-white space-y-2.5">
+                <div className="hidden lg:block p-3 sm:p-4 bg-white space-y-2.5">
                   {rewardPointsAvailable > 0 && (
                     <label
                       onClick={() => setUseRewardPoints(!useRewardPoints)}
