@@ -86,7 +86,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         <button
           type="button"
           onClick={handleViewCart}
-          className="w-full bg-[#0C831F] hover:bg-[#0B751C] active:bg-[#0A6719] text-white px-4 py-2.5 sm:py-3 rounded-2xl shadow-xl shadow-green-950/25 flex items-center justify-between gap-3 transition-transform active:scale-[0.99] cursor-pointer"
+          className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white px-4 py-2.5 sm:py-3 rounded-2xl shadow-xl shadow-blue-900/30 flex items-center justify-between gap-3 transition-transform active:scale-[0.99] cursor-pointer"
         >
           {/* Left: Cart Icon, Item Count & Price */}
           <div className="flex items-center gap-3 min-w-0">
