@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { AdminHeader } from "@/components/admin/AdminHeader";
@@ -68,10 +68,12 @@ export default function AdminLayout({
   return (
     <div className="h-screen w-screen overflow-hidden bg-[#F4F6FC] text-slate-900 flex font-sans">
       {/* Isolated Persistent Admin Sidebar (Locked in place, never scrolls with the page) */}
-      <AdminSidebar
-        mobileOpen={mobileSidebarOpen}
-        onCloseMobile={() => setMobileSidebarOpen(false)}
-      />
+      <Suspense fallback={<div className="w-64 bg-[#0C2556] shrink-0" />}>
+        <AdminSidebar
+          mobileOpen={mobileSidebarOpen}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
+        />
+      </Suspense>
 
       {/* Main Operational Container (Only this section scrolls) */}
       <div className="flex-1 h-screen overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] flex flex-col min-w-0 bg-[#F4F6FC]">

@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
   Boxes,
@@ -340,6 +340,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   onCloseMobile,
 }) => {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const currentTab = searchParams?.get("tab");
   const [filterQuery, setFilterQuery] = useState("");
 
   // Quick filter across all nav items
@@ -442,13 +444,26 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             <div className="space-y-0.5">
               {grp.items.map((item) => {
                 const Icon = item.icon;
-                const isExact = pathname === item.href;
-                const isSubPath =
-                  item.href !== "/admin/dashboard" &&
-                  item.href !== "/admin" &&
-                  !item.href.includes("?") &&
-                  pathname?.startsWith(item.href);
-                const isActive = isExact || isSubPath;
+                const hasQuery = item.href.includes("?");
+                let isActive = false;
+
+                if (hasQuery) {
+                  const [basePath, queryString] = item.href.split("?");
+                  const itemParams = new URLSearchParams(queryString);
+                  const itemTab = itemParams.get("tab");
+                  isActive = pathname === basePath && currentTab === itemTab;
+                } else if (item.href === "/admin/cancellations") {
+                  isActive = pathname === "/admin/cancellations" && currentTab !== "refunds";
+                } else if (item.href === "/admin/inventory") {
+                  isActive = pathname === "/admin/inventory" && currentTab !== "transfers";
+                } else {
+                  const isExact = pathname === item.href;
+                  const isSubPath =
+                    item.href !== "/admin/dashboard" &&
+                    item.href !== "/admin" &&
+                    pathname?.startsWith(item.href);
+                  isActive = isExact || isSubPath;
+                }
 
                 const iconColor = getNavIconColor(item.href, isActive);
                 const badgeStyle = item.badge

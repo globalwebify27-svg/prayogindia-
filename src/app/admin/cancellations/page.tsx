@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useTransition } from "react";
+import React, { useState, useEffect, useMemo, useTransition, Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   XCircle,
   Search,
@@ -28,6 +29,7 @@ import {
   AlertCircle,
   Truck,
   Check,
+  History,
 } from "lucide-react";
 
 type DateFilterPreset = "all" | "today" | "last_7_days" | "last_30_days" | "custom";
@@ -81,7 +83,20 @@ interface AnalyticsMetrics {
   topReasons: Array<{ reason: string; count: number; percentage: number }>;
 }
 
-export default function AdminCancellationsPage() {
+function AdminCancellationsContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const activeTab = tabParam === "refunds" ? "refunds" : "cancellations";
+
+  const handleTabChange = (tab: "cancellations" | "refunds") => {
+    if (tab === "refunds") {
+      router.push("/admin/cancellations?tab=refunds", { scroll: false });
+    } else {
+      router.push("/admin/cancellations", { scroll: false });
+    }
+  };
+
   const [cancellations, setCancellations] = useState<CancellationRecord[]>([]);
   const [metrics, setMetrics] = useState<AnalyticsMetrics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -109,6 +124,48 @@ export default function AdminCancellationsPage() {
   const [isUpdatingAction, startTransition] = useTransition();
   const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
   const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
+
+  // Refund-focused metrics
+  const refundMetrics = useMemo(() => {
+    const prepaidOrders = cancellations.filter((rec) => {
+      const isCod = rec.paymentMethod?.toLowerCase().includes("cod") || rec.paymentMethod?.toLowerCase().includes("cash on delivery");
+      return !isCod || rec.refundStatus !== "Not Applicable";
+    });
+    const totalRefundable = prepaidOrders.reduce((acc, o) => acc + (o.orderAmount || 0), 0);
+    const pendingRefunds = prepaidOrders.filter((o) => o.refundStatus === "Refund Pending");
+    const pendingValue = pendingRefunds.reduce((acc, o) => acc + (o.orderAmount || 0), 0);
+    const inProcessRefunds = prepaidOrders.filter((o) => o.refundStatus === "Refund Initiated" || o.refundStatus === "Refund Processing");
+    const completedRefunds = prepaidOrders.filter((o) => o.refundStatus === "Refund Completed");
+    const completedValue = completedRefunds.reduce((acc, o) => acc + (o.orderAmount || 0), 0);
+    const failedRefunds = prepaidOrders.filter((o) => o.refundStatus === "Refund Failed");
+    const codOrders = cancellations.filter((rec) => {
+      const isCod = rec.paymentMethod?.toLowerCase().includes("cod") || rec.paymentMethod?.toLowerCase().includes("cash on delivery");
+      return isCod && rec.refundStatus === "Not Applicable";
+    });
+
+    return {
+      prepaidCount: prepaidOrders.length,
+      totalRefundable,
+      pendingCount: pendingRefunds.length,
+      pendingValue,
+      inProcessCount: inProcessRefunds.length,
+      completedCount: completedRefunds.length,
+      completedValue,
+      failedCount: failedRefunds.length,
+      codCount: codOrders.length,
+    };
+  }, [cancellations]);
+
+  // Displayed records based on active tab
+  const displayedRecords = useMemo(() => {
+    if (activeTab === "refunds") {
+      return cancellations.filter((rec) => {
+        const isCod = rec.paymentMethod?.toLowerCase().includes("cod") || rec.paymentMethod?.toLowerCase().includes("cash on delivery");
+        return !isCod || rec.refundStatus !== "Not Applicable";
+      });
+    }
+    return cancellations;
+  }, [cancellations, activeTab]);
 
   // Fetch cancellation list & metrics
   const fetchCancellations = async () => {
@@ -249,16 +306,30 @@ export default function AdminCancellationsPage() {
       {/* ── Page Header ── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-xs">
         <div>
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center border border-rose-200/70">
-              <XCircle className="w-5 h-5" />
+          <div className="flex items-center gap-3">
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center border shadow-2xs ${
+                activeTab === "refunds"
+                  ? "bg-blue-50 text-blue-600 border-blue-200/80"
+                  : "bg-rose-50 text-rose-600 border-rose-200/80"
+              }`}
+            >
+              {activeTab === "refunds" ? (
+                <RotateCcw className="w-5 h-5" />
+              ) : (
+                <XCircle className="w-5 h-5" />
+              )}
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                Order Cancellation &amp; Refund Desk
+                {activeTab === "refunds"
+                  ? "Customer Refund Management"
+                  : "Order Cancellation Desk"}
               </h1>
-              <p className="text-xs text-slate-500 font-medium">
-                Review cancelled customer orders, monitor stock restorations, and manage prepaid refunds.
+              <p className="text-xs text-slate-500 font-medium mt-0.5">
+                {activeTab === "refunds"
+                  ? "Process customer refunds for prepaid orders, track gateway reversals, and verify settlement IDs."
+                  : "Review cancelled customer orders, monitor stock restorations, and manage prepaid refunds."}
               </p>
             </div>
           </div>
@@ -287,81 +358,215 @@ export default function AdminCancellationsPage() {
         </div>
       </div>
 
-      {/* ── 8. Cancellation Analytics & Statistics ── */}
-      {metrics && (
+      {/* ── Top Tabs: Cancellation Requests vs Refund Management ── */}
+      <div className="flex items-center gap-2 border-b border-slate-200/90 pb-2">
+        <button
+          type="button"
+          onClick={() => handleTabChange("cancellations")}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            activeTab === "cancellations"
+              ? "bg-[#2563EB] text-white shadow-sm font-extrabold"
+              : "bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80"
+          }`}
+        >
+          <XCircle className="w-4 h-4" />
+          <span>Cancellation Desk</span>
+          <span
+            className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+              activeTab === "cancellations"
+                ? "bg-white/20 text-white"
+                : "bg-slate-100 text-slate-700"
+            }`}
+          >
+            {cancellations.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleTabChange("refunds")}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            activeTab === "refunds"
+              ? "bg-[#2563EB] text-white shadow-sm font-extrabold"
+              : "bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80"
+          }`}
+        >
+          <RotateCcw className="w-4 h-4" />
+          <span>Refund Management</span>
+          {metrics && metrics.pendingRefundsCount > 0 ? (
+            <span
+              className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+                activeTab === "refunds"
+                  ? "bg-amber-400 text-slate-900"
+                  : "bg-amber-100 text-amber-800"
+              }`}
+            >
+              {metrics.pendingRefundsCount} Action Required
+            </span>
+          ) : (
+            <span
+              className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+                activeTab === "refunds"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 text-slate-700"
+              }`}
+            >
+              {metrics?.prepaidCount ?? 0}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* ── Tab Content: Refund Management Metrics vs Cancellation Analytics ── */}
+      {activeTab === "refunds" ? (
         <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
-          {/* Card 1: Total Cancelled */}
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-              Cancelled Orders
-            </span>
-            <div className="text-2xl font-black text-rose-600 mt-1">
-              {metrics.totalCancelledOrders}
-            </div>
-            <span className="text-[11px] text-slate-500 font-medium">
-              Rate: <strong className="text-slate-800">{metrics.cancellationRate}%</strong>
-            </span>
-          </div>
-
-          {/* Card 2: Cancelled Revenue */}
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-              Cancelled Value
-            </span>
-            <div className="text-2xl font-black text-slate-900 mt-1">
-              ₹{metrics.totalCancelledRevenue.toLocaleString("en-IN")}
-            </div>
-            <span className="text-[11px] text-slate-500 font-medium">Restored stock</span>
-          </div>
-
-          {/* Card 3: COD Cancellations */}
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-              COD Orders
-            </span>
-            <div className="text-2xl font-black text-slate-800 mt-1">
-              {metrics.codCount}
-            </div>
-            <span className="text-[11px] text-slate-500 font-medium">No refund needed</span>
-          </div>
-
-          {/* Card 4: Prepaid Cancellations */}
+          {/* Card 1: Eligible Prepaid Orders */}
           <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               Prepaid Orders
             </span>
             <div className="text-2xl font-black text-blue-600 mt-1">
-              {metrics.prepaidCount}
+              {refundMetrics.prepaidCount}
             </div>
             <span className="text-[11px] text-slate-500 font-medium">Eligible for refund</span>
           </div>
 
-          {/* Card 5: Pending Refunds */}
+          {/* Card 2: Refundable Value */}
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+              Total Refund Value
+            </span>
+            <div className="text-2xl font-black text-slate-900 mt-1">
+              ₹{refundMetrics.totalRefundable.toLocaleString("en-IN")}
+            </div>
+            <span className="text-[11px] text-slate-500 font-medium">Customer claims</span>
+          </div>
+
+          {/* Card 3: Pending Refunds */}
           <div className="bg-white border border-amber-200/80 bg-amber-50/20 rounded-2xl p-4 shadow-2xs">
             <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">
               Pending Refunds
             </span>
             <div className="text-2xl font-black text-amber-600 mt-1">
-              {metrics.pendingRefundsCount}
+              {refundMetrics.pendingCount}
             </div>
-            <span className="text-[11px] text-amber-800 font-medium">Action required</span>
+            <span className="text-[11px] text-amber-800 font-medium">
+              ₹{refundMetrics.pendingValue.toLocaleString("en-IN")} • Action Required
+            </span>
           </div>
 
-          {/* Card 6: Completed Refunds */}
+          {/* Card 4: In Process */}
+          <div className="bg-white border border-sky-200/80 bg-sky-50/20 rounded-2xl p-4 shadow-2xs">
+            <span className="text-[11px] font-bold text-sky-700 uppercase tracking-wider block">
+              In-Process
+            </span>
+            <div className="text-2xl font-black text-sky-600 mt-1">
+              {refundMetrics.inProcessCount}
+            </div>
+            <span className="text-[11px] text-sky-800 font-medium">Initiated at gateway</span>
+          </div>
+
+          {/* Card 5: Completed Refunds */}
           <div className="bg-white border border-emerald-200/80 bg-emerald-50/20 rounded-2xl p-4 shadow-2xs">
             <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider block">
               Completed Refunds
             </span>
             <div className="text-2xl font-black text-emerald-600 mt-1">
-              {metrics.completedRefundsCount}
+              {refundMetrics.completedCount}
             </div>
-            <span className="text-[11px] text-emerald-800 font-medium">Disbursed to source</span>
+            <span className="text-[11px] text-emerald-800 font-medium">
+              ₹{refundMetrics.completedValue.toLocaleString("en-IN")} • Disbursed
+            </span>
+          </div>
+
+          {/* Card 6: COD Excluded */}
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+              COD Orders
+            </span>
+            <div className="text-2xl font-black text-slate-700 mt-1">
+              {refundMetrics.codCount}
+            </div>
+            <span className="text-[11px] text-slate-500 font-medium">No refund needed</span>
           </div>
         </div>
+      ) : (
+        /* Cancellation Desk Analytics */
+        metrics && (
+          <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
+            {/* Card 1: Total Cancelled */}
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                Cancelled Orders
+              </span>
+              <div className="text-2xl font-black text-rose-600 mt-1">
+                {metrics.totalCancelledOrders}
+              </div>
+              <span className="text-[11px] text-slate-500 font-medium">
+                Rate: <strong className="text-slate-800">{metrics.cancellationRate}%</strong>
+              </span>
+            </div>
+
+            {/* Card 2: Cancelled Revenue */}
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                Cancelled Value
+              </span>
+              <div className="text-2xl font-black text-slate-900 mt-1">
+                ₹{metrics.totalCancelledRevenue.toLocaleString("en-IN")}
+              </div>
+              <span className="text-[11px] text-slate-500 font-medium">Restored stock</span>
+            </div>
+
+            {/* Card 3: COD Cancellations */}
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                COD Orders
+              </span>
+              <div className="text-2xl font-black text-slate-800 mt-1">
+                {metrics.codCount}
+              </div>
+              <span className="text-[11px] text-slate-500 font-medium">No refund needed</span>
+            </div>
+
+            {/* Card 4: Prepaid Cancellations */}
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-2xs">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                Prepaid Orders
+              </span>
+              <div className="text-2xl font-black text-blue-600 mt-1">
+                {metrics.prepaidCount}
+              </div>
+              <span className="text-[11px] text-slate-500 font-medium">Eligible for refund</span>
+            </div>
+
+            {/* Card 5: Pending Refunds */}
+            <div className="bg-white border border-amber-200/80 bg-amber-50/20 rounded-2xl p-4 shadow-2xs">
+              <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">
+                Pending Refunds
+              </span>
+              <div className="text-2xl font-black text-amber-600 mt-1">
+                {metrics.pendingRefundsCount}
+              </div>
+              <span className="text-[11px] text-amber-800 font-medium">Action required</span>
+            </div>
+
+            {/* Card 6: Completed Refunds */}
+            <div className="bg-white border border-emerald-200/80 bg-emerald-50/20 rounded-2xl p-4 shadow-2xs">
+              <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider block">
+                Completed Refunds
+              </span>
+              <div className="text-2xl font-black text-emerald-600 mt-1">
+                {metrics.completedRefundsCount}
+              </div>
+              <span className="text-[11px] text-emerald-800 font-medium">Disbursed to source</span>
+            </div>
+          </div>
+        )
       )}
 
-      {/* Top Reasons Breakdown */}
-      {metrics && metrics.topReasons && metrics.topReasons.length > 0 && (
+      {/* Top Reasons Breakdown (Shown on Cancellation Desk tab) */}
+      {activeTab === "cancellations" && metrics && metrics.topReasons && metrics.topReasons.length > 0 && (
         <div className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
@@ -538,11 +743,21 @@ export default function AdminCancellationsPage() {
               Try Again
             </button>
           </div>
-        ) : cancellations.length === 0 ? (
+        ) : displayedRecords.length === 0 ? (
           <div className="p-12 text-center text-xs text-slate-400 space-y-2">
-            <XCircle className="w-8 h-8 mx-auto text-slate-300" />
-            <p className="font-semibold text-slate-600 text-sm">No Cancelled Orders Found</p>
-            <p>No orders match the selected filters or search query.</p>
+            {activeTab === "refunds" ? (
+              <>
+                <RotateCcw className="w-8 h-8 mx-auto text-slate-300" />
+                <p className="font-semibold text-slate-600 text-sm">No Refund Records Found</p>
+                <p>No prepaid cancelled orders requiring refund processing match the selected filters.</p>
+              </>
+            ) : (
+              <>
+                <XCircle className="w-8 h-8 mx-auto text-slate-300" />
+                <p className="font-semibold text-slate-600 text-sm">No Cancelled Orders Found</p>
+                <p>No orders match the selected filters or search query.</p>
+              </>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -552,16 +767,17 @@ export default function AdminCancellationsPage() {
                   <th className="px-4 py-3">Order &amp; Ref ID</th>
                   <th className="px-4 py-3">Customer</th>
                   <th className="px-4 py-3">Product / SKU</th>
-                  <th className="px-4 py-3">Amount</th>
-                  <th className="px-4 py-3">Payment</th>
+                  <th className="px-4 py-3">{activeTab === "refunds" ? "Refund Amount" : "Amount"}</th>
+                  <th className="px-4 py-3">{activeTab === "refunds" ? "Original Payment" : "Payment"}</th>
                   <th className="px-4 py-3">Cancellation Date</th>
-                  <th className="px-4 py-3">Reason &amp; By</th>
+                  {activeTab === "cancellations" && <th className="px-4 py-3">Reason &amp; By</th>}
+                  {activeTab === "refunds" && <th className="px-4 py-3">Transaction / UTR</th>}
                   <th className="px-4 py-3">Refund Status</th>
                   <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {cancellations.map((rec) => {
+                {displayedRecords.map((rec) => {
                   const isCod = rec.paymentMethod?.toLowerCase().includes("cod") || rec.paymentMethod?.toLowerCase().includes("cash on delivery");
                   const refundBadgeClass =
                     rec.refundStatus === "Refund Completed"
@@ -640,15 +856,28 @@ export default function AdminCancellationsPage() {
                         </span>
                       </td>
 
-                      {/* Reason & Initiator */}
-                      <td className="px-4 py-3 max-w-[180px]">
-                        <span className="font-semibold text-slate-900 block truncate" title={rec.cancellationReason}>
-                          {rec.cancellationReason}
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          By: <strong className="text-slate-600">{rec.cancellationInitiatedBy || "Customer"}</strong>
-                        </span>
-                      </td>
+                      {/* Reason & Initiator (Cancellation Desk view) */}
+                      {activeTab === "cancellations" && (
+                        <td className="px-4 py-3 max-w-[180px]">
+                          <span className="font-semibold text-slate-900 block truncate" title={rec.cancellationReason}>
+                            {rec.cancellationReason}
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            By: <strong className="text-slate-600">{rec.cancellationInitiatedBy || "Customer"}</strong>
+                          </span>
+                        </td>
+                      )}
+
+                      {/* Transaction / UTR (Refund Desk view) */}
+                      {activeTab === "refunds" && (
+                        <td className="px-4 py-3 whitespace-nowrap font-mono text-[11px]">
+                          {rec.refundTransactionId ? (
+                            <span className="text-slate-900 font-bold">{rec.refundTransactionId}</span>
+                          ) : (
+                            <span className="text-slate-400 italic">Pending generation</span>
+                          )}
+                        </td>
+                      )}
 
                       {/* Refund Status */}
                       <td className="px-4 py-3 whitespace-nowrap">
@@ -661,17 +890,45 @@ export default function AdminCancellationsPage() {
 
                       {/* Action */}
                       <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenDetails(rec);
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-[#2563EB] text-xs font-bold rounded-lg transition-colors cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>View Details</span>
-                        </button>
+                        {activeTab === "refunds" ? (
+                          rec.refundStatus === "Refund Pending" ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenDetails(rec);
+                              }}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg shadow-2xs transition-colors cursor-pointer"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Process Refund</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenDetails(rec);
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-[#2563EB] text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>View Refund</span>
+                            </button>
+                          )
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenDetails(rec);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-[#2563EB] text-xs font-bold rounded-lg transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View Details</span>
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -1025,5 +1282,19 @@ export default function AdminCancellationsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function AdminCancellationsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-12 text-center text-xs text-slate-400">
+          Loading Cancellation &amp; Refund Desk...
+        </div>
+      }
+    >
+      <AdminCancellationsContent />
+    </Suspense>
   );
 }
