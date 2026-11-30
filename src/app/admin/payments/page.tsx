@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useTransition } from "react";
+import { DEFAULT_COMPANY_BANK_DETAILS } from "@/data/bankDetails";
 import {
   Landmark,
   Search,
@@ -86,15 +87,20 @@ export interface PaymentItem {
 export default function AdminPaymentVerificationPage() {
   const [payments, setPayments] = useState<PaymentItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState("PENDING_VERIFICATION");
-  const [methodFilter, setMethodFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [methodFilter, setMethodFilter] = useState("WIRE");
   const [searchQuery, setSearchQuery] = useState("");
   const [copiedUtr, setCopiedUtr] = useState<string | null>(null);
 
-  // Summary statistics
+  // Dynamic summary statistics computed from database
   const [summary, setSummary] = useState({
     pendingVerificationCount: 0,
+    pendingVerificationAmount: 0,
+    verifiedWireCount: 0,
+    verifiedWireAmount: 0,
     totalVerifiedAmount: 0,
+    totalVerifiedCount: 0,
+    rejectedCount: 0,
   });
 
   // Action Modals State
@@ -115,7 +121,7 @@ export default function AdminPaymentVerificationPage() {
   // Verification Form State
   const [inputUtr, setInputUtr] = useState("");
   const [selectedBankAccount, setSelectedBankAccount] = useState(
-    "SBI Current A/C (40892301982739) - Ranchi Hub",
+    `${DEFAULT_COMPANY_BANK_DETAILS.bankName} - ${DEFAULT_COMPANY_BANK_DETAILS.accountNumber}`,
   );
   const [settlementDate, setSettlementDate] = useState(() =>
     new Date().toISOString().split("T")[0],
@@ -137,7 +143,7 @@ export default function AdminPaymentVerificationPage() {
     setIsDetailsModalOpen(false);
     setInputUtr(pay.utrNumber || "");
     setSelectedBankAccount(
-      "SBI Current A/C (40892301982739) - Ranchi Hub",
+      `${DEFAULT_COMPANY_BANK_DETAILS.bankName} - ${DEFAULT_COMPANY_BANK_DETAILS.accountNumber}`,
     );
     setSettlementDate(new Date().toISOString().split("T")[0]);
     setAdminRemarks("");
@@ -307,7 +313,15 @@ export default function AdminPaymentVerificationPage() {
     }
   };
 
-  const getStatusBadge = (status: string) => {
+  const getStatusBadge = (status: string, method?: string) => {
+    if (method?.toLowerCase().includes("cod") && status === "PENDING") {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
+          <Clock className="w-3.5 h-3.5 text-slate-500" />
+          COD (Pending Delivery)
+        </span>
+      );
+    }
     switch (status) {
       case "PENDING_VERIFICATION":
       case "PENDING":
@@ -419,52 +433,91 @@ export default function AdminPaymentVerificationPage() {
         </div>
       )}
 
-      {/* 2. Metrics Summary Cards */}
+      {/* Official Company Bank Account Reference Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:px-4 shadow-2xs">
+        <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
+          <Building2 className="w-4 h-4 text-[#005CA9]" />
+          <span>Official Company Deposit Account:</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs font-mono text-slate-700">
+          <span className="font-bold text-slate-900 bg-slate-100 px-2.5 py-0.5 rounded-lg border border-slate-200">
+            {DEFAULT_COMPANY_BANK_DETAILS.bankName}
+          </span>
+          <span>
+            A/C: <strong className="text-slate-900 font-bold">{DEFAULT_COMPANY_BANK_DETAILS.accountNumber}</strong>
+          </span>
+          <span className="text-slate-300 hidden sm:inline">•</span>
+          <span>
+            IFSC: <strong className="text-slate-900 font-bold">{DEFAULT_COMPANY_BANK_DETAILS.ifscCode}</strong>
+          </span>
+          <span className="text-slate-300 hidden sm:inline">•</span>
+          <span className="text-slate-500 font-sans text-[11px] truncate max-w-xs">
+            {DEFAULT_COMPANY_BANK_DETAILS.branchName}
+          </span>
+        </div>
+      </div>
+
+      {/* 2. Dynamic Live Metrics Cards (Zero Hardcoded Data) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-2xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
-            <Clock className="w-6 h-6 text-amber-600" />
+        {/* Card 1: Pending Verification Queue */}
+        <div className={`bg-white p-5 rounded-2xl border shadow-2xs flex items-center gap-4 ${
+          summary.pendingVerificationCount > 0 ? "border-amber-300/80 bg-amber-50/20" : "border-slate-200/80"
+        }`}>
+          <div className={`w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 ${
+            summary.pendingVerificationCount > 0 ? "bg-amber-50 border-amber-200 text-amber-600" : "bg-slate-50 border-slate-200 text-slate-400"
+          }`}>
+            <Clock className="w-6 h-6" />
           </div>
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Pending Verification Queue
             </p>
-            <p className="text-2xl font-black text-amber-600 mt-0.5">
+            <p className={`text-2xl font-black mt-0.5 ${summary.pendingVerificationCount > 0 ? "text-amber-600" : "text-slate-900"}`}>
               {summary.pendingVerificationCount}{" "}
               <span className="text-xs font-semibold text-slate-500">
                 Transfers
               </span>
             </p>
+            <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+              {summary.pendingVerificationCount > 0
+                ? `₹${summary.pendingVerificationAmount.toLocaleString("en-IN")} • Action Required`
+                : "All UTRs audited & settled"}
+            </p>
           </div>
         </div>
 
+        {/* Card 2: Verified Bank Transfers */}
         <div className="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-2xs flex items-center gap-4">
           <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-6 h-6 text-emerald-600" />
+            <Landmark className="w-6 h-6 text-emerald-600" />
+          </div>
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Verified Bank Transfers
+            </p>
+            <p className="text-2xl font-black text-emerald-700 mt-0.5">
+              ₹{summary.verifiedWireAmount?.toLocaleString("en-IN") || 0}
+            </p>
+            <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+              {summary.verifiedWireCount} Completed NEFT / RTGS Transfers
+            </p>
+          </div>
+        </div>
+
+        {/* Card 3: Total Store Verified Revenue */}
+        <div className="bg-white p-5 rounded-2xl border border-blue-200/80 shadow-2xs flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-6 h-6 text-[#005CA9]" />
           </div>
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Total Verified Revenue
             </p>
-            <p className="text-2xl font-black text-emerald-700 mt-0.5">
+            <p className="text-2xl font-black text-slate-900 mt-0.5">
               ₹{summary.totalVerifiedAmount?.toLocaleString("en-IN") || 0}
             </p>
-          </div>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-blue-200/80 shadow-2xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
-            <Building2 className="w-6 h-6 text-[#005CA9]" />
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Active Deposit Account
-            </p>
-            <p className="text-sm font-black text-slate-900 mt-0.5">
-              SBI Current · 40892301982739
-            </p>
-            <p className="text-[10px] text-slate-500 font-mono">
-              IFSC: SBIN0000167 · Ranchi
+            <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+              {summary.totalVerifiedCount} Total Store Orders (UPI, Cards, Wire)
             </p>
           </div>
         </div>
@@ -472,26 +525,55 @@ export default function AdminPaymentVerificationPage() {
 
       {/* 3. Filters & Search Bar */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-        {/* Status Filter Pills */}
+        {/* Status Filter Pills with Live Badges */}
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { id: "PENDING_VERIFICATION", label: "Pending Verification" },
-            { id: "VERIFIED", label: "Verified & Paid" },
-            { id: "REJECTED", label: "Rejected" },
-            { id: "all", label: "All Payments" },
+            {
+              id: "all",
+              label: "All Wire Transfers",
+              count: summary.verifiedWireCount + summary.pendingVerificationCount,
+            },
+            {
+              id: "PENDING_VERIFICATION",
+              label: "Pending Verification",
+              count: summary.pendingVerificationCount,
+              badgeClass:
+                summary.pendingVerificationCount > 0
+                  ? "bg-amber-400 text-slate-900"
+                  : "bg-slate-200 text-slate-600",
+            },
+            {
+              id: "VERIFIED",
+              label: "Verified & Paid",
+              count: summary.verifiedWireCount,
+            },
+            {
+              id: "REJECTED",
+              label: "Rejected",
+              count: summary.rejectedCount,
+            },
           ].map((tab) => {
             const active = statusFilter === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setStatusFilter(tab.id)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   active
-                    ? "bg-[#005CA9] text-white shadow-md shadow-[#005CA9]/20"
+                    ? "bg-[#005CA9] text-white shadow-md shadow-[#005CA9]/20 font-black"
                     : "bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/60"
                 }`}
               >
-                {tab.label}
+                <span>{tab.label}</span>
+                <span
+                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : tab.badgeClass || "bg-slate-200 text-slate-700"
+                  }`}
+                >
+                  {tab.count}
+                </span>
               </button>
             );
           })}
@@ -504,10 +586,12 @@ export default function AdminPaymentVerificationPage() {
             onChange={(e) => setMethodFilter(e.target.value)}
             className="text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#005CA9]"
           >
-            <option value="all">All Methods</option>
+            <option value="WIRE">All Bank Wires (NEFT / RTGS / IMPS)</option>
             <option value="NEFT">NEFT Only</option>
             <option value="RTGS">RTGS Only</option>
-            <option value="WIRE">All Bank Wires</option>
+            <option value="ONLINE">Online Gateways (UPI / Cards)</option>
+            <option value="COD">Cash on Delivery (COD)</option>
+            <option value="all">All Payment Channels</option>
           </select>
 
           <form
@@ -558,9 +642,11 @@ export default function AdminPaymentVerificationPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
                 {payments.map((pay) => {
+                  const isCod = pay.method?.toLowerCase().includes("cod");
                   const isPending =
-                    pay.status === "PENDING_VERIFICATION" ||
-                    pay.status === "PENDING";
+                    !isCod &&
+                    (pay.status === "PENDING_VERIFICATION" ||
+                      pay.status === "PENDING");
                   return (
                     <tr
                       key={pay.id}
@@ -646,7 +732,7 @@ export default function AdminPaymentVerificationPage() {
 
                       {/* Status */}
                       <td className="py-3.5 px-4">
-                        {getStatusBadge(pay.status)}
+                        {getStatusBadge(pay.status, pay.method)}
                         {pay.verifiedByStaffName && (
                           <div className="text-[10px] text-slate-400 mt-1">
                             By {pay.verifiedByStaffName}
@@ -752,7 +838,7 @@ export default function AdminPaymentVerificationPage() {
                   Current Status
                 </span>
                 <div className="mt-0.5">
-                  {getStatusBadge(selectedPayment.status)}
+                  {getStatusBadge(selectedPayment.status, selectedPayment.method)}
                 </div>
               </div>
               <div>
@@ -1030,14 +1116,8 @@ export default function AdminPaymentVerificationPage() {
                     onChange={(e) => setSelectedBankAccount(e.target.value)}
                     className="w-full text-xs font-semibold p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-800 cursor-pointer"
                   >
-                    <option value="SBI Current A/C (40892301982739) - Ranchi Hub">
-                      SBI Current ···2739 (Ranchi Hub)
-                    </option>
-                    <option value="HDFC Bank Current A/C (50200088192019) - Corporate">
-                      HDFC Current ···2019 (Corporate)
-                    </option>
-                    <option value="ICICI Bank Current A/C (004505012398) - B2B Wire">
-                      ICICI Current ···2398 (B2B Wire)
+                    <option value={`${DEFAULT_COMPANY_BANK_DETAILS.bankName} - ${DEFAULT_COMPANY_BANK_DETAILS.accountNumber} (${DEFAULT_COMPANY_BANK_DETAILS.branchName})`}>
+                      {DEFAULT_COMPANY_BANK_DETAILS.bankName} ···{DEFAULT_COMPANY_BANK_DETAILS.accountNumber.slice(-4)} (Official Company Account)
                     </option>
                   </select>
                 </div>

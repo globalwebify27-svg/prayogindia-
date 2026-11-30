@@ -59,13 +59,20 @@ export async function GET(req: NextRequest) {
     Math.max(1, parseInt(searchParams.get("limit") || "15", 10)),
   );
 
+  const WIRE_METHODS = ["NEFT", "RTGS", "bank_transfer", "WIRE", "IMPS", "UPI_WIRE", "offline"];
+
   if (process.env.DATABASE_URL) {
     try {
       const where: any = {};
 
+      // Status filtering
       if (status !== "all") {
         if (status === "PENDING_VERIFICATION") {
           where.status = { in: ["PENDING_VERIFICATION", "PENDING"] };
+          // Ensure COD orders are not misclassified as pending bank wire verifications
+          if (method === "all" || method === "WIRE" || !method) {
+            where.method = { in: WIRE_METHODS };
+          }
         } else if (status === "VERIFIED" || status === "PAID") {
           where.status = { in: ["PAID", "VERIFIED"] };
         } else {
@@ -73,9 +80,18 @@ export async function GET(req: NextRequest) {
         }
       }
 
+      // Method filtering
       if (method !== "all") {
         if (method === "OFFLINE" || method === "WIRE") {
-          where.method = { in: ["NEFT", "RTGS", "bank_transfer", "UPI_WIRE"] };
+          where.method = { in: WIRE_METHODS };
+        } else if (method === "ONLINE") {
+          where.method = { in: ["upi", "razorpay", "card", "netbanking", "UPI", "CARD", "NETBANKING"] };
+        } else if (method === "COD") {
+          where.method = { in: ["cod", "COD"] };
+        } else if (method === "NEFT") {
+          where.method = { equals: "NEFT", mode: "insensitive" };
+        } else if (method === "RTGS") {
+          where.method = { equals: "RTGS", mode: "insensitive" };
         } else {
           where.method = { contains: method, mode: "insensitive" };
         }
@@ -103,7 +119,14 @@ export async function GET(req: NextRequest) {
         ];
       }
 
-      const [items, total, pendingCount, verifiedTotal] = await Promise.all([
+      const [
+        items,
+        total,
+        pendingWiresAgg,
+        verifiedWiresAgg,
+        totalVerifiedAllAgg,
+        rejectedWiresCount,
+      ] = await Promise.all([
         db.payment.findMany({
           where,
           include: {
@@ -130,12 +153,34 @@ export async function GET(req: NextRequest) {
           take: limit,
         }),
         db.payment.count({ where }),
-        db.payment.count({
-          where: { status: { in: ["PENDING_VERIFICATION", "PENDING"] } },
+        db.payment.aggregate({
+          where: {
+            method: { in: WIRE_METHODS },
+            status: { in: ["PENDING_VERIFICATION", "PENDING"] },
+          },
+          _count: true,
+          _sum: { amount: true },
         }),
         db.payment.aggregate({
-          where: { status: { in: ["PAID", "VERIFIED"] } },
+          where: {
+            method: { in: WIRE_METHODS },
+            status: { in: ["PAID", "VERIFIED"] },
+          },
+          _count: true,
           _sum: { amount: true },
+        }),
+        db.payment.aggregate({
+          where: {
+            status: { in: ["PAID", "VERIFIED"] },
+          },
+          _count: true,
+          _sum: { amount: true },
+        }),
+        db.payment.count({
+          where: {
+            method: { in: WIRE_METHODS },
+            status: "REJECTED",
+          },
         }),
       ]);
 
@@ -149,8 +194,13 @@ export async function GET(req: NextRequest) {
             limit,
             totalPages: Math.ceil(total / limit),
             summary: {
-              pendingVerificationCount: pendingCount,
-              totalVerifiedAmount: verifiedTotal._sum.amount || 0,
+              pendingVerificationCount: pendingWiresAgg._count || 0,
+              pendingVerificationAmount: pendingWiresAgg._sum.amount || 0,
+              verifiedWireCount: verifiedWiresAgg._count || 0,
+              verifiedWireAmount: verifiedWiresAgg._sum.amount || 0,
+              totalVerifiedAmount: totalVerifiedAllAgg._sum.amount || 0,
+              totalVerifiedCount: totalVerifiedAllAgg._count || 0,
+              rejectedCount: rejectedWiresCount || 0,
             },
           },
         },
@@ -165,102 +215,24 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // Fallback Mock data for dev
-  const mockItems = [
-    {
-      id: "pay-mock-001",
-      orderId: "ord-mock-8841",
-      order: {
-        id: "ord-mock-8841",
-        orderNumber: "PRG-2026-8841",
-        totalAmount: 48900,
-        subtotal: 41440,
-        gstAmount: 7460,
-        status: "PROCESSING",
-        paymentStatus: "PENDING",
-        user: {
-          name: "Dr. Amitabh Verma",
-          email: "amitabh.verma@iitb.ac.in",
-          phone: "+91 98112 34567",
-          companyName: "IIT Bombay Robotics Lab",
-          gstin: "27AAATI1234F1Z5",
-          customerType: "B2B",
-        },
-        items: [
-          {
-            productName: "STM32 Nucleo Development Board",
-            quantity: 6,
-            price: 4200,
-          },
-          {
-            productName: "High Precision Lidar Sensor Kit",
-            quantity: 2,
-            price: 5850,
-          },
-        ],
-      },
-      amount: 48900,
-      currency: "INR",
-      method: "NEFT",
-      status: "PENDING_VERIFICATION",
-      utrNumber: "SBIN829102938475",
-      transactionDate: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-      submittedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-      customerRemarks:
-        "Payment for PO #IITB-ROB-2026-09 via SBI Corporate Banking",
-      createdAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-    },
-    {
-      id: "pay-mock-002",
-      orderId: "ord-mock-9920",
-      order: {
-        id: "ord-mock-9920",
-        orderNumber: "PRG-2026-9920",
-        totalAmount: 145000,
-        subtotal: 122880,
-        gstAmount: 22120,
-        status: "PROCESSING",
-        paymentStatus: "PENDING",
-        user: {
-          name: "Rajesh Khandelwal",
-          email: "rajesh@aerodrones.in",
-          phone: "+91 94311 88200",
-          companyName: "AeroDrones India Pvt Ltd",
-          gstin: "20AABCA9876E1ZT",
-          customerType: "B2B",
-        },
-        items: [
-          {
-            productName: "Pixhawk 6X Autopilot Flight Controller",
-            quantity: 5,
-            price: 29000,
-          },
-        ],
-      },
-      amount: 145000,
-      currency: "INR",
-      method: "RTGS",
-      status: "PENDING_VERIFICATION",
-      utrNumber: "HDFCR20260921008129",
-      transactionDate: new Date(Date.now() - 5 * 3600 * 1000).toISOString(),
-      submittedAt: new Date(Date.now() - 5 * 3600 * 1000).toISOString(),
-      customerRemarks: "100% advance RTGS transfer from HDFC Current A/C",
-      createdAt: new Date(Date.now() - 5 * 3600 * 1000).toISOString(),
-    },
-  ];
-
+  // Safe fallback without hardcoded mock items
   return NextResponse.json(
     {
       success: true,
       data: {
-        items: mockItems,
-        total: mockItems.length,
+        items: [],
+        total: 0,
         page: 1,
         limit: 15,
-        totalPages: 1,
+        totalPages: 0,
         summary: {
-          pendingVerificationCount: 2,
-          totalVerifiedAmount: 320000,
+          pendingVerificationCount: 0,
+          pendingVerificationAmount: 0,
+          verifiedWireCount: 0,
+          verifiedWireAmount: 0,
+          totalVerifiedAmount: 0,
+          totalVerifiedCount: 0,
+          rejectedCount: 0,
         },
       },
     },
