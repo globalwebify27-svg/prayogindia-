@@ -119,6 +119,13 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   );
   const [stickyAdded, setStickyAdded] = useState(false);
   const [stickyQuantity, setStickyQuantity] = useState(1);
+
+  // Synchronize stickyQuantity with current cart quantity when present in cart
+  useEffect(() => {
+    if (currentQuantityInCart > 0) {
+      setStickyQuantity(currentQuantityInCart);
+    }
+  }, [currentQuantityInCart]);
   const [showStickyBar, setShowStickyBar] = useState(false);
   const router = useRouter();
   const openB2BModal = useUIStore((s) => s.openB2BModal);

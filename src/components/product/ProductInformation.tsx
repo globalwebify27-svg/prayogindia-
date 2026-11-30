@@ -135,6 +135,7 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
       (!selectedVariant || item.variant?.id === selectedVariant?.id)
   );
   const currentQuantityInCart = currentCartItem?.quantity || 0;
+  const effectiveQuantity = currentQuantityInCart > 0 ? currentQuantityInCart : currentQuantity;
 
   const [copied, setCopied] = useState(false);
   const [addedAnimation, setAddedAnimation] = useState(false);
@@ -195,21 +196,36 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
     }, 3000);
   };
 
-  const handleIncreaseQuantity = () => {
+  const handleIncreaseQuantity = (e?: React.MouseEvent) => {
     if (!currentStock || availableStock <= 0) {
       showStockLimitPopup(0);
       return;
     }
-    if (currentQuantity >= availableStock) {
+    const currentEffectiveQty = currentQuantityInCart > 0 ? currentQuantityInCart : currentQuantity;
+    if (currentEffectiveQty >= availableStock) {
       showStockLimitPopup(availableStock);
       return;
     }
-    updateQuantity(currentQuantity + 1);
+    if (currentQuantityInCart > 0) {
+      const productImage = product.images?.[0] || product.image;
+      if (e?.currentTarget) {
+        triggerFlyToCart(e.currentTarget as HTMLElement, productImage);
+      }
+      storeUpdateCartQty(product.id, 1, selectedVariant?.id);
+      updateQuantity(currentQuantityInCart + 1);
+    } else {
+      updateQuantity(currentQuantity + 1);
+    }
   };
 
   const handleDecreaseQuantity = () => {
-    if (currentQuantity <= 1) return;
-    updateQuantity(currentQuantity - 1);
+    if (currentQuantityInCart > 0) {
+      storeUpdateCartQty(product.id, -1, selectedVariant?.id);
+      updateQuantity(Math.max(1, currentQuantityInCart - 1));
+    } else {
+      if (currentQuantity <= 1) return;
+      updateQuantity(currentQuantity - 1);
+    }
   };
 
   // Pincode Delivery Checker State
@@ -552,27 +568,28 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
             </div>
           </div>
 
-          {/* Right: Quantity Capsule Selector (Beside Price - hidden on desktop when item is already in cart to avoid duplicate steppers) */}
+          {/* Right: Quantity Capsule Selector (Beside Price - mapped in lockstep with cart and bottom bar) */}
           <div className={`flex items-center border border-slate-200 rounded-full h-10 sm:h-11 bg-white shadow-2xs overflow-hidden shrink-0 ${currentQuantityInCart > 0 ? "sm:hidden" : ""}`}>
             <button
               type="button"
               onClick={handleDecreaseQuantity}
-              disabled={currentQuantity <= 1}
+              disabled={effectiveQuantity <= 1}
               className="w-9 sm:w-10 h-full flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-50 disabled:opacity-30 font-bold text-lg cursor-pointer transition-colors"
               aria-label="Decrease quantity"
             >
               −
             </button>
             <span className="w-8 sm:w-10 text-center text-sm sm:text-base font-bold text-slate-900 select-none">
-              {currentQuantity}
+              {effectiveQuantity}
             </span>
             <button
               type="button"
-              onClick={handleIncreaseQuantity}
-              className="w-9 sm:w-10 h-full flex items-center justify-center text-[#0B0F6B] hover:bg-slate-50 font-bold text-lg cursor-pointer transition-colors"
+              onClick={(e) => handleIncreaseQuantity(e)}
+              disabled={effectiveQuantity >= availableStock}
+              className="w-9 sm:w-10 h-full flex items-center justify-center text-[#0B0F6B] hover:bg-slate-50 disabled:opacity-30 font-bold text-lg cursor-pointer transition-colors"
               aria-label="Increase quantity"
               title={
-                currentQuantity >= availableStock
+                effectiveQuantity >= availableStock
                   ? `Available stock limit (${availableStock}) reached`
                   : "Increase quantity"
               }
