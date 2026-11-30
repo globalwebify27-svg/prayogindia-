@@ -143,7 +143,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     {
       id: "wishlist",
       label: "Wishlist",
-      href: "/wishlist",
+      href: "/account/wishlist",
       icon: Heart,
       badge: wishlistCount > 0 ? wishlistCount : null,
       badgeColor: "bg-rose-500 text-white",
@@ -170,7 +170,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     activeIndex = 1;
   } else if (pathname?.startsWith("/cart")) {
     activeIndex = 2;
-  } else if (pathname === "/wishlist") {
+  } else if (pathname?.startsWith("/account/wishlist") || pathname === "/wishlist") {
     activeIndex = 3;
   } else if (pathname?.startsWith("/account") || pathname === "/login") {
     activeIndex = 4;

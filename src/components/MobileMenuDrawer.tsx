@@ -673,7 +673,7 @@ export const MobileMenuDrawer: React.FC<MobileMenuDrawerProps> = ({
                               <ChevronRight className="w-3.5 h-3.5 text-slate-300" />
                             </Link>
                             <Link
-                              href="/wishlist"
+                              href="/account/wishlist"
                               onClick={onClose}
                               className="flex items-center justify-between py-2.5 text-xs text-slate-700 font-medium hover:text-[#2563EB]"
                             >

@@ -18,6 +18,15 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ['lucide-react', 'framer-motion'],
   },
+  async redirects() {
+    return [
+      {
+        source: '/wishlist',
+        destination: '/account/wishlist',
+        permanent: true,
+      },
+    ];
+  },
   async rewrites() {
     return [
       {

@@ -510,7 +510,7 @@ export const WishlistView: React.FC<WishlistViewProps> = ({
   // ── Share Wishlist (generates a mock URL)
   const handleShare = () => {
     const ids = wishlist.map((p) => p.id).join(",");
-    const url = `${window.location.origin}/wishlist/shared?items=${ids}`;
+    const url = `${window.location.origin}/account/wishlist?shared=${ids}`;
     setShareUrl(url);
     setShowSharePanel(true);
   };
