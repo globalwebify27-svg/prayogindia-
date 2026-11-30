@@ -3601,43 +3601,15 @@ export const CheckoutView: React.FC = () => {
                 </div>
               </div>
 
-              {/* Section 4: Coins & Loyalty Perks (Desktop view; mobile is in top Order Summary) */}
-              {(rewardPointsAvailable > 0 || !isLoggedIn) && (
+              {/* Section 4: Guest Loyalty Perk (Desktop view; Coins redeem option is in Price Details & Mobile Order Summary) */}
+              {!isLoggedIn && (
                 <div className="hidden lg:block p-3 sm:p-4 bg-white space-y-2.5">
-                  {rewardPointsAvailable > 0 && (
-                    <label
-                      onClick={() => setUseRewardPoints(!useRewardPoints)}
-                      className={`flex items-center justify-between gap-2 p-2 rounded-lg border text-xs cursor-pointer select-none transition-colors ${
-                        useRewardPoints
-                          ? "bg-blue-50/70 border-blue-200 text-[#2563EB]"
-                          : "bg-slate-50 border-slate-200/80 text-slate-700 hover:bg-slate-100/60"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <input
-                          type="checkbox"
-                          checked={useRewardPoints}
-                          onChange={() => {}}
-                          className="w-3.5 h-3.5 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer"
-                        />
-                        <span className="text-[11px] font-semibold truncate">
-                          Redeem {rewardPointsAvailable} Coins (Save ₹{rewardDiscount})
-                        </span>
-                      </div>
-                      <span className="text-[11px] font-bold text-emerald-600 shrink-0">
-                        -₹{rewardDiscount}
-                      </span>
-                    </label>
-                  )}
-
-                  {!isLoggedIn && (
-                    <div className="flex items-center gap-2 p-2 rounded-lg bg-amber-50/70 border border-amber-200/80 text-[11px] text-amber-800">
-                      <Gift className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                      <span>
-                        Guest Loyalty Perk: You will earn {Math.floor(subtotal / 100)} Prayog Coins on this purchase (held in escrow and unlocked when you create an account upon checkout).
-                      </span>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-2 p-2 rounded-lg bg-amber-50/70 border border-amber-200/80 text-[11px] text-amber-800">
+                    <Gift className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>
+                      Guest Loyalty Perk: You will earn {Math.floor(subtotal / 100)} Prayog Coins on this purchase (held in escrow and unlocked when you create an account upon checkout).
+                    </span>
+                  </div>
                 </div>
               )}
 
@@ -4161,6 +4133,12 @@ export const CheckoutView: React.FC = () => {
             activeStep={checkoutStep}
             onProceed={handleProceedFromRightColumn}
             isSubmitting={isSubmitting}
+            onApplyCoupon={handleApplyCoupon}
+            onRemoveCoupon={handleRemoveCoupon}
+            couponError={couponError}
+            onClearCouponError={() => setCouponError(null)}
+            onToggleRewardPoints={(val) => setUseRewardPoints(val)}
+            rewardPointsAvailable={rewardPointsAvailable}
           />
         </div>
       </div>
