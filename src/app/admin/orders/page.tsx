@@ -908,11 +908,6 @@ export default function AdminOrdersPage() {
       {/* 1. Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200/90 pb-3 sm:pb-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-[#00AEEF] bg-[#E0F7FC] px-2.5 sm:px-3 py-0.5 rounded-full border border-[#00AEEF]/20">
-              Super Admin Operations · Orders &amp; Logistics Control
-            </span>
-          </div>
           <h1 className="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
             Order Fulfillment &amp; Channel Dispatch
           </h1>
