@@ -41,6 +41,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   const wishlistCount = useWishlistStore(selectWishlistCount);
   const isLoggedIn = useAuthStore(selectIsLoggedIn);
 
+  // When CartDrawer is open on mobile: Never render bottom navigation or floating bar
+  if (isCartOpen) {
+    return null;
+  }
+
   // Don't show bottom nav on admin/isolated routes
   if (
     pathname?.startsWith("/admin") ||
@@ -72,13 +77,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     }
   };
 
-  // If user is already on /cart and has items, hide the bottom bar as the page has its own checkout button
-  if (pathname?.startsWith("/cart") && cartCount > 0) {
-    return null;
-  }
-
   // When items are in cart on mobile view: Hide the bottom menubar and show the floating View Cart bar
-  if (cartCount > 0 && !isCartOpen) {
+  if (cartCount > 0) {
+    // If user is already on /cart and has items, hide the bar as the page has its own checkout button
+    if (pathname?.startsWith("/cart")) {
+      return null;
+    }
     return (
       <aside
         aria-label="Floating View Cart Bar"

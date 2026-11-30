@@ -73,14 +73,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden font-sans overscroll-contain">
+    <div className="fixed inset-0 z-[70] overflow-hidden font-sans overscroll-contain">
       {/* Backdrop */}
       <div
         onClick={onClose}
         className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200 touch-none"
       />
 
-      <div className="fixed top-0 bottom-[calc(60px+env(safe-area-inset-bottom))] sm:bottom-0 right-0 max-w-full flex pl-0 sm:pl-10">
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
         <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col justify-between border-l border-slate-200 animate-in slide-in-from-right duration-300">
           {/* ── Cart Header ── */}
           <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200/90 flex items-center justify-between bg-white shrink-0">
@@ -398,7 +398,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
           {/* ── Cart Footer & Checkout ── */}
           {items.length > 0 && (
-            <div className="p-4 sm:p-5 border-t border-slate-200/90 bg-slate-50/80 space-y-3 shrink-0">
+            <div className="p-4 sm:p-5 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] border-t border-slate-200/90 bg-slate-50/80 space-y-3 shrink-0">
               {/* Calculations Breakdown */}
               <div className="space-y-1.5 text-xs text-slate-500">
                 <div className="flex justify-between">
