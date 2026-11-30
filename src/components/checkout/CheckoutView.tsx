@@ -38,6 +38,8 @@ import {
   Home,
   ChevronRight,
   ChevronDown,
+  ChevronUp,
+  Tag,
   Headphones,
   Info,
   Clock,
@@ -531,6 +533,8 @@ export const CheckoutView: React.FC = () => {
   const [showInstructionsInput, setShowInstructionsInput] = useState(false);
   const [paymentBank, setPaymentBank] = useState("Choose an Option");
   const [paymentCouponInput, setPaymentCouponInput] = useState("");
+  const [isTopSummaryExpanded, setIsTopSummaryExpanded] = useState(true);
+  const [topPromoInput, setTopPromoInput] = useState("");
 
   const handleSelectSavedAddress = (id: string) => {
     setSelectedShippingAddressId(id);
@@ -949,6 +953,9 @@ export const CheckoutView: React.FC = () => {
     return sum + mrp * item.quantity;
   }, 0);
 
+  const totalItems = activeCheckoutItems.reduce((a, b) => a + b.quantity, 0);
+  const catalogueSavings = Math.max(0, mrpTotal - subtotal);
+
   const rewardPointsAvailable = (isLoggedIn && user && typeof user.rewardPoints === "number") ? user.rewardPoints : 0;
   const rewardDiscount = Math.round(rewardPointsAvailable * 0.5);
 
@@ -1128,6 +1135,7 @@ export const CheckoutView: React.FC = () => {
     setCouponDiscount(0);
     setCouponError(null);
     setPaymentCouponInput("");
+    setTopPromoInput("");
   };
 
   // ── Address CRUD Handlers
@@ -2451,6 +2459,224 @@ export const CheckoutView: React.FC = () => {
       <CategoryBreadcrumb
         items={[{ label: "Cart", href: "/cart" }, { label: "Secure Checkout" }]}
       />
+
+      {/* Top Collapsible Order Summary Accordion (Mobile Benchmark: Store4Riders) */}
+      <div className="block lg:hidden -mx-3.5 sm:mx-0 bg-white border-y sm:border border-slate-200/90 rounded-none sm:rounded-2xl p-3.5 sm:p-4 shadow-none sm:shadow-xs mb-3 transition-all">
+        {/* Accordion Header Row */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            {/* Bag Icon in Rounded Square */}
+            <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200/90 flex items-center justify-center text-slate-700 shrink-0">
+              <ShoppingBag className="w-5 h-5 text-slate-800" strokeWidth={1.8} />
+            </div>
+
+            {/* Title, Badge & Accordion Toggle */}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-extrabold text-sm sm:text-base text-slate-900 tracking-tight">
+                  Order Summary
+                </span>
+                <span className="bg-slate-100 text-slate-600 text-[11px] font-bold px-2 py-0.5 rounded-full">
+                  {totalItems} {totalItems === 1 ? "item" : "items"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTopSummaryExpanded(!isTopSummaryExpanded)}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-900 flex items-center gap-1 cursor-pointer transition-colors mt-0.5"
+              >
+                <span>{isTopSummaryExpanded ? "Hide details & promo" : "Show details & promo"}</span>
+                {isTopSummaryExpanded ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Right Header: Total Amount */}
+          <div className="text-right shrink-0">
+            <span className="text-base sm:text-lg font-black text-slate-950 tracking-tight tabular-nums">
+              ₹{grandTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+          </div>
+        </div>
+
+        {/* Collapsible Content */}
+        {isTopSummaryExpanded && (
+          <div className="mt-3.5 pt-3.5 border-t border-slate-100 space-y-3.5 animate-in fade-in duration-200">
+            {/* 1. Promo / Discount Banner */}
+            {!isLoggedIn ? (
+              <div className="bg-[#FFFDF0] border border-[#FDE68A] rounded-xl p-2.5 sm:p-3 flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Tag className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span className="text-xs text-amber-950 font-medium truncate">
+                    Have promo? <strong className="font-bold">Sign in for discounts</strong>
+                  </span>
+                </div>
+                <Link
+                  href="/login?redirect=/checkout"
+                  className="shrink-0 bg-slate-950 hover:bg-slate-800 text-white font-bold text-xs px-3.5 py-1.5 rounded-lg flex items-center gap-1 transition-colors shadow-xs"
+                >
+                  <span>Sign In</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            ) : appliedCoupon ? (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 sm:p-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Tag className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="text-xs font-bold text-emerald-900 truncate">
+                    Promo &lsquo;{couponCode}&rsquo; applied (-₹{couponDiscount.toLocaleString("en-IN")})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRemoveCoupon}
+                  className="text-xs font-bold text-red-600 hover:text-red-700 hover:underline cursor-pointer shrink-0"
+                >
+                  Remove
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Have a promo code?"
+                      value={topPromoInput}
+                      onChange={(e) => {
+                        setTopPromoInput(e.target.value.toUpperCase());
+                        if (couponError) setCouponError(null);
+                      }}
+                      className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl uppercase tracking-wider font-semibold placeholder:normal-case placeholder:font-normal focus:bg-white focus:outline-none focus:border-blue-500 transition-colors"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (topPromoInput.trim()) {
+                        handleApplyCoupon(topPromoInput.trim());
+                        setTopPromoInput("");
+                      }
+                    }}
+                    className="px-4 py-2 bg-slate-950 hover:bg-slate-800 text-white text-xs font-bold rounded-xl cursor-pointer transition-colors shrink-0 shadow-xs"
+                  >
+                    Apply
+                  </button>
+                </div>
+                {couponError && (
+                  <p className="text-[11px] text-red-600 font-medium pl-1">{couponError}</p>
+                )}
+              </div>
+            )}
+
+            {/* 2. Order Items List */}
+            <div className="divide-y divide-slate-100">
+              {activeCheckoutItems.map((item, idx) => {
+                const rawPrice = item.variant ? item.variant.price : item.product.price;
+                const unitPrice =
+                  activeCustomerType === "B2B Customer"
+                    ? calculateCustomerPrice(rawPrice, activeCustomerType, item.quantity).unitPrice
+                    : rawPrice;
+                const lineTotal = unitPrice * item.quantity;
+                const itemImg = item.product.image || item.product.images?.[0] || "";
+
+                return (
+                  <div
+                    key={`${item.product.id}-${item.variant?.id || idx}`}
+                    className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative w-12 h-12 rounded-xl bg-white border border-slate-200/90 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                        {itemImg ? (
+                          <Image
+                            src={itemImg}
+                            alt={item.product.name}
+                            fill
+                            sizes="48px"
+                            className="object-contain"
+                          />
+                        ) : (
+                          <Package className="w-5 h-5 text-slate-400" />
+                        )}
+                      </div>
+                      <div className="min-w-0 space-y-0.5">
+                        <h4 className="text-xs font-bold text-slate-900 uppercase tracking-tight line-clamp-1">
+                          {item.product.name}
+                        </h4>
+                        <div className="text-[11px] text-slate-500 font-medium">
+                          Qty: {item.quantity}
+                          {item.variant ? ` · ${item.variant.name}` : ""}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className="text-xs font-bold text-slate-900 tabular-nums">
+                        ₹{lineTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* 3. Cost Breakdown Card */}
+            <div className="bg-slate-50/80 rounded-xl p-3 sm:p-3.5 space-y-2 text-xs text-slate-600 font-medium border border-slate-100">
+              <div className="flex justify-between items-center">
+                <span>Subtotal</span>
+                <span className="text-slate-900 font-semibold">
+                  ₹{subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </div>
+
+              {catalogueSavings > 0 && (
+                <div className="flex justify-between items-center text-emerald-600 font-bold">
+                  <span>Discount on MRP</span>
+                  <span>-₹{catalogueSavings.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                </div>
+              )}
+
+              {couponDiscount > 0 && (
+                <div className="flex justify-between items-center text-emerald-600 font-bold">
+                  <span>Coupon ({couponCode})</span>
+                  <span>-₹{couponDiscount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                </div>
+              )}
+
+              {useRewardPoints && rewardDiscount > 0 && (
+                <div className="flex justify-between items-center text-emerald-600 font-bold">
+                  <span>Reward Points</span>
+                  <span>-₹{rewardDiscount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                </div>
+              )}
+
+              <div className="flex justify-between items-center">
+                <span>Shipping</span>
+                <span className={shippingFee === 0 ? "text-emerald-600 font-bold" : "text-slate-900 font-semibold"}>
+                  {shippingFee === 0 ? "FREE" : `₹${shippingFee.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                </span>
+              </div>
+
+              <div className="flex justify-between items-center">
+                <span>GST (Included in price)</span>
+                <span className="text-slate-400 font-medium">Included</span>
+              </div>
+            </div>
+
+            {/* 4. Total Payable Line */}
+            <div className="flex justify-between items-center pt-1 border-t border-slate-100">
+              <span className="text-sm font-black text-slate-900">Total Payable</span>
+              <span className="text-lg sm:text-xl font-black text-slate-950 tabular-nums">
+                ₹{grandTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Compact Professional Header with Step Navigation */}
       <div className="pb-2 border-b border-slate-100 mb-3 space-y-2">
@@ -3868,12 +4094,8 @@ export const CheckoutView: React.FC = () => {
           )}
         </div>
 
-        {/* Right Column: Sticky Price Details (Span 4) */}
-        <div
-          className={`lg:col-span-4 static lg:sticky lg:top-24 space-y-4 ${
-            checkoutStep === "address" ? "hidden lg:block" : "block"
-          }`}
-        >
+        {/* Right Column: Sticky Price Details (Span 4) - Desktop only (Mobile uses Top Collapsible Order Summary) */}
+        <div className="hidden lg:block lg:col-span-4 lg:sticky lg:top-24 space-y-4">
           <CheckoutOrderSummary
             cart={activeCheckoutItems}
             subtotal={subtotal}
