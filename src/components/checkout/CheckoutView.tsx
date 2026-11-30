@@ -2678,28 +2678,61 @@ export const CheckoutView: React.FC = () => {
         )}
       </div>
 
-      {/* Compact Professional Header with Step Navigation */}
-      <div className="pb-2 border-b border-slate-100 mb-3 space-y-2">
-        <h1 className="text-base sm:text-xl font-extrabold text-slate-900 tracking-tight">
-          Checkout
-        </h1>
-        {/* Amazon-style 3-Step Navigation */}
-        <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-semibold flex-wrap">
+      {/* ── Modern Professional 3-Step Checkout Stepper Bar ── */}
+      <div className="-mx-3.5 sm:mx-0 bg-white border-y sm:border border-slate-200/90 rounded-none sm:rounded-2xl p-3.5 sm:p-4 shadow-none sm:shadow-2xs mb-3 sm:mb-4 select-none">
+        <div className="flex items-center justify-between relative max-w-md sm:max-w-lg mx-auto px-4 sm:px-6">
+          {/* Connector Line 1 (Address to Summary) */}
+          <div
+            className={`absolute top-4 left-[24%] right-[52%] h-0.5 sm:h-1 -translate-y-1/2 transition-colors duration-300 ${
+              checkoutStep === "summary" || checkoutStep === "payment"
+                ? "bg-[#2563EB]"
+                : "bg-slate-200"
+            }`}
+          />
+          {/* Connector Line 2 (Summary to Payment) */}
+          <div
+            className={`absolute top-4 left-[52%] right-[24%] h-0.5 sm:h-1 -translate-y-1/2 transition-colors duration-300 ${
+              checkoutStep === "payment"
+                ? "bg-[#2563EB]"
+                : "bg-slate-200"
+            }`}
+          />
+
+          {/* Step 1: Address */}
           <button
             type="button"
             onClick={() => {
               setCheckoutStep("address");
               setIsEditingAddress(true);
             }}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-              checkoutStep === "address"
-                ? "bg-[#2563EB] text-white shadow-xs"
-                : "text-slate-600 hover:text-blue-600 hover:bg-slate-100"
-            }`}
+            className="group relative z-10 flex flex-col items-center gap-1.5 cursor-pointer text-center focus:outline-none"
           >
-            <span>1. Delivery Address &amp; Email</span>
+            <div
+              className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
+                checkoutStep === "address"
+                  ? "bg-[#2563EB] text-white ring-4 ring-blue-100 shadow-sm"
+                  : "bg-emerald-600 text-white shadow-2xs hover:bg-emerald-700"
+              }`}
+            >
+              {checkoutStep === "address" ? (
+                <span>1</span>
+              ) : (
+                <Check className="w-4 h-4 stroke-[3]" />
+              )}
+            </div>
+            <span
+              className={`text-[11px] sm:text-xs transition-colors ${
+                checkoutStep === "address"
+                  ? "font-black text-[#2563EB]"
+                  : "font-bold text-slate-700 group-hover:text-slate-900"
+              }`}
+            >
+              <span className="sm:hidden">Address</span>
+              <span className="hidden sm:inline">Delivery Address</span>
+            </span>
           </button>
-          <span className="text-slate-300 font-bold">&gt;</span>
+
+          {/* Step 2: Order Summary */}
           <button
             type="button"
             onClick={() => {
@@ -2707,15 +2740,38 @@ export const CheckoutView: React.FC = () => {
                 setCheckoutStep("summary");
               }
             }}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-              checkoutStep === "summary"
-                ? "bg-[#2563EB] text-white shadow-xs"
-                : "text-slate-600 hover:text-blue-600 hover:bg-slate-100"
-            }`}
+            className="group relative z-10 flex flex-col items-center gap-1.5 cursor-pointer text-center focus:outline-none"
           >
-            <span>2. Order Summary</span>
+            <div
+              className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
+                checkoutStep === "summary"
+                  ? "bg-[#2563EB] text-white ring-4 ring-blue-100 shadow-sm"
+                  : checkoutStep === "payment"
+                  ? "bg-emerald-600 text-white shadow-2xs hover:bg-emerald-700"
+                  : "bg-slate-100 text-slate-400 group-hover:bg-slate-200 group-hover:text-slate-600"
+              }`}
+            >
+              {checkoutStep === "payment" ? (
+                <Check className="w-4 h-4 stroke-[3]" />
+              ) : (
+                <span>2</span>
+              )}
+            </div>
+            <span
+              className={`text-[11px] sm:text-xs transition-colors ${
+                checkoutStep === "summary"
+                  ? "font-black text-[#2563EB]"
+                  : checkoutStep === "payment"
+                  ? "font-bold text-slate-700 group-hover:text-slate-900"
+                  : "font-semibold text-slate-400"
+              }`}
+            >
+              <span className="sm:hidden">Summary</span>
+              <span className="hidden sm:inline">Order Summary</span>
+            </span>
           </button>
-          <span className="text-slate-300 font-bold">&gt;</span>
+
+          {/* Step 3: Payment */}
           <button
             type="button"
             onClick={() => {
@@ -2723,13 +2779,27 @@ export const CheckoutView: React.FC = () => {
                 setCheckoutStep("payment");
               }
             }}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
-              checkoutStep === "payment"
-                ? "bg-[#2563EB] text-white shadow-xs"
-                : "text-slate-600 hover:text-blue-600 hover:bg-slate-100"
-            }`}
+            className="group relative z-10 flex flex-col items-center gap-1.5 cursor-pointer text-center focus:outline-none"
           >
-            <span>3. Payment</span>
+            <div
+              className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
+                checkoutStep === "payment"
+                  ? "bg-[#2563EB] text-white ring-4 ring-blue-100 shadow-sm"
+                  : "bg-slate-100 text-slate-400 group-hover:bg-slate-200 group-hover:text-slate-600"
+              }`}
+            >
+              <span>3</span>
+            </div>
+            <span
+              className={`text-[11px] sm:text-xs transition-colors ${
+                checkoutStep === "payment"
+                  ? "font-black text-[#2563EB]"
+                  : "font-semibold text-slate-400"
+              }`}
+            >
+              <span className="sm:hidden">Payment</span>
+              <span className="hidden sm:inline">Payment Method</span>
+            </span>
           </button>
         </div>
       </div>
