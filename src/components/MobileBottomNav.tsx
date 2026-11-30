@@ -2,12 +2,13 @@
 
 import React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   useCartStore,
   useWishlistStore,
   useAuthStore,
   selectCartCount,
+  selectCartSubtotal,
   selectWishlistCount,
   selectIsLoggedIn,
 } from "@/store";
@@ -17,7 +18,9 @@ import {
   LayoutGrid,
   Heart,
   User,
+  ShoppingCart,
 } from "lucide-react";
+import { haptic } from "@/utils/haptics";
 
 interface MobileBottomNavProps {
   onOpenCart?: () => void;
@@ -31,7 +34,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   isCartOpen = false,
 }) => {
   const pathname = usePathname();
+  const router = useRouter();
   const cartCount = useCartStore(selectCartCount);
+  const cartSubtotal = useCartStore(selectCartSubtotal);
   const wishlistCount = useWishlistStore(selectWishlistCount);
   const isLoggedIn = useAuthStore(selectIsLoggedIn);
 
@@ -55,6 +60,57 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
   if (hasPageSpecificActionBar) {
     return null;
+  }
+
+  const handleViewCart = () => {
+    haptic.medium();
+    if (onOpenCart) {
+      onOpenCart();
+    } else {
+      router.push("/cart");
+    }
+  };
+
+  // If user is already on /cart and has items, hide the bottom bar as the page has its own checkout button
+  if (pathname?.startsWith("/cart") && cartCount > 0) {
+    return null;
+  }
+
+  // When items are in cart on mobile view: Hide the bottom menubar and show the floating View Cart bar (Blinkit style)
+  if (cartCount > 0 && !isCartOpen) {
+    return (
+      <aside
+        aria-label="Floating View Cart Bar"
+        className="lg:hidden fixed bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 z-40 select-none pb-[env(safe-area-inset-bottom)] animate-in slide-in-from-bottom-4 duration-300"
+      >
+        <button
+          type="button"
+          onClick={handleViewCart}
+          className="w-full bg-[#0C831F] hover:bg-[#0B751C] active:bg-[#0A6719] text-white px-4 py-2.5 sm:py-3 rounded-2xl shadow-xl shadow-green-950/25 flex items-center justify-between gap-3 transition-transform active:scale-[0.99] cursor-pointer"
+        >
+          {/* Left: Cart Icon, Item Count & Price */}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+              <ShoppingCart className="w-5 h-5 text-white" />
+            </div>
+            <div className="text-left min-w-0">
+              <span className="text-[11px] font-semibold text-white/90 block leading-tight">
+                {cartCount} {cartCount === 1 ? "item" : "items"}
+              </span>
+              <span className="text-sm sm:text-base font-black text-white block leading-tight tabular-nums">
+                ₹ {cartSubtotal.toLocaleString("en-IN")}
+              </span>
+            </div>
+          </div>
+
+          {/* Right: View Cart Button with Play Arrow */}
+          <div className="flex items-center gap-1.5 shrink-0 font-black text-sm sm:text-base text-white tracking-tight">
+            <span>View Cart</span>
+            <span className="text-xs sm:text-sm leading-none ml-0.5">▶</span>
+          </div>
+        </button>
+      </aside>
+    );
   }
 
   const navItems = [
