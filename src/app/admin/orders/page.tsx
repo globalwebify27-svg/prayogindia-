@@ -24,8 +24,6 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ShieldCheck,
-  Quote,
-  ArrowRight,
   Calendar,
   Copy,
   Check,
@@ -924,25 +922,6 @@ export default function AdminOrdersPage() {
             and physical store branches.
           </p>
         </div>
-      </div>
-
-      {/* Dedicated B2B Inquiries Shortcut Notice */}
-      <div className="bg-gradient-to-r from-amber-50 to-orange-50/50 border border-amber-200/90 rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-2.5 shadow-2xs">
-        <div className="flex items-center gap-2 sm:gap-2.5 text-[11px] sm:text-xs text-amber-950">
-          <span className="p-1 sm:p-1.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
-            <Quote className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          </span>
-          <span className="font-semibold line-clamp-2 sm:line-clamp-none">
-            Institutional quote requests and B2B queries are managed separately in the dedicated <strong>B2B Quotations Desk</strong>.
-          </span>
-        </div>
-        <Link
-          href="/admin/quotations"
-          className="inline-flex items-center justify-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white px-3 sm:px-3.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all shadow-2xs w-full sm:w-auto shrink-0"
-        >
-          <span>Open B2B Quotations Desk</span>
-          <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-        </Link>
       </div>
 
       {/* Channel Selector Filter Tabs */}
