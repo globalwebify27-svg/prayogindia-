@@ -906,15 +906,13 @@ export default function AdminOrdersPage() {
   return (
     <div className="w-full space-y-4 sm:space-y-6 animate-in fade-in duration-300">
       {/* 1. Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200/90 pb-3 sm:pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200/80 pb-3 sm:pb-4">
         <div>
-          <h1 className="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
             Order Fulfillment &amp; Channel Dispatch
           </h1>
-          <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5">
-            Real-time fulfillment desk for all orders originating from the{" "}
-            <strong>Prayog Website Store</strong>, <strong>Mobile App</strong>,
-            and physical store branches.
+          <p className="text-xs sm:text-[13px] text-slate-500 font-normal mt-1">
+            Real-time fulfillment desk for all orders originating from the website store, mobile app, and physical store branches.
           </p>
         </div>
       </div>
