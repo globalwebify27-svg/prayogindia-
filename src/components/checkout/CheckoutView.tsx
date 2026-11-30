@@ -3430,9 +3430,9 @@ export const CheckoutView: React.FC = () => {
                             )}
                           </div>
 
-                          {/* Stepper + Remove link */}
-                          <div className="flex items-center gap-2">
-                            <div className="inline-flex items-center bg-slate-50 border border-slate-200 rounded-md py-0.5 px-1 select-none">
+                          {/* Stepper + Remove button */}
+                          <div className="flex items-center gap-2.5">
+                            <div className="inline-flex items-center bg-white border border-slate-300 rounded-lg py-0.5 px-1.5 select-none shadow-2xs gap-1">
                               <button
                                 type="button"
                                 disabled={item.quantity <= 1}
@@ -3441,32 +3441,32 @@ export const CheckoutView: React.FC = () => {
                                     updateQuantity(item.product.id, -1, item.variant?.id);
                                   }
                                 }}
-                                className={`w-4 h-4 flex items-center justify-center rounded text-slate-600 hover:text-slate-900 ${
-                                  item.quantity <= 1 ? "opacity-30 cursor-not-allowed" : "cursor-pointer"
+                                className={`w-5 h-5 flex items-center justify-center rounded text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-colors ${
+                                  item.quantity <= 1 ? "opacity-25 cursor-not-allowed text-slate-300" : "cursor-pointer active:scale-95"
                                 }`}
                                 aria-label="Decrease quantity"
                               >
-                                <Minus className="w-2.5 h-2.5 stroke-[2.5]" />
+                                <Minus className="w-3 h-3 stroke-[2.5]" />
                               </button>
-                              <span className="text-[11px] font-bold text-slate-800 min-w-[16px] text-center leading-none">
+                              <span className="text-xs font-bold text-slate-900 min-w-[18px] text-center leading-none">
                                 {item.quantity}
                               </span>
                               <button
                                 type="button"
                                 disabled={isAtMaxStock}
                                 onClick={() => updateQuantity(item.product.id, 1, item.variant?.id)}
-                                className={`w-4 h-4 flex items-center justify-center rounded text-slate-600 hover:text-slate-900 ${
-                                  isAtMaxStock ? "opacity-30 cursor-not-allowed" : "cursor-pointer"
+                                className={`w-5 h-5 flex items-center justify-center rounded text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-colors ${
+                                  isAtMaxStock ? "opacity-25 cursor-not-allowed text-slate-300" : "cursor-pointer active:scale-95"
                                 }`}
                                 aria-label="Increase quantity"
                               >
-                                <Plus className="w-2.5 h-2.5 stroke-[2.5]" />
+                                <Plus className="w-3 h-3 stroke-[2.5]" />
                               </button>
                             </div>
                             <button
                               type="button"
                               onClick={() => removeFromCart(item.product.id, item.variant?.id)}
-                              className="text-[10.5px] text-slate-400 hover:text-rose-600 font-medium transition-colors cursor-pointer"
+                              className="text-xs font-bold text-slate-600 hover:text-rose-600 hover:bg-rose-50 px-2 py-1 rounded-md transition-colors cursor-pointer"
                             >
                               Remove
                             </button>
