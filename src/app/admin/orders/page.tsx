@@ -1802,26 +1802,28 @@ export default function AdminOrdersPage() {
         const totalSavings = accountedDiscount + otherDiscount;
 
         return (
-          <div className="fixed inset-0 z-50 overflow-hidden flex items-center justify-center p-3 sm:p-5">
+          <div className="fixed inset-0 z-50 overflow-hidden flex items-center justify-center p-2.5 sm:p-5">
             <div
               onClick={() => setSelectedOrderForShipping(null)}
               className="fixed inset-0 bg-slate-900/60 animate-in fade-in transition-opacity"
             />
-            <div className="relative max-w-5xl w-full bg-[#F8FAFC] rounded-[24px] p-6 sm:p-8 shadow-2xl border border-slate-200 z-10 space-y-5 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
+            <div className="relative max-w-5xl w-full bg-[#F8FAFC] rounded-2xl sm:rounded-[24px] p-3.5 sm:p-6 lg:p-8 shadow-2xl border border-slate-200 z-10 space-y-3.5 sm:space-y-5 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
               {/* Modal Top Header Bar */}
-              <div className="flex items-center justify-between pb-1">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                    Order #{ord.orderNumber}
-                  </h3>
-                  <span className="text-xs text-slate-500 font-medium">
-                    • Placed on {formattedPlacedDate}
-                  </span>
+              <div className="flex items-start sm:items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <h3 className="text-base sm:text-2xl font-black text-slate-900 tracking-tight">
+                      Order #{ord.orderNumber}
+                    </h3>
+                    <span className="text-[11px] sm:text-xs text-slate-500 font-medium">
+                      • Placed on {formattedPlacedDate}
+                    </span>
+                  </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedOrderForShipping(null)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                  className="p-1 sm:p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer shrink-0"
                   title="Close modal"
                 >
                   <X className="w-5 h-5" />
@@ -1829,27 +1831,27 @@ export default function AdminOrdersPage() {
               </div>
 
               {/* 1. Top 4 Overview Stat Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
                 {/* Card 1: Customer */}
-                <div className="bg-white border border-slate-200/90 rounded-2xl p-4 flex items-start gap-3.5 shadow-2xs">
-                  <div className="w-11 h-11 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                    <User className="w-5 h-5" />
+                <div className="bg-white border border-slate-200/90 rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-start gap-3 sm:gap-3.5 shadow-2xs">
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <User className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <span className="text-[11px] text-slate-500 font-semibold block">
+                    <span className="text-[10px] sm:text-[11px] text-slate-500 font-semibold block uppercase tracking-wider">
                       Customer
                     </span>
-                    <h4 className="text-sm sm:text-base font-bold text-slate-900 truncate mt-0.5">
+                    <h4 className="text-xs sm:text-base font-bold text-slate-900 truncate mt-0.5">
                       {customerName}
                     </h4>
                     {customerPhone && (
-                      <div className="text-[11px] text-slate-600 flex items-center gap-1.5 mt-1 font-mono">
+                      <div className="text-[10.5px] sm:text-[11px] text-slate-600 flex items-center gap-1.5 mt-1 font-mono">
                         <Phone className="w-3 h-3 text-slate-400 shrink-0" />
                         <span>{customerPhone}</span>
                       </div>
                     )}
                     {customerEmail && (
-                      <div className="text-[11px] text-slate-600 flex items-center gap-1.5 mt-0.5 truncate">
+                      <div className="text-[10.5px] sm:text-[11px] text-slate-600 flex items-center gap-1.5 mt-0.5 truncate">
                         <Mail className="w-3 h-3 text-slate-400 shrink-0" />
                         <span className="truncate">{customerEmail}</span>
                       </div>
@@ -1858,15 +1860,15 @@ export default function AdminOrdersPage() {
                 </div>
 
                 {/* Card 2: Shipping Address */}
-                <div className="bg-white border border-slate-200/90 rounded-2xl p-4 flex items-start gap-3.5 shadow-2xs">
-                  <div className="w-11 h-11 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                    <Truck className="w-5 h-5" />
+                <div className="bg-white border border-slate-200/90 rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-start gap-3 sm:gap-3.5 shadow-2xs">
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <Truck className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <span className="text-[11px] text-slate-500 font-semibold block">
+                    <span className="text-[10px] sm:text-[11px] text-slate-500 font-semibold block uppercase tracking-wider">
                       Shipping Address
                     </span>
-                    <div className="text-[11.5px] text-slate-600 font-medium mt-1 line-clamp-2 leading-relaxed flex items-start gap-1">
+                    <div className="text-[11px] sm:text-[11.5px] text-slate-600 font-medium mt-1 line-clamp-2 leading-relaxed flex items-start gap-1">
                       <MapPin className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
                       <span>
                         {cleanDisplayAddress ||
@@ -1880,7 +1882,7 @@ export default function AdminOrdersPage() {
                         )}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-full mt-2 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded-full mt-1.5 transition-colors cursor-pointer"
                       >
                         <MapPin className="w-3 h-3" />
                         <span>View Map</span>
@@ -1890,15 +1892,15 @@ export default function AdminOrdersPage() {
                 </div>
 
                 {/* Card 3: Payment Method */}
-                <div className="bg-white border border-slate-200/90 rounded-2xl p-4 flex items-start gap-3.5 shadow-2xs">
-                  <div className="w-11 h-11 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                    <CreditCard className="w-5 h-5" />
+                <div className="bg-white border border-slate-200/90 rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-start gap-3 sm:gap-3.5 shadow-2xs">
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <CreditCard className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <span className="text-[11px] text-slate-500 font-semibold block">
+                    <span className="text-[10px] sm:text-[11px] text-slate-500 font-semibold block uppercase tracking-wider">
                       Payment Method
                     </span>
-                    <h4 className="text-sm sm:text-base font-bold text-slate-900 truncate mt-0.5">
+                    <h4 className="text-xs sm:text-base font-bold text-slate-900 truncate mt-0.5">
                       {isUpi
                         ? "UPI (PREPAID)"
                         : isCod
@@ -1909,9 +1911,9 @@ export default function AdminOrdersPage() {
                         ? "PAYU (PREPAID)"
                         : paymentMethodLabel}
                     </h4>
-                    <div className="mt-2">
+                    <div className="mt-1.5">
                       <span
-                        className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full ${
+                        className={`inline-flex items-center gap-1 text-[10.5px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full ${
                           isPaid
                             ? "bg-emerald-100 text-emerald-800"
                             : isCancelled
@@ -1929,20 +1931,20 @@ export default function AdminOrdersPage() {
                 </div>
 
                 {/* Card 4: Total Amount */}
-                <div className="bg-white border border-slate-200/90 rounded-2xl p-4 flex items-start gap-3.5 shadow-2xs">
-                  <div className="w-11 h-11 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 text-xl font-bold font-mono">
+                <div className="bg-white border border-slate-200/90 rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-start gap-3 sm:gap-3.5 shadow-2xs">
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 text-lg sm:text-xl font-bold font-mono">
                     ₹
                   </div>
                   <div className="min-w-0 flex-1">
-                    <span className="text-[11px] text-slate-500 font-semibold block">
+                    <span className="text-[10px] sm:text-[11px] text-slate-500 font-semibold block uppercase tracking-wider">
                       Total Amount
                     </span>
-                    <h4 className="text-xl sm:text-2xl font-black text-slate-900 font-mono mt-0.5">
+                    <h4 className="text-base sm:text-2xl font-black text-slate-900 font-mono mt-0.5">
                       ₹{totalAmount.toLocaleString("en-IN")}
                     </h4>
-                    <div className="mt-2">
+                    <div className="mt-1.5">
                       <span
-                        className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                        className={`inline-flex items-center gap-1 text-[10.5px] sm:text-xs font-bold px-2 py-0.5 rounded-full ${
                           isPaid
                             ? "bg-emerald-50 text-emerald-700 border border-emerald-200/60"
                             : isCancelled
@@ -1950,7 +1952,7 @@ export default function AdminOrdersPage() {
                             : "bg-amber-50 text-amber-700 border border-amber-200/60"
                         }`}
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <CheckCircle2 className="w-3 h-3" />
                         <span>
                           {isPaid
                             ? "Payment Confirmed"
@@ -1965,27 +1967,27 @@ export default function AdminOrdersPage() {
               </div>
 
               {/* 2. Middle Section: Items in Order & Payment Summary */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 sm:gap-5">
                 {/* Left (Span 2): Items in Order */}
-                <div className="lg:col-span-2 overflow-hidden rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+                <div className="lg:col-span-2 overflow-hidden rounded-xl sm:rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between">
                   {/* Dark Navy Header */}
-                  <div className="bg-[#0F1D38] px-5 py-3.5 flex items-center justify-between text-white">
-                    <div className="flex items-center gap-2.5">
-                      <Package className="w-5 h-5 text-white shrink-0" />
-                      <span className="text-sm font-bold text-white tracking-wide">
+                  <div className="bg-[#0F1D38] px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex items-center justify-between text-white">
+                    <div className="flex items-center gap-2 sm:gap-2.5">
+                      <Package className="w-4 h-4 sm:w-5 sm:h-5 text-white shrink-0" />
+                      <span className="text-xs sm:text-sm font-bold text-white tracking-wide">
                         Items in Order ({items.length}{" "}
                         {items.length === 1 ? "Item" : "Items"})
                       </span>
                     </div>
-                    <div className="text-xs text-slate-300 font-medium hidden sm:block">
-                      <span>Consignment: {ord.weightGm || "250"}g</span>
+                    <div className="text-[10.5px] sm:text-xs text-slate-300 font-medium">
+                      <span>{ord.weightGm || "250"}g</span>
                       <span> • </span>
                       <span>{ord.courierProvider || "Delhivery Surface"}</span>
                     </div>
                   </div>
 
                   {/* Body with Items */}
-                  <div className="bg-white p-4 sm:p-5 space-y-3.5 flex-1">
+                  <div className="bg-white p-2.5 sm:p-5 space-y-2.5 sm:space-y-3.5 flex-1">
                     {items.length === 0 ? (
                       <div className="text-center py-10 text-slate-400 text-xs">
                         No packaged items registered for this order.
@@ -2066,17 +2068,17 @@ export default function AdminOrdersPage() {
                         return (
                           <div
                             key={idx}
-                            className="border border-slate-200/90 rounded-2xl p-4 flex items-center justify-between gap-4 bg-white shadow-2xs hover:border-slate-300 transition-colors"
+                            className="border border-slate-200/90 rounded-xl sm:rounded-2xl p-2.5 sm:p-4 bg-white shadow-2xs hover:border-slate-300 transition-colors"
                           >
-                            {/* Left: Thumbnail & Details */}
-                            <div className="flex items-center gap-4 min-w-0">
-                              {/* Thumbnail Box with #1 Badge */}
+                            {/* Top Row: Thumbnail + Title & Price */}
+                            <div className="flex items-start gap-2.5 sm:gap-3.5">
+                              {/* Thumbnail Box */}
                               <div
                                 onClick={openSpecsModal}
-                                className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border border-slate-200 bg-slate-50 relative overflow-hidden flex items-center justify-center shrink-0 p-2 shadow-2xs cursor-pointer hover:border-slate-400 transition-colors"
+                                className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl border border-slate-200 bg-slate-50 relative overflow-hidden flex items-center justify-center shrink-0 p-1.5 shadow-2xs cursor-pointer hover:border-slate-400 transition-colors"
                                 title="Click to view photos & specs"
                               >
-                                <span className="absolute top-0 left-0 bg-slate-900 text-white text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-br-md z-10">
+                                <span className="absolute top-0 left-0 bg-slate-900 text-white text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-br-md z-10">
                                   #{idx + 1}
                                 </span>
                                 <img
@@ -2090,55 +2092,61 @@ export default function AdminOrdersPage() {
                                 />
                               </div>
 
-                              {/* Title & Info */}
-                              <div className="min-w-0">
-                                <h4
-                                  onClick={openSpecsModal}
-                                  className="text-sm sm:text-base font-bold text-slate-900 leading-snug line-clamp-2 cursor-pointer hover:text-blue-600 transition-colors"
-                                  title="Click to view photos & specs"
-                                >
-                                  {itemTitle}
-                                </h4>
-                                <div className="text-xs text-slate-500 font-mono mt-1">
-                                  <span>SKU: {itemSku}</span>
-                                  <span> • </span>
-                                  <span>Variant: {itemVariant}</span>
-                                </div>
-                                <div className="mt-2.5 flex items-center gap-2 flex-wrap">
-                                  <button
-                                    type="button"
+                              {/* Title & Price Column */}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-2">
+                                  <h4
                                     onClick={openSpecsModal}
-                                    className="bg-blue-50 hover:bg-blue-100 text-blue-600 font-medium text-xs px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                                    className="text-xs sm:text-base font-bold text-slate-900 leading-snug line-clamp-2 cursor-pointer hover:text-blue-600 transition-colors"
+                                    title="Click to view photos & specs"
                                   >
-                                    <ImageIcon className="w-3.5 h-3.5" />
-                                    <span>View Photos &amp; Specs</span>
-                                    <ExternalLink className="w-3 h-3" />
-                                  </button>
-                                  {item.isRestricted && (
-                                    <span className="text-[10px] bg-amber-100 text-amber-800 px-2 py-1 rounded-lg font-bold uppercase shrink-0">
-                                      Battery Regulated
-                                    </span>
-                                  )}
+                                    {itemTitle}
+                                  </h4>
+                                  <div className="text-right shrink-0">
+                                    <div className="font-bold text-slate-900 text-sm sm:text-lg font-mono">
+                                      ₹{lineTotal.toLocaleString("en-IN")}
+                                    </div>
+                                    {itemQty > 1 && (
+                                      <div className="text-[10px] sm:text-xs text-slate-400 font-mono">
+                                        {itemQty} × ₹{itemPrice.toLocaleString("en-IN")}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="text-[10.5px] sm:text-xs text-slate-500 font-mono mt-1 flex items-center gap-1.5 flex-wrap">
+                                  <span>SKU: {itemSku}</span>
+                                  <span className="text-slate-300">•</span>
+                                  <span className="truncate max-w-[140px] sm:max-w-none">
+                                    Variant: {itemVariant}
+                                  </span>
                                 </div>
                               </div>
                             </div>
 
-                            {/* Right: Weight Badge & Price */}
-                            <div className="text-right shrink-0 flex flex-col items-end justify-between self-stretch">
-                              <span className="bg-blue-50/80 text-slate-600 font-mono text-xs font-semibold px-2.5 py-1 rounded-lg inline-flex items-center gap-1 shrink-0">
+                            {/* Bottom Row: Actions & Weight */}
+                            <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                                <button
+                                  type="button"
+                                  onClick={openSpecsModal}
+                                  className="bg-blue-50 hover:bg-blue-100 text-blue-600 font-medium text-[10.5px] sm:text-xs px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                                >
+                                  <ImageIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                                  <span>View Photos &amp; Specs</span>
+                                  <ExternalLink className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                                </button>
+                                {item.isRestricted && (
+                                  <span className="text-[9.5px] sm:text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-lg font-bold uppercase shrink-0">
+                                    Battery Regulated
+                                  </span>
+                                )}
+                              </div>
+
+                              <span className="bg-blue-50/80 text-slate-600 font-mono text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-lg inline-flex items-center gap-1 shrink-0">
                                 <ShoppingBag className="w-3 h-3 text-slate-400" />
                                 <span>{itemWeight}</span>
                               </span>
-                              <div className="mt-4">
-                                <div className="font-bold text-slate-900 text-lg sm:text-xl font-mono">
-                                  ₹{lineTotal.toLocaleString("en-IN")}
-                                </div>
-                                {itemQty > 1 && (
-                                  <div className="text-xs text-slate-400 font-mono mt-0.5">
-                                    {itemQty} × ₹{itemPrice.toLocaleString("en-IN")}
-                                  </div>
-                                )}
-                              </div>
                             </div>
                           </div>
                         );
@@ -2148,23 +2156,23 @@ export default function AdminOrdersPage() {
                 </div>
 
                 {/* Right (Span 1): Payment Summary */}
-                <div className="overflow-hidden rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between">
+                <div className="overflow-hidden rounded-xl sm:rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col justify-between">
                   {/* Dark Navy Header */}
-                  <div className="bg-[#0F1D38] px-5 py-3.5 flex items-center text-white gap-2">
-                    <FileText className="w-5 h-5 text-white shrink-0" />
-                    <span className="text-sm font-bold text-white tracking-wide">
+                  <div className="bg-[#0F1D38] px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex items-center text-white gap-2">
+                    <FileText className="w-4 h-4 sm:w-5 sm:h-5 text-white shrink-0" />
+                    <span className="text-xs sm:text-sm font-bold text-white tracking-wide">
                       Payment Summary
                     </span>
                   </div>
 
                   {/* Body with Financials */}
-                  <div className="bg-white p-5 flex flex-col justify-between flex-1 space-y-4">
-                    <div className="space-y-3.5 text-sm text-slate-600 pt-1">
+                  <div className="bg-white p-3.5 sm:p-5 flex flex-col justify-between flex-1 space-y-3 sm:space-y-4">
+                    <div className="space-y-2.5 sm:space-y-3.5 text-xs sm:text-sm text-slate-600 pt-0.5">
                       <div className="flex items-center justify-between">
                         <span className="text-slate-600 font-medium">
                           Subtotal
                         </span>
-                        <span className="font-mono font-bold text-slate-900 text-base">
+                        <span className="font-mono font-bold text-slate-900 text-sm sm:text-base">
                           ₹{subtotal.toLocaleString("en-IN")}
                         </span>
                       </div>
@@ -2173,12 +2181,12 @@ export default function AdminOrdersPage() {
                       {couponDiscount > 0 && (
                         <div className="flex items-center justify-between text-emerald-600 font-bold">
                           <span className="flex items-center gap-1.5 min-w-0">
-                            <Tag className="w-4 h-4 shrink-0 text-emerald-600" />
+                            <Tag className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
                             <span className="truncate">
                               Coupon {couponCode ? `(${couponCode})` : "Discount"}
                             </span>
                           </span>
-                          <span className="font-mono text-base shrink-0">
+                          <span className="font-mono text-xs sm:text-base shrink-0">
                             -₹{couponDiscount.toLocaleString("en-IN")}
                           </span>
                         </div>
@@ -2188,12 +2196,12 @@ export default function AdminOrdersPage() {
                       {(rewardDiscount > 0 || rewardPointsUsed > 0) && (
                         <div className="flex items-center justify-between text-amber-700 font-bold">
                           <span className="flex items-center gap-1.5 min-w-0">
-                            <Coins className="w-4 h-4 shrink-0 text-amber-500" />
+                            <Coins className="w-3.5 h-3.5 shrink-0 text-amber-500" />
                             <span className="truncate">
                               Coins Redeemed {rewardPointsUsed > 0 ? `(${rewardPointsUsed} Coins)` : ""}
                             </span>
                           </span>
-                          <span className="font-mono text-base text-emerald-600 shrink-0">
+                          <span className="font-mono text-xs sm:text-base text-emerald-600 shrink-0">
                             -₹{(rewardDiscount || Math.round(rewardPointsUsed * 0.5)).toLocaleString("en-IN")}
                           </span>
                         </div>
@@ -2203,10 +2211,10 @@ export default function AdminOrdersPage() {
                       {otherDiscount > 0 && (
                         <div className="flex items-center justify-between text-emerald-600 font-bold">
                           <span className="flex items-center gap-1.5 min-w-0">
-                            <Percent className="w-4 h-4 shrink-0" />
+                            <Percent className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">Promotional Discount</span>
                           </span>
-                          <span className="font-mono text-base shrink-0">
+                          <span className="font-mono text-xs sm:text-base shrink-0">
                             -₹{otherDiscount.toLocaleString("en-IN")}
                           </span>
                         </div>
@@ -2216,7 +2224,7 @@ export default function AdminOrdersPage() {
                         <span className="text-slate-600 font-medium">
                           Shipping
                         </span>
-                        <span className="font-mono font-bold text-slate-900 text-base">
+                        <span className="font-mono font-bold text-slate-900 text-xs sm:text-base">
                           {shippingCost > 0 ? (
                             `₹${shippingCost.toLocaleString("en-IN")}`
                           ) : (
@@ -2230,7 +2238,7 @@ export default function AdminOrdersPage() {
                         <span className="text-slate-600 font-medium">
                           Tax (18% GST Incl.)
                         </span>
-                        <span className="font-medium text-slate-700 text-sm">
+                        <span className="font-medium text-slate-700 text-xs sm:text-sm">
                           {taxAmount > 0
                             ? `₹${taxAmount.toLocaleString("en-IN")}`
                             : "18% GST Incl."}
@@ -2239,18 +2247,18 @@ export default function AdminOrdersPage() {
                     </div>
 
                     {/* Total Amount Box with Savings Badge */}
-                    <div className="space-y-2 mt-4">
+                    <div className="space-y-2 mt-2 sm:mt-4">
                       {totalSavings > 0 && (
-                        <div className="bg-emerald-50 border border-emerald-200/80 rounded-xl px-3.5 py-2 text-xs font-bold text-emerald-800 flex items-center justify-between">
+                        <div className="bg-emerald-50 border border-emerald-200/80 rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-bold text-emerald-800 flex items-center justify-between">
                           <span>Total Savings Applied</span>
                           <span className="font-mono text-emerald-700">₹{totalSavings.toLocaleString("en-IN")}</span>
                         </div>
                       )}
-                      <div className="bg-blue-50/80 rounded-xl p-4 flex items-center justify-between text-slate-900 border border-blue-100">
-                        <span className="text-sm font-bold text-slate-900">
+                      <div className="bg-blue-50/80 rounded-xl p-3 sm:p-4 flex items-center justify-between text-slate-900 border border-blue-100">
+                        <span className="text-xs sm:text-sm font-bold text-slate-900">
                           Total Amount
                         </span>
-                        <span className="text-2xl font-black text-slate-900 font-mono">
+                        <span className="text-xl sm:text-2xl font-black text-slate-900 font-mono">
                           ₹{totalAmount.toLocaleString("en-IN")}
                         </span>
                       </div>
@@ -2260,8 +2268,8 @@ export default function AdminOrdersPage() {
               </div>
 
               {/* 3. Bottom Action Footer */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-200/80">
-                <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-4 pt-3 sm:pt-4 border-t border-slate-200/80">
+                <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => {
@@ -2271,23 +2279,23 @@ export default function AdminOrdersPage() {
                         window.print();
                       }
                     }}
-                    className="border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs px-4 py-2.5 rounded-xl inline-flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
+                    className="flex-1 sm:flex-initial border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl inline-flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
                   >
-                    <FileText className="w-4 h-4 text-slate-500" />
+                    <FileText className="w-3.5 h-3.5 text-slate-500" />
                     <span>Download Invoice</span>
                     <ExternalLink className="w-3 h-3 text-slate-400" />
                   </button>
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs px-4 py-2.5 rounded-xl inline-flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
+                    className="flex-1 sm:flex-initial border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl inline-flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
                   >
-                    <Printer className="w-4 h-4 text-slate-500" />
+                    <Printer className="w-3.5 h-3.5 text-slate-500" />
                     <span>Print Order</span>
                   </button>
                 </div>
 
-                <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+                <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
                   {customerPhoneDigits.length >= 10 && (
                     <a
                       href={`https://wa.me/91${customerPhoneDigits.slice(
@@ -2297,18 +2305,18 @@ export default function AdminOrdersPage() {
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="bg-[#10B981] hover:bg-[#059669] text-white font-bold text-xs px-5 py-2.5 rounded-xl inline-flex items-center gap-2 shadow-xs cursor-pointer transition-all active:scale-95"
+                      className="flex-1 sm:flex-initial bg-[#10B981] hover:bg-[#059669] text-white font-bold text-xs px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl inline-flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition-all active:scale-95"
                     >
-                      <MessageCircle className="w-4 h-4" />
+                      <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       <span>Contact Customer</span>
                     </a>
                   )}
                   <button
                     type="button"
                     onClick={() => setSelectedOrderForShipping(null)}
-                    className="bg-[#0F1D38] hover:bg-slate-900 text-white font-bold text-xs px-6 py-2.5 rounded-xl inline-flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 shadow-xs"
+                    className="flex-1 sm:flex-initial bg-[#0F1D38] hover:bg-slate-900 text-white font-bold text-xs px-4 sm:px-6 py-2 sm:py-2.5 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 shadow-xs"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     <span>Close</span>
                   </button>
                 </div>
@@ -2354,23 +2362,23 @@ export default function AdminOrdersPage() {
           galleryImages[activeGalleryImageIndex] || galleryImages[0];
 
         return (
-          <div className="fixed inset-0 z-60 overflow-hidden flex items-center justify-center p-3 sm:p-5">
+          <div className="fixed inset-0 z-60 overflow-hidden flex items-center justify-center p-2.5 sm:p-5">
             <div
               onClick={() => setSelectedProductForSpecs(null)}
               className="fixed inset-0 bg-slate-950/70 animate-in fade-in transition-opacity"
             />
-            <div className="relative max-w-4xl w-full bg-white rounded-[24px] p-5 sm:p-7 shadow-2xl border border-slate-200 z-10 space-y-5 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
+            <div className="relative max-w-4xl w-full bg-white rounded-2xl sm:rounded-[24px] p-3.5 sm:p-7 shadow-2xl border border-slate-200 z-10 space-y-4 sm:space-y-5 animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
               {/* Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-2xs">
-                    <Box className="w-5 h-5 text-white" />
+              <div className="flex items-center justify-between pb-2.5 border-b border-slate-100 gap-2">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                    <Box className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="text-base sm:text-lg font-bold text-slate-900 truncate">
+                    <h3 className="text-sm sm:text-lg font-bold text-slate-900 truncate">
                       {productName}
                     </h3>
-                    <p className="text-xs text-slate-500 font-mono mt-0.5">
+                    <p className="text-[11px] sm:text-xs text-slate-500 font-mono mt-0.5 truncate">
                       SKU: {sku} • Variant: {variant}
                     </p>
                   </div>
@@ -2378,7 +2386,7 @@ export default function AdminOrdersPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedProductForSpecs(null)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                  className="p-1 sm:p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
                   title="Close photos & specs"
                 >
                   <X className="w-5 h-5" />
@@ -2386,14 +2394,14 @@ export default function AdminOrdersPage() {
               </div>
 
               {/* Content Area: 2 Columns */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5">
                 {/* Left Column: Image Preview + Gallery Thumbnails */}
-                <div className="border border-slate-200/90 rounded-2xl bg-slate-50/50 p-4 flex flex-col justify-between">
-                  <div className="min-h-[320px] max-h-[380px] rounded-xl bg-white p-4 border border-slate-100 shadow-2xs flex items-center justify-center overflow-hidden">
+                <div className="border border-slate-200/90 rounded-xl sm:rounded-2xl bg-slate-50/50 p-2.5 sm:p-4 flex flex-col justify-between">
+                  <div className="min-h-[220px] sm:min-h-[320px] max-h-[280px] sm:max-h-[380px] rounded-xl bg-white p-3 sm:p-4 border border-slate-100 shadow-2xs flex items-center justify-center overflow-hidden">
                     <img
                       src={currentImage}
                       alt={productName}
-                      className="max-h-[320px] w-full object-contain"
+                      className="max-h-[220px] sm:max-h-[320px] w-full object-contain"
                       onError={(e) => {
                         (e.target as HTMLElement).style.display = "none";
                       }}
