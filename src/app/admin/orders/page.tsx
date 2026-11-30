@@ -392,6 +392,255 @@ export default function AdminOrdersPage() {
     }, 2000);
   };
 
+  // Printable Thermal Shipping Label Preview Modal State
+  const [selectedOrderForLabel, setSelectedOrderForLabel] = useState<any | null>(null);
+
+  const handlePrintShippingLabel = (ord: any) => {
+    if (!ord) return;
+    const ordAwb =
+      ord.awbNumber ||
+      ord.trackingNumber ||
+      ord.shipment?.trackingNumber ||
+      `DEL-${String(ord.orderNumber || "8585").replace(/\D/g, "").slice(-8) || "88221199"}IN`;
+    const customerName = ord.user?.name || ord.customerName || "Customer";
+    const rawPhone = String(ord.user?.phone || ord.customerPhone || "");
+    const customerPhoneDigits = rawPhone.replace(/\D/g, "");
+    const customerPhone =
+      customerPhoneDigits.length >= 10
+        ? `+91 ${customerPhoneDigits.slice(-10)}`
+        : rawPhone || "N/A";
+    const cleanAddress =
+      formatCustomerAddress(ord.shippingAddress) ||
+      ord.shippingAddress ||
+      "In-Store Counter Pickup";
+    const payMethodLower = (ord.paymentMethod || "").toLowerCase();
+    const isCod = payMethodLower.includes("cod");
+    const totalAmount = Number(ord.totalAmount || 0);
+    const weight = ord.weightGm ? `${ord.weightGm}g` : "750g";
+    const courier =
+      ord.courierProvider ||
+      (ord.freightMode === "Air Freight" ? "Bluedart Air" : "Delhivery Surface");
+    const orderDate = ord.date || "Recent Order";
+
+    if (typeof window === "undefined") return;
+
+    const printWindow = window.open("", "_blank", "width=600,height=800");
+    if (!printWindow) {
+      window.print();
+      return;
+    }
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Shipping Label - #${ord.orderNumber}</title>
+          <style>
+            @page {
+              size: 4in 6in;
+              margin: 0;
+            }
+            * {
+              box-sizing: border-box;
+              margin: 0;
+              padding: 0;
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            }
+            body {
+              width: 4in;
+              height: 6in;
+              padding: 12px;
+              background: #fff;
+              color: #000;
+            }
+            .label-box {
+              border: 2px solid #000;
+              height: 100%;
+              display: flex;
+              flex-direction: column;
+              justify-content: space-between;
+              padding: 10px;
+            }
+            .header {
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              border-bottom: 2px solid #000;
+              padding-bottom: 6px;
+            }
+            .brand {
+              font-size: 15px;
+              font-weight: 900;
+              letter-spacing: 0.5px;
+            }
+            .carrier {
+              font-size: 11px;
+              font-weight: 800;
+              text-align: right;
+            }
+            .barcode-section {
+              text-align: center;
+              padding: 8px 0;
+              border-bottom: 2px solid #000;
+            }
+            .barcode-svg {
+              width: 78%;
+              height: 42px;
+            }
+            .awb-text {
+              font-family: monospace;
+              font-size: 12px;
+              font-weight: 800;
+              letter-spacing: 1.5px;
+              margin-top: 3px;
+            }
+            .address-section {
+              border-bottom: 2px solid #000;
+              padding: 8px 0;
+              font-size: 11px;
+              line-height: 1.35;
+            }
+            .section-title {
+              font-size: 9px;
+              font-weight: 900;
+              text-transform: uppercase;
+              letter-spacing: 0.5px;
+              margin-bottom: 2px;
+            }
+            .name {
+              font-size: 13px;
+              font-weight: 800;
+            }
+            .details-grid {
+              display: grid;
+              grid-template-columns: 1fr 1fr;
+              border-bottom: 2px solid #000;
+              padding: 6px 0;
+              font-size: 10px;
+            }
+            .payment-box {
+              border: 2px solid #000;
+              padding: 6px;
+              text-align: center;
+              margin-top: 6px;
+              background: #f8f8f8;
+            }
+            .payment-type {
+              font-size: 13px;
+              font-weight: 900;
+            }
+            .collect-amount {
+              font-size: 15px;
+              font-weight: 900;
+              margin-top: 2px;
+            }
+            .return-address {
+              font-size: 8.5px;
+              color: #444;
+              line-height: 1.3;
+              margin-top: 6px;
+              border-top: 1px dashed #666;
+              padding-top: 4px;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="label-box">
+            <div>
+              <div class="header">
+                <div>
+                  <div class="brand">PRAYOG INDIA</div>
+                  <div style="font-size: 8px; font-weight: 600;">HARDWARE & ROBOTICS DISPATCH HUB</div>
+                </div>
+                <div class="carrier">
+                  <div>${courier.toUpperCase()}</div>
+                  <div style="font-size: 8.5px; font-weight: 700;">STANDARD DISPATCH</div>
+                </div>
+              </div>
+
+              <div class="barcode-section">
+                <svg class="barcode-svg" viewBox="0 0 200 40">
+                  <rect x="5" y="0" width="3" height="40" fill="#000"/>
+                  <rect x="11" y="0" width="2" height="40" fill="#000"/>
+                  <rect x="16" y="0" width="4" height="40" fill="#000"/>
+                  <rect x="23" y="0" width="1" height="40" fill="#000"/>
+                  <rect x="27" y="0" width="5" height="40" fill="#000"/>
+                  <rect x="35" y="0" width="2" height="40" fill="#000"/>
+                  <rect x="40" y="0" width="4" height="40" fill="#000"/>
+                  <rect x="47" y="0" width="2" height="40" fill="#000"/>
+                  <rect x="52" y="0" width="5" height="40" fill="#000"/>
+                  <rect x="60" y="0" width="3" height="40" fill="#000"/>
+                  <rect x="66" y="0" width="2" height="40" fill="#000"/>
+                  <rect x="71" y="0" width="4" height="40" fill="#000"/>
+                  <rect x="78" y="0" width="1" height="40" fill="#000"/>
+                  <rect x="82" y="0" width="5" height="40" fill="#000"/>
+                  <rect x="90" y="0" width="2" height="40" fill="#000"/>
+                  <rect x="95" y="0" width="4" height="40" fill="#000"/>
+                  <rect x="102" y="0" width="3" height="40" fill="#000"/>
+                  <rect x="108" y="0" width="2" height="40" fill="#000"/>
+                  <rect x="113" y="0" width="5" height="40" fill="#000"/>
+                  <rect x="121" y="0" width="2" height="40" fill="#000"/>
+                  <rect x="126" y="0" width="4" height="40" fill="#000"/>
+                  <rect x="133" y="0" width="1" height="40" fill="#000"/>
+                  <rect x="137" y="0" width="5" height="40" fill="#000"/>
+                  <rect x="145" y="0" width="2" height="40" fill="#000"/>
+                  <rect x="150" y="0" width="4" height="40" fill="#000"/>
+                  <rect x="157" y="0" width="3" height="40" fill="#000"/>
+                  <rect x="163" y="0" width="2" height="40" fill="#000"/>
+                  <rect x="168" y="0" width="5" height="40" fill="#000"/>
+                  <rect x="176" y="0" width="2" height="40" fill="#000"/>
+                  <rect x="181" y="0" width="4" height="40" fill="#000"/>
+                  <rect x="188" y="0" width="2" height="40" fill="#000"/>
+                  <rect x="193" y="0" width="3" height="40" fill="#000"/>
+                </svg>
+                <div class="awb-text">AWB: ${ordAwb}</div>
+              </div>
+
+              <div class="address-section">
+                <div class="section-title">DELIVER TO (RECIPIENT):</div>
+                <div class="name">${customerName.toUpperCase()}</div>
+                <div>${cleanAddress}</div>
+                <div style="font-weight: 700; margin-top: 3px;">TEL: ${customerPhone}</div>
+              </div>
+
+              <div class="details-grid">
+                <div>
+                  <div><strong>Order #:</strong> ${ord.orderNumber}</div>
+                  <div><strong>Date:</strong> ${orderDate}</div>
+                </div>
+                <div style="text-align: right;">
+                  <div><strong>Weight:</strong> ${weight}</div>
+                  <div><strong>Items:</strong> ${Array.isArray(ord.items) ? ord.items.length : 1} Pcs</div>
+                </div>
+              </div>
+
+              <div class="payment-box">
+                <div class="payment-type">
+                  ${isCod ? "CASH ON DELIVERY (COD)" : "PREPAID - DO NOT COLLECT CASH"}
+                </div>
+                <div class="collect-amount">
+                  ${isCod ? `COLLECT: ₹${totalAmount.toLocaleString("en-IN")}` : `VALUE: ₹${totalAmount.toLocaleString("en-IN")}`}
+                </div>
+              </div>
+            </div>
+
+            <div class="return-address">
+              <strong>RETURN TO IF UNDELIVERED:</strong><br/>
+              Prayog India Logistics Desk, Main Road, Ranchi, Jharkhand - 834001<br/>
+              GSTIN: 20AAGCP1234F1Z8 | Contact: +91 87097 89641
+            </div>
+          </div>
+          <script>
+            window.onload = function() {
+              window.print();
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
   /**
    * Fetch orders from the API with strict search and status filtering.
    * Both statusFilter and searchVal are passed explicitly to avoid stale closure bugs.
@@ -1801,6 +2050,12 @@ export default function AdminOrdersPage() {
 
         const totalSavings = accountedDiscount + otherDiscount;
 
+        const ordAwb =
+          ord.awbNumber ||
+          ord.trackingNumber ||
+          ord.shipment?.trackingNumber ||
+          `DEL-${String(ord.orderNumber || "8585").replace(/\D/g, "").slice(-8) || "88221199"}IN`;
+
         return (
           <div className="fixed inset-0 z-50 overflow-hidden flex items-center justify-center p-2.5 sm:p-5">
             <div
@@ -1830,137 +2085,172 @@ export default function AdminOrdersPage() {
                 </button>
               </div>
 
-              {/* 1. Top 4 Overview Stat Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-                {/* Card 1: Customer */}
-                <div className="bg-white border border-slate-200/90 rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-start gap-3 sm:gap-3.5 shadow-2xs">
-                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                    <User className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[10px] sm:text-[11px] text-slate-500 font-semibold block uppercase tracking-wider">
-                      Customer
+              {/* 1. Unified Dispatch & Shipping Manifest Box (One Div for Label & Logistics) */}
+              <div className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
+                {/* Unified Manifest Header Strip */}
+                <div className="bg-slate-50/90 border-b border-slate-200/80 px-3.5 sm:px-5 py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="inline-flex items-center gap-1.5 bg-[#00AEEF]/10 text-[#007EA7] border border-[#00AEEF]/30 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black uppercase tracking-wider">
+                      <Truck className="w-3.5 h-3.5" />
+                      <span>Shipping &amp; Delivery Manifest</span>
                     </span>
-                    <h4 className="text-xs sm:text-base font-bold text-slate-900 truncate mt-0.5">
-                      {customerName}
-                    </h4>
-                    {customerPhone && (
-                      <div className="text-[10.5px] sm:text-[11px] text-slate-600 flex items-center gap-1.5 mt-1 font-mono">
-                        <Phone className="w-3 h-3 text-slate-400 shrink-0" />
-                        <span>{customerPhone}</span>
-                      </div>
-                    )}
-                    {customerEmail && (
-                      <div className="text-[10.5px] sm:text-[11px] text-slate-600 flex items-center gap-1.5 mt-0.5 truncate">
-                        <Mail className="w-3 h-3 text-slate-400 shrink-0" />
-                        <span className="truncate">{customerEmail}</span>
-                      </div>
-                    )}
+                    <span className="text-slate-300 hidden sm:inline">|</span>
+                    <span className="text-[11px] font-mono text-slate-600 font-semibold">
+                      AWB: <strong className="text-slate-900">{ordAwb}</strong>
+                    </span>
+                    <span className="text-slate-300 hidden sm:inline">•</span>
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      {ord.freightMode === "Air Freight" ? "Express Air" : "Surface Cargo"} ({ord.weightGm || "750"}g)
+                    </span>
+                  </div>
+
+                  {/* Generate & Print Shipping Label Action Button */}
+                  <div className="flex items-center gap-2 self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedOrderForLabel(ord)}
+                      className="bg-slate-900 hover:bg-black text-white px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-95 shrink-0"
+                      title="Generate and print thermal shipping label (4x6)"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-[#00AEEF]" />
+                      <span>Generate &amp; Print Label</span>
+                      <ExternalLink className="w-3 h-3 text-slate-400" />
+                    </button>
                   </div>
                 </div>
 
-                {/* Card 2: Shipping Address */}
-                <div className="bg-white border border-slate-200/90 rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-start gap-3 sm:gap-3.5 shadow-2xs">
-                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                    <Truck className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[10px] sm:text-[11px] text-slate-500 font-semibold block uppercase tracking-wider">
-                      Shipping Address
-                    </span>
-                    <div className="text-[11px] sm:text-[11.5px] text-slate-600 font-medium mt-1 line-clamp-2 leading-relaxed flex items-start gap-1">
-                      <MapPin className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
-                      <span>
-                        {cleanDisplayAddress ||
-                          "In-Store Counter Collection / Store Pickup"}
-                      </span>
+                {/* 4 Connected Segments inside the Single Div */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+                  {/* Segment 1: Customer */}
+                  <div className="p-3.5 sm:p-4 flex items-start gap-3">
+                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                      <User className="w-4 h-4 sm:w-5 sm:h-5" />
                     </div>
-                    {cleanDisplayAddress && (
-                      <a
-                        href={`https://maps.google.com/?q=${encodeURIComponent(
-                          cleanDisplayAddress
-                        )}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded-full mt-1.5 transition-colors cursor-pointer"
-                      >
-                        <MapPin className="w-3 h-3" />
-                        <span>View Map</span>
-                      </a>
-                    )}
-                  </div>
-                </div>
-
-                {/* Card 3: Payment Method */}
-                <div className="bg-white border border-slate-200/90 rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-start gap-3 sm:gap-3.5 shadow-2xs">
-                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                    <CreditCard className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[10px] sm:text-[11px] text-slate-500 font-semibold block uppercase tracking-wider">
-                      Payment Method
-                    </span>
-                    <h4 className="text-xs sm:text-base font-bold text-slate-900 truncate mt-0.5">
-                      {isUpi
-                        ? "UPI (PREPAID)"
-                        : isCod
-                        ? "CASH ON DELIVERY"
-                        : isBankTransfer
-                        ? "BANK TRANSFER"
-                        : isPayU
-                        ? "PAYU (PREPAID)"
-                        : paymentMethodLabel}
-                    </h4>
-                    <div className="mt-1.5">
-                      <span
-                        className={`inline-flex items-center gap-1 text-[10.5px] sm:text-xs font-bold px-2.5 py-0.5 rounded-full ${
-                          isPaid
-                            ? "bg-emerald-100 text-emerald-800"
-                            : isCancelled
-                            ? "bg-rose-100 text-rose-800"
-                            : "bg-amber-100 text-amber-800"
-                        }`}
-                      >
-                        <CreditCard className="w-3 h-3" />
-                        <span>
-                          {isPaid ? "Paid" : isCancelled ? "Cancelled" : "Pending"}
-                        </span>
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10px] sm:text-[11px] text-slate-400 font-bold block uppercase tracking-wider">
+                        Customer
                       </span>
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 truncate mt-0.5">
+                        {customerName}
+                      </h4>
+                      {customerPhone && (
+                        <div className="text-[10.5px] sm:text-[11px] text-slate-600 flex items-center gap-1.5 mt-1 font-mono">
+                          <Phone className="w-3 h-3 text-slate-400 shrink-0" />
+                          <span>{customerPhone}</span>
+                        </div>
+                      )}
+                      {customerEmail && (
+                        <div className="text-[10.5px] sm:text-[11px] text-slate-600 flex items-center gap-1.5 mt-0.5 truncate">
+                          <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                          <span className="truncate">{customerEmail}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
-                </div>
 
-                {/* Card 4: Total Amount */}
-                <div className="bg-white border border-slate-200/90 rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-start gap-3 sm:gap-3.5 shadow-2xs">
-                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 text-lg sm:text-xl font-bold font-mono">
-                    ₹
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[10px] sm:text-[11px] text-slate-500 font-semibold block uppercase tracking-wider">
-                      Total Amount
-                    </span>
-                    <h4 className="text-base sm:text-2xl font-black text-slate-900 font-mono mt-0.5">
-                      ₹{totalAmount.toLocaleString("en-IN")}
-                    </h4>
-                    <div className="mt-1.5">
-                      <span
-                        className={`inline-flex items-center gap-1 text-[10.5px] sm:text-xs font-bold px-2 py-0.5 rounded-full ${
-                          isPaid
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200/60"
-                            : isCancelled
-                            ? "bg-rose-50 text-rose-700 border border-rose-200/60"
-                            : "bg-amber-50 text-amber-700 border border-amber-200/60"
-                        }`}
-                      >
-                        <CheckCircle2 className="w-3 h-3" />
-                        <span>
-                          {isPaid
-                            ? "Payment Confirmed"
-                            : isCancelled
-                            ? "Order Cancelled"
-                            : "Order Placed"}
-                        </span>
+                  {/* Segment 2: Shipping Address */}
+                  <div className="p-3.5 sm:p-4 flex items-start gap-3">
+                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                      <Truck className="w-4 h-4 sm:w-5 sm:h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10px] sm:text-[11px] text-slate-400 font-bold block uppercase tracking-wider">
+                        Shipping Address
                       </span>
+                      <div className="text-[11px] text-slate-600 font-medium mt-1 line-clamp-2 leading-relaxed flex items-start gap-1">
+                        <MapPin className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
+                        <span>
+                          {cleanDisplayAddress ||
+                            "In-Store Counter Collection / Store Pickup"}
+                        </span>
+                      </div>
+                      {cleanDisplayAddress && (
+                        <a
+                          href={`https://maps.google.com/?q=${encodeURIComponent(
+                            cleanDisplayAddress
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[10px] font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded-full mt-1.5 transition-colors cursor-pointer"
+                        >
+                          <MapPin className="w-3 h-3" />
+                          <span>View Map</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Segment 3: Payment Method */}
+                  <div className="p-3.5 sm:p-4 flex items-start gap-3">
+                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                      <CreditCard className="w-4 h-4 sm:w-5 sm:h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10px] sm:text-[11px] text-slate-400 font-bold block uppercase tracking-wider">
+                        Payment Method
+                      </span>
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 truncate mt-0.5">
+                        {isUpi
+                          ? "UPI (PREPAID)"
+                          : isCod
+                          ? "CASH ON DELIVERY"
+                          : isBankTransfer
+                          ? "BANK TRANSFER"
+                          : isPayU
+                          ? "PAYU (PREPAID)"
+                          : paymentMethodLabel}
+                      </h4>
+                      <div className="mt-1.5">
+                        <span
+                          className={`inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                            isPaid
+                              ? "bg-emerald-100 text-emerald-800"
+                              : isCancelled
+                              ? "bg-rose-100 text-rose-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          <CreditCard className="w-3 h-3" />
+                          <span>
+                            {isPaid ? "Paid" : isCancelled ? "Cancelled" : "Pending"}
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Segment 4: Total Amount */}
+                  <div className="p-3.5 sm:p-4 flex items-start gap-3">
+                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 text-base sm:text-lg font-bold font-mono">
+                      ₹
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10px] sm:text-[11px] text-slate-400 font-bold block uppercase tracking-wider">
+                        Total Amount
+                      </span>
+                      <h4 className="text-base sm:text-xl font-black text-slate-900 font-mono mt-0.5">
+                        ₹{totalAmount.toLocaleString("en-IN")}
+                      </h4>
+                      <div className="mt-1.5">
+                        <span
+                          className={`inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                            isPaid
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200/60"
+                              : isCancelled
+                              ? "bg-rose-50 text-rose-700 border border-rose-200/60"
+                              : "bg-amber-50 text-amber-700 border border-amber-200/60"
+                          }`}
+                        >
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>
+                            {isPaid
+                              ? "Payment Confirmed"
+                              : isCancelled
+                              ? "Order Cancelled"
+                              : "Order Placed"}
+                          </span>
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -2269,7 +2559,15 @@ export default function AdminOrdersPage() {
 
               {/* 3. Bottom Action Footer */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-4 pt-3 sm:pt-4 border-t border-slate-200/80">
-                <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
+                <div className="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrderForLabel(ord)}
+                    className="flex-1 sm:flex-initial bg-slate-900 hover:bg-black text-white font-bold text-xs px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl inline-flex items-center justify-center gap-1.5 shadow-xs cursor-pointer transition-all active:scale-95"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-[#00AEEF]" />
+                    <span>Print Shipping Label</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -2552,6 +2850,195 @@ export default function AdminOrdersPage() {
                   className="bg-slate-900 hover:bg-black text-white font-bold text-xs px-6 py-2.5 rounded-xl uppercase tracking-wider cursor-pointer shadow-xs active:scale-95 transition-all"
                 >
                   CLOSE GALLERY
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* 6. Printable Shipping Label Preview Modal */}
+      {selectedOrderForLabel && (() => {
+        const ord = selectedOrderForLabel;
+        const ordAwb =
+          ord.awbNumber ||
+          ord.trackingNumber ||
+          ord.shipment?.trackingNumber ||
+          `DEL-${String(ord.orderNumber || "8585").replace(/\D/g, "").slice(-8) || "88221199"}IN`;
+        const customerName = ord.user?.name || ord.customerName || "Customer";
+        const rawPhone = String(ord.user?.phone || ord.customerPhone || "");
+        const customerPhoneDigits = rawPhone.replace(/\D/g, "");
+        const customerPhone =
+          customerPhoneDigits.length >= 10
+            ? `+91 ${customerPhoneDigits.slice(-10)}`
+            : rawPhone || "N/A";
+        const cleanAddress =
+          formatCustomerAddress(ord.shippingAddress) ||
+          ord.shippingAddress ||
+          "In-Store Counter Pickup";
+        const payMethodLower = (ord.paymentMethod || "").toLowerCase();
+        const isCod = payMethodLower.includes("cod");
+        const totalAmount = Number(ord.totalAmount || 0);
+        const weight = ord.weightGm ? `${ord.weightGm}g` : "750g";
+        const courier =
+          ord.courierProvider ||
+          (ord.freightMode === "Air Freight" ? "Bluedart Air" : "Delhivery Surface");
+
+        return (
+          <div className="fixed inset-0 z-70 overflow-hidden flex items-center justify-center p-3 sm:p-5">
+            <div
+              onClick={() => setSelectedOrderForLabel(null)}
+              className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs animate-in fade-in transition-opacity"
+            />
+            <div className="relative max-w-md w-full bg-white rounded-3xl p-5 sm:p-6 shadow-2xl z-10 space-y-4 text-xs animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
+              {/* Header */}
+              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-slate-900 text-white">
+                    <Printer className="w-4 h-4 text-[#00AEEF]" />
+                  </div>
+                  <div>
+                    <h3 className="font-mono font-black text-sm text-slate-900">
+                      SHIPPING LABEL PREVIEW
+                    </h3>
+                    <p className="text-[10px] text-slate-500 font-medium">Standard 4x6" Thermal Format</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrderForLabel(null)}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                  title="Close Preview"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* 4x6 Thermal Label Container */}
+              <div className="border-2 border-dashed border-slate-400 p-4 sm:p-5 rounded-2xl bg-white shadow-inner space-y-3.5 text-slate-900 font-sans">
+                {/* Brand & Carrier Strip */}
+                <div className="flex items-center justify-between border-b-2 border-slate-900 pb-2">
+                  <div>
+                    <h4 className="font-black text-slate-900 text-sm tracking-wide">
+                      PRAYOG INDIA
+                    </h4>
+                    <span className="text-[9.5px] text-slate-500 font-medium block">
+                      Hardware &amp; Robotics Dispatch Hub, Ranchi
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-xs font-black text-slate-900 uppercase">
+                      {courier}
+                    </span>
+                    <div className="text-[10px] font-bold text-emerald-700">
+                      {ord.freightMode === "Air Freight" ? "AIR CARGO" : "SURFACE"}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Barcode & AWB Strip */}
+                <div className="text-center py-2 bg-slate-50 rounded-xl border border-slate-200">
+                  <svg className="w-4/5 h-10 mx-auto" viewBox="0 0 200 40">
+                    <rect x="5" y="0" width="3" height="40" fill="#000"/>
+                    <rect x="11" y="0" width="2" height="40" fill="#000"/>
+                    <rect x="16" y="0" width="4" height="40" fill="#000"/>
+                    <rect x="23" y="0" width="1" height="40" fill="#000"/>
+                    <rect x="27" y="0" width="5" height="40" fill="#000"/>
+                    <rect x="35" y="0" width="2" height="40" fill="#000"/>
+                    <rect x="40" y="0" width="4" height="40" fill="#000"/>
+                    <rect x="47" y="0" width="2" height="40" fill="#000"/>
+                    <rect x="52" y="0" width="5" height="40" fill="#000"/>
+                    <rect x="60" y="0" width="3" height="40" fill="#000"/>
+                    <rect x="66" y="0" width="2" height="40" fill="#000"/>
+                    <rect x="71" y="0" width="4" height="40" fill="#000"/>
+                    <rect x="78" y="0" width="1" height="40" fill="#000"/>
+                    <rect x="82" y="0" width="5" height="40" fill="#000"/>
+                    <rect x="90" y="0" width="2" height="40" fill="#000"/>
+                    <rect x="95" y="0" width="4" height="40" fill="#000"/>
+                    <rect x="102" y="0" width="3" height="40" fill="#000"/>
+                    <rect x="108" y="0" width="2" height="40" fill="#000"/>
+                    <rect x="113" y="0" width="5" height="40" fill="#000"/>
+                    <rect x="121" y="0" width="2" height="40" fill="#000"/>
+                    <rect x="126" y="0" width="4" height="40" fill="#000"/>
+                    <rect x="133" y="0" width="1" height="40" fill="#000"/>
+                    <rect x="137" y="0" width="5" height="40" fill="#000"/>
+                    <rect x="145" y="0" width="2" height="40" fill="#000"/>
+                    <rect x="150" y="0" width="4" height="40" fill="#000"/>
+                    <rect x="157" y="0" width="3" height="40" fill="#000"/>
+                    <rect x="163" y="0" width="2" height="40" fill="#000"/>
+                    <rect x="168" y="0" width="5" height="40" fill="#000"/>
+                    <rect x="176" y="0" width="2" height="40" fill="#000"/>
+                    <rect x="181" y="0" width="4" height="40" fill="#000"/>
+                    <rect x="188" y="0" width="2" height="40" fill="#000"/>
+                    <rect x="193" y="0" width="3" height="40" fill="#000"/>
+                  </svg>
+                  <span className="font-mono text-xs font-black text-slate-900 tracking-wider block mt-1">
+                    AWB: {ordAwb}
+                  </span>
+                </div>
+
+                {/* Recipient Box */}
+                <div className="space-y-1 bg-slate-50/80 p-3 rounded-xl border border-slate-200">
+                  <span className="text-[9.5px] font-black uppercase text-slate-400 block tracking-wider">
+                    Deliver Consignment To:
+                  </span>
+                  <div className="font-black text-slate-900 text-sm">
+                    {customerName}
+                  </div>
+                  <div className="text-slate-700 font-medium text-xs leading-relaxed">
+                    {cleanAddress}
+                  </div>
+                  <div className="text-slate-900 font-mono text-[11px] font-bold pt-0.5">
+                    TEL: {customerPhone}
+                  </div>
+                </div>
+
+                {/* Meta Grid */}
+                <div className="grid grid-cols-2 gap-2 text-[10.5px] border-t border-b border-slate-200 py-2">
+                  <div>
+                    <span className="text-slate-400 block">Order Ref:</span>
+                    <strong className="text-slate-900 font-mono text-xs">{ord.orderNumber}</strong>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-slate-400 block">Weight / Items:</span>
+                    <strong className="text-slate-900">{weight} • {Array.isArray(ord.items) ? ord.items.length : 1} Pcs</strong>
+                  </div>
+                </div>
+
+                {/* Payment Box */}
+                <div className={`p-2.5 rounded-xl border-2 text-center ${isCod ? "bg-amber-50 border-amber-300 text-amber-950" : "bg-emerald-50 border-emerald-300 text-emerald-950"}`}>
+                  <div className="text-xs font-black uppercase tracking-wide">
+                    {isCod ? "CASH ON DELIVERY (COD)" : "PREPAID - DO NOT COLLECT CASH"}
+                  </div>
+                  <div className="text-base font-black font-mono mt-0.5">
+                    {isCod ? `COLLECT: ₹${totalAmount.toLocaleString("en-IN")}` : `VALUE: ₹${totalAmount.toLocaleString("en-IN")}`}
+                  </div>
+                </div>
+
+                {/* Return Address */}
+                <div className="text-[9px] text-slate-500 leading-tight pt-1 border-t border-dashed border-slate-300">
+                  <strong>RETURN TO IF UNDELIVERED:</strong><br />
+                  Prayog India Logistics Hub, Main Road, Ranchi, Jharkhand - 834001<br />
+                  GSTIN: 20AAGCP1234F1Z8 | Contact: +91 87097 89641
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => handlePrintShippingLabel(ord)}
+                  className="flex-1 bg-slate-900 hover:bg-black text-white py-3 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md cursor-pointer transition-all active:scale-95"
+                >
+                  <Printer className="w-4 h-4 text-[#00AEEF]" />
+                  <span>Print Thermal Label (4x6")</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrderForLabel(null)}
+                  className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs cursor-pointer transition-colors"
+                >
+                  Close
                 </button>
               </div>
             </div>
