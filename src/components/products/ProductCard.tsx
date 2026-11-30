@@ -378,37 +378,25 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       <div className="pt-1 sm:pt-2 mt-auto">
         {isInStock ? (
           cartQuantity > 0 ? (
-            <div className="flex items-center gap-1.5 w-full">
-              {/* Stepper: - [qty] + (dark navy pill) */}
-              <div className="flex-1 min-w-0 h-8 sm:h-9 bg-[#0A233F] text-white rounded-lg sm:rounded-xl px-1.5 sm:px-2 flex items-center justify-between shadow-xs select-none">
-                <button
-                  type="button"
-                  onClick={handleDecrement}
-                  aria-label="Decrease quantity"
-                  className="w-6 h-full flex items-center justify-center text-white/90 hover:text-white active:scale-90 transition-transform cursor-pointer"
-                >
-                  <Minus className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.8]" />
-                </button>
-                <span className="font-black text-xs sm:text-sm text-white px-1">
-                  {cartQuantity}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleIncrement}
-                  aria-label="Increase quantity"
-                  className="w-6 h-full flex items-center justify-center text-white/90 hover:text-white active:scale-90 transition-transform cursor-pointer"
-                >
-                  <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.8]" />
-                </button>
-              </div>
-
-              {/* Buy Now Button (bright blue pill) */}
+            <div className="w-full h-8 sm:h-9 bg-[#0A233F] text-white rounded-lg sm:rounded-xl px-2.5 sm:px-3 flex items-center justify-between shadow-xs select-none animate-in zoom-in-95 duration-150">
               <button
                 type="button"
-                onClick={handleBuyNow}
-                className="flex-1 min-w-0 h-8 sm:h-9 bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white font-bold text-[11px] sm:text-xs rounded-lg sm:rounded-xl flex items-center justify-center transition-all active:scale-95 shadow-sm shadow-blue-500/20 cursor-pointer select-none"
+                onClick={handleDecrement}
+                aria-label="Decrease quantity"
+                className="w-8 h-full flex items-center justify-center text-white/90 hover:text-white active:scale-90 transition-transform cursor-pointer"
               >
-                <span>Buy Now</span>
+                <Minus className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.8]" />
+              </button>
+              <span className="font-black text-xs sm:text-sm text-white px-2 tabular-nums">
+                {cartQuantity}
+              </span>
+              <button
+                type="button"
+                onClick={handleIncrement}
+                aria-label="Increase quantity"
+                className="w-8 h-full flex items-center justify-center text-white/90 hover:text-white active:scale-90 transition-transform cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.8]" />
               </button>
             </div>
           ) : (
