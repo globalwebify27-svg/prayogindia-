@@ -38,6 +38,8 @@ import {
   User,
   MapPin,
   Tag,
+  Coins,
+  Percent,
   Sparkles,
   Edit,
   Box,
@@ -1549,6 +1551,37 @@ export default function AdminOrdersPage() {
           0
         );
 
+        // Discounts breakdown: Coupon, Coins/Loyalty & Promotional
+        const couponCode = ord.couponCode || ord.coupon || "";
+        let couponDiscount = Number(ord.couponDiscount || 0);
+        const rewardPointsUsed = Number(
+          ord.rewardPointsUsed || ord.pointsUsed || ord.coinsUsed || 0
+        );
+        let rewardDiscount = Number(ord.rewardDiscount || 0);
+        if (rewardPointsUsed > 0 && rewardDiscount === 0) {
+          rewardDiscount = Math.round(rewardPointsUsed * 0.5);
+        }
+
+        const discountAmount = Number(ord.discountAmount || 0);
+        const impliedDiscount = Math.max(0, subtotal + shippingCost - totalAmount);
+
+        if (couponDiscount === 0 && impliedDiscount > 0) {
+          const remainderAfterCoins = Math.max(0, impliedDiscount - rewardDiscount);
+          if (couponCode || remainderAfterCoins > 0) {
+            couponDiscount = remainderAfterCoins;
+          }
+        }
+
+        const accountedDiscount = couponDiscount + rewardDiscount;
+        const otherDiscount =
+          discountAmount > accountedDiscount
+            ? discountAmount - accountedDiscount
+            : (impliedDiscount > accountedDiscount
+            ? impliedDiscount - accountedDiscount
+            : 0);
+
+        const totalSavings = accountedDiscount + otherDiscount;
+
         return (
           <div className="fixed inset-0 z-50 overflow-hidden flex items-center justify-center p-3 sm:p-5">
             <div
@@ -1916,6 +1949,50 @@ export default function AdminOrdersPage() {
                           ₹{subtotal.toLocaleString("en-IN")}
                         </span>
                       </div>
+
+                      {/* Coupon Discount Row */}
+                      {couponDiscount > 0 && (
+                        <div className="flex items-center justify-between text-emerald-600 font-bold">
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            <Tag className="w-4 h-4 shrink-0 text-emerald-600" />
+                            <span className="truncate">
+                              Coupon {couponCode ? `(${couponCode})` : "Discount"}
+                            </span>
+                          </span>
+                          <span className="font-mono text-base shrink-0">
+                            -₹{couponDiscount.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Coins / Reward Points Discount Row */}
+                      {(rewardDiscount > 0 || rewardPointsUsed > 0) && (
+                        <div className="flex items-center justify-between text-amber-700 font-bold">
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            <Coins className="w-4 h-4 shrink-0 text-amber-500" />
+                            <span className="truncate">
+                              Coins Redeemed {rewardPointsUsed > 0 ? `(${rewardPointsUsed} Coins)` : ""}
+                            </span>
+                          </span>
+                          <span className="font-mono text-base text-emerald-600 shrink-0">
+                            -₹{(rewardDiscount || Math.round(rewardPointsUsed * 0.5)).toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Other / Promotional Discount Row */}
+                      {otherDiscount > 0 && (
+                        <div className="flex items-center justify-between text-emerald-600 font-bold">
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            <Percent className="w-4 h-4 shrink-0" />
+                            <span className="truncate">Promotional Discount</span>
+                          </span>
+                          <span className="font-mono text-base shrink-0">
+                            -₹{otherDiscount.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
+
                       <div className="flex items-center justify-between">
                         <span className="text-slate-600 font-medium">
                           Shipping
@@ -1942,14 +2019,22 @@ export default function AdminOrdersPage() {
                       </div>
                     </div>
 
-                    {/* Highlighted Total Amount Box */}
-                    <div className="bg-blue-50/80 rounded-xl p-4 flex items-center justify-between text-slate-900 mt-4 border border-blue-100">
-                      <span className="text-sm font-bold text-slate-900">
-                        Total Amount
-                      </span>
-                      <span className="text-2xl font-black text-slate-900 font-mono">
-                        ₹{totalAmount.toLocaleString("en-IN")}
-                      </span>
+                    {/* Total Amount Box with Savings Badge */}
+                    <div className="space-y-2 mt-4">
+                      {totalSavings > 0 && (
+                        <div className="bg-emerald-50 border border-emerald-200/80 rounded-xl px-3.5 py-2 text-xs font-bold text-emerald-800 flex items-center justify-between">
+                          <span>Total Savings Applied</span>
+                          <span className="font-mono text-emerald-700">₹{totalSavings.toLocaleString("en-IN")}</span>
+                        </div>
+                      )}
+                      <div className="bg-blue-50/80 rounded-xl p-4 flex items-center justify-between text-slate-900 border border-blue-100">
+                        <span className="text-sm font-bold text-slate-900">
+                          Total Amount
+                        </span>
+                        <span className="text-2xl font-black text-slate-900 font-mono">
+                          ₹{totalAmount.toLocaleString("en-IN")}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>

@@ -26,6 +26,8 @@ import {
   Loader2,
   Download,
   Printer,
+  Tag,
+  Coins,
 } from "lucide-react";
 import {
   ProfessionalBillModal,
@@ -735,66 +737,112 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
         </div>
 
         {/* Payment Summary */}
-        <div className="space-y-2">
-          <h4 className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
-            Payment Summary
-          </h4>
-          <div className="space-y-1 text-slate-600 font-medium">
-            <div className="flex justify-between items-center">
-              <span>Payment Mode:</span>
-              <span className="font-semibold text-slate-900">
-                {(order.paymentMethod || order.paymentMode || "").toLowerCase().includes("cod") || (order.paymentMethod || order.paymentMode || "").toLowerCase().includes("cash on delivery") ? (
-                  <span className="text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded text-[11px] font-bold">
-                    Cash on Delivery (Pending)
-                  </span>
-                ) : (
-                  <span className="text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded text-[11px] font-bold">
-                    {order.paymentMethod || "UPI / Online"} (Paid)
-                  </span>
-                )}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span>Subtotal:</span>
-              <span>₹{(order.subtotal || Math.round(order.totalAmount * 0.82)).toLocaleString("en-IN")}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>GST (18%):</span>
-              <span>Included</span>
-            </div>
-            <div className="flex justify-between text-emerald-600">
-              <span>Shipping:</span>
-              <span>FREE Express</span>
-            </div>
-            <div className="flex justify-between text-slate-900 font-bold text-sm pt-1.5 border-t border-slate-100">
-              <span>{(order.paymentMethod || order.paymentMode || "").toLowerCase().includes("cod") || (order.paymentMethod || order.paymentMode || "").toLowerCase().includes("cash on delivery") ? "Total Payable (Due on Delivery):" : "Total Paid:"}</span>
-              <span className="text-[#2563EB]">₹{order.totalAmount.toLocaleString("en-IN")}</span>
-            </div>
-          </div>
+        {(() => {
+          const ordSubtotal = Number(order.subtotal || Math.round(order.totalAmount * 0.82));
+          const ordTotal = Number(order.totalAmount || 0);
+          const couponCode = (order as any).couponCode || (order as any).coupon || "";
+          let couponDiscount = Number((order as any).couponDiscount || 0);
+          const rewardPointsUsed = Number(
+            (order as any).rewardPointsUsed || (order as any).pointsUsed || (order as any).coinsUsed || 0
+          );
+          let rewardDiscount = Number((order as any).rewardDiscount || 0);
+          if (rewardPointsUsed > 0 && rewardDiscount === 0) {
+            rewardDiscount = Math.round(rewardPointsUsed * 0.5);
+          }
+          const impliedDiscount = Math.max(0, ordSubtotal - ordTotal);
+          if (couponDiscount === 0 && impliedDiscount > 0) {
+            const remainderAfterCoins = Math.max(0, impliedDiscount - rewardDiscount);
+            if (couponCode || remainderAfterCoins > 0) {
+              couponDiscount = remainderAfterCoins;
+            }
+          }
 
-          {/* Official GST Tax Invoice Card */}
-          <div className="pt-2 border-t border-slate-100 mt-2">
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-blue-50/70 border border-blue-200/60">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-blue-100 text-[#2563EB] flex items-center justify-center shrink-0">
-                  <FileText className="w-3.5 h-3.5" />
+          return (
+            <div className="space-y-2">
+              <h4 className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
+                Payment Summary
+              </h4>
+              <div className="space-y-1 text-slate-600 font-medium">
+                <div className="flex justify-between items-center">
+                  <span>Payment Mode:</span>
+                  <span className="font-semibold text-slate-900">
+                    {(order.paymentMethod || order.paymentMode || "").toLowerCase().includes("cod") || (order.paymentMethod || order.paymentMode || "").toLowerCase().includes("cash on delivery") ? (
+                      <span className="text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded text-[11px] font-bold">
+                        Cash on Delivery (Pending)
+                      </span>
+                    ) : (
+                      <span className="text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded text-[11px] font-bold">
+                        {order.paymentMethod || "UPI / Online"} (Paid)
+                      </span>
+                    )}
+                  </span>
                 </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-900 leading-tight">Tax Invoice (GST)</p>
-                  <p className="text-[10px] text-slate-500">Includes 18% ITC breakdown</p>
+                <div className="flex justify-between">
+                  <span>Subtotal:</span>
+                  <span>₹{ordSubtotal.toLocaleString("en-IN")}</span>
+                </div>
+
+                {/* Coupon Discount */}
+                {couponDiscount > 0 && (
+                  <div className="flex justify-between text-emerald-600 font-semibold text-xs">
+                    <span className="flex items-center gap-1">
+                      <Tag className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>Coupon {couponCode ? `(${couponCode})` : "Discount"}:</span>
+                    </span>
+                    <span>-₹{couponDiscount.toLocaleString("en-IN")}</span>
+                  </div>
+                )}
+
+                {/* Coins Redeemed */}
+                {(rewardDiscount > 0 || rewardPointsUsed > 0) && (
+                  <div className="flex justify-between text-amber-700 font-semibold text-xs">
+                    <span className="flex items-center gap-1">
+                      <Coins className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                      <span>Coins Redeemed {rewardPointsUsed > 0 ? `(${rewardPointsUsed} Coins)` : ""}:</span>
+                    </span>
+                    <span className="text-emerald-600">-₹{(rewardDiscount || Math.round(rewardPointsUsed * 0.5)).toLocaleString("en-IN")}</span>
+                  </div>
+                )}
+
+                <div className="flex justify-between">
+                  <span>GST (18%):</span>
+                  <span>Included</span>
+                </div>
+                <div className="flex justify-between text-emerald-600">
+                  <span>Shipping:</span>
+                  <span>FREE Express</span>
+                </div>
+                <div className="flex justify-between text-slate-900 font-bold text-sm pt-1.5 border-t border-slate-100">
+                  <span>{(order.paymentMethod || order.paymentMode || "").toLowerCase().includes("cod") || (order.paymentMethod || order.paymentMode || "").toLowerCase().includes("cash on delivery") ? "Total Payable (Due on Delivery):" : "Total Paid:"}</span>
+                  <span className="text-[#2563EB]">₹{order.totalAmount.toLocaleString("en-IN")}</span>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowInvoiceModal(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-bold shadow-2xs cursor-pointer transition-all active:scale-95"
-              >
-                <Download className="w-3 h-3" />
-                <span>Download</span>
-              </button>
+
+              {/* Official GST Tax Invoice Card */}
+              <div className="pt-2 border-t border-slate-100 mt-2">
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-blue-50/70 border border-blue-200/60">
+                  <div className="flex items-center gap-2">
+                    <div className="w-7 h-7 rounded-lg bg-blue-100 text-[#2563EB] flex items-center justify-center shrink-0">
+                      <FileText className="w-3.5 h-3.5" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-900 leading-tight">Tax Invoice (GST)</p>
+                      <p className="text-[10px] text-slate-500">Includes 18% ITC breakdown</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowInvoiceModal(true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-bold shadow-2xs cursor-pointer transition-all active:scale-95"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>Download</span>
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
+          );
+        })()}
       </div>
 
       {/* 5. Customer Order Actions */}
