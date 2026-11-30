@@ -188,7 +188,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     <div
       id={`product-card-${product.id}`}
       className={cn(
-        "group bg-white rounded-xl sm:rounded-2xl border border-slate-200/90 flex flex-col justify-between hover:border-[#2563EB] hover:shadow-lg transition-all duration-300 relative overflow-hidden font-sans h-full w-full min-h-[290px] sm:min-h-[350px]",
+        "group bg-white rounded-xl sm:rounded-2xl border border-slate-200/90 flex flex-col justify-between hover:border-[#2563EB] hover:shadow-lg transition-all duration-300 relative overflow-hidden font-sans h-full w-full min-h-[250px] sm:min-h-[290px]",
         className
       )}
     >
@@ -303,28 +303,30 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </div>
 
       {/* ── Card Content Container (Clean padding below flush edge-to-edge image) ── */}
-      <div className="p-2 sm:p-3 flex-1 flex flex-col justify-between">
+      <div className="p-2 sm:p-2.5 flex-1 flex flex-col justify-between gap-1.5">
         {/* ── Card Body (Amazon / Myntra Style Grid Card Layout) ── */}
-      <Link
-        href={`/products/${product.slug || product.id}`}
-        onClick={() => recordProductView(product)}
-        className="flex-1 flex flex-col justify-between space-y-0.5 sm:space-y-1 block cursor-pointer"
-      >
-        <div className="space-y-0.5 sm:space-y-1">
-          {/* Brand or Category: Unified single-line slot to keep title start position identical */}
-          <div className="h-3 sm:h-3.5 text-[9px] sm:text-[10px] font-bold text-slate-400 tracking-wider uppercase truncate">
+        <Link
+          href={`/products/${product.slug || product.id}`}
+          onClick={() => recordProductView(product)}
+          className="space-y-1 block cursor-pointer"
+        >
+          {/* Brand or Category: Unified single-line slot */}
+          <div className="text-[9px] sm:text-[10px] font-bold text-slate-400 tracking-wider uppercase truncate">
             {product.brand && product.brand.trim().toLowerCase() !== "prayog india"
               ? product.brand
               : (product.category || "")}
           </div>
 
-          {/* Product Name Subtitle: Fixed 2-line reserved height for pixel-perfect card alignment */}
-          <h3 className="text-[11px] sm:text-sm font-medium text-slate-700 line-clamp-2 h-7 sm:h-9 group-hover:text-[#2563EB] transition-colors leading-tight sm:leading-snug">
+          {/* Product Name: Strictly single line with ellipsis for long names */}
+          <h3
+            className="text-xs sm:text-sm font-semibold text-slate-800 truncate group-hover:text-[#2563EB] transition-colors leading-snug"
+            title={product.name}
+          >
             {product.name}
           </h3>
 
-          {/* Rating Stars + Review Count: Fixed height slot */}
-          <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-slate-500 pt-0 sm:pt-0.5 h-4 sm:h-5">
+          {/* Rating Stars + Review Count */}
+          <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-slate-500 pt-0.5">
             <div className="flex items-center text-amber-500 gap-0.5">
               {[...Array(5)].map((_, i) => (
                 <Star
@@ -337,15 +339,15 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 />
               ))}
             </div>
-            <span className="text-[9px] sm:text-[11px] font-semibold text-slate-600">
+            <span className="text-[9px] sm:text-[10px] font-semibold text-slate-600">
               {product.reviews || 35}
             </span>
           </div>
 
-          {/* Deal Tag / Stock Advisory Slot: Uniform fixed height slot */}
-          <div className="h-4 sm:h-5 flex items-center pt-0.5">
+          {/* Deal Tag / Stock Advisory Slot */}
+          <div className="min-h-[18px] flex items-center pt-0.5">
             {discountPercent > 10 ? (
-              <span className="bg-[#CC0C39] text-white text-[8px] sm:text-[10px] font-black px-1.5 py-0.2 sm:py-0.5 rounded-xs tracking-tight uppercase inline-block leading-tight">
+              <span className="bg-[#CC0C39] text-white text-[8px] sm:text-[9.5px] font-black px-1.5 py-0.2 sm:py-0.5 rounded-xs tracking-tight uppercase inline-block leading-tight">
                 Limited time deal
               </span>
             ) : isInStock && availableStock <= 5 ? (
@@ -355,8 +357,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             ) : null}
           </div>
 
-          {/* Price Row: Fixed height slot for consistent price row alignment */}
-          <div className="pt-0.5 h-7 sm:h-8 flex flex-col justify-center leading-tight">
+          {/* Price Row */}
+          <div className="pt-0.5 flex flex-col justify-center leading-tight">
             <div className="flex items-baseline flex-wrap gap-1 sm:gap-1.5 leading-tight">
               <span className="text-xs sm:text-base font-black text-slate-900 tracking-tight whitespace-nowrap">
                 ₹{displayPrice.toLocaleString("en-IN")}
@@ -373,8 +375,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               )}
             </div>
           </div>
-        </div>
-      </Link>
+        </Link>
 
       {/* ── Add to Cart / Two-part Stepper + Buy Now Button ── */}
       <div className="pt-1 sm:pt-2 mt-auto">
