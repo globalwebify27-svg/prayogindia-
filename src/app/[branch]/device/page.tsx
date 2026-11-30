@@ -2,7 +2,7 @@
 
 import React, { useState, Suspense } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { AlertCircle, Tablet } from "lucide-react";
+import { AlertCircle, Tablet, Eye, EyeOff } from "lucide-react";
 import { PrayogLogo } from "@/components/PrayogLogo";
 import { STORES, StoreId } from "@/data/storeConfig";
 
@@ -20,6 +20,7 @@ function BranchDeviceLoginForm() {
 
   const [username, setUsername] = useState(`${branchParam}_kiosk`);
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -122,15 +123,28 @@ function BranchDeviceLoginForm() {
                 />
               </div>
 
-              <div>
+              <div className="relative">
                 <input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="DEVICE PASSWORD / PIN (e.g. kiosk123)"
-                  className="w-full bg-white text-slate-900 px-4 py-3.5 rounded-lg text-xs font-semibold placeholder:text-slate-400 placeholder:font-bold placeholder:tracking-wider uppercase focus:outline-none focus:ring-2 focus:ring-[#F26522] shadow-sm transition-all"
+                  className="w-full bg-white text-slate-900 pl-4 pr-11 py-3.5 rounded-lg text-xs font-semibold placeholder:text-slate-400 placeholder:font-bold placeholder:tracking-wider uppercase focus:outline-none focus:ring-2 focus:ring-[#F26522] shadow-sm transition-all"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded transition-colors cursor-pointer"
+                  title={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4 text-slate-600" />
+                  ) : (
+                    <Eye className="w-4 h-4 text-slate-500" />
+                  )}
+                </button>
               </div>
 
               <div className="bg-slate-900/60 border border-slate-700/60 rounded-lg p-2.5 text-[11px] text-slate-300 flex items-center justify-between">
