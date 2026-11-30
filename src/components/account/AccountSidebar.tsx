@@ -37,10 +37,29 @@ export const AccountSidebar: React.FC = () => {
     !user.email.includes("@prayogindia.local") &&
     !user.email.startsWith("user.");
 
-  const displaySubtitle = isRealEmail
-    ? user?.email
+  const isRealName =
+    Boolean(user?.name) &&
+    user!.name.trim() !== "" &&
+    user!.name !== "Prayog Customer" &&
+    user!.name !== "Customer" &&
+    !user!.name.startsWith("Customer ");
+
+  const displayName = isRealName
+    ? user!.name.trim()
     : user?.phone
       ? formatDisplay(user.phone)
+      : isRealEmail
+        ? user!.email!.split("@")[0]
+        : "My Account";
+
+  const displaySubtitle = isRealName
+    ? user?.phone
+      ? formatDisplay(user.phone)
+      : isRealEmail
+        ? user!.email!
+        : "Signed In"
+    : isRealEmail
+      ? user!.email!
       : "Signed In";
 
   const navItems = [
@@ -77,12 +96,7 @@ export const AccountSidebar: React.FC = () => {
         </div>
         <div className="min-w-0 flex-1">
           <h3 className="text-xs sm:text-sm font-bold text-white tracking-tight truncate">
-            {user?.name && !user.name.startsWith("Customer ")
-              ? user.name
-              : user?.phone ||
-                (typeof user?.email === "string" && user.email.includes("@") && !user.email.includes("@otp.")
-                  ? user.email.split("@")[0]
-                  : "My Account")}
+            {displayName}
           </h3>
           <p className="text-[11px] text-slate-400 font-normal truncate mt-0.5">
             {displaySubtitle}

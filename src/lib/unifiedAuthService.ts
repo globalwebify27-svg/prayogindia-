@@ -835,7 +835,7 @@ export const UnifiedAuthService = {
         try {
           const newUser = await db.user.create({
             data: {
-              name: profile.name || "Prayog Customer",
+              name: profile.name || "",
               email: cleanEmail || null,
               phone: "",
               passwordHash: "",
@@ -859,7 +859,7 @@ export const UnifiedAuthService = {
 
       if (!existingUser) {
         const newUser = UserDB.create({
-          name: profile.name || "Prayog Customer",
+          name: profile.name || "",
           email: cleanEmail,
           phone: "",
           passwordHash: "",
@@ -877,7 +877,7 @@ export const UnifiedAuthService = {
     // 4. Guaranteed authenticated customer: Issue session token immediately
     const userPayload: AuthSessionUser = {
       id: existingUser.id,
-      name: existingUser.name && !existingUser.name.startsWith("Customer ") ? existingUser.name : (profile.name || "Prayog Customer"),
+      name: existingUser.name && !existingUser.name.startsWith("Customer ") && existingUser.name !== "Prayog Customer" ? existingUser.name : (profile.name || ""),
       email: existingUser.email && !existingUser.email.includes("@otp.") && !existingUser.email.includes("@prayogindia.local") ? existingUser.email : (profile.email || ""),
       phone: existingUser.phone || "",
       mobileVerified: Boolean(existingUser.mobileVerified),

@@ -138,6 +138,24 @@ export async function POST(request: Request) {
         },
       });
 
+      // Automatically adopt shipping address recipient name as the customer's profile name
+      if (name && name.trim()) {
+        try {
+          await db.user.updateMany({
+            where: {
+              id: verifiedUserId,
+              OR: [
+                { name: "" },
+                { name: "Prayog Customer" },
+                { name: "Customer" },
+                { name: { startsWith: "Customer " } },
+              ],
+            },
+            data: { name: name.trim() },
+          });
+        } catch (_) {}
+      }
+
       return NextResponse.json({ success: true, data: created });
     }
 

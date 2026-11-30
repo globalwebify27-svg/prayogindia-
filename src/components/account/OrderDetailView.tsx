@@ -46,7 +46,7 @@ function customerOrderToBillOrder(ord: CustomerOrder, user?: any): BillOrder {
     billNo: ord.orderNumber,
     date: ord.date || new Date().toLocaleDateString("en-IN"),
     createdAt: ord.date,
-    customerName: user?.name || "Prayog Customer",
+    customerName: user?.name || ord.shippingAddress?.split(",")?.[0]?.trim() || "",
     customerPhone: user?.phone || "+91 87097 89641",
     customerEmail: user?.email || "customer@prayogindia.com",
     shippingAddress: ord.shippingAddress,

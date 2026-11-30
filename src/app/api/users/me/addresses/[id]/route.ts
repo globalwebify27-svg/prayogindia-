@@ -95,6 +95,25 @@ export async function PATCH(
       },
     });
 
+    // Automatically sync updated shipping address name to customer's profile name
+    if (name && name.trim()) {
+      try {
+        await db.user.updateMany({
+          where: {
+            id: user.id,
+            OR: [
+              { name: "" },
+              { name: "Prayog Customer" },
+              { name: "Customer" },
+              { name: { startsWith: "Customer " } },
+              ...(existingAddress.name ? [{ name: existingAddress.name }] : []),
+            ],
+          },
+          data: { name: name.trim() },
+        });
+      } catch (_) {}
+    }
+
     return NextResponse.json({
       success: true,
       message: "Address updated successfully.",

@@ -85,7 +85,7 @@ export async function GET() {
       try {
         const created = await db.user.create({
           data: {
-            name: user.name || "Prayog Customer",
+            name: user.name && user.name !== "Prayog Customer" && !user.name.startsWith("Customer ") ? user.name : "",
             email: cleanEmail,
             phone: user.phone || "",
             passwordHash: "",
@@ -116,13 +116,13 @@ export async function GET() {
              VALUES ($1, $2, $3, $4, '', 'CUSTOMER'::"Role", 'B2C'::"CustomerType", 100, NOW(), NOW())
              ON CONFLICT ("email") DO NOTHING`,
             newId,
-            user.name || "Prayog Customer",
+            user.name && user.name !== "Prayog Customer" && !user.name.startsWith("Customer ") ? user.name : "",
             cleanEmail,
             user.phone || ""
           );
           dbUser = {
             id: newId,
-            name: user.name || "Prayog Customer",
+            name: user.name && user.name !== "Prayog Customer" && !user.name.startsWith("Customer ") ? user.name : "",
             email: cleanEmail,
             phone: user.phone || "",
             customerType: "B2C",
@@ -141,7 +141,7 @@ export async function GET() {
         success: true,
         data: {
           id: user.id,
-          name: user.name || "Customer",
+          name: user.name && user.name !== "Prayog Customer" && !user.name.startsWith("Customer ") ? user.name : "",
           email: user.email || "",
           phone: user.phone || "",
           customerType: user.customerType || "B2C",
@@ -153,18 +153,40 @@ export async function GET() {
       });
     }
 
-    // Resolve real customer name from past Orders/Addresses if name is a placeholder
+    // Resolve real customer name from saved Addresses or past Orders if name is blank or placeholder
     if (!dbUser.name || dbUser.name === "Customer" || dbUser.name === "Prayog Customer" || dbUser.name.startsWith("Customer ")) {
       try {
         const cleanPhone = (user.phone || dbUser.phone || "").replace(/\D/g, "").slice(-10);
-        if (cleanPhone.length >= 10) {
+
+        // 1. First priority: Check customer's saved Addresses table
+        const savedAddress = await db.address.findFirst({
+          where: {
+            OR: [
+              { userId: dbUser.id },
+              ...(cleanPhone.length >= 10 ? [{ phone: { contains: cleanPhone } }] : []),
+            ],
+          },
+          orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+          select: { name: true },
+        });
+
+        if (savedAddress?.name && savedAddress.name.trim() && !savedAddress.name.startsWith("Customer ") && savedAddress.name !== "Prayog Customer") {
+          const resolvedName = savedAddress.name.trim();
+          dbUser.name = resolvedName;
+          await db.$executeRawUnsafe(
+            `UPDATE "User" SET "name" = $1, "updatedAt" = NOW() WHERE "id" = $2`,
+            resolvedName,
+            dbUser.id,
+          );
+        } else if (cleanPhone.length >= 10) {
+          // 2. Second priority: Check past order shippingAddress
           const pastOrder = (await db.$queryRawUnsafe(
             `SELECT "shippingAddress" FROM "Order" WHERE "shippingAddress" LIKE $1 ORDER BY "createdAt" DESC LIMIT 1`,
             `%${cleanPhone}%`,
           )) as any[];
           if (pastOrder && pastOrder[0]?.shippingAddress) {
             const parts = pastOrder[0].shippingAddress.split(",");
-            if (parts[0] && parts[0].trim().length >= 2 && !parts[0].trim().startsWith("Customer ")) {
+            if (parts[0] && parts[0].trim().length >= 2 && !parts[0].trim().startsWith("Customer ") && parts[0].trim() !== "Prayog Customer") {
               const realName = parts[0].trim();
               dbUser.name = realName;
               await db.$executeRawUnsafe(
@@ -176,6 +198,11 @@ export async function GET() {
           }
         }
       } catch (_) {}
+
+      // If still placeholder or not found, leave it blank (never "Prayog Customer")
+      if (dbUser.name === "Prayog Customer" || dbUser.name === "Customer" || dbUser.name?.startsWith("Customer ")) {
+        dbUser.name = "";
+      }
     }
 
     // Never leak placeholder dummy emails to frontend
@@ -356,7 +383,7 @@ export async function PATCH(request: Request) {
       try {
         targetUser = await db.user.create({
           data: {
-            name: updateData.name || user.name || "Prayog Customer",
+            name: updateData.name || (user.name && user.name !== "Prayog Customer" ? user.name : ""),
             email: cleanEmail,
             phone: user.phone || "",
             passwordHash: "",
@@ -374,13 +401,13 @@ export async function PATCH(request: Request) {
             `INSERT INTO "User" ("id", "name", "email", "phone", "passwordHash", "role", "customerType", "rewardPoints", "mobileVerified", "createdAt", "updatedAt")
              VALUES ($1, $2, $3, $4, '', 'CUSTOMER'::"Role", 'B2C'::"CustomerType", 100, true, NOW(), NOW())`,
             newId,
-            updateData.name || user.name || "Prayog Customer",
+            updateData.name || (user.name && user.name !== "Prayog Customer" ? user.name : ""),
             cleanEmail,
             user.phone || ""
           );
           targetUser = {
             id: newId,
-            name: updateData.name || user.name || "Prayog Customer",
+            name: updateData.name || (user.name && user.name !== "Prayog Customer" ? user.name : ""),
             email: cleanEmail,
             phone: user.phone || "",
             customerType: "B2C",

@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     const cleanPhone = phoneNumber || "";
     const name =
       displayName ||
-      (cleanEmail ? cleanEmail.split("@")[0] : "Prayog Customer");
+      (cleanEmail ? cleanEmail.split("@")[0] : "");
 
     let userPayload: any = null;
 

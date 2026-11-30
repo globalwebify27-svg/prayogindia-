@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { useStore } from "@/context/StoreContext";
 import {
   MapPin,
   Plus,
@@ -44,6 +45,7 @@ interface AddressesViewProps {
 export const AddressesView: React.FC<AddressesViewProps> = ({
   initialShowForm = false,
 }) => {
+  const { updateUser } = useStore();
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -154,6 +156,9 @@ export const AddressesView: React.FC<AddressesViewProps> = ({
       if (data.success) {
         if (typeof window !== "undefined") {
           window.scrollTo(0, 0);
+        }
+        if (form.name && form.name.trim()) {
+          updateUser({ name: form.name.trim() });
         }
         showMessage(editingId ? "Address updated." : "Address saved.");
         setShowForm(false);

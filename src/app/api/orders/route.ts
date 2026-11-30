@@ -172,7 +172,7 @@ export async function POST(request: Request) {
       try {
         dbUser = await db.user.create({
           data: {
-            name: effectiveName || "Customer",
+            name: effectiveName || "",
             email: effectiveEmail,
             phone: effectivePhone || "",
             passwordHash: "GUEST_ACCOUNT_NO_PASSWORD",
@@ -189,7 +189,7 @@ export async function POST(request: Request) {
              VALUES ($1, $2, $3, $4, $5, $6::"Role", $7::"CustomerType", NOW(), NOW())
              ON CONFLICT ("email") DO UPDATE SET "name" = EXCLUDED."name", "phone" = EXCLUDED."phone"`,
             newUserId,
-            effectiveName || "Customer",
+            effectiveName || "",
             effectiveEmail,
             effectivePhone || "",
             "GUEST_ACCOUNT_NO_PASSWORD",

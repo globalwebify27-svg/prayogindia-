@@ -143,7 +143,7 @@ export async function POST(request: Request) {
 
         const finalUserPayload: AuthSessionUser = {
           id: targetUserId,
-          name: updatedUser?.name || currentAuthUser?.name || "Prayog Customer",
+          name: updatedUser?.name || currentAuthUser?.name || "",
           email: updatedUser?.email || currentAuthUser?.email || "",
           phone: `+91 ${cleanPhone}`,
           mobileVerified: true,
@@ -217,8 +217,8 @@ export async function POST(request: Request) {
         } catch {}
       }
 
-      const existingDbName = existingDbUser?.name && !existingDbUser.name.startsWith("Customer ") ? existingDbUser.name : "";
-      const existingMemName = existing?.name && !existing.name.startsWith("Customer ") ? existing.name : "";
+      const existingDbName = existingDbUser?.name && !existingDbUser.name.startsWith("Customer ") && existingDbUser.name !== "Prayog Customer" ? existingDbUser.name : "";
+      const existingMemName = existing?.name && !existing.name.startsWith("Customer ") && existing.name !== "Prayog Customer" ? existing.name : "";
       const resolvedCustomerName = existingDbName || existingMemName || orderTimeName || "";
 
       if (!existing && !existingDbUser) {
