@@ -19,6 +19,7 @@ import {
   Heart,
   User,
   ShoppingCart,
+  ChevronRight,
 } from "lucide-react";
 import { haptic } from "@/utils/haptics";
 
@@ -76,7 +77,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     return null;
   }
 
-  // When items are in cart on mobile view: Hide the bottom menubar and show the floating View Cart bar (Blinkit style)
+  // When items are in cart on mobile view: Hide the bottom menubar and show the floating View Cart bar
   if (cartCount > 0 && !isCartOpen) {
     return (
       <aside
@@ -86,27 +87,28 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         <button
           type="button"
           onClick={handleViewCart}
-          className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white px-4 py-2.5 sm:py-3 rounded-2xl shadow-xl shadow-blue-900/30 flex items-center justify-between gap-3 transition-transform active:scale-[0.99] cursor-pointer"
+          className="w-full bg-gradient-to-r from-[#0B0F6B] via-[#0D1F80] to-[#1D4ED8] hover:from-[#080C54] hover:to-[#1E40AF] text-white p-2.5 sm:p-3 rounded-2xl shadow-xl shadow-blue-950/35 border border-white/20 flex items-center justify-between gap-3 transition-all active:scale-[0.98] cursor-pointer"
         >
           {/* Left: Cart Icon, Item Count & Price */}
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-              <ShoppingCart className="w-5 h-5 text-white" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/15 backdrop-blur-md flex items-center justify-center text-white shrink-0">
+              <ShoppingCart className="w-4 h-4 text-white" />
             </div>
-            <div className="text-left min-w-0">
-              <span className="text-[11px] font-semibold text-white/90 block leading-tight">
-                {cartCount} {cartCount === 1 ? "item" : "items"}
+            <div className="min-w-0 flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-[11px] sm:text-xs font-bold text-blue-100 uppercase tracking-wider whitespace-nowrap">
+                {cartCount} {cartCount === 1 ? "ITEM" : "ITEMS"}
               </span>
-              <span className="text-sm sm:text-base font-black text-white block leading-tight tabular-nums">
-                ₹ {cartSubtotal.toLocaleString("en-IN")}
+              <span className="text-blue-300 text-xs font-bold whitespace-nowrap">•</span>
+              <span className="text-xs sm:text-sm font-black text-white leading-tight whitespace-nowrap tabular-nums">
+                ₹{cartSubtotal.toLocaleString("en-IN")}
               </span>
             </div>
           </div>
 
-          {/* Right: View Cart Button with Play Arrow */}
-          <div className="flex items-center gap-1.5 shrink-0 font-black text-sm sm:text-base text-white tracking-tight">
+          {/* Right: View Cart Button matching Image 1 */}
+          <div className="flex items-center gap-1 bg-white text-[#0B0F6B] font-black text-xs px-3.5 py-2 rounded-xl shadow-xs shrink-0">
             <span>View Cart</span>
-            <span className="text-xs sm:text-sm leading-none ml-0.5">▶</span>
+            <ChevronRight className="w-3.5 h-3.5 stroke-[3]" />
           </div>
         </button>
       </aside>
