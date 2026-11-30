@@ -657,19 +657,19 @@ export default function AdminOrdersPage() {
   }, [filteredOrders, startIndex, pageSize]);
 
   return (
-    <div className="w-full space-y-6 animate-in fade-in duration-300">
+    <div className="w-full space-y-4 sm:space-y-6 animate-in fade-in duration-300">
       {/* 1. Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/90 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200/90 pb-3 sm:pb-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#00AEEF] bg-[#E0F7FC] px-3 py-0.5 rounded-full border border-[#00AEEF]/20">
+            <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-[#00AEEF] bg-[#E0F7FC] px-2.5 sm:px-3 py-0.5 rounded-full border border-[#00AEEF]/20">
               Super Admin Operations · Orders &amp; Logistics Control
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
             Order Fulfillment &amp; Channel Dispatch
           </h1>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">
+          <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5">
             Real-time fulfillment desk for all orders originating from the{" "}
             <strong>Prayog Website Store</strong>, <strong>Mobile App</strong>,
             and physical store branches.
@@ -678,26 +678,26 @@ export default function AdminOrdersPage() {
       </div>
 
       {/* Dedicated B2B Inquiries Shortcut Notice */}
-      <div className="bg-gradient-to-r from-amber-50 to-orange-50/50 border border-amber-200/90 rounded-2xl p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
-        <div className="flex items-center gap-2.5 text-xs text-amber-950">
-          <span className="p-1.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
-            <Quote className="w-4 h-4" />
+      <div className="bg-gradient-to-r from-amber-50 to-orange-50/50 border border-amber-200/90 rounded-xl sm:rounded-2xl p-2.5 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-2.5 shadow-2xs">
+        <div className="flex items-center gap-2 sm:gap-2.5 text-[11px] sm:text-xs text-amber-950">
+          <span className="p-1 sm:p-1.5 rounded-lg bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
+            <Quote className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </span>
-          <span className="font-semibold">
+          <span className="font-semibold line-clamp-2 sm:line-clamp-none">
             Institutional quote requests and B2B queries are managed separately in the dedicated <strong>B2B Quotations Desk</strong>.
           </span>
         </div>
         <Link
           href="/admin/quotations"
-          className="inline-flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shadow-2xs self-start sm:self-auto shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-white px-3 sm:px-3.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all shadow-2xs w-full sm:w-auto shrink-0"
         >
           <span>Open B2B Quotations Desk</span>
-          <ArrowRight className="w-3.5 h-3.5" />
+          <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
         </Link>
       </div>
 
       {/* Channel Selector Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden -mx-3 px-3 sm:mx-0 sm:px-0">
         {[
           {
             id: "all",
@@ -707,12 +707,12 @@ export default function AdminOrdersPage() {
           },
           {
             id: "WEBSITE",
-            label: "Website Orders (Online)",
+            label: "Website Orders",
             count: searchFilteredOrders.filter((o) => getOrderChannel(o) === "WEBSITE").length,
           },
           {
             id: "MOBILE_APP",
-            label: "Mobile App Orders",
+            label: "Mobile App",
             count: searchFilteredOrders.filter((o) => getOrderChannel(o) === "MOBILE_APP").length,
           },
           {
@@ -726,7 +726,7 @@ export default function AdminOrdersPage() {
             <button
               key={tab.id}
               onClick={() => setChannelFilter(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs ${
+              className={`flex items-center gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs shrink-0 whitespace-nowrap ${
                 active
                   ? "bg-[#00AEEF] text-white shadow-md shadow-[#00AEEF]/20 ring-2 ring-[#00AEEF]/30"
                   : "bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
@@ -748,10 +748,10 @@ export default function AdminOrdersPage() {
       </div>
 
       {/* Active Channel & Search Context Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-slate-50 via-sky-50/30 to-slate-50 border border-slate-200/90 rounded-2xl px-4 py-3 shadow-2xs">
-        <div className="flex items-center gap-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 bg-gradient-to-r from-slate-50 via-sky-50/30 to-slate-50 border border-slate-200/90 rounded-xl sm:rounded-2xl px-3 py-2 sm:px-4 sm:py-3 shadow-2xs">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <div
-            className={`w-2.5 h-2.5 rounded-full animate-pulse ${
+            className={`w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full shrink-0 animate-pulse ${
               searchQuery.trim()
                 ? "bg-amber-500 ring-4 ring-amber-100"
                 : isDateActive
@@ -765,23 +765,23 @@ export default function AdminOrdersPage() {
                     : "bg-[#00AEEF] ring-4 ring-sky-100"
             }`}
           />
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-extrabold text-xs text-slate-900 block sm:inline">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <span className="font-extrabold text-[11px] sm:text-xs text-slate-900 truncate">
                 {searchQuery.trim()
                   ? "Search Results:"
                   : isDateActive
                   ? `${dateFilterLabel}:`
                   : channelFilter === "all"
-                  ? "Unified Multi-Channel Overview:"
+                  ? "Multi-Channel Overview:"
                   : channelFilter === "WEBSITE"
-                    ? "Website Store Fulfillment:"
+                    ? "Website Fulfillment:"
                     : channelFilter === "MOBILE_APP"
                       ? "Mobile App Dispatch:"
-                      : "Store Walk-in POS Desk:"}
+                      : "Store Walk-in Desk:"}
               </span>
               {isDateActive && (
-                <span className="inline-flex items-center gap-1 bg-[#E0F7FC] text-[#007EA7] border border-[#00AEEF]/30 px-2.5 py-0.5 rounded-full text-[10px] font-bold">
+                <span className="inline-flex items-center gap-1 bg-[#E0F7FC] text-[#007EA7] border border-[#00AEEF]/30 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold">
                   <Calendar className="w-2.5 h-2.5" />
                   <span>{dateFilterLabel}</span>
                   <button
@@ -799,23 +799,23 @@ export default function AdminOrdersPage() {
                 </span>
               )}
             </div>
-            <span className="text-xs text-slate-600 font-medium">
+            <p className="text-[10.5px] sm:text-xs text-slate-600 font-medium line-clamp-2 sm:line-clamp-none mt-0.5">
               {searchQuery.trim()
                 ? filteredOrders.length === 0
                   ? `No orders matching "${searchQuery.trim()}".`
                   : `Displaying ${filteredOrders.length} order(s) matching "${searchQuery.trim()}"${isDateActive ? ` (${dateFilterLabel})` : ""}.`
                 : channelFilter === "all"
-                ? `Displaying ${filteredOrders.length} order(s) across Website, Physical Store POS, and Mobile App${isDateActive ? ` (${dateFilterLabel})` : ""}.`
+                ? `Displaying ${filteredOrders.length} order(s) across Website, Store POS, and Mobile App${isDateActive ? ` (${dateFilterLabel})` : ""}.`
                 : channelFilter === "WEBSITE"
                   ? `Displaying ${filteredOrders.length} online orders placed via Prayog Web Store${isDateActive ? ` (${dateFilterLabel})` : ""}.`
                   : channelFilter === "MOBILE_APP"
                     ? `Displaying ${filteredOrders.length} direct orders received via Prayog Mobile App${isDateActive ? ` (${dateFilterLabel})` : ""}.`
                     : `Displaying ${filteredOrders.length} counter sale receipts fulfilled at physical branches${isDateActive ? ` (${dateFilterLabel})` : ""}.`}
-            </span>
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           {searchQuery.trim() && (
             <button
               type="button"
@@ -843,24 +843,24 @@ export default function AdminOrdersPage() {
               onClick={() => setChannelFilter("all")}
               className="text-[11px] font-black text-[#00AEEF] hover:underline cursor-pointer shrink-0"
             >
-              Show All Channels →
+              All Channels →
             </button>
           )}
         </div>
       </div>
 
       {/* 2. Search & Filter Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="bg-white p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/90 shadow-2xs space-y-2.5 sm:space-y-3">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-3">
           {/* Search Input */}
           <div className="relative w-full sm:w-96">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by order number, customer name, phone, or tracking..."
-              className="w-full bg-slate-50 border border-slate-200 pl-10 pr-9 py-2.5 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:border-[#00AEEF] focus:ring-2 focus:ring-[#00AEEF]/10 transition-all shadow-2xs"
+              placeholder="Search orders, customer, phone..."
+              className="w-full bg-slate-50 border border-slate-200 pl-10 pr-9 py-2 sm:py-2.5 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none focus:border-[#00AEEF] focus:ring-2 focus:ring-[#00AEEF]/10 transition-all shadow-2xs placeholder:text-slate-400"
             />
             {searchQuery && (
               <button
@@ -875,14 +875,14 @@ export default function AdminOrdersPage() {
           </div>
 
           {/* Symmetrical Filter Dropdowns: Date Range & Order Status */}
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             {/* Date Range Selector Dropdown */}
-            <div className="flex items-center gap-2 bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-xl px-3 py-2.5 focus-within:border-[#00AEEF] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#00AEEF]/10 transition-all shadow-2xs">
-              <Calendar className="w-4 h-4 text-[#00AEEF] shrink-0" />
+            <div className="flex-1 sm:flex-initial min-w-0 flex items-center gap-1.5 sm:gap-2 bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-xl px-2.5 sm:px-3 py-2 sm:py-2.5 focus-within:border-[#00AEEF] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#00AEEF]/10 transition-all shadow-2xs">
+              <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#00AEEF] shrink-0" />
               <select
                 value={dateFilter}
                 onChange={(e) => setDateFilter(e.target.value as OrderDateFilterType)}
-                className="bg-transparent text-xs text-slate-800 font-bold focus:outline-none cursor-pointer pr-1"
+                className="w-full bg-transparent text-xs text-slate-800 font-bold focus:outline-none cursor-pointer truncate pr-1"
               >
                 <option value="all">All Dates</option>
                 <option value="today">Today</option>
@@ -890,19 +890,19 @@ export default function AdminOrdersPage() {
                 <option value="last_7_days">Last 7 Days</option>
                 <option value="last_30_days">Last 30 Days</option>
                 <option value="this_month">This Month</option>
-                <option value="custom">Custom Date Range...</option>
+                <option value="custom">Custom Range...</option>
               </select>
             </div>
 
             {/* Order Status Selector */}
-            <div className="flex items-center gap-2 bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-xl px-3 py-2.5 focus-within:border-[#00AEEF] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#00AEEF]/10 transition-all shadow-2xs">
-              <Filter className="w-4 h-4 text-slate-400 shrink-0" />
+            <div className="flex-1 sm:flex-initial min-w-0 flex items-center gap-1.5 sm:gap-2 bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-xl px-2.5 sm:px-3 py-2 sm:py-2.5 focus-within:border-[#00AEEF] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#00AEEF]/10 transition-all shadow-2xs">
+              <Filter className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0" />
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="bg-transparent text-xs text-slate-800 font-bold focus:outline-none cursor-pointer pr-1"
+                className="w-full bg-transparent text-xs text-slate-800 font-bold focus:outline-none cursor-pointer truncate pr-1"
               >
-                <option value="all">All Order Statuses</option>
+                <option value="all">All Statuses</option>
                 {ORDER_STATUSES.map((st) => (
                   <option key={st} value={st}>
                     {st.replace(/_/g, " ")}
@@ -958,353 +958,250 @@ export default function AdminOrdersPage() {
       </div>
 
       {/* 3. Orders & Section 31 Shipping Info Table */}
-      <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-2xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10.5px] tracking-wider">
-              <tr>
-                <th className="p-4">Order ID</th>
-                <th className="p-4">Date</th>
-                <th className="p-4">Customer</th>
-                <th className="p-4">Payment</th>
-                <th className="p-4">Total</th>
-                <th className="p-4">Status</th>
-                <th className="p-4 text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
-                    Loading customer orders...
-                  </td>
-                </tr>
-              ) : filteredOrders.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-16 text-center">
-                    <div className="max-w-sm mx-auto space-y-3 px-4">
-                      <Search className="w-10 h-10 text-slate-300 mx-auto" />
-                      <div className="font-extrabold text-slate-800 text-sm">
-                        {searchQuery
-                          ? `No orders matching "${searchQuery}"`
-                          : isDateActive
-                          ? `No orders found for ${dateFilter === "today" ? "today" : dateFilter === "yesterday" ? "yesterday" : dateFilterLabel}`
-                          : "No orders found"}
-                      </div>
-                      <p className="text-xs text-slate-500">
-                        {searchQuery
-                          ? "We couldn't find any orders matching this order number, customer name, phone, or tracking ID."
-                          : isDateActive
-                          ? "There are no customer orders recorded in the system for this specific time window."
-                          : "No orders currently match the selected status or channel."}
-                      </p>
-                      <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
-                        {searchQuery && (
-                          <button
-                            type="button"
-                            onClick={() => setSearchQuery("")}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
-                          >
-                            Clear Search
-                          </button>
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 overflow-hidden shadow-2xs">
+        {loading ? (
+          <div className="py-12 text-center text-slate-400 text-xs font-medium">
+            Loading customer orders...
+          </div>
+        ) : filteredOrders.length === 0 ? (
+          <div className="py-16 text-center">
+            <div className="max-w-sm mx-auto space-y-3 px-4">
+              <Search className="w-10 h-10 text-slate-300 mx-auto" />
+              <div className="font-extrabold text-slate-800 text-sm">
+                {searchQuery
+                  ? `No orders matching "${searchQuery}"`
+                  : isDateActive
+                  ? `No orders found for ${dateFilter === "today" ? "today" : dateFilter === "yesterday" ? "yesterday" : dateFilterLabel}`
+                  : "No orders found"}
+              </div>
+              <p className="text-xs text-slate-500">
+                {searchQuery
+                  ? "We couldn't find any orders matching this order number, customer name, phone, or tracking ID."
+                  : isDateActive
+                  ? "There are no customer orders recorded in the system for this specific time window."
+                  : "No orders currently match the selected status or channel."}
+              </p>
+              <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                  >
+                    Clear Search
+                  </button>
+                )}
+                {isDateActive && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateFilter("all");
+                      setCustomStartDate("");
+                      setCustomEndDate("");
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#00AEEF] hover:bg-[#0098d1] text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                  >
+                    Show All Dates
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Mobile Layout (< md): Touch-friendly Order Cards */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {paginatedOrders.map((ord) => {
+                const ordChannel = getOrderChannel(ord);
+                const orderTs = getOrderTimestamp(ord);
+                const ordDate = orderTs > 0 ? new Date(orderTs) : null;
+                const isOrderToday = ordDate
+                  ? ordDate.getFullYear() === new Date().getFullYear() &&
+                    ordDate.getMonth() === new Date().getMonth() &&
+                    ordDate.getDate() === new Date().getDate()
+                  : false;
+
+                const formattedDate =
+                  orderTs > 0
+                    ? {
+                        dateStr: new Date(orderTs).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        }),
+                        timeStr: new Date(orderTs).toLocaleTimeString("en-US", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          hour12: true,
+                        }),
+                      }
+                    : {
+                        dateStr: ord.date || "Recent Order",
+                        timeStr: "",
+                      };
+
+                const customerName =
+                  ord.user?.name ||
+                  ord.customerName ||
+                  (ordChannel === "WALK_IN"
+                    ? "Walk-in Customer"
+                    : "Guest Customer");
+
+                const rawPhone = String(
+                  ord.user?.phone || ord.customerPhone || ""
+                );
+                const customerPhoneDigits = rawPhone.replace(/\D/g, "");
+                const cleanAddress = formatCustomerAddress(ord.shippingAddress);
+
+                const payMethodLower = (ord.paymentMethod || "").toLowerCase();
+                const isCod = payMethodLower.includes("cod");
+                const isBankTransfer =
+                  payMethodLower.includes("neft") ||
+                  payMethodLower.includes("rtgs") ||
+                  payMethodLower.includes("bank");
+
+                return (
+                  <div key={ord.id} className="p-3.5 space-y-2.5">
+                    {/* Header Row: ID, Channel, and Date */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono font-bold text-slate-900 text-xs">
+                          #{ord.orderNumber}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyOrderNumber(ord.orderNumber)}
+                          title="Copy Order ID"
+                          className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors cursor-pointer"
+                        >
+                          {copiedOrderId === ord.orderNumber ? (
+                            <Check className="w-3 h-3 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                        </button>
+                        {ordChannel === "WEBSITE" ? (
+                          <span className="inline-flex items-center bg-sky-50 text-[#005CA9] border border-sky-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
+                            Online
+                          </span>
+                        ) : ordChannel === "WALK_IN" ? (
+                          <span className="inline-flex items-center bg-emerald-50 text-emerald-800 border border-emerald-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
+                            Store POS
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center bg-purple-50 text-purple-800 border border-purple-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
+                            Mobile App
+                          </span>
                         )}
-                        {isDateActive && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDateFilter("all");
-                              setCustomStartDate("");
-                              setCustomEndDate("");
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#00AEEF] hover:bg-[#0098d1] text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
-                          >
-                            Show All Dates
-                          </button>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="text-[11px] font-semibold text-slate-700">
+                          {formattedDate.dateStr}
+                        </span>
+                        {isOrderToday && (
+                          <span className="ml-1 bg-emerald-100 text-emerald-800 text-[8.5px] font-black px-1.5 py-0.2 rounded uppercase tracking-wider">
+                            Today
+                          </span>
                         )}
                       </div>
                     </div>
-                  </td>
-                </tr>
-              ) : (
-                paginatedOrders.map((ord) => {
-                  const ordChannel = getOrderChannel(ord);
-                  const orderTs = getOrderTimestamp(ord);
-                  const ordDate = orderTs > 0 ? new Date(orderTs) : null;
-                  const isOrderToday = ordDate
-                    ? ordDate.getFullYear() === new Date().getFullYear() &&
-                      ordDate.getMonth() === new Date().getMonth() &&
-                      ordDate.getDate() === new Date().getDate()
-                    : false;
 
-                  const formattedDate =
-                    orderTs > 0
-                      ? {
-                          dateStr: new Date(orderTs).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          }),
-                          timeStr: new Date(orderTs).toLocaleTimeString("en-US", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            hour12: true,
-                          }),
-                        }
-                      : {
-                          dateStr: ord.date || "Recent Order",
-                          timeStr: "",
-                        };
-
-                  const customerName =
-                    ord.user?.name ||
-                    ord.customerName ||
-                    (ordChannel === "WALK_IN"
-                      ? "Walk-in Customer"
-                      : "Guest Customer");
-
-                  const rawPhone = String(
-                    ord.user?.phone || ord.customerPhone || ""
-                  );
-                  const customerPhoneDigits = rawPhone.replace(/\D/g, "");
-
-                  const cleanAddress = formatCustomerAddress(ord.shippingAddress);
-
-                  const payMethodLower = (ord.paymentMethod || "").toLowerCase();
-                  const isCod = payMethodLower.includes("cod");
-                  const isBankTransfer =
-                    payMethodLower.includes("neft") ||
-                    payMethodLower.includes("rtgs") ||
-                    payMethodLower.includes("bank");
-
-                  const cleanPaymentGateway = (ord.paymentMethod || "ONLINE")
-                    .toUpperCase()
-                    .replace(/_/g, " ");
-
-                  return (
-                    <tr
-                      key={ord.id}
-                      className="hover:bg-slate-50/70 transition-colors"
-                    >
-                      {/* 1. ORDER ID */}
-                      <td className="p-4 align-top whitespace-nowrap">
-                        <div className="flex items-center gap-1.5 font-mono font-bold text-slate-900 text-xs">
-                          <span>#{ord.orderNumber}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyOrderNumber(ord.orderNumber)}
-                            title={
-                              copiedOrderId === ord.orderNumber
-                                ? "Copied to clipboard!"
-                                : "Copy Order ID"
-                            }
-                            className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors cursor-pointer"
-                          >
-                            {copiedOrderId === ord.orderNumber ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </div>
-
-                        <div className="mt-1 flex items-center gap-1 flex-wrap">
-                          {ordChannel === "WEBSITE" ? (
-                            <span className="inline-flex items-center gap-1 bg-sky-50 text-[#005CA9] border border-sky-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
-                              Website Online
-                            </span>
-                          ) : ordChannel === "WALK_IN" ? (
-                            <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
-                              {ord.orderNumber?.includes("PAT") ||
-                              ord.shippingAddress?.includes("Patna")
-                                ? "Patna Store"
-                                : ord.orderNumber?.includes("RAN") ||
-                                  ord.shippingAddress?.includes("Ranchi")
-                                ? "Ranchi Hub"
-                                : ord.orderNumber?.includes("DEL") ||
-                                  ord.shippingAddress?.includes("Delhi")
-                                ? "Delhi Branch"
-                                : "Store POS"}{" "}
-                              Walk-in
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 bg-purple-50 text-purple-800 border border-purple-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
-                              Mobile App
-                            </span>
-                          )}
-                        </div>
-
-                        {ord.quotation && (
-                          <div className="mt-1">
-                            <span className="text-[9.5px] font-mono font-bold bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.2 rounded">
-                              Quote #{ord.quotation.quoteNumber}
-                            </span>
-                          </div>
-                        )}
-                      </td>
-
-                      {/* 2. DATE */}
-                      <td className="p-4 align-top whitespace-nowrap">
-                        <div className="font-semibold text-slate-900 text-xs">
-                          {formattedDate.dateStr}
-                        </div>
-                        <div className="text-[11px] text-slate-400 font-mono mt-0.5 flex items-center gap-1.5">
-                          <span>{formattedDate.timeStr}</span>
-                          {isOrderToday && (
-                            <span className="bg-emerald-100 text-emerald-800 text-[9px] font-black px-1.5 py-0.2 rounded uppercase tracking-wider">
-                              Today
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* 3. CUSTOMER */}
-                      <td className="p-4 align-top max-w-[260px]">
-                        <div className="font-bold text-slate-900 text-xs flex items-center gap-1.5 flex-wrap">
-                          <span>{customerName}</span>
-                          {ord.customerType === "GUEST" ||
-                          ord.user?.customerType === "GUEST" ||
-                          (!ord.user && ordChannel !== "WALK_IN") ? (
-                            <span className="bg-zinc-100 text-zinc-600 border border-zinc-200 text-[9px] font-bold px-1 rounded uppercase">
-                              Guest
-                            </span>
-                          ) : ordChannel === "WALK_IN" ? (
-                            <span className="bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-bold px-1 rounded uppercase">
-                              POS
-                            </span>
-                          ) : null}
-                        </div>
-
-                        {cleanAddress ? (
-                          <div
-                            className="text-[11px] text-slate-500 line-clamp-2 mt-0.5 leading-tight"
-                            title={ord.shippingAddress}
-                          >
-                            {cleanAddress}
-                          </div>
-                        ) : (
-                          <div className="text-[11px] text-slate-400 italic mt-0.5">
-                            {ordChannel === "WALK_IN"
-                              ? "In-Store Counter Collection"
-                              : "Online Order Delivery"}
-                          </div>
-                        )}
-
-                        {customerPhoneDigits.length >= 10 ? (
-                          <div className="text-[11px] text-slate-600 font-mono mt-1 flex items-center gap-2">
-                            <span>+91 {customerPhoneDigits.slice(-10)}</span>
-                            <a
-                              href={`https://wa.me/91${customerPhoneDigits.slice(
-                                -10
-                              )}?text=${encodeURIComponent(
-                                `Hello ${customerName}, regarding your Prayog India Order #${ord.orderNumber}:`
-                              )}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title="Chat on WhatsApp"
-                              className="p-1 rounded text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
-                            >
-                              <MessageCircle className="w-3.5 h-3.5" />
-                            </a>
-                            <a
-                              href={`tel:+91${customerPhoneDigits.slice(-10)}`}
-                              title="Call Customer"
-                              className="p-1 rounded text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-                            >
-                              <Phone className="w-3.5 h-3.5" />
-                            </a>
-                          </div>
-                        ) : (
-                          <div className="text-[10px] text-slate-400 font-mono mt-1">
-                            {ordChannel === "WALK_IN"
-                              ? "In-Store Counter"
-                              : "Direct Online Order"}
-                          </div>
-                        )}
-                      </td>
-
-                      {/* 4. PAYMENT & LOGISTICS */}
-                      <td className="p-4 align-top">
-                        <div className="font-bold text-slate-900 text-xs">
-                          {isCod
-                            ? "CASH ON DELIVERY"
-                            : isBankTransfer
-                            ? "BANK TRANSFER"
-                            : "PREPAID"}
-                        </div>
-
-                        <div className="text-[11px] mt-0.5">
-                          {isBankTransfer ? (
-                            <a
-                              href={`/admin/payments?search=${encodeURIComponent(
-                                ord.orderNumber
-                              )}`}
-                              className="inline-flex items-center gap-1 font-bold text-[#005CA9] hover:underline"
-                              title="Review in Bank Verification Desk"
-                            >
-                              <span
-                                className={`px-1.5 py-0.2 rounded text-[9.5px] font-black ${
-                                  ord.paymentStatus === "PAID"
-                                    ? "bg-emerald-100 text-emerald-800"
-                                    : "bg-amber-100 text-amber-800"
-                                }`}
-                              >
-                                {ord.paymentStatus === "PAID"
-                                  ? "PAID (VERIFIED)"
-                                  : "PENDING UTR"}
-                              </span>
-                            </a>
-                          ) : ord.paymentStatus === "PAID" ? (
-                            <span className="font-bold text-emerald-600">
-                              PAID ({cleanPaymentGateway})
-                            </span>
-                          ) : (
-                            <span className="font-semibold text-slate-500">
-                              PENDING ({cleanPaymentGateway})
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Courier Provider */}
-                        <div className="text-[10.5px] text-slate-500 flex items-center gap-1 mt-1 font-medium">
-                          {ord.freightMode === "Air Freight" ? (
-                            <Plane className="w-3 h-3 text-blue-600 shrink-0" />
-                          ) : (
-                            <Truck className="w-3 h-3 text-emerald-600 shrink-0" />
-                          )}
-                          <span>
-                            {ordChannel === "WALK_IN"
-                              ? ord.courierProvider || "Store Counter"
-                              : ord.courierProvider || "Delhivery Surface"}
+                    {/* Customer Info & Action Icons */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex items-center gap-1.5">
+                        <span className="font-bold text-slate-900 text-xs truncate">
+                          {customerName}
+                        </span>
+                        {ord.customerType === "GUEST" ||
+                        ord.user?.customerType === "GUEST" ||
+                        (!ord.user && ordChannel !== "WALK_IN") ? (
+                          <span className="bg-zinc-100 text-zinc-600 border border-zinc-200 text-[8.5px] font-bold px-1 rounded uppercase">
+                            Guest
                           </span>
-                        </div>
+                        ) : ordChannel === "WALK_IN" ? (
+                          <span className="bg-amber-100 text-amber-800 border border-amber-200 text-[8.5px] font-bold px-1 rounded uppercase">
+                            POS
+                          </span>
+                        ) : null}
+                      </div>
 
-                        {/* Restricted Item if applicable */}
-                        {ord.hasRestrictedItem && (
-                          <div className="mt-1">
-                            <span className="inline-flex items-center gap-0.5 bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.2 rounded text-[9px] font-bold">
-                              <AlertTriangle className="w-2.5 h-2.5 text-amber-600" />
-                              <span>Battery (DGCA)</span>
-                            </span>
-                          </div>
+                      {customerPhoneDigits.length >= 10 && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <a
+                            href={`https://wa.me/91${customerPhoneDigits.slice(
+                              -10
+                            )}?text=${encodeURIComponent(
+                              `Hello ${customerName}, regarding your Prayog India Order #${ord.orderNumber}:`
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Chat on WhatsApp"
+                            className="p-1 rounded text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition-colors"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                          </a>
+                          <a
+                            href={`tel:+91${customerPhoneDigits.slice(-10)}`}
+                            title="Call Customer"
+                            className="p-1 rounded text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Clean Address */}
+                    <div className="text-[11px] text-slate-500 line-clamp-1 leading-tight">
+                      {cleanAddress ||
+                        (ordChannel === "WALK_IN"
+                          ? "In-Store Counter Collection"
+                          : "Online Order Delivery")}
+                    </div>
+
+                    {/* Payment & Logistics Badges */}
+                    <div className="flex items-center justify-between gap-2 text-[11px] pt-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-semibold text-slate-600 text-[10.5px]">
+                          {isCod ? "COD" : isBankTransfer ? "BANK TRANSFER" : "PREPAID"}
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${
+                            ord.paymentStatus === "PAID"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {ord.paymentStatus === "PAID" ? "PAID" : "PENDING"}
+                        </span>
+                      </div>
+                      <div className="text-slate-500 text-[10.5px] flex items-center gap-1">
+                        {ord.freightMode === "Air Freight" ? (
+                          <Plane className="w-3 h-3 text-blue-600 shrink-0" />
+                        ) : (
+                          <Truck className="w-3 h-3 text-emerald-600 shrink-0" />
                         )}
-                      </td>
+                        <span className="truncate max-w-[120px]">
+                          {ordChannel === "WALK_IN"
+                            ? ord.courierProvider || "Store Counter"
+                            : ord.courierProvider || "Delhivery Surface"}
+                        </span>
+                      </div>
+                    </div>
 
-                      {/* 5. TOTAL */}
-                      <td className="p-4 align-top whitespace-nowrap">
-                        <div className="font-extrabold text-slate-900 text-sm">
-                          ₹{ord.totalAmount?.toLocaleString("en-IN")}
-                        </div>
-                      </td>
-
-                      {/* 6. STATUS */}
-                      <td className="p-4 align-top whitespace-nowrap">
+                    {/* Amount, Status Select, & VIEW Button */}
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                      <div className="font-extrabold text-slate-900 text-sm">
+                        ₹{ord.totalAmount?.toLocaleString("en-IN")}
+                      </div>
+                      <div className="flex items-center gap-2">
                         <div className="relative inline-block">
                           <select
                             value={ord.status}
                             onChange={(e) =>
                               handleStatusChange(ord.id, e.target.value)
                             }
-                            className={`appearance-none font-bold text-[11px] pl-3 pr-6 py-1 rounded-full border cursor-pointer focus:outline-none transition-all shadow-2xs tracking-wide uppercase ${getStatusPillClasses(
+                            className={`appearance-none font-bold text-[10px] pl-2.5 pr-5 py-1 rounded-full border cursor-pointer focus:outline-none transition-all shadow-2xs tracking-wide uppercase ${getStatusPillClasses(
                               ord.status
                             )}`}
                           >
@@ -1314,44 +1211,366 @@ export default function AdminOrdersPage() {
                               </option>
                             ))}
                           </select>
-                          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-[9px]">
+                          <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 text-[8px]">
                             ▼
                           </span>
                         </div>
-                      </td>
-
-                      {/* 7. ACTIONS */}
-                      <td className="p-4 align-top text-center whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => setSelectedOrderForShipping(ord)}
-                          className="bg-neutral-900 hover:bg-black text-white px-4 py-1.5 rounded-md font-bold text-xs uppercase tracking-wider transition-all shadow-xs inline-flex items-center justify-center gap-1 cursor-pointer active:scale-95"
+                          className="bg-neutral-900 hover:bg-black text-white px-3 py-1 rounded-md font-bold text-[11px] uppercase tracking-wider transition-all shadow-xs inline-flex items-center justify-center cursor-pointer active:scale-95 shrink-0"
                         >
                           <span>VIEW</span>
                         </button>
-                      </td>
-                    </tr>
-                  );
-              })
-            )}
-          </tbody>
-          </table>
-        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Layout (hidden md:block): Full Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10.5px] tracking-wider">
+                  <tr>
+                    <th className="p-4">Order ID</th>
+                    <th className="p-4">Date</th>
+                    <th className="p-4">Customer</th>
+                    <th className="p-4">Payment</th>
+                    <th className="p-4">Total</th>
+                    <th className="p-4">Status</th>
+                    <th className="p-4 text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                  {paginatedOrders.map((ord) => {
+                    const ordChannel = getOrderChannel(ord);
+                    const orderTs = getOrderTimestamp(ord);
+                    const ordDate = orderTs > 0 ? new Date(orderTs) : null;
+                    const isOrderToday = ordDate
+                      ? ordDate.getFullYear() === new Date().getFullYear() &&
+                        ordDate.getMonth() === new Date().getMonth() &&
+                        ordDate.getDate() === new Date().getDate()
+                      : false;
+
+                    const formattedDate =
+                      orderTs > 0
+                        ? {
+                            dateStr: new Date(orderTs).toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            }),
+                            timeStr: new Date(orderTs).toLocaleTimeString("en-US", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              hour12: true,
+                            }),
+                          }
+                        : {
+                            dateStr: ord.date || "Recent Order",
+                            timeStr: "",
+                          };
+
+                    const customerName =
+                      ord.user?.name ||
+                      ord.customerName ||
+                      (ordChannel === "WALK_IN"
+                        ? "Walk-in Customer"
+                        : "Guest Customer");
+
+                    const rawPhone = String(
+                      ord.user?.phone || ord.customerPhone || ""
+                    );
+                    const customerPhoneDigits = rawPhone.replace(/\D/g, "");
+
+                    const cleanAddress = formatCustomerAddress(ord.shippingAddress);
+
+                    const payMethodLower = (ord.paymentMethod || "").toLowerCase();
+                    const isCod = payMethodLower.includes("cod");
+                    const isBankTransfer =
+                      payMethodLower.includes("neft") ||
+                      payMethodLower.includes("rtgs") ||
+                      payMethodLower.includes("bank");
+
+                    const cleanPaymentGateway = (ord.paymentMethod || "ONLINE")
+                      .toUpperCase()
+                      .replace(/_/g, " ");
+
+                    return (
+                      <tr
+                        key={ord.id}
+                        className="hover:bg-slate-50/70 transition-colors"
+                      >
+                        {/* 1. ORDER ID */}
+                        <td className="p-4 align-top whitespace-nowrap">
+                          <div className="flex items-center gap-1.5 font-mono font-bold text-slate-900 text-xs">
+                            <span>#{ord.orderNumber}</span>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyOrderNumber(ord.orderNumber)}
+                              title={
+                                copiedOrderId === ord.orderNumber
+                                  ? "Copied to clipboard!"
+                                  : "Copy Order ID"
+                              }
+                              className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors cursor-pointer"
+                            >
+                              {copiedOrderId === ord.orderNumber ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+
+                          <div className="mt-1 flex items-center gap-1 flex-wrap">
+                            {ordChannel === "WEBSITE" ? (
+                              <span className="inline-flex items-center gap-1 bg-sky-50 text-[#005CA9] border border-sky-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
+                                Website Online
+                              </span>
+                            ) : ordChannel === "WALK_IN" ? (
+                              <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
+                                {ord.orderNumber?.includes("PAT") ||
+                                ord.shippingAddress?.includes("Patna")
+                                  ? "Patna Store"
+                                  : ord.orderNumber?.includes("RAN") ||
+                                    ord.shippingAddress?.includes("Ranchi")
+                                  ? "Ranchi Hub"
+                                  : ord.orderNumber?.includes("DEL") ||
+                                    ord.shippingAddress?.includes("Delhi")
+                                  ? "Delhi Branch"
+                                  : "Store POS"}{" "}
+                                Walk-in
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 bg-purple-50 text-purple-800 border border-purple-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
+                                Mobile App
+                              </span>
+                            )}
+                          </div>
+
+                          {ord.quotation && (
+                            <div className="mt-1">
+                              <span className="text-[9.5px] font-mono font-bold bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.2 rounded">
+                                Quote #{ord.quotation.quoteNumber}
+                              </span>
+                            </div>
+                          )}
+                        </td>
+
+                        {/* 2. DATE */}
+                        <td className="p-4 align-top whitespace-nowrap">
+                          <div className="font-semibold text-slate-900 text-xs">
+                            {formattedDate.dateStr}
+                          </div>
+                          <div className="text-[11px] text-slate-400 font-mono mt-0.5 flex items-center gap-1.5">
+                            <span>{formattedDate.timeStr}</span>
+                            {isOrderToday && (
+                              <span className="bg-emerald-100 text-emerald-800 text-[9px] font-black px-1.5 py-0.2 rounded uppercase tracking-wider">
+                                Today
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* 3. CUSTOMER */}
+                        <td className="p-4 align-top max-w-[260px]">
+                          <div className="font-bold text-slate-900 text-xs flex items-center gap-1.5 flex-wrap">
+                            <span>{customerName}</span>
+                            {ord.customerType === "GUEST" ||
+                            ord.user?.customerType === "GUEST" ||
+                            (!ord.user && ordChannel !== "WALK_IN") ? (
+                              <span className="bg-zinc-100 text-zinc-600 border border-zinc-200 text-[9px] font-bold px-1 rounded uppercase">
+                                Guest
+                              </span>
+                            ) : ordChannel === "WALK_IN" ? (
+                              <span className="bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-bold px-1 rounded uppercase">
+                                POS
+                              </span>
+                            ) : null}
+                          </div>
+
+                          {cleanAddress ? (
+                            <div
+                              className="text-[11px] text-slate-500 line-clamp-2 mt-0.5 leading-tight"
+                              title={ord.shippingAddress}
+                            >
+                              {cleanAddress}
+                            </div>
+                          ) : (
+                            <div className="text-[11px] text-slate-400 italic mt-0.5">
+                              {ordChannel === "WALK_IN"
+                                ? "In-Store Counter Collection"
+                                : "Online Order Delivery"}
+                            </div>
+                          )}
+
+                          {customerPhoneDigits.length >= 10 ? (
+                            <div className="text-[11px] text-slate-600 font-mono mt-1 flex items-center gap-2">
+                              <span>+91 {customerPhoneDigits.slice(-10)}</span>
+                              <a
+                                href={`https://wa.me/91${customerPhoneDigits.slice(
+                                  -10
+                                )}?text=${encodeURIComponent(
+                                  `Hello ${customerName}, regarding your Prayog India Order #${ord.orderNumber}:`
+                                )}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Chat on WhatsApp"
+                                className="p-1 rounded text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" />
+                              </a>
+                              <a
+                                href={`tel:+91${customerPhoneDigits.slice(-10)}`}
+                                title="Call Customer"
+                                className="p-1 rounded text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                              >
+                                <Phone className="w-3.5 h-3.5" />
+                              </a>
+                            </div>
+                          ) : (
+                            <div className="text-[10px] text-slate-400 font-mono mt-1">
+                              {ordChannel === "WALK_IN"
+                                ? "In-Store Counter"
+                                : "Direct Online Order"}
+                            </div>
+                          )}
+                        </td>
+
+                        {/* 4. PAYMENT & LOGISTICS */}
+                        <td className="p-4 align-top">
+                          <div className="font-bold text-slate-900 text-xs">
+                            {isCod
+                              ? "CASH ON DELIVERY"
+                              : isBankTransfer
+                              ? "BANK TRANSFER"
+                              : "PREPAID"}
+                          </div>
+
+                          <div className="text-[11px] mt-0.5">
+                            {isBankTransfer ? (
+                              <a
+                                href={`/admin/payments?search=${encodeURIComponent(
+                                  ord.orderNumber
+                                )}`}
+                                className="inline-flex items-center gap-1 font-bold text-[#005CA9] hover:underline"
+                                title="Review in Bank Verification Desk"
+                              >
+                                <span
+                                  className={`px-1.5 py-0.2 rounded text-[9.5px] font-black ${
+                                    ord.paymentStatus === "PAID"
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : "bg-amber-100 text-amber-800"
+                                  }`}
+                                >
+                                  {ord.paymentStatus === "PAID"
+                                    ? "PAID (VERIFIED)"
+                                    : "PENDING UTR"}
+                                </span>
+                              </a>
+                            ) : ord.paymentStatus === "PAID" ? (
+                              <span className="font-bold text-emerald-600">
+                                PAID ({cleanPaymentGateway})
+                              </span>
+                            ) : (
+                              <span className="font-semibold text-slate-500">
+                                PENDING ({cleanPaymentGateway})
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Courier Provider */}
+                          <div className="text-[10.5px] text-slate-500 flex items-center gap-1 mt-1 font-medium">
+                            {ord.freightMode === "Air Freight" ? (
+                              <Plane className="w-3 h-3 text-blue-600 shrink-0" />
+                            ) : (
+                              <Truck className="w-3 h-3 text-emerald-600 shrink-0" />
+                            )}
+                            <span>
+                              {ordChannel === "WALK_IN"
+                                ? ord.courierProvider || "Store Counter"
+                                : ord.courierProvider || "Delhivery Surface"}
+                            </span>
+                          </div>
+
+                          {/* Restricted Item if applicable */}
+                          {ord.hasRestrictedItem && (
+                            <div className="mt-1">
+                              <span className="inline-flex items-center gap-0.5 bg-amber-50 text-amber-900 border border-amber-200 px-1.5 py-0.2 rounded text-[9px] font-bold">
+                                <AlertTriangle className="w-2.5 h-2.5 text-amber-600" />
+                                <span>Battery (DGCA)</span>
+                              </span>
+                            </div>
+                          )}
+                        </td>
+
+                        {/* 5. TOTAL */}
+                        <td className="p-4 align-top whitespace-nowrap">
+                          <div className="font-extrabold text-slate-900 text-sm">
+                            ₹{ord.totalAmount?.toLocaleString("en-IN")}
+                          </div>
+                        </td>
+
+                        {/* 6. STATUS */}
+                        <td className="p-4 align-top whitespace-nowrap">
+                          <div className="relative inline-block">
+                            <select
+                              value={ord.status}
+                              onChange={(e) =>
+                                handleStatusChange(ord.id, e.target.value)
+                              }
+                              className={`appearance-none font-bold text-[11px] pl-3 pr-6 py-1 rounded-full border cursor-pointer focus:outline-none transition-all shadow-2xs tracking-wide uppercase ${getStatusPillClasses(
+                                ord.status
+                              )}`}
+                            >
+                              {ORDER_STATUSES.map((st) => (
+                                <option key={st} value={st}>
+                                  {st.replace(/_/g, " ")}
+                                </option>
+                              ))}
+                            </select>
+                            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-[9px]">
+                              ▼
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* 7. ACTIONS */}
+                        <td className="p-4 align-top text-center whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrderForShipping(ord)}
+                            className="bg-neutral-900 hover:bg-black text-white px-4 py-1.5 rounded-md font-bold text-xs uppercase tracking-wider transition-all shadow-xs inline-flex items-center justify-center gap-1 cursor-pointer active:scale-95"
+                          >
+                            <span>VIEW</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
 
         {/* 4. Pagination Controls */}
         {filteredOrders.length > 0 && (
-          <div className="p-4 border-t border-slate-200/90 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+          <div className="p-3 sm:p-4 border-t border-slate-200/90 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
             {/* Left: Page Size Selector & Range Summary */}
-            <div className="flex items-center gap-2.5 text-slate-600 font-medium flex-wrap">
+            <div className="flex items-center justify-between sm:justify-start w-full sm:w-auto gap-2.5 text-slate-600 font-medium">
               <div className="flex items-center gap-1.5">
-                <span className="text-slate-500 font-semibold">Rows per page:</span>
+                <span className="text-slate-500 font-semibold text-[11px] sm:text-xs">Per page:</span>
                 <select
                   value={pageSize}
                   onChange={(e) => {
                     setPageSize(Number(e.target.value));
                     setCurrentPage(1);
                   }}
-                  className="border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800 bg-slate-50 hover:bg-slate-100 transition-colors focus:outline-none focus:border-[#00AEEF] cursor-pointer"
+                  className="border border-slate-200 rounded-lg px-2 sm:px-2.5 py-1 text-xs font-bold text-slate-800 bg-slate-50 hover:bg-slate-100 transition-colors focus:outline-none focus:border-[#00AEEF] cursor-pointer"
                 >
                   <option value={10}>10</option>
                   <option value={25}>25</option>
@@ -1359,22 +1578,22 @@ export default function AdminOrdersPage() {
                   <option value={100}>100</option>
                 </select>
               </div>
-              <span className="text-slate-300">|</span>
-              <span className="text-slate-700 font-semibold">
+              <span className="text-slate-300 hidden sm:inline">|</span>
+              <span className="text-slate-700 font-semibold text-[11px] sm:text-xs">
                 Showing <strong className="text-slate-900">{startIndex + 1}</strong> to{" "}
                 <strong className="text-slate-900">{endIndex}</strong> of{" "}
-                <strong className="text-slate-900">{filteredOrders.length}</strong> orders
+                <strong className="text-slate-900">{filteredOrders.length}</strong>
               </span>
             </div>
 
             {/* Right: Page Navigation Controls */}
-            <div className="flex items-center gap-1 flex-wrap">
+            <div className="flex items-center justify-center gap-1 flex-wrap">
               <button
                 type="button"
                 title="First Page"
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage(1)}
-                className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                className="p-1 sm:p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
               >
                 <ChevronsLeft className="w-4 h-4" />
               </button>
@@ -1383,16 +1602,16 @@ export default function AdminOrdersPage() {
                 title="Previous Page"
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                className="p-1 sm:p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
 
-              <div className="flex items-center gap-1 px-1">
+              <div className="flex items-center gap-1 px-0.5 sm:px-1">
                 {getPageNumbers(currentPage, totalPages).map((p, idx) => {
                   if (p === "...") {
                     return (
-                      <span key={`ellipsis-${idx}`} className="px-2 text-slate-400 font-bold select-none">
+                      <span key={`ellipsis-${idx}`} className="px-1.5 sm:px-2 text-slate-400 font-bold select-none text-xs">
                         ...
                       </span>
                     );
@@ -1404,7 +1623,7 @@ export default function AdminOrdersPage() {
                       key={pageNum}
                       type="button"
                       onClick={() => setCurrentPage(pageNum)}
-                      className={`min-w-8 h-8 px-2 rounded-lg font-bold text-xs transition-all cursor-pointer ${
+                      className={`min-w-7 h-7 sm:min-w-8 sm:h-8 px-1.5 sm:px-2 rounded-lg font-bold text-xs transition-all cursor-pointer ${
                         isActive
                           ? "bg-[#00AEEF] text-white shadow-xs font-black"
                           : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
@@ -1421,7 +1640,7 @@ export default function AdminOrdersPage() {
                 title="Next Page"
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                className="p-1 sm:p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -1430,7 +1649,7 @@ export default function AdminOrdersPage() {
                 title="Last Page"
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage(totalPages)}
-                className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                className="p-1 sm:p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
               >
                 <ChevronsRight className="w-4 h-4" />
               </button>
