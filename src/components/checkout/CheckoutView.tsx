@@ -532,7 +532,6 @@ export const CheckoutView: React.FC = () => {
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
   const [showInstructionsInput, setShowInstructionsInput] = useState(false);
   const [paymentBank, setPaymentBank] = useState("Choose an Option");
-  const [paymentCouponInput, setPaymentCouponInput] = useState("");
   const [isTopSummaryExpanded, setIsTopSummaryExpanded] = useState(true);
   const [topPromoInput, setTopPromoInput] = useState("");
 
@@ -1134,7 +1133,6 @@ export const CheckoutView: React.FC = () => {
     setAppliedCoupon(null);
     setCouponDiscount(0);
     setCouponError(null);
-    setPaymentCouponInput("");
     setTopPromoInput("");
   };
 
@@ -3572,91 +3570,45 @@ export const CheckoutView: React.FC = () => {
                 </div>
               </div>
 
-              {/* Section 4: Coins & Promo */}
-              <div className="p-3 sm:p-4 bg-white space-y-2.5">
-                {rewardPointsAvailable > 0 && (
-                  <label
-                    onClick={() => setUseRewardPoints(!useRewardPoints)}
-                    className={`flex items-center justify-between gap-2 p-2 rounded-lg border text-xs cursor-pointer select-none transition-colors ${
-                      useRewardPoints
-                        ? "bg-blue-50/70 border-blue-200 text-[#2563EB]"
-                        : "bg-slate-50 border-slate-200/80 text-slate-700 hover:bg-slate-100/60"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <input
-                        type="checkbox"
-                        checked={useRewardPoints}
-                        onChange={() => {}}
-                        className="w-3.5 h-3.5 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer"
-                      />
-                      <span className="text-[11px] font-semibold truncate">
-                        Redeem {rewardPointsAvailable} Coins (Save ₹{rewardDiscount})
+              {/* Section 4: Coins & Loyalty Perks */}
+              {(rewardPointsAvailable > 0 || !isLoggedIn) && (
+                <div className="p-3 sm:p-4 bg-white space-y-2.5">
+                  {rewardPointsAvailable > 0 && (
+                    <label
+                      onClick={() => setUseRewardPoints(!useRewardPoints)}
+                      className={`flex items-center justify-between gap-2 p-2 rounded-lg border text-xs cursor-pointer select-none transition-colors ${
+                        useRewardPoints
+                          ? "bg-blue-50/70 border-blue-200 text-[#2563EB]"
+                          : "bg-slate-50 border-slate-200/80 text-slate-700 hover:bg-slate-100/60"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={useRewardPoints}
+                          onChange={() => {}}
+                          className="w-3.5 h-3.5 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer"
+                        />
+                        <span className="text-[11px] font-semibold truncate">
+                          Redeem {rewardPointsAvailable} Coins (Save ₹{rewardDiscount})
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-bold text-emerald-600 shrink-0">
+                        -₹{rewardDiscount}
+                      </span>
+                    </label>
+                  )}
+
+                  {!isLoggedIn && (
+                    <div className="flex items-center gap-2 p-2 rounded-lg bg-amber-50/70 border border-amber-200/80 text-[11px] text-amber-800">
+                      <Gift className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <span>
+                        Guest Loyalty Perk: You will earn {Math.floor(subtotal / 100)} Prayog Coins on this purchase (held in escrow and unlocked when you create an account upon checkout).
                       </span>
                     </div>
-                    <span className="text-[11px] font-bold text-emerald-600 shrink-0">
-                      -₹{rewardDiscount}
-                    </span>
-                  </label>
-                )}
-
-                {!isLoggedIn && (
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-amber-50/70 border border-amber-200/80 text-[11px] text-amber-800">
-                    <Gift className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    <span>
-                      Guest Loyalty Perk: You will earn {Math.floor(subtotal / 100)} Prayog Coins on this purchase (held in escrow and unlocked when you create an account upon checkout).
-                    </span>
-                  </div>
-                )}
-
-                {/* Promo Code Input */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (paymentCouponInput.trim()) {
-                      handleApplyCoupon(paymentCouponInput.trim());
-                    }
-                  }}
-                  className="flex items-center gap-1.5"
-                >
-                  <div className="relative flex-1">
-                    <input
-                      type="text"
-                      value={paymentCouponInput}
-                      onChange={(e) => setPaymentCouponInput(e.target.value.toUpperCase())}
-                      placeholder="Coupon / Voucher code"
-                      className="w-full bg-slate-50/70 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-900 uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 outline-none focus:border-[#2563EB] focus:bg-white transition-colors"
-                    />
-                    {appliedCoupon && couponCode && (
-                      <button
-                        type="button"
-                        onClick={handleRemoveCoupon}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 text-xs font-bold cursor-pointer"
-                        title="Remove Coupon"
-                      >
-                        ✕
-                      </button>
-                    )}
-                  </div>
-                  <button
-                    type="submit"
-                    className="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0"
-                  >
-                    Apply
-                  </button>
-                </form>
-
-                {appliedCoupon && couponCode && (
-                  <div className="text-[10.5px] font-semibold text-emerald-600 flex items-center gap-1">
-                    <Check className="w-3 h-3" /> Coupon &ldquo;{couponCode}&rdquo; applied!
-                  </div>
-                )}
-                {couponError && (
-                  <div className="text-[10.5px] font-semibold text-red-600 flex items-center gap-1">
-                    <AlertTriangle className="w-3 h-3" /> {couponError}
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
 
               {/* Section 5: GST Invoice Toggle */}
               <div className="p-3 sm:p-4 bg-white space-y-2">
