@@ -341,6 +341,7 @@ function getPageNumbers(currentPage: number, totalPages: number): (number | stri
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [statusFilter, setStatusFilter] = useState("all");
   const [channelFilter, setChannelFilter] = useState("all");
   const [dateFilter, setDateFilter] = useState<OrderDateFilterType>("all");
@@ -642,17 +643,20 @@ export default function AdminOrdersPage() {
   /**
    * Fetch orders from the API with strict search and status filtering.
    * Both statusFilter and searchVal are passed explicitly to avoid stale closure bugs.
-   * When a search is active, clear existing orders immediately so stale walk-in data
-   * never flashes on screen while the new fetch is in-flight.
+   * In-memory filtering renders instantly with zero screen shake; background fetch smoothly synchronizes.
    */
   const fetchOrders = (searchVal: string, currentStatusFilter: string) => {
-    setLoading(true);
+    // Only show full loading screen on initial load when no orders are present in memory yet
+    setOrders((prev) => {
+      if (prev.length === 0) {
+        setLoading(true);
+      } else {
+        setIsSyncing(true);
+      }
+      return prev;
+    });
+
     const cleanSearch = searchVal.trim();
-    // Immediately clear results when searching by order number so the table
-    // never shows stale data from a previous all-orders fetch while loading.
-    if (cleanSearch) {
-      setOrders([]);
-    }
     const queryParams = new URLSearchParams({
       status: currentStatusFilter,
       limit: "200",
@@ -750,6 +754,7 @@ export default function AdminOrdersPage() {
       .finally(() => {
         if (activeSearchRef.current.trim() === cleanSearch) {
           setLoading(false);
+          setIsSyncing(false);
         }
       });
   };
@@ -854,9 +859,12 @@ export default function AdminOrdersPage() {
     return "All Dates";
   }, [dateFilter, customStartDate, customEndDate]);
 
-  // Channel selector counts reflect active search query and date filter so counts match current results
+  // Channel selector counts reflect active search query, status filter, and date filter so counts match current results
   const searchFilteredOrders = useMemo(() => {
     let result = orders;
+    if (statusFilter !== "all") {
+      result = result.filter((o) => (o.status || "").toUpperCase() === statusFilter.toUpperCase());
+    }
     if (searchQuery.trim()) {
       result = result.filter((o) => matchesOrder(o, searchQuery));
     }
@@ -866,10 +874,10 @@ export default function AdminOrdersPage() {
       );
     }
     return result;
-  }, [orders, searchQuery, dateFilter, customStartDate, customEndDate]);
+  }, [orders, statusFilter, searchQuery, dateFilter, customStartDate, customEndDate]);
 
   // Safe, instant, client-side order filtering:
-  // Strictly renders ONLY orders matching active channel, date filter, and search query.
+  // Strictly renders ONLY orders matching active channel, status filter, date filter, and search query.
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim();
     return orders.filter((ord) => {
@@ -877,6 +885,14 @@ export default function AdminOrdersPage() {
       const matchesChannel =
         channelFilter === "all" || ordChannel === channelFilter;
       if (!matchesChannel) return false;
+
+      // Status filter: instantly filter without screen jitter or full layout unmount
+      if (statusFilter !== "all") {
+        const currentStatus = (ord.status || "").toUpperCase();
+        if (currentStatus !== statusFilter.toUpperCase()) {
+          return false;
+        }
+      }
 
       if (dateFilter !== "all") {
         if (!matchesDateFilter(ord, dateFilter, customStartDate, customEndDate)) {
@@ -888,7 +904,7 @@ export default function AdminOrdersPage() {
 
       return matchesOrder(ord, q);
     });
-  }, [orders, searchQuery, channelFilter, dateFilter, customStartDate, customEndDate]);
+  }, [orders, searchQuery, channelFilter, dateFilter, customStartDate, customEndDate, statusFilter]);
 
   // Automatically reset to page 1 whenever any filter or search changes
   useEffect(() => {
@@ -996,7 +1012,7 @@ export default function AdminOrdersPage() {
           {/* Symmetrical Filter Dropdowns: Date Range & Order Status */}
           <div className="flex items-center gap-2 w-full sm:w-auto">
             {/* Date Range Selector Dropdown */}
-            <div className="flex-1 sm:flex-initial min-w-0 flex items-center gap-1.5 sm:gap-2 bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-xl px-2.5 sm:px-3 py-2 sm:py-2.5 focus-within:border-[#00AEEF] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#00AEEF]/10 transition-all shadow-2xs">
+            <div className="flex-1 sm:w-44 min-w-0 flex items-center gap-1.5 sm:gap-2 bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-xl px-2.5 sm:px-3 py-2 sm:py-2.5 focus-within:border-[#00AEEF] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#00AEEF]/10 transition-all shadow-2xs shrink-0">
               <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#00AEEF] shrink-0" />
               <select
                 value={dateFilter}
@@ -1014,7 +1030,7 @@ export default function AdminOrdersPage() {
             </div>
 
             {/* Order Status Selector */}
-            <div className="flex-1 sm:flex-initial min-w-0 flex items-center gap-1.5 sm:gap-2 bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-xl px-2.5 sm:px-3 py-2 sm:py-2.5 focus-within:border-[#00AEEF] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#00AEEF]/10 transition-all shadow-2xs">
+            <div className="flex-1 sm:w-44 min-w-0 flex items-center gap-1.5 sm:gap-2 bg-slate-50 hover:bg-slate-100/70 border border-slate-200 rounded-xl px-2.5 sm:px-3 py-2 sm:py-2.5 focus-within:border-[#00AEEF] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#00AEEF]/10 transition-all shadow-2xs shrink-0">
               <Filter className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 shrink-0" />
               <select
                 value={statusFilter}
@@ -1077,18 +1093,21 @@ export default function AdminOrdersPage() {
       </div>
 
       {/* 3. Orders & Section 31 Shipping Info Table */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 overflow-hidden shadow-2xs">
-        {loading ? (
-          <div className="py-12 text-center text-slate-400 text-xs font-medium">
-            Loading customer orders...
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200 overflow-hidden shadow-2xs min-h-[460px] transition-all duration-200">
+        {loading && orders.length === 0 ? (
+          <div className="py-20 text-center text-slate-400 text-xs font-medium flex flex-col items-center justify-center gap-2.5">
+            <div className="w-6 h-6 border-2 border-[#00AEEF] border-t-transparent rounded-full animate-spin" />
+            <span>Loading customer orders...</span>
           </div>
         ) : filteredOrders.length === 0 ? (
-          <div className="py-16 text-center">
+          <div className="py-20 text-center animate-in fade-in duration-150">
             <div className="max-w-sm mx-auto space-y-3 px-4">
               <Search className="w-10 h-10 text-slate-300 mx-auto" />
               <div className="font-extrabold text-slate-800 text-sm">
                 {searchQuery
                   ? `No orders matching "${searchQuery}"`
+                  : statusFilter !== "all"
+                  ? `No orders in "${statusFilter.replace(/_/g, " ")}" status`
                   : isDateActive
                   ? `No orders found for ${dateFilter === "today" ? "today" : dateFilter === "yesterday" ? "yesterday" : dateFilterLabel}`
                   : "No orders found"}
@@ -1096,6 +1115,8 @@ export default function AdminOrdersPage() {
               <p className="text-xs text-slate-500">
                 {searchQuery
                   ? "We couldn't find any orders matching this order number, customer name, phone, or tracking ID."
+                  : statusFilter !== "all"
+                  ? `There are no orders matching "${statusFilter.replace(/_/g, " ")}" with current channel and date filters.`
                   : isDateActive
                   ? "There are no customer orders recorded in the system for this specific time window."
                   : "No orders currently match the selected status or channel."}
@@ -1108,6 +1129,15 @@ export default function AdminOrdersPage() {
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
                   >
                     Clear Search
+                  </button>
+                )}
+                {statusFilter !== "all" && (
+                  <button
+                    type="button"
+                    onClick={() => setStatusFilter("all")}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                  >
+                    All Statuses
                   </button>
                 )}
                 {isDateActive && (
@@ -1127,7 +1157,7 @@ export default function AdminOrdersPage() {
             </div>
           </div>
         ) : (
-          <>
+          <div className={`transition-opacity duration-200 ${isSyncing ? "opacity-75" : "opacity-100"}`}>
             {/* Mobile Layout (< md): Touch-friendly Order Cards */}
             <div className="md:hidden divide-y divide-slate-100">
               {paginatedOrders.map((ord) => {
@@ -1673,7 +1703,7 @@ export default function AdminOrdersPage() {
                 </tbody>
               </table>
             </div>
-          </>
+          </div>
         )}
 
         {/* 4. Pagination Controls */}
