@@ -433,30 +433,6 @@ export default function AdminPaymentVerificationPage() {
         </div>
       )}
 
-      {/* Official Company Bank Account Reference Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:px-4 shadow-2xs">
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-          <Building2 className="w-4 h-4 text-[#005CA9]" />
-          <span>Official Company Deposit Account:</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs font-mono text-slate-700">
-          <span className="font-bold text-slate-900 bg-slate-100 px-2.5 py-0.5 rounded-lg border border-slate-200">
-            {DEFAULT_COMPANY_BANK_DETAILS.bankName}
-          </span>
-          <span>
-            A/C: <strong className="text-slate-900 font-bold">{DEFAULT_COMPANY_BANK_DETAILS.accountNumber}</strong>
-          </span>
-          <span className="text-slate-300 hidden sm:inline">•</span>
-          <span>
-            IFSC: <strong className="text-slate-900 font-bold">{DEFAULT_COMPANY_BANK_DETAILS.ifscCode}</strong>
-          </span>
-          <span className="text-slate-300 hidden sm:inline">•</span>
-          <span className="text-slate-500 font-sans text-[11px] truncate max-w-xs">
-            {DEFAULT_COMPANY_BANK_DETAILS.branchName}
-          </span>
-        </div>
-      </div>
-
       {/* 2. Dynamic Live Metrics Cards (Zero Hardcoded Data) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Card 1: Pending Verification Queue */}
