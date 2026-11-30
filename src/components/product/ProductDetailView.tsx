@@ -681,7 +681,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               : "sm:translate-y-full sm:opacity-0 sm:pointer-events-none"
           }`}
         >
-        {/* ── MOBILE VIEW: [ ♡ ] [ Buy Now ] [ Add To Cart / Stepper ] ── */}
+        {/* ── MOBILE VIEW: [ ♡ ] [ Add To Cart / Stepper ] [ Buy Now ] ── */}
         <div className="flex sm:hidden items-center gap-2.5 w-full">
           {/* 1. Wishlist Button */}
           <button
@@ -702,16 +702,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
 
           {isInStock ? (
             <>
-              {/* 2. Buy Now Button (Soft neutral pill) */}
-              <button
-                type="button"
-                onClick={() => handleBuyNow(product, stickyQuantity)}
-                className="flex-1 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-900 font-bold text-sm tracking-wide flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-[0.98] select-none"
-              >
-                <span>Buy Now</span>
-              </button>
-
-              {/* 3. Add To Cart / Quantity Stepper Button */}
+              {/* 2. Add To Cart / Quantity Stepper Button (Left) */}
               {currentQuantityInCart > 0 ? (
                 <div className="flex-1 h-12 rounded-xl bg-[#0B0F6B] text-white flex items-center justify-between px-2 shadow-sm border border-blue-900/40 select-none animate-in zoom-in-95 duration-200">
                   <button
@@ -762,15 +753,24 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 <button
                   type="button"
                   onClick={(e) => handleStickyAddToCart(e)}
-                  className={`flex-1 h-12 rounded-xl font-bold text-sm tracking-wide flex items-center justify-center transition-all cursor-pointer shadow-sm active:scale-[0.98] select-none ${
+                  className={`flex-1 h-12 rounded-xl font-bold text-sm tracking-wide flex items-center justify-center transition-all cursor-pointer shadow-2xs active:scale-[0.98] select-none ${
                     stickyAdded
                       ? "bg-emerald-600 text-white shadow-emerald-600/20"
-                      : "bg-[#0B0F6B] hover:bg-[#080B52] active:bg-[#050738] text-white"
+                      : "bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-900 border border-slate-200/80"
                   }`}
                 >
                   <span>{stickyAdded ? "Added!" : "Add To Cart"}</span>
                 </button>
               )}
+
+              {/* 3. Buy Now Button (Right) */}
+              <button
+                type="button"
+                onClick={() => handleBuyNow(product, stickyQuantity)}
+                className="flex-1 h-12 rounded-xl bg-[#0B0F6B] hover:bg-[#080B52] active:bg-[#050738] text-white font-bold text-sm tracking-wide flex items-center justify-center transition-all cursor-pointer shadow-sm active:scale-[0.98] select-none"
+              >
+                <span>Buy Now</span>
+              </button>
             </>
           ) : (
             <a
