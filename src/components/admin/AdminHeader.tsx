@@ -108,18 +108,19 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#E5EAF4] h-16 px-4 sm:px-6 flex items-center justify-between shadow-[0_2px_12px_rgba(15,35,80,0.03)]">
+    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#E5EAF4] h-14 sm:h-16 px-3 sm:px-6 flex items-center justify-between shadow-[0_2px_12px_rgba(15,35,80,0.03)]">
       {/* Left Menu Toggle & Title */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <button
           onClick={onToggleMobileSidebar}
-          className="lg:hidden p-2 text-slate-600 hover:bg-[#F1F4F9] rounded-xl cursor-pointer transition-colors"
+          className="lg:hidden p-1.5 sm:p-2 text-slate-600 hover:bg-[#F1F4F9] rounded-xl cursor-pointer transition-colors shrink-0"
           aria-label="Toggle Navigation"
         >
           <Menu className="w-5 h-5" />
         </button>
-        <span className="text-sm font-bold text-slate-800 tracking-tight">
-          Prayog Operations Portal
+        <span className="text-xs sm:text-sm font-bold text-slate-800 tracking-tight truncate">
+          <span className="hidden sm:inline">Prayog Operations Portal</span>
+          <span className="sm:hidden font-extrabold">Prayog Admin</span>
         </span>
       </div>
 
@@ -140,12 +141,12 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 
 
       {/* Right Notifications, Mail & User Profile */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
         {/* Notification Bell Dropdown */}
         <div className="relative" ref={dropdownRef}>
           <button
             onClick={() => setShowNotifications((prev) => !prev)}
-            className={`relative p-2.5 rounded-full transition-all cursor-pointer ${
+            className={`relative p-2 sm:p-2.5 rounded-full transition-all cursor-pointer ${
               showNotifications
                 ? "bg-[#EBF5FF] text-[#0084FF]"
                 : "text-slate-500 hover:text-slate-800 hover:bg-[#F1F4F9]"
@@ -153,9 +154,9 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
             title="Operational Alerts"
             aria-label="View notifications"
           >
-            <Bell className="w-5 h-5" />
+            <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
             {unreadCount > 0 && (
-              <span className="absolute 1 top-0 right-0 bg-[#EF4444] text-white text-[10px] font-extrabold px-1.5 min-w-[16px] h-4 rounded-full flex items-center justify-center shadow-xs animate-in zoom-in ring-2 ring-white">
+              <span className="absolute top-0 right-0 bg-[#EF4444] text-white text-[9.5px] font-extrabold px-1 min-w-[15px] h-3.5 sm:h-4 rounded-full flex items-center justify-center shadow-xs animate-in zoom-in ring-2 ring-white">
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             )}
@@ -163,7 +164,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 
           {/* Notifications Flyout Tray */}
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-100 rounded-3xl shadow-[0_20px_50px_rgba(15,35,80,0.12)] z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="fixed inset-x-2 top-15 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 w-auto sm:w-96 max-w-[calc(100vw-16px)] bg-white border border-slate-100 rounded-3xl shadow-[0_20px_50px_rgba(15,35,80,0.12)] z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
               {/* Flyout Header */}
               <div className="p-3.5 px-4 bg-[#F8FAFD] border-b border-slate-100 flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -258,21 +259,21 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
           )}
         </div>
 
-        {/* Mail Icon */}
-        <div className="cursor-pointer p-2.5 text-slate-500 hover:text-slate-800 hover:bg-[#F1F4F9] rounded-full transition-colors">
+        {/* Mail Icon - Hidden on mobile to avoid cramming */}
+        <div className="hidden sm:flex cursor-pointer p-2.5 text-slate-500 hover:text-slate-800 hover:bg-[#F1F4F9] rounded-full transition-colors">
           <Mail className="w-5 h-5" />
         </div>
 
         {/* User Profile Pill */}
-        <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#0084FF] to-[#00C2E0] text-white flex items-center justify-center text-xs font-black shrink-0 shadow-sm">
-            <User className="w-4 h-4 text-white" />
+        <div className="flex items-center gap-2 pl-1.5 sm:pl-3 border-l border-slate-200">
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-tr from-[#0084FF] to-[#00C2E0] text-white flex items-center justify-center text-xs font-black shrink-0 shadow-sm">
+            <User className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
           </div>
-          <div className="hidden sm:block text-left">
-            <span className="text-xs font-bold text-slate-900 block leading-tight">
-              {adminUser?.name || "System Administrator"}
+          <div className="hidden md:block text-left">
+            <span className="text-xs font-bold text-slate-900 block leading-tight truncate max-w-[120px]">
+              {adminUser?.name || "System Admin"}
             </span>
-            <span className="text-[10px] text-slate-400 font-mono block leading-tight">
+            <span className="text-[10px] text-slate-400 font-mono block leading-tight truncate max-w-[120px]">
               {adminUser?.email || "admin@prayogindia.com"}
             </span>
           </div>
@@ -281,11 +282,11 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
         {/* Log Out Button */}
         <button
           onClick={handleLogout}
-          className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-[#EF4444] bg-[#FEE2E2]/50 hover:bg-[#FEE2E2] border border-rose-200/60 rounded-full transition-all cursor-pointer shadow-xs active:scale-95 ml-1"
+          className="flex items-center gap-1.5 p-1.5 sm:px-3 sm:py-1.5 text-xs font-bold text-[#EF4444] bg-[#FEE2E2]/50 hover:bg-[#FEE2E2] border border-rose-200/60 rounded-full transition-all cursor-pointer shadow-xs active:scale-95 ml-0.5"
           title="Sign out of Operations Portal"
         >
           <LogOut className="w-3.5 h-3.5 stroke-[2.5]" />
-          <span>Log Out</span>
+          <span className="hidden sm:inline">Log Out</span>
         </button>
       </div>
     </header>

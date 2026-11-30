@@ -133,9 +133,9 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Top Header Row */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
             Dashboard
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -143,119 +143,121 @@ export default function AdminDashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center flex-wrap gap-2 sm:gap-3 w-full sm:w-auto">
           {/* Link to Unified Hub */}
           <Link
             href="/admin/hub"
-            className="flex items-center gap-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 text-xs font-black px-4 py-2.5 rounded-full shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 text-xs font-black px-4 py-2.5 rounded-xl sm:rounded-full shadow-md shadow-amber-500/20 transition-all cursor-pointer whitespace-nowrap"
           >
             <span>Open All-in-1 Admin Hub</span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-950" />
+            <ArrowRight className="w-3.5 h-3.5 text-slate-950 shrink-0" />
           </Link>
 
-          {/* Date Picker Button */}
-          <div className="flex items-center gap-2 bg-white border border-slate-200/80 rounded-full px-4 py-2 text-xs font-bold text-slate-700 shadow-xs">
-            <span>
-              {new Date().toLocaleDateString("en-IN", {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              })}
-            </span>
-            <Calendar className="w-3.5 h-3.5 text-slate-400 ml-1" />
-          </div>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            {/* Date Picker Button */}
+            <div className="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-white border border-slate-200/80 rounded-xl sm:rounded-full px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs whitespace-nowrap">
+              <span>
+                {new Date().toLocaleDateString("en-IN", {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                })}
+              </span>
+              <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0 ml-1" />
+            </div>
 
-          {/* Customise Button */}
-          <button className="flex items-center gap-1.5 bg-[#0084FF] hover:bg-[#0073E6] text-white text-xs font-bold px-4 py-2 rounded-full shadow-md shadow-[#0084FF]/25 transition-all cursor-pointer active:scale-95">
-            <Sliders className="w-3.5 h-3.5" />
-            <span>Customise</span>
-          </button>
+            {/* Customise Button */}
+            <button className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-[#0084FF] hover:bg-[#0073E6] text-white text-xs font-bold px-3.5 py-2 rounded-xl sm:rounded-full shadow-md shadow-[#0084FF]/25 transition-all cursor-pointer active:scale-95 whitespace-nowrap">
+              <Sliders className="w-3.5 h-3.5 shrink-0" />
+              <span>Customise</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {/* 🚀 HIGH-VISIBILITY CORE OPERATIONS: Order Management, Payments, Add Product */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
         {/* 1. Order Management Card */}
         <Link
           href="/admin/orders"
-          className="bg-white hover:bg-[#F8FAFD] border border-slate-100/90 rounded-[26px] p-5 shadow-[0_8px_30px_rgba(15,35,80,0.04)] hover:shadow-[0_14px_35px_rgba(15,35,80,0.08)] hover:-translate-y-0.5 transition-all flex items-center justify-between group cursor-pointer"
+          className="bg-white hover:bg-[#F8FAFD] border border-slate-100/90 rounded-2xl sm:rounded-[26px] p-3.5 sm:p-5 shadow-[0_8px_30px_rgba(15,35,80,0.04)] hover:shadow-[0_14px_35px_rgba(15,35,80,0.08)] hover:-translate-y-0.5 transition-all flex items-center justify-between group cursor-pointer gap-2"
         >
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="w-13 h-13 rounded-2xl bg-[#EBF5FF] text-[#0084FF] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-xs">
-              <ShoppingBag className="w-6 h-6 stroke-[2.2]" />
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-[#EBF5FF] text-[#0084FF] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-xs">
+              <ShoppingBag className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2]" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-sm sm:text-base font-black text-slate-900 group-hover:text-[#0084FF] transition-colors truncate">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm sm:text-base font-black text-slate-900 group-hover:text-[#0084FF] transition-colors">
                   Order Management
                 </span>
-                <span className="bg-[#EBF5FF] text-[#0084FF] text-[10px] font-black px-2 py-0.5 rounded-full uppercase shrink-0">
+                <span className="bg-[#EBF5FF] text-[#0084FF] text-[9.5px] font-black px-2 py-0.5 rounded-full uppercase shrink-0">
                   LIVE
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5 truncate">
-                Track customer orders, dispatches & invoices
+              <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">
+                Track customer orders, dispatches &amp; invoices
               </p>
             </div>
           </div>
-          <div className="w-8 h-8 rounded-full bg-[#F1F4F9] text-slate-400 group-hover:text-[#0084FF] group-hover:bg-[#EBF5FF] flex items-center justify-center shrink-0 transition-all ml-2">
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#F1F4F9] text-slate-400 group-hover:text-[#0084FF] group-hover:bg-[#EBF5FF] flex items-center justify-center shrink-0 transition-all ml-1 sm:ml-2">
+            <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:translate-x-0.5 transition-transform" />
           </div>
         </Link>
 
         {/* 2. Payment Management Card */}
         <Link
           href="/admin/payments"
-          className="bg-white hover:bg-[#F8FAFD] border border-slate-100/90 rounded-[26px] p-5 shadow-[0_8px_30px_rgba(15,35,80,0.04)] hover:shadow-[0_14px_35px_rgba(15,35,80,0.08)] hover:-translate-y-0.5 transition-all flex items-center justify-between group cursor-pointer"
+          className="bg-white hover:bg-[#F8FAFD] border border-slate-100/90 rounded-2xl sm:rounded-[26px] p-3.5 sm:p-5 shadow-[0_8px_30px_rgba(15,35,80,0.04)] hover:shadow-[0_14px_35px_rgba(15,35,80,0.08)] hover:-translate-y-0.5 transition-all flex items-center justify-between group cursor-pointer gap-2"
         >
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="w-13 h-13 rounded-2xl bg-[#EAFBF3] text-[#10B981] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-xs">
-              <CreditCard className="w-6 h-6 stroke-[2.2]" />
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-[#EAFBF3] text-[#10B981] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-xs">
+              <CreditCard className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2]" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-sm sm:text-base font-black text-slate-900 group-hover:text-[#10B981] transition-colors truncate">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm sm:text-base font-black text-slate-900 group-hover:text-[#10B981] transition-colors">
                   Payment Management
                 </span>
-                <span className="bg-[#EAFBF3] text-[#059669] text-[10px] font-black px-2 py-0.5 rounded-full uppercase shrink-0">
+                <span className="bg-[#EAFBF3] text-[#059669] text-[9.5px] font-black px-2 py-0.5 rounded-full uppercase shrink-0">
                   NEFT / UPI
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5 truncate">
-                Verify bank transfers, receipts & settlements
+              <p className="text-xs text-slate-400 mt-0.5 line-clamp-1">
+                Verify bank transfers, receipts &amp; settlements
               </p>
             </div>
           </div>
-          <div className="w-8 h-8 rounded-full bg-[#F1F4F9] text-slate-400 group-hover:text-[#10B981] group-hover:bg-[#EAFBF3] flex items-center justify-center shrink-0 transition-all ml-2">
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#F1F4F9] text-slate-400 group-hover:text-[#10B981] group-hover:bg-[#EAFBF3] flex items-center justify-center shrink-0 transition-all ml-1 sm:ml-2">
+            <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:translate-x-0.5 transition-transform" />
           </div>
         </Link>
 
         {/* 3. Add New Product Card */}
         <Link
           href="/admin/products?action=new"
-          className="bg-gradient-to-r from-[#0084FF] to-[#006CE6] text-white rounded-[26px] p-5 shadow-lg shadow-[#0084FF]/25 hover:shadow-xl hover:shadow-[#0084FF]/35 hover:-translate-y-0.5 transition-all flex items-center justify-between group cursor-pointer"
+          className="bg-gradient-to-r from-[#0084FF] to-[#006CE6] text-white rounded-2xl sm:rounded-[26px] p-3.5 sm:p-5 shadow-lg shadow-[#0084FF]/25 hover:shadow-xl hover:shadow-[#0084FF]/35 hover:-translate-y-0.5 transition-all flex items-center justify-between group cursor-pointer gap-2"
         >
-          <div className="flex items-center gap-4 min-w-0">
-            <div className="w-13 h-13 rounded-2xl bg-white/20 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform backdrop-blur-xs">
-              <Plus className="w-6 h-6 stroke-[3]" />
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+            <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-white/20 text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform backdrop-blur-xs">
+              <Plus className="w-5 h-5 sm:w-6 sm:h-6 stroke-[3]" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-sm sm:text-base font-black text-white truncate">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-sm sm:text-base font-black text-white">
                   Add New Product
                 </span>
-                <span className="bg-white text-[#0084FF] text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase shrink-0">
+                <span className="bg-white text-[#0084FF] text-[9.5px] font-black px-2.5 py-0.5 rounded-full uppercase shrink-0">
                   + CREATE
                 </span>
               </div>
-              <p className="text-xs text-blue-100/90 mt-0.5 truncate">
-                Add catalog items with photos & stock specs
+              <p className="text-xs text-blue-100/90 mt-0.5 line-clamp-1">
+                Add catalog items with photos &amp; stock specs
               </p>
             </div>
           </div>
-          <div className="w-8 h-8 rounded-full bg-white/20 text-white flex items-center justify-center shrink-0 transition-all ml-2">
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/20 text-white flex items-center justify-center shrink-0 transition-all ml-1 sm:ml-2">
+            <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 group-hover:translate-x-0.5 transition-transform" />
           </div>
         </Link>
       </div>
@@ -263,21 +265,21 @@ export default function AdminDashboardPage() {
       {/* 🍱 BENTO GRID MAIN CONTAINER */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5 items-stretch">
         {/* Bento Tile 1: Executive Pulse & Operations Snapshot (Short & Sleek - 8 Cols) */}
-        <div className="lg:col-span-8 bg-white border border-slate-200/90 rounded-[28px] p-6 shadow-[0_8px_30px_rgba(15,35,80,0.04)] hover:shadow-[0_12px_32px_rgba(15,35,80,0.06)] transition-all flex flex-col justify-between relative overflow-hidden group">
+        <div className="lg:col-span-8 bg-white border border-slate-200/90 rounded-2xl sm:rounded-[28px] p-4 sm:p-6 shadow-[0_8px_30px_rgba(15,35,80,0.04)] hover:shadow-[0_12px_32px_rgba(15,35,80,0.06)] transition-all flex flex-col justify-between relative overflow-hidden group">
           {/* Top Status Line */}
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
               <span className="text-xs font-bold text-slate-900 tracking-tight">
                 Operations Health: Optimal
               </span>
-              <span className="text-slate-300">•</span>
+              <span className="text-slate-300 hidden sm:inline">•</span>
               <span className="text-xs font-medium text-slate-500">
                 4 Hubs Synced in Real-Time
               </span>
             </div>
 
-            <span className="text-[10px] font-bold tracking-wider uppercase text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
+            <span className="text-[10px] font-bold tracking-wider uppercase text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full self-start sm:self-auto shrink-0">
               Live Summary
             </span>
           </div>
@@ -325,12 +327,12 @@ export default function AdminDashboardPage() {
           </div>
 
           {/* Bottom Navigation Row */}
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+          <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
             <span className="text-slate-400 font-medium text-[11px]">
               Direct sync with Website, App, POS, &amp; B2B
             </span>
 
-            <div className="flex items-center gap-3 font-bold">
+            <div className="flex items-center gap-3 font-bold flex-wrap">
               <Link
                 href="/admin/orders"
                 className="text-blue-600 hover:text-blue-700 flex items-center gap-1 transition-colors"
@@ -490,14 +492,14 @@ export default function AdminDashboardPage() {
         </div>
 
         {/* Bento Tile 7: Multi-Location Stock Distribution (8 Cols) */}
-        <div className="lg:col-span-8 bg-white border border-slate-100/90 rounded-[28px] p-6 sm:p-7 shadow-[0_8px_30px_rgba(15,35,80,0.04)] flex flex-col justify-between">
+        <div className="lg:col-span-8 bg-white border border-slate-100/90 rounded-2xl sm:rounded-[28px] p-4 sm:p-7 shadow-[0_8px_30px_rgba(15,35,80,0.04)] flex flex-col justify-between">
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-3">
               <div>
                 <h3 className="text-base font-bold text-slate-900 tracking-tight">
                   Multi-Location Stock Overview
                 </h3>
-                <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-1">
+                <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-1 flex-wrap">
                   <span className="flex items-center gap-1.5 font-medium">
                     <span className="w-2.5 h-2.5 rounded-full bg-[#0084FF]" /> In Stock
                   </span>
@@ -510,7 +512,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
-              <div className="relative">
+              <div className="relative self-start sm:self-auto">
                 <select
                   value={selectedBranchFilter}
                   onChange={(e) => setSelectedBranchFilter(e.target.value)}
@@ -527,8 +529,8 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* Visual Bar Chart Graphic */}
-            <div className="pt-6">
-              <div className="h-48 flex items-end justify-between gap-4 px-2 border-b border-slate-100 pb-2">
+            <div className="pt-6 overflow-x-auto [scrollbar-width:none]">
+              <div className="h-48 min-w-[280px] flex items-end justify-between gap-4 px-2 border-b border-slate-100 pb-2">
                 {/* Y Axis scale indicators on left */}
                 <div className="flex flex-col justify-between h-full text-[10px] text-slate-400 pr-2 font-mono">
                   <span>20K</span>
@@ -576,11 +578,11 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div className="mt-4 pt-3 flex items-center justify-between text-xs text-slate-500">
+          <div className="mt-4 pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
             <span className="font-medium">
               {dashboardData.highestCapacityStore?.name || "Ranchi Hub"} holds the highest active stock capacity ({(dashboardData.highestCapacityStore?.units || 15200).toLocaleString()} units)
             </span>
-            <span className="font-bold text-[#0084FF]">
+            <span className="font-bold text-[#0084FF] shrink-0">
               Overall {dashboardData.overallInStockRate ?? 91.8}% In-Stock
             </span>
           </div>
