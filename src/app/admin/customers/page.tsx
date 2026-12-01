@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 
 import {
+  Users,
   Search,
   ShoppingBag,
   MessageSquare,
@@ -11,7 +12,6 @@ import {
   Gift,
   BadgeDollarSign,
   Info,
-  ChevronRight,
   TrendingUp,
   X,
   Store,
@@ -186,114 +186,86 @@ export default function AdminCustomersPage() {
   });
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      {/* Top Banner */}
-      <div className="bg-[#0F172A] text-white p-6 sm:p-8 rounded-3xl border border-slate-800 shadow-xl flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="bg-[#00AEEF] text-white text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full">
-              LIVE DATABASE CRM
-            </span>
-            <span className="text-xs text-slate-400 font-bold">
-              {customers.length} Real Customer Accounts
-            </span>
+    <div className="space-y-5 animate-in fade-in duration-300">
+      {/* Clean Minimalistic Header */}
+      <div className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#2563EB] border border-blue-200/70 flex items-center justify-center shrink-0">
+            <Users className="w-5 h-5" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white">
-            Customer Types, Pricing & Rules Engine
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-2xl font-medium">
-            Manage B2C, B2B, Walk-in, Registered, and Guest accounts with live
-            order metrics, lifetime spend, loyalty coins, and rules from the database.
-          </p>
+          <div>
+            <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+              Customer CRM
+            </h1>
+            <p className="text-xs text-slate-500 font-medium mt-0.5">
+              {customers.length} customer accounts • Total LTV ₹
+              {Math.round(
+                customers.reduce((sum, c) => sum + c.totalSpend, 0),
+              ).toLocaleString("en-IN")}
+            </p>
+          </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <button
             onClick={loadCustomers}
             disabled={loading}
-            className="bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold px-3.5 py-2.5 rounded-2xl flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+            className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shadow-2xs"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#00AEEF] ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </button>
           <button
             onClick={() => setActiveRuleModal(getEffectiveRule("B2B"))}
-            className="bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-black px-4 py-2.5 rounded-2xl flex items-center gap-2 transition-all cursor-pointer shadow-lg"
+            className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
           >
-            <Info className="w-4 h-4 text-[#00AEEF]" />
-            <span>Customer Rules Matrix</span>
+            <Info className="w-3.5 h-3.5" />
+            <span>Rules</span>
           </button>
         </div>
       </div>
 
-      {/* Customer Types Breakdown & Revenue Reports Grid */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-            <TrendingUp className="w-3.5 h-3.5 text-[#00AEEF]" /> Customer Type
-            Segmentation & Channel Performance
-          </span>
-          <span className="text-xs font-bold text-slate-500">
-            Total LTV: ₹
-            {customers
-              .reduce((sum, c) => sum + c.totalSpend, 0)
-              .toLocaleString("en-IN")}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-          {typeStats.map(
-            ({ code, rule, count, totalSpend, totalOrders }) => (
-              <div
-                key={code}
-                onClick={() => setActiveRuleModal(rule)}
-                className="bg-white p-4 rounded-3xl border border-slate-200 shadow-2xs hover:border-[#00AEEF] hover:shadow-md transition-all cursor-pointer space-y-3 group"
-              >
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${rule.badgeBg} ${rule.badgeColor} ${rule.badgeBorder}`}
-                  >
-                    {rule.name}
-                  </span>
-                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#00AEEF] group-hover:translate-x-0.5 transition-transform" />
-                </div>
-
-                <div>
-                  <div className="text-xl font-black text-slate-900">
-                    ₹{totalSpend.toLocaleString("en-IN")}
-                  </div>
-                  <div className="text-[11px] text-slate-500 font-semibold mt-0.5">
-                    {count} Accounts • {totalOrders} Orders
-                  </div>
-                </div>
-
-                <div className="pt-2 border-t border-slate-100 space-y-1 text-[10px]">
-                  <div className="flex justify-between text-slate-600">
-                    <span>Pricing Rule:</span>
-                    <span className="font-bold text-slate-900">
-                      {rule.pricing.discountPercent > 0
-                        ? `-${rule.pricing.discountPercent}% Tier`
-                        : "Retail"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-slate-600">
-                    <span>Invoice:</span>
-                    <span className="font-bold text-slate-800 truncate max-w-[110px]">
-                      {rule.invoice.label.split(" ")[0]}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-slate-600">
-                    <span>Rewards:</span>
-                    <span className="font-bold text-emerald-600">
-                      {rule.rewards.coinsPerHundredRs} Coin/₹100
-                    </span>
-                  </div>
-                </div>
+      {/* Minimal Customer Segment Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {typeStats.map(({ code, rule, count, totalSpend, totalOrders }) => {
+          const isSelected = selectedFilter === code;
+          return (
+            <button
+              key={code}
+              type="button"
+              onClick={() =>
+                setSelectedFilter(isSelected ? "ALL" : code)
+              }
+              className={`bg-white p-3.5 sm:p-4 rounded-2xl border text-left transition-all cursor-pointer space-y-2 group ${
+                isSelected
+                  ? "border-[#2563EB] ring-2 ring-[#2563EB]/15 shadow-xs"
+                  : "border-slate-200/80 hover:border-slate-300 shadow-2xs"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">
+                  {rule.name.replace(" Customer", "")}
+                </span>
+                <span
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${rule.badgeBg} ${rule.badgeColor} ${rule.badgeBorder}`}
+                >
+                  {count}
+                </span>
               </div>
-            ),
-          )}
-        </div>
+
+              <div className="text-lg sm:text-xl font-black text-slate-900 tracking-tight truncate tabular-nums">
+                ₹{Math.round(totalSpend).toLocaleString("en-IN")}
+              </div>
+
+              <div className="text-[11px] text-slate-500 font-medium flex items-center justify-between pt-1 border-t border-slate-100">
+                <span>{totalOrders} orders</span>
+                <span className="text-emerald-600 font-semibold">
+                  {rule.rewards.coinsPerHundredRs}x coins
+                </span>
+              </div>
+            </button>
+          );
+        })}
       </div>
 
       {/* Filter & Search Bar */}
