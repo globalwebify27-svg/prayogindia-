@@ -399,8 +399,17 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
     const tags: string[] = [];
     if (product.category) tags.push(product.category);
     if (product.specs) {
+      const hiddenKeys = new Set([
+        "airFreightAllowed",
+        "surfaceFreightAllowed",
+        "localPickupAllowed",
+        "airFreightCharge",
+        "surfaceFreightCharge",
+        "pickupCharge",
+        "shippingTag",
+      ]);
       const specKeys = Object.keys(product.specs).filter(
-        (k) => !k.startsWith("_")
+        (k) => !k.startsWith("_") && !hiddenKeys.has(k)
       );
       for (const key of specKeys.slice(0, 2)) {
         const val = product.specs[key];
@@ -793,7 +802,9 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
           <div className="grid grid-cols-3 gap-1.5 text-center">
             {/* 1. Air Freight */}
             <div className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-[11px] transition-all ${
-              pincodeStatus === "valid" && estimatedDates && isAirAllowed
+              !isAirAllowed
+                ? "bg-amber-50/50 border-amber-200/70 text-amber-900 opacity-75"
+                : pincodeStatus === "valid" && estimatedDates
                 ? "bg-blue-50/60 border-blue-200 text-blue-900"
                 : "bg-slate-50 border-slate-200 text-slate-800"
             }`}>
@@ -803,16 +814,20 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
               </div>
               {pincodeStatus === "valid" && estimatedDates ? (
                 <span className="text-[10px] font-black text-blue-700 mt-0.5 truncate w-full">
-                  {isAirAllowed ? estimatedDates.air : "Restricted"}
+                  {isAirAllowed ? `${estimatedDates.air} • ₹${product.airFreightCharge ?? 149}` : "Restricted"}
                 </span>
-              ) : !isAirAllowed ? (
-                <span className="text-[9px] font-bold text-amber-700 mt-0.5">Restricted</span>
-              ) : null}
+              ) : (
+                <span className={`text-[9.5px] font-bold mt-0.5 ${isAirAllowed ? "text-slate-500" : "text-amber-700"}`}>
+                  {isAirAllowed ? `₹${product.airFreightCharge ?? 149}` : "Restricted"}
+                </span>
+              )}
             </div>
 
             {/* 2. Road Freight */}
             <div className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-[11px] transition-all ${
-              pincodeStatus === "valid" && estimatedDates && isSurfaceAllowed
+              !isSurfaceAllowed
+                ? "bg-slate-100/70 border-slate-200 text-slate-500 opacity-75"
+                : pincodeStatus === "valid" && estimatedDates
                 ? "bg-emerald-50/60 border-emerald-200 text-emerald-900"
                 : "bg-slate-50 border-slate-200 text-slate-800"
             }`}>
@@ -820,16 +835,22 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
                 <RoadFreightSVG className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 <span className="truncate">By Road</span>
               </div>
-              {pincodeStatus === "valid" && estimatedDates && (
+              {pincodeStatus === "valid" && estimatedDates ? (
                 <span className="text-[10px] font-black text-emerald-700 mt-0.5 truncate w-full">
-                  {isSurfaceAllowed ? estimatedDates.surface : "N/A"}
+                  {isSurfaceAllowed ? `${estimatedDates.surface} • ₹${product.surfaceFreightCharge ?? 99}` : "N/A"}
+                </span>
+              ) : (
+                <span className="text-[9.5px] font-bold text-slate-500 mt-0.5">
+                  {isSurfaceAllowed ? `₹${product.surfaceFreightCharge ?? 99}` : "Unavailable"}
                 </span>
               )}
             </div>
 
             {/* 3. Local Store Pickup */}
             <div className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-[11px] transition-all ${
-              pincodeStatus === "valid" && estimatedDates && isLocalPickupAllowed
+              !isLocalPickupAllowed
+                ? "bg-slate-100/70 border-slate-200 text-slate-500 opacity-75"
+                : pincodeStatus === "valid" && estimatedDates
                 ? "bg-purple-50/60 border-purple-200 text-purple-900"
                 : "bg-slate-50 border-slate-200 text-slate-800"
             }`}>
@@ -837,13 +858,47 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
                 <StorePickupSVG className="w-3.5 h-3.5 text-purple-600 shrink-0" />
                 <span className="truncate">Pickup</span>
               </div>
-              {pincodeStatus === "valid" && estimatedDates && (
+              {pincodeStatus === "valid" && estimatedDates ? (
                 <span className="text-[10px] font-black text-purple-700 mt-0.5 truncate w-full">
-                  {isLocalPickupAllowed ? "Ready in 2h" : "N/A"}
+                  {isLocalPickupAllowed
+                    ? `Ready in 2h • ${(product.pickupCharge ?? 0) === 0 ? "FREE" : `₹${product.pickupCharge}`}`
+                    : "N/A"}
+                </span>
+              ) : (
+                <span className="text-[9.5px] font-bold text-slate-500 mt-0.5">
+                  {isLocalPickupAllowed
+                    ? (product.pickupCharge ?? 0) === 0
+                      ? "FREE"
+                      : `₹${product.pickupCharge}`
+                    : "Unavailable"}
                 </span>
               )}
             </div>
           </div>
+
+          {/* Admin-Configured Handling & Safety Flags */}
+          {(product.isBatteryProduct ||
+            product.isHazardousItem ||
+            product.isFragileItem ||
+            product.isDangerousGoods) && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {product.isBatteryProduct && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                  <BatteryCharging className="w-3 h-3" /> Battery Product
+                </span>
+              )}
+              {product.isFragileItem && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200">
+                  <AlertCircle className="w-3 h-3" /> Fragile Handling
+                </span>
+              )}
+              {(product.isHazardousItem || product.isDangerousGoods) && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200">
+                  <AlertTriangle className="w-3 h-3" /> Special Cargo Handling
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Integrated Pincode Checker Form (Mobile Optimized) */}
           <form

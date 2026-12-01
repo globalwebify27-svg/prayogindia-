@@ -142,6 +142,7 @@ async function getProduct(rawSlug: string): Promise<Product | null> {
           sku: dbProduct.sku,
           brand: dbProduct.brand || mockFallbackEnriched?.brand || "Prayog India",
           category: dbProduct.category?.name || mockFallbackEnriched?.category || "Robotics & Hardware",
+          subcategory: (rawSpecs._subcategory as string) || mockFallbackEnriched?.subcategory || "",
           price: dbProduct.price,
           mrp: dbProduct.mrp || mockFallbackEnriched?.mrp || Math.round(dbProduct.price * 1.3),
           discount: `${Math.round((((dbProduct.mrp || dbProduct.price * 1.3) - dbProduct.price) / (dbProduct.mrp || dbProduct.price * 1.3)) * 100)}% OFF`,
@@ -149,8 +150,10 @@ async function getProduct(rawSlug: string): Promise<Product | null> {
           reviews: dbProduct.reviewCount,
           stock: effectiveStock,
           inStock: isAvailable,
+          gstRate: typeof dbProduct.gstRate === "number" ? dbProduct.gstRate : 18,
           image: primaryImage,
           images: imageUrls,
+          videoUrl: (rawSpecs._videoUrl as string) || mockFallbackEnriched?.videoUrl,
           description:
             dbProduct.description ||
             mockFallbackEnriched?.description ||
@@ -160,9 +163,18 @@ async function getProduct(rawSlug: string): Promise<Product | null> {
               ? dbProduct.features
               : mockFallbackEnriched?.features || [],
           specs: cleanSpecs,
-          whatsIncluded: mockFallbackEnriched?.whatsIncluded || [],
-          applications: mockFallbackEnriched?.applications || [],
-          documents: mockFallbackEnriched?.documents || [],
+          whatsIncluded:
+            Array.isArray(rawSpecs._whatsIncluded) && rawSpecs._whatsIncluded.length > 0
+              ? (rawSpecs._whatsIncluded as string[])
+              : mockFallbackEnriched?.whatsIncluded || [],
+          applications:
+            dbProduct.applications && dbProduct.applications.length > 0
+              ? dbProduct.applications
+              : mockFallbackEnriched?.applications || [],
+          documents:
+            Array.isArray(rawSpecs._documents) && rawSpecs._documents.length > 0
+              ? (rawSpecs._documents as any[])
+              : mockFallbackEnriched?.documents || [],
           shippingTag: shippingTag as any,
           airFreightAllowed,
           surfaceFreightAllowed,
@@ -173,6 +185,10 @@ async function getProduct(rawSlug: string): Promise<Product | null> {
           shippingCharge: typeof rawShipping.shippingCharge === "number" ? rawShipping.shippingCharge : typeof rawSpecs.shippingCharge === "number" ? (rawSpecs.shippingCharge as number) : (dbProduct as any).shippingCharge ?? mockFallbackEnriched?.shippingCharge ?? 99,
           weightGrams: Number(dbProduct.weight) || (rawShipping.weightGrams as number) || mockFallbackEnriched?.weightGrams || 250,
           dimensionsCm: (rawShipping.dimensionsCm as any) || mockFallbackEnriched?.dimensionsCm || { length: 15, width: 10, height: 5 },
+          isBatteryProduct: Boolean(rawShipping.isBatteryProduct),
+          isHazardousItem: Boolean(rawShipping.isHazardousItem),
+          isFragileItem: Boolean(rawShipping.isFragileItem),
+          isDangerousGoods: Boolean(rawShipping.isDangerousGoods),
           metaTitle: (seoData.metaTitle as string) || undefined,
           metaDescription: (seoData.metaDescription as string) || undefined,
           metaKeywords: Array.isArray(seoData.metaKeywords) ? (seoData.metaKeywords as string[]) : undefined,

@@ -15,7 +15,13 @@ import { ActiveFilters } from "@/components/products/ActiveFilters";
 import { ProductEmptyState } from "@/components/products/ProductEmptyState";
 import { FilterFunnelIcon } from "@/components/icons/FilterFunnelIcon";
 import { CATEGORIES_DATA, matchCategory, matchSubcategory } from "@/data/categories";
-import { PRODUCTS, Product } from "@/data/mockData";
+import { Product } from "@/data/mockData";
+import { isProductInSubcategory } from "@/lib/categoryMapping";
+import {
+  getCachedProducts,
+  hasCachedProducts,
+  fetchAndCacheLiveCatalog,
+} from "@/lib/productCatalogCache";
 import { getProductDiscount } from "@/lib/discount";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
@@ -47,26 +53,34 @@ export const SubcategoryDetailView: React.FC<SubcategoryDetailProps> = ({
     category.subcategories.find((s) => matchSubcategory(s, subcategorySlug)) ||
     category.subcategories[0];
 
-  // Filter products for this subcategory
+  const [productList, setProductList] = useState<Product[]>(() => getCachedProducts());
+  const [isLoading, setIsLoading] = useState(() => !hasCachedProducts());
+
+  useEffect(() => {
+    let isMounted = true;
+    fetchAndCacheLiveCatalog([])
+      .then(({ products }) => {
+        if (isMounted) {
+          setProductList(products);
+          setIsLoading(false);
+        }
+      })
+      .catch((err) => {
+        console.warn("SubcategoryDetailView: API fetch error", err);
+        if (isMounted) setIsLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Filter products for this subcategory from live DB + catalog
   const allSubcategoryProducts = useMemo(() => {
-    const subLower = subcategory.name.toLowerCase();
-    const catLower = category.name.toLowerCase();
-
-    const matches = PRODUCTS.filter((p) => {
-      const pSub = (p.subcategory || "").toLowerCase();
-      const pCat = p.category.toLowerCase();
-      const pName = p.name.toLowerCase();
-
-      return (
-        pSub.includes(subLower) ||
-        pName.includes(subLower) ||
-        (pCat.includes(catLower) &&
-          pName.includes(subcategory.slug.split("-")[0]))
-      );
-    });
-
-    return matches.length > 0 ? matches : PRODUCTS.slice(0, 12);
-  }, [subcategory, category]);
+    return productList.filter((p) =>
+      isProductInSubcategory(p, subcategory.name, subcategory.slug),
+    );
+  }, [subcategory, productList]);
 
   // Filter states
   const [selectedBrand, setSelectedBrand] = useState<string | null>(null);

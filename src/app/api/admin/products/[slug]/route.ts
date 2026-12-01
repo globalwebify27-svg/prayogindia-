@@ -116,8 +116,24 @@ export async function PATCH(
         const existingSpecs = (existing.specifications && typeof existing.specifications === "object")
           ? (existing.specifications as Record<string, unknown>)
           : {};
-        const incomingSpecs = (specs && typeof specs === "object") ? specs : {};
-        const mergedSpecs: Record<string, unknown> = { ...existingSpecs, ...incomingSpecs };
+        const incomingSpecs = (specs && typeof specs === "object") ? specs : null;
+        // Preserve internal metadata keys (_seo, _shipping, _whatsIncluded, _subcategory, _videoUrl, _documents)
+        const internalKeys = Object.fromEntries(
+          Object.entries(existingSpecs).filter(([k]) => k.startsWith("_"))
+        );
+        const mergedSpecs: Record<string, unknown> = incomingSpecs !== null
+          ? { ...internalKeys, ...incomingSpecs }
+          : { ...existingSpecs };
+
+        if (Array.isArray(whatsIncluded)) {
+          mergedSpecs._whatsIncluded = whatsIncluded;
+        }
+        if (typeof subcategory === "string") {
+          mergedSpecs._subcategory = subcategory.trim();
+        }
+        if (typeof videoUrl === "string") {
+          mergedSpecs._videoUrl = videoUrl.trim();
+        }
 
         const existingSeo = (existingSpecs._seo && typeof existingSpecs._seo === "object")
           ? (existingSpecs._seo as Record<string, unknown>)

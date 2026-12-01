@@ -17,7 +17,7 @@ import { FilterFunnelIcon } from "@/components/icons/FilterFunnelIcon";
 import { ProductEmptyState } from "@/components/products/ProductEmptyState";
 import { CategoryData, CATEGORIES_DATA, matchCategory } from "@/data/categories";
 import { PRODUCTS, Product } from "@/data/mockData";
-import { isProductInCategory } from "@/lib/categoryMapping";
+import { isProductInCategory, isProductInSubcategory } from "@/lib/categoryMapping";
 import { getProductDiscount } from "@/lib/discount";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
@@ -198,13 +198,8 @@ export const CategoryDetailView: React.FC<CategoryDetailProps> = ({
 
     // Subcategory filter
     if (selectedSubcategory) {
-      const subLower = selectedSubcategory.toLowerCase();
-      list = list.filter(
-        (p) =>
-          p.name.toLowerCase().includes(subLower) ||
-          (p.subcategory &&
-            p.subcategory.toLowerCase().includes(subLower)) ||
-          p.category.toLowerCase().includes(subLower),
+      list = list.filter((p) =>
+        isProductInSubcategory(p, selectedSubcategory, selectedSubcategory),
       );
     }
 

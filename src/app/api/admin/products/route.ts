@@ -45,10 +45,89 @@ export async function GET(request: Request) {
         db.product.count({ where }),
       ]);
 
+      const enrichedItems = items.map((p: any) => {
+        const rawSpecs =
+          p.specifications && typeof p.specifications === "object"
+            ? (p.specifications as Record<string, any>)
+            : {};
+        const rawShipping = (rawSpecs._shipping as Record<string, any>) || {};
+        const rawSeo = (rawSpecs._seo as Record<string, any>) || {};
+        const cleanSpecs = Object.fromEntries(
+          Object.entries(rawSpecs).filter(
+            ([k, v]) =>
+              !k.startsWith("_") &&
+              ![
+                "airFreightAllowed",
+                "surfaceFreightAllowed",
+                "localPickupAllowed",
+                "airFreightCharge",
+                "surfaceFreightCharge",
+                "pickupCharge",
+                "shippingTag",
+              ].includes(k) &&
+              typeof v !== "object",
+          ),
+        );
+
+        return {
+          ...p,
+          subcategory: rawSpecs._subcategory || "",
+          videoUrl: rawSpecs._videoUrl || "",
+          gstPercent: p.gstRate ?? 18,
+          whatsIncluded: Array.isArray(rawSpecs._whatsIncluded)
+            ? rawSpecs._whatsIncluded
+            : [],
+          specs: {
+            ...cleanSpecs,
+            _seo: rawSeo,
+          },
+          weightGrams: p.weight || rawShipping.weightGrams || 250,
+          dimensionsCm: rawShipping.dimensionsCm || {
+            length: 15,
+            width: 10,
+            height: 5,
+          },
+          shippingTag:
+            rawShipping.shippingTag ||
+            rawSpecs.shippingTag ||
+            p.tags?.[0] ||
+            "Standard Product",
+          airFreightAllowed:
+            typeof rawShipping.airFreightAllowed === "boolean"
+              ? rawShipping.airFreightAllowed
+              : typeof rawSpecs.airFreightAllowed === "boolean"
+                ? rawSpecs.airFreightAllowed
+                : true,
+          surfaceFreightAllowed:
+            typeof rawShipping.surfaceFreightAllowed === "boolean"
+              ? rawShipping.surfaceFreightAllowed
+              : typeof rawSpecs.surfaceFreightAllowed === "boolean"
+                ? rawSpecs.surfaceFreightAllowed
+                : true,
+          localPickupAllowed:
+            typeof rawShipping.localPickupAllowed === "boolean"
+              ? rawShipping.localPickupAllowed
+              : typeof rawSpecs.localPickupAllowed === "boolean"
+                ? rawSpecs.localPickupAllowed
+                : true,
+          airFreightCharge:
+            rawShipping.airFreightCharge ?? rawSpecs.airFreightCharge ?? 149,
+          surfaceFreightCharge:
+            rawShipping.surfaceFreightCharge ??
+            rawSpecs.surfaceFreightCharge ??
+            99,
+          pickupCharge: rawShipping.pickupCharge ?? rawSpecs.pickupCharge ?? 0,
+          isBatteryProduct: Boolean(rawShipping.isBatteryProduct),
+          isHazardousItem: Boolean(rawShipping.isHazardousItem),
+          isFragileItem: Boolean(rawShipping.isFragileItem),
+          isDangerousGoods: Boolean(rawShipping.isDangerousGoods),
+        };
+      });
+
       return NextResponse.json({
         success: true,
         data: {
-          items,
+          items: enrichedItems,
           total,
           page,
           limit,
@@ -197,9 +276,9 @@ export async function POST(request: Request) {
       airFreightAllowed: typeof airFreightAllowed === "boolean" ? airFreightAllowed : (shippingTag !== "Battery Product" && !_isBatteryProduct),
       surfaceFreightAllowed: typeof surfaceFreightAllowed === "boolean" ? surfaceFreightAllowed : true,
       localPickupAllowed: typeof _localPickupAllowed === "boolean" ? _localPickupAllowed : true,
-      airFreightCharge: Number(airFreightCharge) || 149,
-      surfaceFreightCharge: Number(surfaceFreightCharge) || 99,
-      pickupCharge: Number(pickupCharge) || 0,
+      airFreightCharge: airFreightCharge !== undefined && airFreightCharge !== null ? Number(airFreightCharge) : 149,
+      surfaceFreightCharge: surfaceFreightCharge !== undefined && surfaceFreightCharge !== null ? Number(surfaceFreightCharge) : 99,
+      pickupCharge: pickupCharge !== undefined && pickupCharge !== null ? Number(pickupCharge) : 0,
       shippingCharge: shippingCharge !== undefined ? Number(shippingCharge) : undefined,
       weightGrams: Number(weightGrams) || 250,
       dimensionsCm: dimensionsCm || { length: 15, width: 10, height: 5 },
@@ -213,6 +292,9 @@ export async function POST(request: Request) {
       ...(typeof specs === "object" && specs !== null ? specs : {}),
       _seo: finalSeo,
       _shipping: finalShipping,
+      _whatsIncluded: Array.isArray(whatsIncluded) ? whatsIncluded : [],
+      _subcategory: typeof subcategory === "string" ? subcategory.trim() : "",
+      _videoUrl: typeof videoUrl === "string" ? videoUrl.trim() : "",
       airFreightAllowed: finalShipping.airFreightAllowed,
       surfaceFreightAllowed: finalShipping.surfaceFreightAllowed,
       localPickupAllowed: finalShipping.localPickupAllowed,
@@ -326,7 +408,9 @@ export async function POST(request: Request) {
           inStock,
           brand,
           categoryId: targetCatId,
+          gstRate: body.gstPercent !== undefined && body.gstPercent !== null ? parseFloat(body.gstPercent) : 18,
           features: Array.isArray(features) ? features : [],
+          applications: Array.isArray(applications) ? applications : [],
           tags: [finalShipping.shippingTag],
           weight: finalShipping.weightGrams,
           specifications: finalSpecs,

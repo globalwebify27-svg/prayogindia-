@@ -255,3 +255,49 @@ export function isProductInCategory(
   return false;
 }
 
+/**
+ * Granular Subcategory Matcher for Prayog India
+ * Matches products belonging to a specific subcategory (e.g. "Resistors" under "Electronic Components")
+ * without bleeding into sibling subcategories (e.g. "Capacitors").
+ */
+export function isProductInSubcategory(
+  product: Product,
+  subcategoryName: string,
+  subcategorySlug: string,
+): boolean {
+  if (!product) return false;
+
+  const subName = subcategoryName.toLowerCase().trim();
+  const subSlug = subcategorySlug.toLowerCase().trim();
+  // Strip trailing plural 's' for stem matching (e.g. "resistors" -> "resistor")
+  const subStem = subName.endsWith("s") && subName.length > 3 ? subName.slice(0, -1) : subName;
+  const slugStem = subSlug.endsWith("s") && subSlug.length > 3 ? subSlug.slice(0, -1) : subSlug;
+
+  const pCat = (product.category || "").toLowerCase().trim();
+  const pSub = (product.subcategory || "").toLowerCase().trim();
+  const pName = (product.name || "").toLowerCase();
+
+  // 1. Direct or stem match on product.category or product.subcategory
+  const matchesTerm = (field: string) => {
+    if (!field) return false;
+    return (
+      field === subName ||
+      field === subSlug ||
+      field.includes(subName) ||
+      field.includes(subStem) ||
+      (slugStem.length >= 3 && field.includes(slugStem))
+    );
+  };
+
+  if (matchesTerm(pCat) || matchesTerm(pSub)) {
+    return true;
+  }
+
+  // 2. Product name match for specific multi-char subcategory stems
+  if (subStem.length >= 4 && pName.includes(subStem)) {
+    return true;
+  }
+
+  return false;
+}
+

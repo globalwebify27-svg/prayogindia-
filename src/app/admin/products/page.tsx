@@ -1101,7 +1101,20 @@ export default function AdminProductsPage() {
     if (rawSpecs && typeof rawSpecs === "object") {
       setSpecsRows(
         Object.entries(rawSpecs)
-          .filter(([key]) => key !== "_seo")
+          .filter(
+            ([key, val]) =>
+              !key.startsWith("_") &&
+              ![
+                "airFreightAllowed",
+                "surfaceFreightAllowed",
+                "localPickupAllowed",
+                "airFreightCharge",
+                "surfaceFreightCharge",
+                "pickupCharge",
+                "shippingTag",
+              ].includes(key) &&
+              typeof val !== "object",
+          )
           .map(([key, val]) => ({
             key,
             val: String(val),

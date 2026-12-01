@@ -115,16 +115,22 @@ export async function fetchAndCacheLiveCatalog(popularFallback: PopularProduct[]
               )
             : [primaryImg];
 
+          const rawSpecs =
+            item.specifications && typeof item.specifications === "object"
+              ? (item.specifications as Record<string, any>)
+              : {};
+
           return {
             id: item.id,
             slug: item.slug || item.id,
+            sku: item.sku,
             name: item.name,
             brand:
               item.brand && item.brand.trim().toLowerCase() !== "prayog india"
                 ? item.brand
                 : undefined,
             category: item.category?.name || item.categoryName || "Robotics & Components",
-            subcategory: item.subcategory,
+            subcategory: item.subcategory || rawSpecs._subcategory || undefined,
             price: item.price,
             mrp: item.mrp && item.mrp > item.price ? item.mrp : item.price,
             discount:
@@ -133,6 +139,7 @@ export async function fetchAndCacheLiveCatalog(popularFallback: PopularProduct[]
                 : "",
             rating: item.rating ?? 4.8,
             reviews: item.reviewCount ?? 12,
+            stock: item.stock,
             inStock: item.inStock ?? item.stock > 0,
             image: primaryImg,
             secondaryImage: secondaryImg,
@@ -140,7 +147,10 @@ export async function fetchAndCacheLiveCatalog(popularFallback: PopularProduct[]
             badge: item.badge,
             description: item.description || "",
             features: item.features || [],
-            specs: (item.specifications as Record<string, string>) || {},
+            applications: Array.isArray(item.applications) ? item.applications : [],
+            whatsIncluded: Array.isArray(rawSpecs._whatsIncluded) ? rawSpecs._whatsIncluded : [],
+            specs: rawSpecs,
+            gstRate: item.gstRate,
           };
         });
 

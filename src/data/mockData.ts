@@ -50,6 +50,7 @@ export interface Product {
   mrp: number;
   discount: string;
   gstInclusive?: boolean;
+  gstRate?: number;
   rating: number;
   reviews: number;
   inStock: boolean;
@@ -86,6 +87,10 @@ export interface Product {
   airFreightCharge?: number;
   surfaceFreightCharge?: number;
   pickupCharge?: number;
+  isBatteryProduct?: boolean;
+  isHazardousItem?: boolean;
+  isFragileItem?: boolean;
+  isDangerousGoods?: boolean;
 
   // Section 6: Search Engine Optimization (SEO) & OpenGraph
   metaTitle?: string;

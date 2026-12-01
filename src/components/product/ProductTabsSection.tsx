@@ -112,10 +112,21 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
   );
   const datasheetUrl = datasheetDoc?.url || "";
 
+  const INTERNAL_SPEC_KEYS = new Set([
+    "airFreightAllowed",
+    "surfaceFreightAllowed",
+    "localPickupAllowed",
+    "airFreightCharge",
+    "surfaceFreightCharge",
+    "pickupCharge",
+    "shippingTag",
+  ]);
+
   const cleanRawSpecs = Object.fromEntries(
     Object.entries(product.specs || {}).filter(
       ([key, val]) =>
         !key.startsWith("_") &&
+        !INTERNAL_SPEC_KEYS.has(key) &&
         val !== null &&
         val !== undefined &&
         typeof val !== "object"
@@ -124,56 +135,34 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
 
   const specEntries = Object.entries(cleanRawSpecs);
 
-  // Intelligent fallback specifications if product has minimal specs
+  // Build clean specifications strictly from Admin/DB product data (no fake Arduino defaults)
   const allSpecs: Record<string, string> = {
-    Brand: product.brand || "Prayog India",
+    ...(product.brand ? { Brand: product.brand } : {}),
     SKU: product.sku || product.id,
     Category: product.category,
-    "Operating Voltage": "5V DC (USB) / 7V - 12V DC (External Vin)",
-    Microcontroller: product.name.includes("Arduino")
-      ? "ATmega328P"
-      : product.name.includes("ESP")
-      ? "ESP32-WROOM-32 (Dual Core 240MHz)"
-      : product.name.includes("Jetson")
-      ? "128-core NVIDIA Maxwell GPU + Quad-core ARM A57"
-      : product.name.includes("Raspberry")
-      ? "Broadcom BCM2711, Quad core Cortex-A72 (ARM v8) 64-bit SoC @ 1.8GHz"
-      : "Standard Industrial Controller",
-    "Digital I/O Pins": "14 (6 PWM outputs)",
-    "Analog Input Pins": "6 Channels (10-bit ADC)",
-    "Clock Speed": "16 MHz Ceramic Resonator",
-    "Flash Memory": "32 KB (ATmega328P) of which 0.5 KB used by bootloader",
-    SRAM: "2 KB (ATmega328P)",
-    EEPROM: "1 KB (ATmega328P)",
-    "Communication Protocol": "UART / I2C / SPI / USB Serial",
-    Dimensions: "68.6 mm x 53.4 mm x 15 mm",
-    Weight: "25 grams",
-    "Origin Country": "Made in India",
+    ...(product.subcategory && product.subcategory !== "General"
+      ? { Subcategory: product.subcategory }
+      : {}),
+    ...(product.weightGrams ? { Weight: `${product.weightGrams} grams` } : {}),
+    ...(product.dimensionsCm
+      ? {
+          Dimensions: `${product.dimensionsCm.length} cm x ${product.dimensionsCm.width} cm x ${product.dimensionsCm.height} cm`,
+        }
+      : {}),
+    ...(typeof product.gstRate === "number" ? { "GST Rate": `${product.gstRate}%` } : {}),
     ...cleanRawSpecs,
   };
 
-  // Package Includes List (as shown in Image 5)
+  // Package Includes List (use Admin "What's Included in Box" if provided, else product itself)
   const packageIncludesList =
     product.whatsIncluded && product.whatsIncluded.length > 0
       ? product.whatsIncluded
-      : [
-          `1 x ${product.name}`,
-          "1 x USB High-Speed Programming & Power Cable",
-          "1 x Battery Holder & Jumper Connection Cable",
-          "1 x Quick Setup Manual & Pinout Reference Sheet",
-          "1 x Anti-Static Protective Storage Case",
-        ];
+      : [`1 x ${product.name}`];
 
   const featuresList =
     product.features && product.features.length > 0
       ? product.features
-      : [
-          "High-efficiency power management and fast I/O response",
-          "Compact and lightweight footprint for seamless chassis mounting",
-          "Built-in reverse polarity and short-circuit protection diodes",
-          "Standard hardware interface fully compatible with Arduino IDE & ROS2",
-          "Engineered and certified for 100% component authenticity",
-        ];
+      : [];
 
   return (
     <div id="product-tabs" className="pt-4 pb-2">
@@ -266,22 +255,24 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
             </div>
 
             {/* Key Features List */}
-            <div className="space-y-3">
-              <h3 className="text-lg sm:text-xl font-extrabold text-slate-900">
-                Key Features &amp; Highlights
-              </h3>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {featuresList.map((feature, idx) => (
-                  <li
-                    key={idx}
-                    className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 font-medium"
-                  >
-                    <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {featuresList.length > 0 && (
+              <div className="space-y-3">
+                <h3 className="text-lg sm:text-xl font-extrabold text-slate-900">
+                  Key Features &amp; Highlights
+                </h3>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {featuresList.map((feature, idx) => (
+                    <li
+                      key={idx}
+                      className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 font-medium"
+                    >
+                      <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Recommended Applications */}
             {product.applications && product.applications.length > 0 && (
