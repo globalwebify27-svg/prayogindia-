@@ -1337,6 +1337,24 @@ export default function AdminProductsPage() {
     const uploadedVideo = mediaList.find((m) => m.type === "video")?.url;
     const finalVideoUrl = videoUrlInput.trim() || uploadedVideo || "";
 
+    // Auto-include any pending resource link typed in Additional Resources input before Save
+    const finalDocumentsList = [...documentsList];
+    if (docUrlInput.trim()) {
+      const pendingUrl = docUrlInput.trim();
+      const isYt =
+        docTypeInput === "YouTube" ||
+        pendingUrl.includes("youtube.com") ||
+        pendingUrl.includes("youtu.be");
+      const defaultTitle = isYt
+        ? `${newName.trim() || "Product"} Video Tutorial`
+        : `${newName.trim() || "Product"} Datasheet (PDF)`;
+      finalDocumentsList.push({
+        title: docTitleInput.trim() || defaultTitle,
+        type: isYt ? "Video" : "PDF",
+        url: pendingUrl,
+      });
+    }
+
     const specsObj: Record<string, string> = {};
     specsRows.forEach((r) => {
       if (r.key.trim()) specsObj[r.key.trim()] = r.val.trim();
@@ -1370,7 +1388,7 @@ export default function AdminProductsPage() {
       features: featuresList,
       applications: applicationsList,
       whatsIncluded: includedList,
-      documents: documentsList,
+      documents: finalDocumentsList,
       specs: specsObj,
       weightGrams: parseInt(weightGrams, 10) || 250,
       dimensionsCm: {
@@ -2609,6 +2627,12 @@ export default function AdminProductsPage() {
                           type="url"
                           value={docUrlInput}
                           onChange={(e) => setDocUrlInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddDocumentResource();
+                            }
+                          }}
                           placeholder={
                             docTypeInput === "YouTube"
                               ? "https://www.youtube.com/watch?v=..."
