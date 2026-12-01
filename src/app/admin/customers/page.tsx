@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 
 import {
   Users,
@@ -13,6 +13,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { CustomerTypeCode, CUSTOMER_TYPE_RULES } from "@/data/customerTypes";
+import { TablePagination, paginateRows } from "@/components/admin/TablePagination";
 
 interface CustomerRecord {
   id: string;
@@ -45,6 +46,25 @@ interface LiveLoyaltyRule {
 
 type FilterType = "ALL" | CustomerTypeCode;
 
+interface ApiCustomerRow {
+  id: string;
+  name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  customerType?: string | null;
+  companyName?: string | null;
+  gstin?: string | null;
+  locationLabel?: string | null;
+  rewardPoints?: number | null;
+  totalOrders?: number | null;
+  totalSpent?: number | null;
+  openTickets?: number | null;
+  emailVerified?: boolean | null;
+  mobileVerified?: boolean | null;
+  createdAt?: string | null;
+  lastOrderDate?: string | null;
+}
+
 export default function AdminCustomersPage() {
   const [customers, setCustomers] = useState<CustomerRecord[]>([]);
   const [loyaltyRules, setLoyaltyRules] = useState<LiveLoyaltyRule[]>([]);
@@ -52,71 +72,87 @@ export default function AdminCustomersPage() {
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState<FilterType>("ALL");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
 
-  const loadCustomers = async () => {
+  const fetchCustomers = () => {
+    return fetch("/api/admin/customers?limit=250")
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.message || "Failed to load customers.");
+        }
+        return data;
+      })
+      .then((data) => {
+        const mapped: CustomerRecord[] = (data.data || []).map((c: ApiCustomerRow) => ({
+          id: c.id,
+          name: c.name || c.phone || "Customer",
+          email: c.email || "",
+          phone: c.phone || "",
+          type: (c.customerType as CustomerTypeCode) || "B2C",
+          companyName: c.companyName || undefined,
+          gstin: c.gstin || undefined,
+          locationLabel: c.locationLabel || undefined,
+          rewardPoints: c.rewardPoints || 0,
+          totalOrders: c.totalOrders || 0,
+          totalSpend: c.totalSpent || 0,
+          openTickets: c.openTickets || 0,
+          emailVerified: Boolean(c.emailVerified),
+          mobileVerified: Boolean(c.mobileVerified),
+          registeredDate: c.createdAt
+            ? new Date(c.createdAt).toLocaleDateString("en-IN", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              })
+            : "—",
+          lastOrderDate: c.lastOrderDate || undefined,
+        }));
+        setCustomers(mapped);
+        setError("");
+        if (Array.isArray(data.loyaltyRules)) {
+          setLoyaltyRules(data.loyaltyRules);
+        }
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : "Failed to load customers.");
+      })
+      .finally(() => setLoading(false));
+  };
+
+  const loadCustomers = () => {
     setLoading(true);
     setError("");
-    try {
-      const res = await fetch("/api/admin/customers?limit=250");
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || "Failed to load customers.");
-      }
-
-      const mapped: CustomerRecord[] = (data.data || []).map((c: any) => ({
-        id: c.id,
-        name: c.name || c.phone || "Customer",
-        email: c.email || "",
-        phone: c.phone || "",
-        type: (c.customerType as CustomerTypeCode) || "B2C",
-        companyName: c.companyName,
-        gstin: c.gstin,
-        locationLabel: c.locationLabel,
-        rewardPoints: c.rewardPoints || 0,
-        totalOrders: c.totalOrders || 0,
-        totalSpend: c.totalSpent || 0,
-        openTickets: c.openTickets || 0,
-        emailVerified: Boolean(c.emailVerified),
-        mobileVerified: Boolean(c.mobileVerified),
-        registeredDate: c.createdAt
-          ? new Date(c.createdAt).toLocaleDateString("en-IN", {
-              day: "2-digit",
-              month: "short",
-              year: "numeric",
-            })
-          : "—",
-        lastOrderDate: c.lastOrderDate,
-      }));
-      setCustomers(mapped);
-      if (Array.isArray(data.loyaltyRules)) {
-        setLoyaltyRules(data.loyaltyRules);
-      }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load customers.");
-    } finally {
-      setLoading(false);
-    }
+    void fetchCustomers();
   };
 
   useEffect(() => {
-    loadCustomers();
+    void fetchCustomers();
   }, []);
 
-  const filteredCustomers = customers.filter((c) => {
+  const filteredCustomers = useMemo(() => {
     const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      !q ||
-      c.name.toLowerCase().includes(q) ||
-      c.email.toLowerCase().includes(q) ||
-      c.phone.toLowerCase().includes(q) ||
-      (c.companyName && c.companyName.toLowerCase().includes(q)) ||
-      (c.gstin && c.gstin.toLowerCase().includes(q)) ||
-      (c.locationLabel && c.locationLabel.toLowerCase().includes(q)) ||
-      (c.storeLocation && c.storeLocation.toLowerCase().includes(q));
+    return customers.filter((c) => {
+      const matchesSearch =
+        !q ||
+        c.name.toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q) ||
+        c.phone.toLowerCase().includes(q) ||
+        (c.companyName && c.companyName.toLowerCase().includes(q)) ||
+        (c.gstin && c.gstin.toLowerCase().includes(q)) ||
+        (c.locationLabel && c.locationLabel.toLowerCase().includes(q)) ||
+        (c.storeLocation && c.storeLocation.toLowerCase().includes(q));
 
-    if (selectedFilter === "ALL") return matchesSearch;
-    return matchesSearch && c.type === selectedFilter;
-  });
+      if (selectedFilter === "ALL") return matchesSearch;
+      return matchesSearch && c.type === selectedFilter;
+    });
+  }, [customers, searchQuery, selectedFilter]);
+
+  const pagination = useMemo(
+    () => paginateRows(filteredCustomers, page, pageSize),
+    [filteredCustomers, page, pageSize],
+  );
 
   // Calculate Customer Type Breakdown from live DB data
   const typeStats = (
@@ -180,7 +216,10 @@ export default function AdminCustomersPage() {
             <button
               key={code}
               type="button"
-              onClick={() => setSelectedFilter(isSelected ? "ALL" : code)}
+              onClick={() => {
+                setSelectedFilter(isSelected ? "ALL" : code);
+                setPage(1);
+              }}
               className={`bg-white p-3.5 sm:p-4 rounded-2xl border text-left transition-all cursor-pointer space-y-2 ${
                 isSelected
                   ? "border-[#2563EB] ring-2 ring-[#2563EB]/15 shadow-xs"
@@ -219,7 +258,10 @@ export default function AdminCustomersPage() {
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
             placeholder="Search by name, email, phone, company, GSTIN, or city..."
             className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 pl-9 text-xs text-slate-800 focus:outline-none focus:border-[#00AEEF]"
           />
@@ -239,7 +281,10 @@ export default function AdminCustomersPage() {
           ).map((tab) => (
             <button
               key={tab}
-              onClick={() => setSelectedFilter(tab)}
+              onClick={() => {
+                setSelectedFilter(tab);
+                setPage(1);
+              }}
               className={`px-3 py-1.5 rounded-xl font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
                 selectedFilter === tab
                   ? "bg-[#00AEEF] text-white shadow-xs"
@@ -297,7 +342,7 @@ export default function AdminCustomersPage() {
                   </td>
                 </tr>
               ) : (
-                filteredCustomers.map((c) => {
+                pagination.slice.map((c) => {
                   const meta = CUSTOMER_TYPE_RULES[c.type] || CUSTOMER_TYPE_RULES.B2C;
 
                   return (
@@ -410,6 +455,17 @@ export default function AdminCustomersPage() {
             </tbody>
           </table>
         </div>
+
+        <TablePagination
+          {...pagination}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          className="px-4 py-3"
+        />
       </div>
     </div>
   );
