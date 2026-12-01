@@ -14,7 +14,6 @@ import {
   ArrowRight,
   AlertCircle,
   CheckCircle2,
-  Sparkles,
   RotateCcw,
 } from "lucide-react";
 import { signInWithGoogle } from "@/lib/firebase";
@@ -380,16 +379,11 @@ export const CheckoutAuthGate: React.FC<CheckoutAuthGateProps> = ({
         {/* Heading */}
         <div className="space-y-0.5 mb-4">
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-            {authMethod === "otp" ? (
-              <>
-                <span>Quick Checkout with Mobile OTP</span>
-                <Sparkles className="w-5 h-5 text-amber-500 shrink-0" />
-              </>
-            ) : emailMode === "register" ? (
-              "Create Account"
-            ) : (
-              "Welcome Back"
-            )}
+            {authMethod === "otp"
+              ? "Quick Checkout with Mobile OTP"
+              : emailMode === "register"
+              ? "Create Account"
+              : "Welcome Back"}
           </h1>
           <p className="text-[11px] sm:text-xs text-slate-500">
             {authMethod === "otp"

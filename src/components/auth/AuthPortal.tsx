@@ -15,7 +15,6 @@ import {
   KeyRound,
   ArrowRight,
   RotateCcw,
-  Sparkles,
   ChevronRight,
   Lock,
 } from "lucide-react";
