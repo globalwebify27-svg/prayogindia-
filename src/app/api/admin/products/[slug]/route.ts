@@ -218,6 +218,56 @@ export async function PATCH(
           include: { category: true, images: true, variants: true },
         });
 
+        // Sync Ranchi (Central Hub) StoreInventory when stock is edited from Admin Products
+        if (stock !== undefined) {
+          try {
+            const parsedStock = Math.max(0, parseInt(stock, 10) || 0);
+            const ranchiStore = await db.store.findFirst({
+              where: { OR: [{ code: "RANCHI" }, { isCentralHub: true }] },
+            });
+            if (ranchiStore) {
+              const otherStores = await db.storeInventory.findMany({
+                where: {
+                  productId: existing.id,
+                  NOT: { storeId: ranchiStore.id },
+                },
+                select: { quantity: true },
+              });
+              const otherQty = otherStores.reduce((s, r) => s + (r.quantity || 0), 0);
+              const ranchiQty = Math.max(0, parsedStock - otherQty);
+              const invStatus =
+                ranchiQty === 0
+                  ? "OUT_OF_STOCK"
+                  : ranchiQty <= 5
+                    ? "LOW_STOCK"
+                    : "IN_STOCK";
+              await db.storeInventory.upsert({
+                where: {
+                  storeId_productId: {
+                    storeId: ranchiStore.id,
+                    productId: existing.id,
+                  },
+                },
+                update: {
+                  quantity: ranchiQty,
+                  availableQuantity: ranchiQty,
+                  status: invStatus,
+                },
+                create: {
+                  storeId: ranchiStore.id,
+                  productId: existing.id,
+                  quantity: ranchiQty,
+                  availableQuantity: ranchiQty,
+                  reservedQuantity: 0,
+                  reorderLevel: 10,
+                  lowStockThreshold: 5,
+                  status: invStatus,
+                },
+              });
+            }
+          } catch {}
+        }
+
         // Update product images if provided
         if (Array.isArray(images) && images.length > 0) {
           try {

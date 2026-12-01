@@ -37,7 +37,17 @@ export async function GET(request: Request) {
       const [items, total] = await Promise.all([
         db.product.findMany({
           where,
-          include: { category: true, images: true, variants: true },
+          include: {
+            category: true,
+            images: true,
+            variants: true,
+            storeInventory: {
+              select: {
+                quantity: true,
+                availableQuantity: true,
+              },
+            },
+          },
           orderBy: { createdAt: "desc" },
           skip: (page - 1) * limit,
           take: limit,
@@ -69,8 +79,19 @@ export async function GET(request: Request) {
           ),
         );
 
+        const liveStock =
+          Array.isArray(p.storeInventory) && p.storeInventory.length > 0
+            ? p.storeInventory.reduce(
+                (sum: number, inv: { quantity?: number; availableQuantity?: number }) =>
+                  sum + (inv.quantity ?? inv.availableQuantity ?? 0),
+                0,
+              )
+            : p.stock;
+
         return {
           ...p,
+          stock: liveStock,
+          inStock: liveStock > 0,
           subcategory: rawSpecs._subcategory || "",
           videoUrl: rawSpecs._videoUrl || "",
           gstPercent: p.gstRate ?? 18,

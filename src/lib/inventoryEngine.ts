@@ -405,6 +405,20 @@ export async function adjustStoreInventory(params: {
       where: { id: productDbId },
       select: { name: true },
     });
+
+    // Keep master Product.stock in sync with total StoreInventory across stores
+    try {
+      const allInv = await db.storeInventory.findMany({
+        where: { productId: productDbId },
+        select: { quantity: true },
+      });
+      const totalStock = allInv.reduce((sum, row) => sum + (row.quantity || 0), 0);
+      await db.product.update({
+        where: { id: productDbId },
+        data: { stock: totalStock, inStock: totalStock > 0 },
+      });
+    } catch {}
+
     return {
       success: true,
       newQuantity: updated.quantity,
@@ -492,6 +506,19 @@ export async function deductStoreInventory(params: {
         updatedAt: new Date(),
       },
     });
+
+    // Keep master Product.stock in sync with total StoreInventory
+    try {
+      const allInv = await db.storeInventory.findMany({
+        where: { productId: productDbId },
+        select: { quantity: true },
+      });
+      const totalStock = allInv.reduce((sum, row) => sum + (row.quantity || 0), 0);
+      await db.product.update({
+        where: { id: productDbId },
+        data: { stock: totalStock, inStock: totalStock > 0 },
+      });
+    } catch {}
 
     try {
       await db.inventoryTransaction.create({
