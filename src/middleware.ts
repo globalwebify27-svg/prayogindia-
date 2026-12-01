@@ -82,7 +82,7 @@ export async function middleware(request: NextRequest) {
     const isAdmin = adminUser?.role === "ADMIN";
 
     if (!isSuperAdmin && !isAdmin) {
-      return redirectWithNoCache("/login-staff");
+      return redirectWithNoCache("/admin/login");
     }
   }
 
