@@ -45,7 +45,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
     const match = url.match(
       /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/
     );
-    return match ? `https://www.youtube.com/embed/${match[1]}?rel=0` : null;
+    return match ? `https://www.youtube.com/embed/${match[1]}?rel=0&fs=0` : null;
   };
   const youtubeEmbedUrl = getYouTubeEmbedUrl(videoUrl);
 
@@ -451,13 +451,13 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
                     title={`${productName} video`}
                     className="w-full h-full rounded-xl border-0"
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
                   />
                 ) : (
                   <video
                     ref={videoRef}
                     src={optimizedVideoUrl}
                     controls
+                    controlsList="nofullscreen"
                     muted
                     loop
                     playsInline

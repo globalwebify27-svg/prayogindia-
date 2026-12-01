@@ -2556,6 +2556,7 @@ export default function AdminProductsPage() {
                                   <video
                                     src={item.url}
                                     controls
+                                    controlsList="nofullscreen"
                                     muted
                                     playsInline
                                     preload="metadata"
