@@ -6,6 +6,8 @@ import {
   ArrowRightLeft,
   Boxes,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   History,
   Plus,
@@ -132,6 +134,129 @@ function normalizeTransferStatus(
   return { label: "Requested", tone: "amber", step: "REQUESTED" };
 }
 
+function paginateRows<T>(rows: T[], requestedPage: number, pageSize: number) {
+  const totalItems = rows.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const currentPage = Math.min(Math.max(1, requestedPage), totalPages);
+  const startIndex = (currentPage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, totalItems);
+  return {
+    slice: rows.slice(startIndex, endIndex),
+    currentPage,
+    totalPages,
+    totalItems,
+    startIndex,
+    endIndex,
+  };
+}
+
+function getPageNumbers(currentPage: number, totalPages: number): Array<number | "ellipsis"> {
+  if (totalPages <= 5) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages: Array<number | "ellipsis"> = [1];
+  const start = Math.max(2, currentPage - 1);
+  const end = Math.min(totalPages - 1, currentPage + 1);
+  if (start > 2) pages.push("ellipsis");
+  for (let p = start; p <= end; p++) pages.push(p);
+  if (end < totalPages - 1) pages.push("ellipsis");
+  pages.push(totalPages);
+  return pages;
+}
+
+function TablePagination({
+  currentPage,
+  totalPages,
+  totalItems,
+  startIndex,
+  endIndex,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+}: {
+  currentPage: number;
+  totalPages: number;
+  totalItems: number;
+  startIndex: number;
+  endIndex: number;
+  pageSize: number;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (size: number) => void;
+}) {
+  if (totalItems === 0) return null;
+
+  const pageNumbers = getPageNumbers(currentPage, totalPages);
+
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100 text-xs">
+      <div className="flex items-center gap-3 text-slate-500 font-medium">
+        <span>
+          Showing <span className="font-bold text-slate-800">{startIndex + 1}</span>–
+          <span className="font-bold text-slate-800">{endIndex}</span> of{" "}
+          <span className="font-bold text-slate-800">{totalItems}</span>
+        </span>
+        <label className="inline-flex items-center gap-1.5">
+          <span>Rows:</span>
+          <select
+            value={pageSize}
+            onChange={(e) => onPageSizeChange(Number(e.target.value))}
+            className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer"
+          >
+            {[10, 15, 25, 50].map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          disabled={currentPage <= 1}
+          onClick={() => onPageChange(currentPage - 1)}
+          className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          aria-label="Previous page"
+        >
+          <ChevronLeft className="w-3.5 h-3.5" />
+        </button>
+
+        {pageNumbers.map((entry, idx) =>
+          entry === "ellipsis" ? (
+            <span key={`ellipsis-${idx}`} className="px-2 text-slate-400 select-none">
+              ...
+            </span>
+          ) : (
+            <button
+              key={entry}
+              type="button"
+              onClick={() => onPageChange(entry)}
+              className={`min-w-[1.85rem] h-7 px-2 rounded-lg font-semibold transition-colors cursor-pointer ${
+                entry === currentPage
+                  ? "bg-[#2563EB] text-white shadow-2xs"
+                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {entry}
+            </button>
+          ),
+        )}
+
+        <button
+          type="button"
+          disabled={currentPage >= totalPages}
+          onClick={() => onPageChange(currentPage + 1)}
+          className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          aria-label="Next page"
+        >
+          <ChevronRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function AdminInventoryContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -142,6 +267,10 @@ function AdminInventoryContent() {
   const [storeFilter, setStoreFilter] = useState<StoreKey>("ALL");
   const [statusFilter, setStatusFilter] = useState<StockStatusFilter>("ALL");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [pageSize, setPageSize] = useState<number>(15);
+  const [stockPage, setStockPage] = useState<number>(1);
+  const [transfersPage, setTransfersPage] = useState<number>(1);
+  const [historyPage, setHistoryPage] = useState<number>(1);
 
   const urlTab = searchParams.get("tab");
   const activeTab: InventoryTab =
@@ -240,7 +369,7 @@ function AdminInventoryContent() {
   }, []);
 
   const fetchTransactions = useCallback(() => {
-    return fetch("/api/admin/inventory?mode=transactions")
+    return fetch("/api/admin/inventory?mode=transactions&limit=250")
       .then((res) => res.json())
       .then((data) => {
         if (data.success && Array.isArray(data.data) && data.data.length > 0) {
@@ -594,6 +723,26 @@ function AdminInventoryContent() {
     });
   }, [items, searchQuery, categoryFilter, storeFilter, statusFilter]);
 
+  const stockPagination = useMemo(
+    () => paginateRows(filteredItems, stockPage, pageSize),
+    [filteredItems, stockPage, pageSize],
+  );
+  const transfersPagination = useMemo(
+    () => paginateRows(transfers, transfersPage, pageSize),
+    [transfers, transfersPage, pageSize],
+  );
+  const historyPagination = useMemo(
+    () => paginateRows(adjustments, historyPage, pageSize),
+    [adjustments, historyPage, pageSize],
+  );
+
+  const handlePageSizeChange = (size: number) => {
+    setPageSize(size);
+    setStockPage(1);
+    setTransfersPage(1);
+    setHistoryPage(1);
+  };
+
   return (
     <div className="space-y-5 animate-in fade-in duration-300">
       {/* Feedback Toast */}
@@ -675,6 +824,7 @@ function AdminInventoryContent() {
           type="button"
           onClick={() => {
             setStoreFilter("ALL");
+            setStockPage(1);
             if (activeTab !== "stock") switchTab("stock");
           }}
           className={`bg-white p-3.5 sm:p-4 rounded-2xl border text-left transition-all cursor-pointer space-y-1.5 ${
@@ -705,6 +855,7 @@ function AdminInventoryContent() {
               type="button"
               onClick={() => {
                 setStoreFilter(storeFilter === store.key ? "ALL" : store.key);
+                setStockPage(1);
                 if (activeTab !== "stock") switchTab("stock");
               }}
               className={`bg-white p-3.5 sm:p-4 rounded-2xl border text-left transition-all cursor-pointer space-y-1.5 ${
@@ -808,7 +959,10 @@ function AdminInventoryContent() {
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setStockPage(1);
+                }}
                 placeholder="Search product or SKU..."
                 className="w-full bg-slate-50 border border-slate-200 pl-10 pr-4 py-2 rounded-xl text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
               />
@@ -818,7 +972,10 @@ function AdminInventoryContent() {
               {availableCategories.length > 1 && (
                 <select
                   value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  onChange={(e) => {
+                    setCategoryFilter(e.target.value);
+                    setStockPage(1);
+                  }}
                   className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none"
                 >
                   <option value="ALL">All Categories</option>
@@ -842,7 +999,10 @@ function AdminInventoryContent() {
                   <button
                     key={opt.key}
                     type="button"
-                    onClick={() => setStatusFilter(opt.key)}
+                    onClick={() => {
+                      setStatusFilter(opt.key);
+                      setStockPage(1);
+                    }}
                     className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                       statusFilter === opt.key
                         ? "bg-white text-slate-900 shadow-2xs"
@@ -884,7 +1044,7 @@ function AdminInventoryContent() {
                     </td>
                   </tr>
                 ) : (
-                  filteredItems.map((item) => (
+                  stockPagination.slice.map((item) => (
                     <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3 pr-4 max-w-xs">
                         <div className="font-bold text-slate-900 truncate" title={item.name}>
@@ -980,6 +1140,13 @@ function AdminInventoryContent() {
               </tbody>
             </table>
           </div>
+
+          <TablePagination
+            {...stockPagination}
+            pageSize={pageSize}
+            onPageChange={setStockPage}
+            onPageSizeChange={handlePageSizeChange}
+          />
         </div>
       )}
 
@@ -1017,7 +1184,7 @@ function AdminInventoryContent() {
                     </td>
                   </tr>
                 ) : (
-                  transfers.map((trf) => {
+                  transfersPagination.slice.map((trf) => {
                     const statusInfo = normalizeTransferStatus(
                       trf.status,
                       (trf as InterStoreTransfer & { rawStatus?: string }).rawStatus,
@@ -1109,6 +1276,13 @@ function AdminInventoryContent() {
               </tbody>
             </table>
           </div>
+
+          <TablePagination
+            {...transfersPagination}
+            pageSize={pageSize}
+            onPageChange={setTransfersPage}
+            onPageSizeChange={handlePageSizeChange}
+          />
         </div>
       )}
 
@@ -1147,7 +1321,7 @@ function AdminInventoryContent() {
                     </td>
                   </tr>
                 ) : (
-                  adjustments.map((adj) => (
+                  historyPagination.slice.map((adj) => (
                     <tr key={adj.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3 pr-4 whitespace-nowrap">
                         <div className="font-mono font-bold text-slate-900">
@@ -1217,6 +1391,13 @@ function AdminInventoryContent() {
               </tbody>
             </table>
           </div>
+
+          <TablePagination
+            {...historyPagination}
+            pageSize={pageSize}
+            onPageChange={setHistoryPage}
+            onPageSizeChange={handlePageSizeChange}
+          />
         </div>
       )}
 
