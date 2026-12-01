@@ -958,7 +958,13 @@ export default function AdminProductsPage() {
 
   // Remove uploaded media
   const handleRemoveMedia = (idx: number) => {
-    setMediaList((prev) => prev.filter((_, i) => i !== idx));
+    setMediaList((prev) => {
+      const removed = prev[idx];
+      if (removed?.type === "video" && videoUrlInput.trim() === removed.url) {
+        setVideoUrlInput("");
+      }
+      return prev.filter((_, i) => i !== idx);
+    });
   };
 
   // Upload PDF Datasheet via Admin Upload API
@@ -1167,6 +1173,13 @@ export default function AdminProductsPage() {
         name: "Primary Image",
         type: "image",
         url: p.image,
+      });
+    }
+    if (p.videoUrl && p.videoUrl.trim()) {
+      loadedMedia.push({
+        name: p.videoUrl.split("/").pop() || "Product Video",
+        type: "video",
+        url: p.videoUrl.trim(),
       });
     }
     setMediaList(loadedMedia);
@@ -2539,10 +2552,17 @@ export default function AdminProductsPage() {
                               className="relative group bg-slate-100 border border-slate-200 rounded-xl overflow-hidden aspect-square shadow-2xs"
                             >
                               {item.type === "video" ? (
-                                <div className="w-full h-full flex flex-col items-center justify-center bg-slate-900 text-white p-3 text-center">
-                                  <Video className="w-8 h-8 text-blue-400 mb-1.5" />
-                                  <span className="text-[10px] font-mono line-clamp-1">
-                                    {item.name}
+                                <div className="w-full h-full relative bg-slate-950">
+                                  <video
+                                    src={item.url}
+                                    controls
+                                    muted
+                                    playsInline
+                                    preload="metadata"
+                                    className="w-full h-full object-cover"
+                                  />
+                                  <span className="absolute top-2 left-2 bg-slate-900/80 text-blue-300 text-[9px] font-semibold uppercase px-2 py-0.5 rounded-md shadow-xs pointer-events-none">
+                                    Video
                                   </span>
                                 </div>
                               ) : (

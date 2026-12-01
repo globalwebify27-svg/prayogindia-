@@ -105,6 +105,11 @@ export function getOptimizedVideoUrl(
     return publicIdOrUrl;
   }
 
+  // If local static asset in /public (starts with /)
+  if (publicIdOrUrl.startsWith("/")) {
+    return publicIdOrUrl;
+  }
+
   const cleanId = publicIdOrUrl.replace(/^\/+/, "");
   return `https://res.cloudinary.com/${CLOUD_NAME}/video/upload/${transformations}/${cleanId}`;
 }
@@ -139,6 +144,11 @@ export function getAnimatedWebpUrl(
       const parts = publicIdOrUrl.split("/upload/");
       return `${parts[0]}/upload/${transformations}/${parts[1]}`;
     }
+    return publicIdOrUrl;
+  }
+
+  // If local static asset in /public (starts with /)
+  if (publicIdOrUrl.startsWith("/")) {
     return publicIdOrUrl;
   }
 

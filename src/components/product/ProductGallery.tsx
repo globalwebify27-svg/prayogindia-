@@ -40,6 +40,15 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
     ? getOptimizedVideoUrl(videoUrl)
     : undefined;
 
+  const getYouTubeEmbedUrl = (url?: string): string | null => {
+    if (!url) return null;
+    const match = url.match(
+      /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/
+    );
+    return match ? `https://www.youtube.com/embed/${match[1]}?rel=0` : null;
+  };
+  const youtubeEmbedUrl = getYouTubeEmbedUrl(videoUrl);
+
   const hasVideo = !!videoUrl;
   const has360 = media360.length > 0;
 
@@ -431,31 +440,31 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
             ))}
 
             {/* 2. Video Slide */}
-            {hasVideo && optimizedVideoUrl && (
+            {hasVideo && (youtubeEmbedUrl || optimizedVideoUrl) && (
               <div
                 key="video-slide"
                 className="min-w-full w-full h-full shrink-0 relative flex items-center justify-center bg-slate-950 p-2 select-none"
               >
-                <video
-                  ref={videoRef}
-                  src={optimizedVideoUrl}
-                  controls
-                  playsInline
-                  className="w-full h-full object-contain rounded-xl"
-                />
-                {/* Swipeable gesture zone over video (bottom 64px left open for native playbar/volume) */}
-                <div
-                  className="absolute inset-x-0 top-0 bottom-16 z-10 cursor-grab active:cursor-grabbing"
-                  onClick={() => {
-                    if (videoRef.current) {
-                      if (videoRef.current.paused) {
-                        videoRef.current.play();
-                      } else {
-                        videoRef.current.pause();
-                      }
-                    }
-                  }}
-                />
+                {youtubeEmbedUrl ? (
+                  <iframe
+                    src={youtubeEmbedUrl}
+                    title={`${productName} video`}
+                    className="w-full h-full rounded-xl border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                ) : (
+                  <video
+                    ref={videoRef}
+                    src={optimizedVideoUrl}
+                    controls
+                    muted
+                    loop
+                    playsInline
+                    preload="metadata"
+                    className="w-full h-full object-contain rounded-xl"
+                  />
+                )}
               </div>
             )}
 
