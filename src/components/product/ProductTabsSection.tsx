@@ -69,48 +69,57 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
     }
   }, []);
 
-  // Resolve tutorial video details from product data - ONLY real URLs from product data or admin, NO hardcoded fallbacks
-  const getTutorialVideo = (): { directUrl: string; title: string } | null => {
-    // 1. Direct explicit product videoUrl
-    if (product.videoUrl && product.videoUrl.trim() && !product.videoUrl.includes("w3schools.com")) {
-      return {
-        directUrl: product.videoUrl.trim(),
-        title: `${product.name} — Video Tutorial`,
-      };
-    }
-
-    // 2. Product documents containing a tutorial or YouTube URL
-    const docVideo = product.documents?.find(
-      (d) =>
-        d.url &&
-        d.url !== "#" &&
-        !d.url.includes("dummy") &&
-        (d.url.includes("youtube.com") ||
-          d.url.includes("youtu.be") ||
-          d.type.toLowerCase().includes("video") ||
-          d.title.toLowerCase().includes("tutorial"))
-    );
-    if (docVideo && docVideo.url) {
-      return {
-        directUrl: docVideo.url,
-        title: docVideo.title || `${product.name} — Video Tutorial`,
-      };
-    }
-
-    return null;
-  };
-
-  const tutorialVideo = getTutorialVideo();
-
-  // Datasheet PDF URL resolver - ONLY real PDF document attached to product, NO hardcoded dummy links
-  const datasheetDoc = product.documents?.find(
+  // Resolve ALL real PDF documents & video/YouTube resources attached to product
+  const pdfDocuments = (product.documents || []).filter(
     (d) =>
       d.url &&
       d.url !== "#" &&
       !d.url.includes("dummy.pdf") &&
-      (d.type.toUpperCase() === "PDF" || d.title.toLowerCase().includes("datasheet"))
+      (d.type.toUpperCase() === "PDF" ||
+        d.url.toLowerCase().endsWith(".pdf") ||
+        d.title.toLowerCase().includes("datasheet")) &&
+      !d.url.includes("youtube.com") &&
+      !d.url.includes("youtu.be")
   );
-  const datasheetUrl = datasheetDoc?.url || "";
+
+  const videoResources: Array<{ directUrl: string; title: string }> = [];
+  const seenVideoUrls = new Set<string>();
+
+  if (
+    product.videoUrl &&
+    product.videoUrl.trim() &&
+    !product.videoUrl.includes("w3schools.com")
+  ) {
+    const cleanUrl = product.videoUrl.trim();
+    seenVideoUrls.add(cleanUrl);
+    videoResources.push({
+      directUrl: cleanUrl,
+      title: `${product.name} — Video Tutorial`,
+    });
+  }
+
+  for (const d of product.documents || []) {
+    if (
+      d.url &&
+      d.url !== "#" &&
+      !d.url.includes("dummy") &&
+      (d.url.includes("youtube.com") ||
+        d.url.includes("youtu.be") ||
+        d.type.toLowerCase().includes("video") ||
+        d.title.toLowerCase().includes("tutorial"))
+    ) {
+      const cleanUrl = d.url.trim();
+      if (!seenVideoUrls.has(cleanUrl)) {
+        seenVideoUrls.add(cleanUrl);
+        videoResources.push({
+          directUrl: cleanUrl,
+          title: d.title || `${product.name} — Video Tutorial`,
+        });
+      }
+    }
+  }
+
+  const hasAnyResources = pdfDocuments.length > 0 || videoResources.length > 0;
 
   const INTERNAL_SPEC_KEYS = new Set([
     "airFreightAllowed",
@@ -333,32 +342,35 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
               Additional Resources
             </h3>
 
-            {!datasheetUrl && !tutorialVideo?.directUrl ? (
+            {!hasAnyResources ? (
               <div className="p-8 text-center bg-slate-50 border border-slate-200 rounded-2xl text-slate-500 text-sm">
                 No additional resources available for this product yet.
               </div>
             ) : (
               <div className="space-y-3 pt-1">
-                {/* 1. PDF Datasheet */}
-                {datasheetUrl && (
-                  <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs hover:shadow-xs transition-shadow">
+                {/* 1. PDF Datasheets & Documents */}
+                {pdfDocuments.map((doc, idx) => (
+                  <div
+                    key={`pdf-${idx}`}
+                    className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs hover:shadow-xs transition-shadow"
+                  >
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/80 text-[#005CA9] flex items-center justify-center shrink-0 shadow-2xs">
                         <FileText className="w-5 h-5" />
                       </div>
                       <div className="min-w-0">
                         <h4 className="text-sm sm:text-base font-bold text-slate-900 truncate">
-                          {product.name} Datasheet (PDF)
+                          {doc.title || `${product.name} Datasheet (PDF)`}
                         </h4>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          Official technical specifications &amp; pinout reference
+                          Official technical specifications &amp; reference document
                         </p>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
                       <a
-                        href={datasheetUrl}
+                        href={doc.url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200 shadow-2xs transition-colors cursor-pointer"
@@ -367,7 +379,7 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
                         <span>Open in Browser</span>
                       </a>
                       <a
-                        href={datasheetUrl}
+                        href={doc.url}
                         download
                         target="_blank"
                         rel="noopener noreferrer"
@@ -378,18 +390,21 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
                       </a>
                     </div>
                   </div>
-                )}
+                ))}
 
-                {/* 2. YouTube Link */}
-                {tutorialVideo?.directUrl && (
-                  <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs hover:shadow-xs transition-shadow">
+                {/* 2. YouTube / Video Resources */}
+                {videoResources.map((vid, idx) => (
+                  <div
+                    key={`vid-${idx}`}
+                    className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs hover:shadow-xs transition-shadow"
+                  >
                     <div className="flex items-center gap-3.5 min-w-0">
                       <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200/80 text-[#FF0000] flex items-center justify-center shrink-0 shadow-2xs">
                         <YouTubeIcon className="w-5 h-5" />
                       </div>
                       <div className="min-w-0">
                         <h4 className="text-sm sm:text-base font-bold text-slate-900 truncate">
-                          {tutorialVideo.title || `${product.name} Video Tutorial`}
+                          {vid.title}
                         </h4>
                         <p className="text-xs text-slate-500 mt-0.5">
                           Hardware setup, pinout wiring &amp; demonstration
@@ -399,18 +414,23 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
 
                     <div className="flex items-center gap-2 shrink-0">
                       <a
-                        href={tutorialVideo.directUrl}
+                        href={vid.directUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#FF0000] hover:bg-[#D90000] text-white text-xs font-semibold rounded-xl shadow-xs transition-colors cursor-pointer"
                       >
                         <Play className="w-3.5 h-3.5 fill-current" />
-                        <span>Watch on YouTube</span>
+                        <span>
+                          {vid.directUrl.includes("youtube.com") ||
+                          vid.directUrl.includes("youtu.be")
+                            ? "Watch on YouTube"
+                            : "Watch Video"}
+                        </span>
                         <ExternalLink className="w-3.5 h-3.5 opacity-90" />
                       </a>
                     </div>
                   </div>
-                )}
+                ))}
               </div>
             )}
           </div>
@@ -676,22 +696,25 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
                 className="overflow-hidden border-0 outline-hidden ring-0"
               >
                 <div className="px-4 pb-4 pt-1 space-y-2.5">
-                  {!datasheetUrl && !tutorialVideo?.directUrl ? (
+                  {!hasAnyResources ? (
                     <p className="text-xs text-slate-500 py-3 text-center">
                       No additional resources available for this product yet.
                     </p>
                   ) : (
                     <div className="pt-1 space-y-2">
-                      {/* 1. Official PDF Datasheet */}
-                      {datasheetUrl && (
-                        <div className="p-3 bg-slate-50/80 rounded-xl flex items-center justify-between gap-3 border-0 outline-hidden ring-0">
+                      {/* 1. PDF Datasheets */}
+                      {pdfDocuments.map((doc, idx) => (
+                        <div
+                          key={`mobile-pdf-${idx}`}
+                          className="p-3 bg-slate-50/80 rounded-xl flex items-center justify-between gap-3 border-0 outline-hidden ring-0"
+                        >
                           <div className="min-w-0 flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-lg bg-blue-50 text-[#005CA9] flex items-center justify-center shrink-0">
                               <FileText className="w-4 h-4" />
                             </div>
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-slate-800 truncate">
-                                {product.name} — Official PDF Datasheet
+                                {doc.title || `${product.name} — Official PDF Datasheet`}
                               </p>
                               <p className="text-[10px] text-slate-500 font-semibold">
                                 PDF Document • Technical Reference
@@ -699,7 +722,7 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
                             </div>
                           </div>
                           <a
-                            href={datasheetUrl}
+                            href={doc.url}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="shrink-0 px-3 py-1.5 bg-[#005CA9] hover:bg-[#004a88] text-white rounded-lg font-bold text-xs flex items-center gap-1 shadow-2xs border-0 outline-hidden"
@@ -708,24 +731,27 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
                             <span>PDF</span>
                           </a>
                         </div>
-                      )}
+                      ))}
 
-                      {/* 2. YouTube Video */}
-                      {tutorialVideo?.directUrl && (
-                        <div className="p-3 bg-red-50/50 rounded-xl flex items-center justify-between gap-3 mt-1 border-0 outline-hidden ring-0">
+                      {/* 2. YouTube / Video Walkthroughs */}
+                      {videoResources.map((vid, idx) => (
+                        <div
+                          key={`mobile-vid-${idx}`}
+                          className="p-3 bg-red-50/50 rounded-xl flex items-center justify-between gap-3 mt-1 border-0 outline-hidden ring-0"
+                        >
                           <div className="min-w-0 flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-lg bg-red-500 text-white flex items-center justify-center shrink-0">
                               <Play className="w-4 h-4 fill-white" />
                             </div>
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-slate-900 truncate">
-                                {tutorialVideo.title}
+                                {vid.title}
                               </p>
                               <p className="text-[10px] text-slate-500">YouTube Video Walkthrough</p>
                             </div>
                           </div>
                           <a
-                            href={tutorialVideo.directUrl}
+                            href={vid.directUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="shrink-0 px-2.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-xs flex items-center gap-1 shadow-2xs border-0 outline-hidden"
@@ -734,7 +760,7 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         </div>
-                      )}
+                      ))}
                     </div>
                   )}
                 </div>

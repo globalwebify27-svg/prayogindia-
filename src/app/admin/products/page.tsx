@@ -97,6 +97,7 @@ interface ProductItemRow {
   features?: string[];
   applications?: string[];
   whatsIncluded?: string[];
+  documents?: Array<{ title: string; type: string; url: string }>;
   specs?: Record<string, string>;
   slug?: string;
   metaTitle?: string;
@@ -656,6 +657,16 @@ export default function AdminProductsPage() {
   const [uploadError, setUploadError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Form Fields - Additional Resources (PDF Datasheets & YouTube Videos)
+  const [documentsList, setDocumentsList] = useState<
+    Array<{ title: string; type: string; url: string }>
+  >([]);
+  const [docTitleInput, setDocTitleInput] = useState("");
+  const [docTypeInput, setDocTypeInput] = useState<"PDF" | "YouTube">("PDF");
+  const [docUrlInput, setDocUrlInput] = useState("");
+  const [isUploadingDoc, setIsUploadingDoc] = useState(false);
+  const docFileInputRef = useRef<HTMLInputElement>(null);
+
   // Form Fields - Rich Details (Shown on Frontend)
   const [featuresList, setFeaturesList] = useState<string[]>([
     "High-speed 32-bit core microcontroller",
@@ -950,6 +961,78 @@ export default function AdminProductsPage() {
     setMediaList((prev) => prev.filter((_, i) => i !== idx));
   };
 
+  // Upload PDF Datasheet via Admin Upload API
+  const handleDocumentUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setIsUploadingDoc(true);
+    setUploadError("");
+    try {
+      const formData = new FormData();
+      for (const file of Array.from(files)) {
+        formData.append("files", file);
+      }
+      formData.append("folder", "documents");
+
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to upload PDF document.");
+      }
+      const rawItems = Array.isArray(json.data)
+        ? json.data
+        : Array.isArray(json.items)
+          ? json.items
+          : [];
+
+      const uploadedDocs = rawItems.map((item: { name?: string; url: string }) => ({
+        title:
+          docTitleInput.trim() ||
+          (item.name || "Product Datasheet").replace(/\.pdf$/i, ""),
+        type: "PDF",
+        url: item.url,
+      }));
+      setDocumentsList((prev) => [...prev, ...uploadedDocs]);
+      setDocTitleInput("");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Error uploading PDF";
+      setUploadError(msg);
+    } finally {
+      setIsUploadingDoc(false);
+      if (docFileInputRef.current) docFileInputRef.current.value = "";
+    }
+  };
+
+  const handleAddDocumentResource = () => {
+    const url = docUrlInput.trim();
+    if (!url) return;
+    const isYt =
+      docTypeInput === "YouTube" ||
+      url.includes("youtube.com") ||
+      url.includes("youtu.be");
+    const defaultTitle = isYt
+      ? `${newName.trim() || "Product"} Video Tutorial`
+      : `${newName.trim() || "Product"} Datasheet (PDF)`;
+    setDocumentsList((prev) => [
+      ...prev,
+      {
+        title: docTitleInput.trim() || defaultTitle,
+        type: isYt ? "Video" : "PDF",
+        url,
+      },
+    ]);
+    setDocTitleInput("");
+    setDocUrlInput("");
+  };
+
+  const handleRemoveDocument = (index: number) => {
+    setDocumentsList((prev) => prev.filter((_, i) => i !== index));
+  };
+
   // Add Feature
   const handleAddFeature = () => {
     if (featureInput.trim()) {
@@ -1002,6 +1085,10 @@ export default function AdminProductsPage() {
     setNewDescription("");
     setMediaList([]);
     setVideoUrlInput("");
+    setDocumentsList([]);
+    setDocTitleInput("");
+    setDocUrlInput("");
+    setDocTypeInput("PDF");
     setFeaturesList([
       "High-speed 32-bit core microcontroller",
       "Onboard USB-C interface & voltage regulators",
@@ -1084,6 +1171,9 @@ export default function AdminProductsPage() {
     }
     setMediaList(loadedMedia);
     setVideoUrlInput(p.videoUrl || "");
+    setDocumentsList(Array.isArray(p.documents) ? [...p.documents] : []);
+    setDocTitleInput("");
+    setDocUrlInput("");
 
     // Features, applications, included
     setFeaturesList(p.features && p.features.length > 0 ? [...p.features] : []);
@@ -1280,6 +1370,7 @@ export default function AdminProductsPage() {
       features: featuresList,
       applications: applicationsList,
       whatsIncluded: includedList,
+      documents: documentsList,
       specs: specsObj,
       weightGrams: parseInt(weightGrams, 10) || 250,
       dimensionsCm: {
@@ -2471,6 +2562,135 @@ export default function AdminProductsPage() {
                                 onClick={() => handleRemoveMedia(idx)}
                                 className="absolute top-2 right-2 bg-slate-900/80 hover:bg-rose-600 text-white p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
                                 aria-label="Remove media"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Additional Resources: PDF Datasheets & YouTube Videos */}
+                    <div className="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-semibold text-slate-800 flex items-center gap-2">
+                          <FileText className="w-4 h-4 text-blue-600" />
+                          <span>Additional Resources (PDF Datasheets &amp; YouTube Videos)</span>
+                        </label>
+                        <span className="text-[11px] text-slate-400">
+                          Shown in &ldquo;Additional Resources&rdquo; tab on product page
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <select
+                          value={docTypeInput}
+                          onChange={(e) =>
+                            setDocTypeInput(e.target.value as "PDF" | "YouTube")
+                          }
+                          className="sm:col-span-3 bg-white border border-slate-200 p-2.5 rounded-xl text-xs font-semibold text-slate-800"
+                        >
+                          <option value="PDF">PDF Datasheet</option>
+                          <option value="YouTube">YouTube Video</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={docTitleInput}
+                          onChange={(e) => setDocTitleInput(e.target.value)}
+                          placeholder={
+                            docTypeInput === "YouTube"
+                              ? "Title (e.g. Setup & Pinout Tutorial)"
+                              : "Title (e.g. Official Datasheet PDF)"
+                          }
+                          className="sm:col-span-4 bg-white border border-slate-200 p-2.5 rounded-xl text-xs text-slate-900 placeholder:text-slate-400"
+                        />
+                        <input
+                          type="url"
+                          value={docUrlInput}
+                          onChange={(e) => setDocUrlInput(e.target.value)}
+                          placeholder={
+                            docTypeInput === "YouTube"
+                              ? "https://www.youtube.com/watch?v=..."
+                              : "https://.../datasheet.pdf"
+                          }
+                          className="sm:col-span-5 bg-white border border-slate-200 p-2.5 rounded-xl text-xs font-mono text-slate-900 placeholder:text-slate-400"
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleAddDocumentResource}
+                          disabled={!docUrlInput.trim()}
+                          className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add {docTypeInput} Link</span>
+                        </button>
+
+                        <input
+                          type="file"
+                          ref={docFileInputRef}
+                          accept="application/pdf,.pdf"
+                          onChange={handleDocumentUpload}
+                          className="hidden"
+                          id="product-pdf-upload"
+                        />
+                        <label
+                          htmlFor="product-pdf-upload"
+                          className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-blue-600 border border-blue-200 px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer shadow-2xs transition-colors"
+                        >
+                          {isUploadingDoc ? (
+                            <>
+                              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                              <span>Uploading PDF...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>Upload PDF File</span>
+                            </>
+                          )}
+                        </label>
+                      </div>
+
+                      {documentsList.length > 0 && (
+                        <div className="space-y-2 pt-1">
+                          {documentsList.map((doc, idx) => (
+                            <div
+                              key={idx}
+                              className="flex items-center justify-between gap-3 bg-white border border-slate-200/80 px-3 py-2 rounded-xl text-xs"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase shrink-0 ${
+                                    doc.type.toLowerCase().includes("video") ||
+                                    doc.url.includes("youtube.com") ||
+                                    doc.url.includes("youtu.be")
+                                      ? "bg-red-50 text-red-600 border border-red-200"
+                                      : "bg-blue-50 text-blue-600 border border-blue-200"
+                                  }`}
+                                >
+                                  {doc.type}
+                                </span>
+                                <span className="font-semibold text-slate-800 truncate">
+                                  {doc.title}
+                                </span>
+                                <a
+                                  href={doc.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-blue-600 hover:underline truncate max-w-[200px] font-mono text-[11px]"
+                                >
+                                  {doc.url}
+                                </a>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveDocument(idx)}
+                                className="text-slate-400 hover:text-rose-600 p-1 cursor-pointer shrink-0"
+                                aria-label="Remove resource"
                               >
                                 <X className="w-3.5 h-3.5" />
                               </button>

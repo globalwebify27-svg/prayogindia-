@@ -36,6 +36,7 @@ export async function PATCH(
       features,
       applications,
       whatsIncluded,
+      documents,
       specs,
       weightGrams,
       dimensionsCm,
@@ -127,6 +128,9 @@ export async function PATCH(
 
         if (Array.isArray(whatsIncluded)) {
           mergedSpecs._whatsIncluded = whatsIncluded;
+        }
+        if (Array.isArray(documents)) {
+          mergedSpecs._documents = documents;
         }
         if (typeof subcategory === "string") {
           mergedSpecs._subcategory = subcategory.trim();

@@ -44,15 +44,25 @@ export async function POST(request: Request) {
     for (const file of files) {
       const buffer = Buffer.from(await file.arrayBuffer());
       const isVideo = file.type.startsWith("video/");
-      const isImage = file.type.startsWith("image/");
-      const resourceType = isVideo ? "video" : "image";
+      const isPdf =
+        file.type === "application/pdf" ||
+        file.name.toLowerCase().endsWith(".pdf");
+      const isImage = !isPdf && file.type.startsWith("image/");
+      const resourceType: "image" | "video" | "raw" = isPdf
+        ? "raw"
+        : isVideo
+          ? "video"
+          : "image";
 
       const cleanName = file.name
         .replace(/\.[^/.]+$/, "")
         .replace(/[^a-zA-Z0-9_-]/g, "_")
         .toLowerCase();
-      const filename = `${cleanName}_${Date.now()}.${isImage ? targetFormat : "mp4"}`;
-      const publicId = `${folder}/${cleanName}_${Date.now()}`;
+      const ext = isPdf ? "pdf" : isImage ? targetFormat : "mp4";
+      const filename = `${cleanName}_${Date.now()}.${ext}`;
+      const publicId = isPdf
+        ? `${folder}/${cleanName}_${Date.now()}.pdf`
+        : `${folder}/${cleanName}_${Date.now()}`;
 
       let finalUrl = "";
       let compressedBytes = buffer.length;
@@ -111,8 +121,8 @@ export async function POST(request: Request) {
       uploadedResults.push({
         name: file.name,
         filename,
-        type: resourceType,
-        format: isImage ? targetFormat : "mp4",
+        type: isPdf ? "pdf" : resourceType,
+        format: ext,
         url: finalUrl,
         bytes: compressedBytes,
         originalBytes: buffer.length,

@@ -77,6 +77,9 @@ export async function GET(request: Request) {
           whatsIncluded: Array.isArray(rawSpecs._whatsIncluded)
             ? rawSpecs._whatsIncluded
             : [],
+          documents: Array.isArray(rawSpecs._documents)
+            ? rawSpecs._documents
+            : [],
           specs: {
             ...cleanSpecs,
             _seo: rawSeo,
@@ -192,6 +195,7 @@ export async function POST(request: Request) {
       features = [],
       applications = [],
       whatsIncluded = [],
+      documents = [],
       specs = {},
       weightGrams = 250,
       dimensionsCm = { length: 15, width: 10, height: 5 },
@@ -293,6 +297,7 @@ export async function POST(request: Request) {
       _seo: finalSeo,
       _shipping: finalShipping,
       _whatsIncluded: Array.isArray(whatsIncluded) ? whatsIncluded : [],
+      _documents: Array.isArray(documents) ? documents : [],
       _subcategory: typeof subcategory === "string" ? subcategory.trim() : "",
       _videoUrl: typeof videoUrl === "string" ? videoUrl.trim() : "",
       airFreightAllowed: finalShipping.airFreightAllowed,
