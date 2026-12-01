@@ -85,19 +85,6 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
   const videoResources: Array<{ directUrl: string; title: string }> = [];
   const seenVideoUrls = new Set<string>();
 
-  if (
-    product.videoUrl &&
-    product.videoUrl.trim() &&
-    !product.videoUrl.includes("w3schools.com")
-  ) {
-    const cleanUrl = product.videoUrl.trim();
-    seenVideoUrls.add(cleanUrl);
-    videoResources.push({
-      directUrl: cleanUrl,
-      title: `${product.name} — Video Tutorial`,
-    });
-  }
-
   for (const d of product.documents || []) {
     if (
       d.url &&
