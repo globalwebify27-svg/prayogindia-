@@ -3,32 +3,23 @@
 import React, { useState, useEffect } from "react";
 
 import {
-  Users,
-  Mail,
-  Phone,
-  Calendar,
   Search,
-  Building2,
   ShoppingBag,
-  Headset,
   MessageSquare,
-  CheckCircle2,
-FileText,
+  FileText,
   Tag,
   Gift,
   BadgeDollarSign,
   Info,
-  Layers,
   ChevronRight,
   TrendingUp,
   X,
   Store,
-  UserCheck,
-  UserX,
+  MapPin,
+  RefreshCw,
 } from "lucide-react";
 import {
   CustomerTypeCode,
-  CustomerType,
   CUSTOMER_TYPE_RULES,
   CustomerTypeRule,
 } from "@/data/customerTypes";
@@ -41,200 +32,141 @@ interface CustomerRecord {
   type: CustomerTypeCode;
   companyName?: string;
   gstin?: string;
+  locationLabel?: string;
   storeLocation?: string;
   rewardPoints: number;
   totalOrders: number;
   totalSpend: number;
   openTickets: number;
-  communityOptIn: boolean;
+  emailVerified?: boolean;
+  mobileVerified?: boolean;
   registeredDate: string;
-  lastActive: string;
+  lastOrderDate?: string;
 }
 
-const MOCK_CUSTOMERS: CustomerRecord[] = [
-  {
-    id: "usr-1",
-    name: "Dr. Rajesh Vardhan",
-    email: "robotics.lab@iitd.ac.in",
-    phone: "+91 98765 43210",
-    type: "B2B",
-    companyName: "IIT Delhi Robotics & AI Lab",
-    gstin: "07AAAAI0000A1Z5",
-    rewardPoints: 4900,
-    totalOrders: 6,
-    totalSpend: 245000,
-    openTickets: 0,
-    communityOptIn: true,
-    registeredDate: "15 Jan 2026",
-    lastActive: "Today at 02:40 PM",
-  },
-  {
-    id: "usr-2",
-    name: "Vikram Singh",
-    email: "stem@dpschool.org",
-    phone: "+91 98123 45678",
-    type: "B2B",
-    companyName: "Delhi Public School STEM Wing",
-    gstin: "20BBBBB1111B2Z6",
-    rewardPoints: 3780,
-    totalOrders: 4,
-    totalSpend: 189000,
-    openTickets: 1,
-    communityOptIn: true,
-    registeredDate: "02 Feb 2026",
-    lastActive: "Yesterday",
-  },
-  {
-    id: "usr-3",
-    name: "Ananya Sharma",
-    email: "ananya.robotics@gmail.com",
-    phone: "+91 97777 66655",
-    type: "REGISTERED",
-    rewardPoints: 1250,
-    totalOrders: 8,
-    totalSpend: 28400,
-    openTickets: 0,
-    communityOptIn: true,
-    registeredDate: "18 Feb 2026",
-    lastActive: "2 days ago",
-  },
-  {
-    id: "usr-4",
-    name: "Rohan Verma",
-    email: "rohan.drone@outlook.com",
-    phone: "+91 98333 44455",
-    type: "B2C",
-    rewardPoints: 290,
-    totalOrders: 3,
-    totalSpend: 14500,
-    openTickets: 0,
-    communityOptIn: false,
-    registeredDate: "10 Mar 2026",
-    lastActive: "1 week ago",
-  },
-  {
-    id: "usr-5",
-    name: "Amit Kumar (Walk-in Buyer)",
-    email: "amit.pos@prayogindia.com",
-    phone: "+91 98222 11100",
-    type: "WALK_IN",
-    storeLocation: "Ranchi Experience Center (TAB-RNC-01)",
-    rewardPoints: 340,
-    totalOrders: 2,
-    totalSpend: 17200,
-    openTickets: 0,
-    communityOptIn: true,
-    registeredDate: "12 Aug 2026",
-    lastActive: "Today at 11:15 AM",
-  },
-  {
-    id: "usr-6",
-    name: "Neha Gupta (Guest Checkout)",
-    email: "neha.guest@gmail.com",
-    phone: "+91 98444 33322",
-    type: "GUEST",
-    rewardPoints: 75, // Escrow
-    totalOrders: 1,
-    totalSpend: 7500,
-    openTickets: 0,
-    communityOptIn: false,
-    registeredDate: "24 Aug 2026",
-    lastActive: "3 days ago",
-  },
-  {
-    id: "usr-7",
-    name: "Prof. S. K. Roy",
-    email: "skroy@iitb.ac.in",
-    phone: "+91 98999 88877",
-    type: "REGISTERED",
-    companyName: "IIT Bombay Mechatronics",
-    rewardPoints: 3200,
-    totalOrders: 12,
-    totalSpend: 72000,
-    openTickets: 0,
-    communityOptIn: true,
-    registeredDate: "10 Jan 2026",
-    lastActive: "Today at 09:30 AM",
-  },
-  {
-    id: "usr-8",
-    name: "Rajesh Ranjan (In-Store)",
-    email: "rajesh.patna@yahoo.com",
-    phone: "+91 98111 22334",
-    type: "WALK_IN",
-    storeLocation: "Patna Tech Store (TAB-PAT-02)",
-    rewardPoints: 180,
-    totalOrders: 3,
-    totalSpend: 8900,
-    openTickets: 0,
-    communityOptIn: true,
-    registeredDate: "20 Aug 2026",
-    lastActive: "Yesterday at 04:20 PM",
-  },
-];
+interface LiveLoyaltyRule {
+  tierCode: string;
+  name: string;
+  pointsPer100Spent: number;
+  redemptionRateRupees: number;
+  maxRedemptionPercentage: number;
+  registrationBonus: number;
+}
 
-type FilterType = "ALL" | CustomerTypeCode | "COMMUNITY";
+type FilterType = "ALL" | CustomerTypeCode;
 
 export default function AdminCustomersPage() {
-  const [customers, setCustomers] = useState<CustomerRecord[]>(MOCK_CUSTOMERS);
+  const [customers, setCustomers] = useState<CustomerRecord[]>([]);
+  const [loyaltyRules, setLoyaltyRules] = useState<LiveLoyaltyRule[]>([]);
+  const [activeCoupons, setActiveCoupons] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState<FilterType>("ALL");
   const [activeRuleModal, setActiveRuleModal] =
     useState<CustomerTypeRule | null>(null);
 
-  useEffect(() => {
-    fetch("/api/admin/customers?limit=200")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.data?.length) {
-          // Map API shape to CustomerRecord shape
-          const mapped: CustomerRecord[] = data.data.map((c: any) => ({
-            id: c.id,
-            name: c.name,
-            email: c.email,
-            phone: c.phone,
-            type: c.customerType || "B2C",
-            companyName: c.companyName,
-            gstin: c.gstin,
-            rewardPoints: c.rewardPoints || 0,
-            totalOrders: c.totalOrders || 0,
-            totalSpend: c.totalSpent || 0,
-            openTickets: c.openTickets || 0,
-            communityOptIn: false,
-            registeredDate: new Date(c.createdAt).toLocaleDateString("en-IN", {
+  const loadCustomers = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/admin/customers?limit=250");
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Failed to load customers.");
+      }
+
+      const mapped: CustomerRecord[] = (data.data || []).map((c: any) => ({
+        id: c.id,
+        name: c.name || c.phone || "Customer",
+        email: c.email || "",
+        phone: c.phone || "",
+        type: (c.customerType as CustomerTypeCode) || "B2C",
+        companyName: c.companyName,
+        gstin: c.gstin,
+        locationLabel: c.locationLabel,
+        rewardPoints: c.rewardPoints || 0,
+        totalOrders: c.totalOrders || 0,
+        totalSpend: c.totalSpent || 0,
+        openTickets: c.openTickets || 0,
+        emailVerified: Boolean(c.emailVerified),
+        mobileVerified: Boolean(c.mobileVerified),
+        registeredDate: c.createdAt
+          ? new Date(c.createdAt).toLocaleDateString("en-IN", {
               day: "2-digit",
               month: "short",
               year: "numeric",
-            }),
-            lastActive: "—",
-          }));
-          setCustomers(mapped);
-        }
-        // else keeps MOCK_CUSTOMERS as fallback
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+            })
+          : "—",
+        lastOrderDate: c.lastOrderDate,
+      }));
+      setCustomers(mapped);
+      if (Array.isArray(data.loyaltyRules)) {
+        setLoyaltyRules(data.loyaltyRules);
+      }
+      if (Array.isArray(data.activeCoupons)) {
+        setActiveCoupons(data.activeCoupons);
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to load customers.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadCustomers();
   }, []);
 
   const filteredCustomers = customers.filter((c) => {
+    const q = searchQuery.toLowerCase();
     const matchesSearch =
-      c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.phone.includes(searchQuery) ||
-      (c.companyName &&
-        c.companyName.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (c.gstin && c.gstin.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (c.storeLocation &&
-        c.storeLocation.toLowerCase().includes(searchQuery.toLowerCase()));
+      !q ||
+      c.name.toLowerCase().includes(q) ||
+      c.email.toLowerCase().includes(q) ||
+      c.phone.toLowerCase().includes(q) ||
+      (c.companyName && c.companyName.toLowerCase().includes(q)) ||
+      (c.gstin && c.gstin.toLowerCase().includes(q)) ||
+      (c.locationLabel && c.locationLabel.toLowerCase().includes(q)) ||
+      (c.storeLocation && c.storeLocation.toLowerCase().includes(q));
 
     if (selectedFilter === "ALL") return matchesSearch;
-    if (selectedFilter === "COMMUNITY")
-      return matchesSearch && c.communityOptIn;
     return matchesSearch && c.type === selectedFilter;
   });
 
-  // Calculate Customer Type Breakdown Reports
+  // Merge live DB LoyaltyRule data with baseline CustomerTypeRule configuration
+  const getEffectiveRule = (code: CustomerTypeCode): CustomerTypeRule => {
+    const base = CUSTOMER_TYPE_RULES[code] || CUSTOMER_TYPE_RULES.B2C;
+    const dbRule = loyaltyRules.find((r) => r.tierCode === code);
+    const liveCoupons =
+      activeCoupons.length > 0 ? activeCoupons : base.promotions.eligibleCoupons;
+
+    if (!dbRule) {
+      return {
+        ...base,
+        promotions: {
+          ...base.promotions,
+          eligibleCoupons: liveCoupons,
+        },
+      };
+    }
+
+    return {
+      ...base,
+      promotions: {
+        ...base.promotions,
+        eligibleCoupons: liveCoupons,
+      },
+      rewards: {
+        ...base.rewards,
+        coinsPerHundredRs: dbRule.pointsPer100Spent,
+        redemptionRate: dbRule.redemptionRateRupees,
+        specialPerk: `${dbRule.name} (${dbRule.registrationBonus} Welcome Bonus)`,
+      },
+    };
+  };
+
+  // Calculate Customer Type Breakdown Reports from live DB data
   const typeStats = (
     ["B2C", "B2B", "WALK_IN", "REGISTERED", "GUEST"] as CustomerTypeCode[]
   ).map((code) => {
@@ -245,7 +177,7 @@ export default function AdminCustomersPage() {
     const avgOrder = totalOrders > 0 ? Math.round(totalSpend / totalOrders) : 0;
     return {
       code,
-      rule: CUSTOMER_TYPE_RULES[code],
+      rule: getEffectiveRule(code),
       count,
       totalSpend,
       totalOrders,
@@ -260,33 +192,42 @@ export default function AdminCustomersPage() {
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <span className="bg-[#00AEEF] text-white text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full">
-              SECTION 2.2 CUSTOMER TYPES & ATTRIBUTION
+              LIVE DATABASE CRM
             </span>
             <span className="text-xs text-slate-400 font-bold">
-              CRM & Classification Engine
+              {customers.length} Real Customer Accounts
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-white">
             Customer Types, Pricing & Rules Engine
           </h1>
           <p className="text-xs sm:text-sm text-slate-300 max-w-2xl font-medium">
-            Manage all 5 customer types: B2C, B2B, Walk-in, Registered, and
-            Guest with automated attribution for pricing, promotions, invoices,
-            reports, and applicable rewards.
+            Manage B2C, B2B, Walk-in, Registered, and Guest accounts with live
+            order metrics, lifetime spend, loyalty coins, and rules from the database.
           </p>
         </div>
 
-        {/* Action Button: View Rule Attribution */}
-        <button
-          onClick={() => setActiveRuleModal(CUSTOMER_TYPE_RULES.B2B)}
-          className="bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-black px-4 py-2.5 rounded-2xl flex items-center gap-2 transition-all cursor-pointer shadow-lg"
-        >
-          <Info className="w-4 h-4 text-[#00AEEF]" />
-          <span>Customer Rules Matrix</span>
-        </button>
+        {/* Action Buttons */}
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={loadCustomers}
+            disabled={loading}
+            className="bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold px-3.5 py-2.5 rounded-2xl flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-[#00AEEF] ${loading ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
+          </button>
+          <button
+            onClick={() => setActiveRuleModal(getEffectiveRule("B2B"))}
+            className="bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-black px-4 py-2.5 rounded-2xl flex items-center gap-2 transition-all cursor-pointer shadow-lg"
+          >
+            <Info className="w-4 h-4 text-[#00AEEF]" />
+            <span>Customer Rules Matrix</span>
+          </button>
+        </div>
       </div>
 
-      {/* 2.2 Customer Types Breakdown & Revenue Reports Grid */}
+      {/* Customer Types Breakdown & Revenue Reports Grid */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <span className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -297,13 +238,13 @@ export default function AdminCustomersPage() {
             Total LTV: ₹
             {customers
               .reduce((sum, c) => sum + c.totalSpend, 0)
-              .toLocaleString()}
+              .toLocaleString("en-IN")}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
           {typeStats.map(
-            ({ code, rule, count, totalSpend, totalOrders, avgOrder }) => (
+            ({ code, rule, count, totalSpend, totalOrders }) => (
               <div
                 key={code}
                 onClick={() => setActiveRuleModal(rule)}
@@ -320,7 +261,7 @@ export default function AdminCustomersPage() {
 
                 <div>
                   <div className="text-xl font-black text-slate-900">
-                    ₹{totalSpend.toLocaleString()}
+                    ₹{totalSpend.toLocaleString("en-IN")}
                   </div>
                   <div className="text-[11px] text-slate-500 font-semibold mt-0.5">
                     {count} Accounts • {totalOrders} Orders
@@ -362,7 +303,7 @@ export default function AdminCustomersPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by name, email, phone, company, GSTIN, or store ID..."
+            placeholder="Search by name, email, phone, company, GSTIN, or city..."
             className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 pl-9 text-xs text-slate-800 focus:outline-none focus:border-[#00AEEF]"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
@@ -404,6 +345,12 @@ export default function AdminCustomersPage() {
         </div>
       </div>
 
+      {error && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-2xl text-xs font-bold">
+          {error}
+        </div>
+      )}
+
       {/* Customer CRM Table */}
       <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
@@ -412,7 +359,7 @@ export default function AdminCustomersPage() {
               <tr>
                 <th className="p-4">Customer Details</th>
                 <th className="p-4">Customer Type</th>
-                <th className="p-4">Profile & Channel</th>
+                <th className="p-4">Profile &amp; Location</th>
                 <th className="p-4">Applied Rules</th>
                 <th className="p-4 text-center">Orders</th>
                 <th className="p-4 text-right">Lifetime Spend</th>
@@ -421,107 +368,145 @@ export default function AdminCustomersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-              {filteredCustomers.map((c) => {
-                const rule = CUSTOMER_TYPE_RULES[c.type];
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="p-10 text-center text-slate-400 text-xs">
+                    Loading real customer records from database...
+                  </td>
+                </tr>
+              ) : filteredCustomers.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-10 text-center text-slate-400 text-xs">
+                    No customer records match your filters.
+                  </td>
+                </tr>
+              ) : (
+                filteredCustomers.map((c) => {
+                  const rule = getEffectiveRule(c.type);
 
-                return (
-                  <tr
-                    key={c.id}
-                    className="hover:bg-slate-50/80 transition-colors"
-                  >
-                    <td className="p-4 space-y-0.5">
-                      <span className="font-bold text-slate-900 text-xs block">
-                        {c.name}
-                      </span>
-                      <span className="text-[11px] text-slate-500 block">
-                        {c.email}
-                      </span>
-                      <span className="text-[10px] text-slate-400 font-mono block">
-                        {c.phone}
-                      </span>
-                    </td>
-
-                    <td className="p-4">
-                      <button
-                        onClick={() => setActiveRuleModal(rule)}
-                        className={`text-[9px] font-black uppercase px-2.5 py-1 rounded-full border transition-all hover:scale-105 cursor-pointer flex items-center gap-1 ${rule.badgeBg} ${rule.badgeColor} ${rule.badgeBorder}`}
-                      >
-                        <span>{rule.name}</span>
-                        <Info className="w-2.5 h-2.5 opacity-70" />
-                      </button>
-                    </td>
-
-                    <td className="p-4 space-y-0.5">
-                      {c.companyName ? (
-                        <>
-                          <span className="font-extrabold text-slate-800 block text-xs">
-                            {c.companyName}
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-mono block">
-                            GSTIN: {c.gstin}
-                          </span>
-                        </>
-                      ) : c.storeLocation ? (
-                        <>
-                          <span className="font-extrabold text-slate-800 block text-xs flex items-center gap-1">
-                            <Store className="w-3 h-3 text-amber-600" /> POS
-                            Walk-in
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-mono block">
-                            {c.storeLocation}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-slate-400 text-[11px]">
-                          Online Consumer Portal
+                  return (
+                    <tr
+                      key={c.id}
+                      className="hover:bg-slate-50/80 transition-colors"
+                    >
+                      <td className="p-4 space-y-0.5">
+                        <span className="font-bold text-slate-900 text-xs block">
+                          {c.name}
                         </span>
-                      )}
-                    </td>
+                        {c.email && (
+                          <span className="text-[11px] text-slate-500 block">
+                            {c.email}
+                          </span>
+                        )}
+                        {c.phone && (
+                          <span className="text-[10px] text-slate-400 font-mono block">
+                            {c.phone}
+                          </span>
+                        )}
+                      </td>
 
-                    <td className="p-4 space-y-1 text-[10px]">
-                      <div className="flex items-center gap-1 text-slate-600">
-                        <Tag className="w-3 h-3 text-[#00AEEF]" />
-                        <span>{rule.pricing.ruleName}</span>
-                      </div>
-                      <div className="flex items-center gap-1 text-slate-600">
-                        <FileText className="w-3 h-3 text-purple-500" />
-                        <span className="truncate max-w-[130px]">
-                          {rule.invoice.label}
+                      <td className="p-4">
+                        <button
+                          onClick={() => setActiveRuleModal(rule)}
+                          className={`text-[9px] font-black uppercase px-2.5 py-1 rounded-full border transition-all hover:scale-105 cursor-pointer flex items-center gap-1 ${rule.badgeBg} ${rule.badgeColor} ${rule.badgeBorder}`}
+                        >
+                          <span>{rule.name}</span>
+                          <Info className="w-2.5 h-2.5 opacity-70" />
+                        </button>
+                      </td>
+
+                      <td className="p-4 space-y-0.5">
+                        {c.companyName ? (
+                          <>
+                            <span className="font-extrabold text-slate-800 block text-xs">
+                              {c.companyName}
+                            </span>
+                            {c.gstin && (
+                              <span className="text-[10px] text-slate-400 font-mono block">
+                                GSTIN: {c.gstin}
+                              </span>
+                            )}
+                          </>
+                        ) : c.storeLocation ? (
+                          <>
+                            <span className="font-extrabold text-slate-800 text-xs flex items-center gap-1">
+                              <Store className="w-3 h-3 text-amber-600" /> POS
+                              Walk-in
+                            </span>
+                            <span className="text-[10px] text-slate-400 font-mono block">
+                              {c.storeLocation}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            {c.locationLabel ? (
+                              <span className="text-slate-700 font-semibold text-[11px] flex items-center gap-1">
+                                <MapPin className="w-3 h-3 text-blue-500 shrink-0" />
+                                {c.locationLabel}
+                              </span>
+                            ) : (
+                              <span className="text-slate-500 text-[11px] block">
+                                Joined {c.registeredDate}
+                              </span>
+                            )}
+                            <span className="text-[10px] text-slate-400 block">
+                              {c.lastOrderDate
+                                ? `Last order: ${c.lastOrderDate}`
+                                : c.mobileVerified
+                                  ? "Mobile Verified"
+                                  : "Joined " + c.registeredDate}
+                            </span>
+                          </>
+                        )}
+                      </td>
+
+                      <td className="p-4 space-y-1 text-[10px]">
+                        <div className="flex items-center gap-1 text-slate-600">
+                          <Tag className="w-3 h-3 text-[#00AEEF]" />
+                          <span>{rule.pricing.ruleName}</span>
+                        </div>
+                        <div className="flex items-center gap-1 text-slate-600">
+                          <FileText className="w-3 h-3 text-purple-500" />
+                          <span className="truncate max-w-[130px]">
+                            {rule.invoice.label}
+                          </span>
+                        </div>
+                      </td>
+
+                      <td className="p-4 text-center font-bold text-slate-900">
+                        <span className="inline-flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded-md">
+                          <ShoppingBag className="w-3 h-3 text-[#00AEEF]" />{" "}
+                          {c.totalOrders}
                         </span>
-                      </div>
-                    </td>
+                      </td>
 
-                    <td className="p-4 text-center font-bold text-slate-900">
-                      <span className="inline-flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded-md">
-                        <ShoppingBag className="w-3 h-3 text-[#00AEEF]" />{" "}
-                        {c.totalOrders}
-                      </span>
-                    </td>
+                      <td className="p-4 text-right font-mono font-black text-slate-900 text-sm">
+                        ₹{c.totalSpend.toLocaleString("en-IN")}
+                      </td>
 
-                    <td className="p-4 text-right font-mono font-black text-slate-900 text-sm">
-                      ₹{c.totalSpend.toLocaleString()}
-                    </td>
+                      <td className="p-4 text-right">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-black text-amber-600 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200">
+                          <Gift className="w-3 h-3" /> {c.rewardPoints} Coins
+                        </span>
+                      </td>
 
-                    <td className="p-4 text-right">
-                      <span className="inline-flex items-center gap-1 text-[11px] font-black text-amber-600 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200">
-                        <Gift className="w-3 h-3" /> {c.rewardPoints} Coins
-                      </span>
-                    </td>
-
-                    <td className="p-4 text-right space-x-1.5">
-                      <a
-                        href={`https://wa.me/${c.phone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(`Hi ${c.name}, greetings from Prayog India! How can we assist with your hardware requirements?`)}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-2 rounded-xl bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white transition-colors inline-flex items-center gap-1 text-[11px] font-bold shadow-2xs"
-                        title="Direct WhatsApp Message"
-                      >
-                        <MessageSquare className="w-3.5 h-3.5" />
-                      </a>
-                    </td>
-                  </tr>
-                );
-              })}
+                      <td className="p-4 text-right space-x-1.5">
+                        {c.phone && (
+                          <a
+                            href={`https://wa.me/${c.phone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(`Hi ${c.name}, greetings from Prayog India! How can we assist with your hardware requirements?`)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-2 rounded-xl bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white transition-colors inline-flex items-center gap-1 text-[11px] font-bold shadow-2xs"
+                            title="Direct WhatsApp Message"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
@@ -541,10 +526,10 @@ export default function AdminCustomersPage() {
                 </span>
                 <div>
                   <h3 className="text-lg font-black text-white">
-                    Rule Attribution & Benefits
+                    Rule Attribution &amp; Benefits
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Specification 2.2 Customer Type Configuration
+                    Live Database Loyalty &amp; Pricing Rules
                   </p>
                 </div>
               </div>
@@ -638,7 +623,7 @@ export default function AdminCustomersPage() {
                 <div className="sm:col-span-2 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
                   <div className="flex items-center gap-1.5 text-slate-900 font-extrabold text-xs">
                     <TrendingUp className="w-4 h-4 text-slate-600" />
-                    <span>5. Reports & Analytics Segmentation</span>
+                    <span>5. Reports &amp; Analytics Segmentation</span>
                   </div>
                   <p className="text-[11px] text-slate-600">
                     Attributed channel:{" "}
