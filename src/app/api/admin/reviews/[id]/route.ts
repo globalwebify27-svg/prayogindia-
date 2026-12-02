@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db, isDatabaseAvailable } from "@/lib/db";
 import { getSecurityHeaders } from "@/lib/security";
+import { getStaffOrAdminSession } from "@/lib/adminAuth";
 import {
   approveReview,
   rejectReview,
@@ -8,6 +9,30 @@ import {
   toggleFeaturedReview,
   deleteReview,
 } from "@/lib/reviewsStore";
+
+const ALLOWED_REVIEW_ROLES = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "REGIONAL_MANAGER",
+  "STORE_MANAGER",
+];
+
+async function requireReviewAdmin(headers: Record<string, string>) {
+  const session = await getStaffOrAdminSession();
+  if (!session) {
+    return NextResponse.json(
+      { success: false, message: "Unauthorized. Admin authentication required." },
+      { status: 401, headers },
+    );
+  }
+  if (!ALLOWED_REVIEW_ROLES.includes(String(session.role || ""))) {
+    return NextResponse.json(
+      { success: false, message: "Forbidden. Insufficient permissions." },
+      { status: 403, headers },
+    );
+  }
+  return null;
+}
 
 /**
  * PATCH /api/admin/reviews/[id]
@@ -18,10 +43,19 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const headers = getSecurityHeaders();
+  const authError = await requireReviewAdmin(headers);
+  if (authError) return authError;
+
   const { id } = await params;
 
   try {
-    const payload = await request.json();
+    const payload = (await request.json()) as {
+      status?: string;
+      isFeatured?: boolean;
+      dismissReport?: boolean;
+      title?: string;
+      body?: string;
+    };
     const { status, isFeatured, dismissReport, title, body } = payload;
 
     // 1. Update In-Memory Reviews Store
@@ -42,7 +76,7 @@ export async function PATCH(
     // 2. Update Database if available
     if (isDatabaseAvailable()) {
       try {
-        const updateData: any = {};
+        const updateData: { title?: string; body?: string } = {};
         if (title !== undefined) updateData.title = title;
         if (body !== undefined) updateData.body = body;
 
@@ -67,9 +101,13 @@ export async function PATCH(
         body,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to update review." },
+      {
+        success: false,
+        message:
+          error instanceof Error ? error.message : "Failed to update review.",
+      },
       { status: 500, headers }
     );
   }
@@ -84,6 +122,10 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const headers = getSecurityHeaders();
+  const authError = await requireReviewAdmin(headers);
+  if (authError) return authError;
+  void request;
+
   const { id } = await params;
 
   try {
@@ -106,9 +148,13 @@ export async function DELETE(
       message: "Review removed successfully.",
       data: { id },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to delete review." },
+      {
+        success: false,
+        message:
+          error instanceof Error ? error.message : "Failed to delete review.",
+      },
       { status: 500, headers }
     );
   }

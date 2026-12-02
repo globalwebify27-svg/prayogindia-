@@ -576,13 +576,17 @@ export async function POST(request: Request) {
       ? `PRG-APP-${year}-${randDigits}`
       : `PRG-${year}-${randDigits}`;
 
+    const allowDevMockPayment =
+      process.env.NODE_ENV !== "production" &&
+      process.env.ALLOW_DEV_MOCK_PAYMENT === "true";
     const isCod = paymentMethod === "cod";
-    const initialOrderStatus = isCod
-      ? OrderStatus.ORDER_PLACED
-      : OrderStatus.PAYMENT_CONFIRMED;
-    const initialPaymentStatus = isCod
-      ? PaymentStatus.PENDING
-      : PaymentStatus.PAID;
+    const markPaidImmediately = !isCod && allowDevMockPayment;
+    const initialOrderStatus = markPaidImmediately
+      ? OrderStatus.PAYMENT_CONFIRMED
+      : OrderStatus.ORDER_PLACED;
+    const initialPaymentStatus = markPaidImmediately
+      ? PaymentStatus.PAID
+      : PaymentStatus.PENDING;
 
     const recordedPaymentMethod = isCod
       ? (isMobileAppOrder ? "COD (Mobile App)" : "cod")

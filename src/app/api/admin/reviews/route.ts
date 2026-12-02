@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
 import { getSecurityHeaders } from "@/lib/security";
+import { getStaffOrAdminSession } from "@/lib/adminAuth";
 import { getAllReviews } from "@/lib/reviewsStore";
+
+const ALLOWED_REVIEW_ROLES = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "REGIONAL_MANAGER",
+  "STORE_MANAGER",
+];
 
 /**
  * GET /api/admin/reviews
@@ -8,6 +16,20 @@ import { getAllReviews } from "@/lib/reviewsStore";
  */
 export async function GET(request: Request) {
   const headers = getSecurityHeaders();
+  const session = await getStaffOrAdminSession();
+  if (!session) {
+    return NextResponse.json(
+      { success: false, message: "Unauthorized. Admin authentication required." },
+      { status: 401, headers },
+    );
+  }
+  if (!ALLOWED_REVIEW_ROLES.includes(String(session.role || ""))) {
+    return NextResponse.json(
+      { success: false, message: "Forbidden. Insufficient permissions." },
+      { status: 403, headers },
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const statusFilter = searchParams.get("status") || "ALL";
   const search = (searchParams.get("search") || "").toLowerCase().trim();
@@ -68,9 +90,15 @@ export async function GET(request: Request) {
         },
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to load admin reviews." },
+      {
+        success: false,
+        message:
+          error instanceof Error
+            ? error.message
+            : "Failed to load admin reviews.",
+      },
       { status: 500, headers }
     );
   }

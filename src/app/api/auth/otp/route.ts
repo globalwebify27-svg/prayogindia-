@@ -11,16 +11,14 @@ const OTP_STORE = new Map<string, { code: string; expiresAt: number }>();
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    let { action, phone, code, otp } = body;
+    const { action: rawAction, phone, code, otp } = body;
 
     const rawDigits = (phone || "").replace(/\D/g, "");
     const cleanPhone =
       rawDigits.length >= 10 ? rawDigits.slice(-10) : rawDigits;
 
     const enteredCode = (code || otp || "").toString().trim();
-    if (!action) {
-      action = enteredCode ? "verify" : "send";
-    }
+    const action = rawAction || (enteredCode ? "verify" : "send");
 
     if (!cleanPhone || cleanPhone.length < 10) {
       return NextResponse.json(
@@ -32,10 +30,14 @@ export async function POST(request: Request) {
       );
     }
 
+    const allowDevTestOtp =
+      process.env.NODE_ENV !== "production" &&
+      process.env.ALLOW_DEV_TEST_OTP !== "false";
+
     if (action === "send" || action === "get-otp") {
       // Check if existing valid OTP exists, or generate new one
       const existing = OTP_STORE.get(cleanPhone);
-      let generatedOtp =
+      const generatedOtp =
         action === "get-otp" && existing && existing.expiresAt > Date.now()
           ? existing.code
           : Math.floor(100000 + Math.random() * 900000).toString();
@@ -53,13 +55,14 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         message: `OTP sent successfully to +91 ${cleanPhone}.`,
-        otp: generatedOtp,
-        testOtp: "1234",
+        ...(allowDevTestOtp ? { otp: generatedOtp, testOtp: "1234" } : {}),
       });
     }
 
     if (action === "verify") {
-      const isTestOtp = enteredCode === "1234" || enteredCode === "123456";
+      const isTestOtp =
+        allowDevTestOtp &&
+        (enteredCode === "1234" || enteredCode === "123456");
 
       if (!isTestOtp) {
         if (!enteredCode || (enteredCode.length !== 6 && enteredCode.length !== 4)) {
@@ -102,7 +105,15 @@ export async function POST(request: Request) {
       const targetUserId = currentAuthUser?.id || body.userId;
 
       if (targetUserId) {
-        let updatedUser: any = null;
+        let updatedUser: {
+          name: string | null;
+          email: string | null;
+          role: string;
+          customerType: string;
+          companyName: string | null;
+          gstin: string | null;
+          rewardPoints: number;
+        } | null = null;
         if (isDatabaseAvailable()) {
           try {
             updatedUser = await db.user.update({
@@ -139,7 +150,12 @@ export async function POST(request: Request) {
             mobileVerified: true,
           });
           UserDB.linkIdentity(targetUserId, "mobile", cleanPhone, true);
-        } catch (_) {}
+        } catch {}
+
+        const resolvedRole: AuthSessionUser["role"] =
+          updatedUser?.role === "ADMIN" || currentAuthUser?.role === "ADMIN"
+            ? "ADMIN"
+            : "CUSTOMER";
 
         const finalUserPayload: AuthSessionUser = {
           id: targetUserId,
@@ -147,7 +163,7 @@ export async function POST(request: Request) {
           email: updatedUser?.email || currentAuthUser?.email || "",
           phone: `+91 ${cleanPhone}`,
           mobileVerified: true,
-          role: (updatedUser?.role || currentAuthUser?.role || "CUSTOMER") as any,
+          role: resolvedRole,
           customerType: updatedUser?.customerType || currentAuthUser?.customerType || "Registered Customer",
           companyName: updatedUser?.companyName || currentAuthUser?.companyName || null,
           gstin: updatedUser?.gstin || currentAuthUser?.gstin || null,
@@ -176,7 +192,16 @@ export async function POST(request: Request) {
       }
 
       // Lookup or register in DB & UserDB
-      let existingDbUser: any = null;
+      let existingDbUser: {
+        id: string;
+        name: string | null;
+        email: string | null;
+        phone: string | null;
+        customerType: string;
+        companyName: string | null;
+        gstin: string | null;
+        rewardPoints: number;
+      } | null = null;
       if (isDatabaseAvailable()) {
         try {
           existingDbUser = await db.user.findFirst({
@@ -312,9 +337,12 @@ export async function POST(request: Request) {
       { success: false, message: "Invalid action." },
       { status: 400 },
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { success: false, message: err.message || "OTP processing failed." },
+      {
+        success: false,
+        message: err instanceof Error ? err.message : "OTP processing failed.",
+      },
       { status: 500 },
     );
   }

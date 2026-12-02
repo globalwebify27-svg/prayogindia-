@@ -181,7 +181,7 @@ export const UnifiedAuthService = {
         if (dbUser) {
           isExistingCustomer = true;
         }
-      } catch (_) {}
+      } catch (_) { }
 
       if (!isExistingCustomer) {
         try {
@@ -190,7 +190,7 @@ export const UnifiedAuthService = {
             `%${clean10}%`,
           )) as Array<{ id: string }>;
           if (raw && raw.length > 0) isExistingCustomer = true;
-        } catch {}
+        } catch { }
       }
 
       if (!isExistingCustomer) {
@@ -200,16 +200,20 @@ export const UnifiedAuthService = {
             `%${clean10}%`,
           )) as Array<{ id: string }>;
           if (rawOrder && rawOrder.length > 0) isExistingCustomer = true;
-        } catch {}
+        } catch { }
       }
     }
+
+    const allowDevTestOtp =
+      process.env.NODE_ENV !== "production" &&
+      process.env.ALLOW_DEV_TEST_OTP !== "false";
 
     return {
       success: true,
       message: `OTP sent successfully to ${fullFormatted}.`,
       isExistingCustomer,
       cooldownSeconds: 30,
-      testOtp: "1234",
+      ...(allowDevTestOtp ? { testOtp: "1234" } : {}),
     };
   },
 
@@ -234,7 +238,12 @@ export const UnifiedAuthService = {
       };
     }
 
-    const isTestOtp = enteredCode === "1234" || enteredCode === "123456";
+    const allowDevTestOtp =
+      process.env.NODE_ENV !== "production" &&
+      process.env.ALLOW_DEV_TEST_OTP !== "false";
+    const isTestOtp =
+      allowDevTestOtp &&
+      (enteredCode === "1234" || enteredCode === "123456");
     const key = `mobile:${clean10}`;
     const stored = OTP_MEMORY_STORE.get(key);
 
@@ -308,7 +317,7 @@ export const UnifiedAuthService = {
           if (rawRows && rawRows.length > 0) {
             customer = rawRows[0];
           }
-        } catch {}
+        } catch { }
       }
 
       // 1c. If still not found by direct phone on User, check past orders or addresses with this phone
@@ -328,7 +337,7 @@ export const UnifiedAuthService = {
               customer = userRows[0];
             }
           }
-        } catch {}
+        } catch { }
       }
 
       if (!customer) {
@@ -347,7 +356,7 @@ export const UnifiedAuthService = {
               customer = userRows[0];
             }
           }
-        } catch {}
+        } catch { }
       }
     }
 
@@ -368,7 +377,7 @@ export const UnifiedAuthService = {
             `UPDATE "User" SET "mobileVerified" = true, "updatedAt" = NOW() WHERE "id" = $1`,
             customer.id
           );
-        } catch (_) {}
+        } catch (_) { }
 
         // Ensure identity is linked
         try {
@@ -380,7 +389,7 @@ export const UnifiedAuthService = {
             customer.id,
             clean10
           );
-        } catch (_) {}
+        } catch (_) { }
       }
 
       if (customer.mobileVerified !== undefined) {
@@ -422,7 +431,7 @@ export const UnifiedAuthService = {
             );
             customer.name = resolvedName;
           }
-        } catch {}
+        } catch { }
       }
 
       // 3. Clean email: do not expose dummy placeholder emails
@@ -478,7 +487,7 @@ export const UnifiedAuthService = {
             sessionToken.slice(-16),
             deviceInfo || "Web Browser"
           );
-        } catch (_) {}
+        } catch (_) { }
       }
 
       return {
@@ -574,7 +583,7 @@ export const UnifiedAuthService = {
               `%${clean10}%`
             )) as DbCustomerRow[];
             existingDb = raw?.[0] || null;
-          } catch {}
+          } catch { }
         }
 
         if (existingDb) {
@@ -587,7 +596,7 @@ export const UnifiedAuthService = {
               data.gstin?.trim() || null,
               existingDb.id,
             );
-          } catch {}
+          } catch { }
 
           try {
             await db.$executeRawUnsafe(
@@ -603,7 +612,7 @@ export const UnifiedAuthService = {
               cleanPincode,
               data.addressType || "Home",
             );
-          } catch {}
+          } catch { }
 
           customerId = existingDb.id;
           createdUser = {
@@ -758,7 +767,7 @@ export const UnifiedAuthService = {
             expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
           },
         });
-      } catch (_) {}
+      } catch (_) { }
     }
 
     return {
@@ -800,7 +809,7 @@ export const UnifiedAuthService = {
         if (identity?.user) {
           existingUser = identity.user;
         }
-      } catch {}
+      } catch { }
     }
 
     if (!existingUser) {
@@ -831,9 +840,9 @@ export const UnifiedAuthService = {
                 providerUserId: googleSub,
                 verified: true,
               },
-            }).catch(() => {});
+            }).catch(() => { });
           }
-        } catch (_) {}
+        } catch (_) { }
       }
 
       if (!existingUser) {
@@ -842,7 +851,7 @@ export const UnifiedAuthService = {
           existingUser = userByEmail;
           try {
             UserDB.linkIdentity(userByEmail.id, "google", googleSub, true);
-          } catch (_) {}
+          } catch (_) { }
         }
       }
     }
@@ -870,9 +879,9 @@ export const UnifiedAuthService = {
               providerUserId: googleSub,
               verified: true,
             },
-          }).catch(() => {});
+          }).catch(() => { });
           existingUser = newUser;
-        } catch (_) {}
+        } catch (_) { }
       }
 
       if (!existingUser) {
@@ -887,7 +896,7 @@ export const UnifiedAuthService = {
         });
         try {
           UserDB.linkIdentity(newUser.id, "google", googleSub, true);
-        } catch (_) {}
+        } catch (_) { }
         existingUser = newUser;
       }
     }
@@ -995,10 +1004,14 @@ export const UnifiedAuthService = {
 
     console.log(`[EMAIL_OTP_DISPATCH] To: ${cleanEmail} Code: ${generatedOtp}`);
 
+    const allowDevTestOtp =
+      process.env.NODE_ENV !== "production" &&
+      process.env.ALLOW_DEV_TEST_OTP !== "false";
+
     return {
       success: true,
       message: `Verification code sent to ${cleanEmail}.`,
-      testOtp: "1234",
+      ...(allowDevTestOtp ? { testOtp: "1234" } : {}),
     };
   },
 
@@ -1010,7 +1023,12 @@ export const UnifiedAuthService = {
     const key = `email:${cleanEmail}`;
     const enteredCode = (code || "").toString().trim();
 
-    const isTestOtp = enteredCode === "1234" || enteredCode === "123456";
+    const allowDevTestOtp =
+      process.env.NODE_ENV !== "production" &&
+      process.env.ALLOW_DEV_TEST_OTP !== "false";
+    const isTestOtp =
+      allowDevTestOtp &&
+      (enteredCode === "1234" || enteredCode === "123456");
     if (!isTestOtp) {
       const stored = OTP_MEMORY_STORE.get(key);
       if (!stored || Date.now() > stored.expiresAt) {

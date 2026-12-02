@@ -8,9 +8,37 @@ import {
   JobOpeningRecord,
 } from "@/lib/careersStore";
 import { getSecurityHeaders } from "@/lib/security";
+import { getStaffOrAdminSession } from "@/lib/adminAuth";
+
+const ALLOWED_CAREER_ADMIN_ROLES = [
+  "SUPER_ADMIN",
+  "ADMIN",
+  "REGIONAL_MANAGER",
+  "STORE_MANAGER",
+];
+
+async function requireCareersAdmin(headers: Record<string, string>) {
+  const session = await getStaffOrAdminSession();
+  if (!session) {
+    return NextResponse.json(
+      { success: false, message: "Unauthorized. Admin authentication required." },
+      { status: 401, headers },
+    );
+  }
+  if (!ALLOWED_CAREER_ADMIN_ROLES.includes(String(session.role || ""))) {
+    return NextResponse.json(
+      { success: false, message: "Forbidden. Admin privileges required." },
+      { status: 403, headers },
+    );
+  }
+  return null;
+}
 
 export async function GET() {
   const headers = getSecurityHeaders();
+  const authError = await requireCareersAdmin(headers);
+  if (authError) return authError;
+
   const jobs = getCareersRecordsFromDisk();
 
   const total = jobs.length;
@@ -36,6 +64,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const headers = getSecurityHeaders();
+  const authError = await requireCareersAdmin(headers);
+  if (authError) return authError;
+
   try {
     const body = await request.json();
 
@@ -105,6 +136,9 @@ export async function POST(request: Request) {
 
 export async function PUT(request: Request) {
   const headers = getSecurityHeaders();
+  const authError = await requireCareersAdmin(headers);
+  if (authError) return authError;
+
   try {
     const body = await request.json();
 
@@ -175,6 +209,9 @@ export async function PUT(request: Request) {
 
 export async function DELETE(request: Request) {
   const headers = getSecurityHeaders();
+  const authError = await requireCareersAdmin(headers);
+  if (authError) return authError;
+
   try {
     const { searchParams } = new URL(request.url);
     let id = searchParams.get("id");

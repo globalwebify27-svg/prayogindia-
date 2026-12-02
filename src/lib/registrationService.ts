@@ -41,7 +41,14 @@ export const RegistrationService = {
     email?: string;
     password: string;
     b2b?: { companyName: string; gstNumber?: string };
-  }) => {
+  }): Promise<{
+    success: boolean;
+    message: string;
+    code?: string;
+    step?: string;
+    phone?: string;
+    testOtp?: string;
+  }> => {
     const cleanPhone = (data.phone || "").replace(/\D/g, "").slice(-10);
     const cleanEmail = data.email ? normalizeEmail(data.email) : "";
     const cleanName = (data.name || "").trim() || (cleanEmail ? cleanEmail.split("@")[0] : "");
@@ -150,12 +157,16 @@ export const RegistrationService = {
     // 7. Dispatch SMS
     await sendSMS(cleanPhone, generatedOtp);
 
+    const allowDevTestOtp =
+      process.env.NODE_ENV !== "production" &&
+      process.env.ALLOW_DEV_TEST_OTP !== "false";
+
     return {
       success: true,
       step: "otp_verification",
       message: `OTP sent successfully to +91 ${cleanPhone}. Please verify to complete your registration.`,
       phone: cleanPhone,
-      testOtp: "1234",
+      ...(allowDevTestOtp ? { testOtp: "1234" } : {}),
     };
   },
 
@@ -190,10 +201,14 @@ export const RegistrationService = {
 
     await sendSMS(cleanPhone, newOtp);
 
+    const allowDevTestOtp =
+      process.env.NODE_ENV !== "production" &&
+      process.env.ALLOW_DEV_TEST_OTP !== "false";
+
     return {
       success: true,
       message: `New OTP sent to +91 ${cleanPhone}.`,
-      testOtp: "1234",
+      ...(allowDevTestOtp ? { testOtp: "1234" } : {}),
     };
   },
 
@@ -235,7 +250,11 @@ export const RegistrationService = {
       };
     }
 
-    const isTestOtp = code === "1234" || code === "123456";
+    const allowDevTestOtp =
+      process.env.NODE_ENV !== "production" &&
+      process.env.ALLOW_DEV_TEST_OTP !== "false";
+    const isTestOtp =
+      allowDevTestOtp && (code === "1234" || code === "123456");
     if (!isTestOtp && pending.otp !== code) {
       pending.attempts += 1;
       if (pending.attempts >= 5) {
@@ -272,7 +291,12 @@ export const RegistrationService = {
     });
 
     // 2. Create or convert in Database if available
-    let dbUser: any = null;
+    let dbUser: {
+      id: string;
+      name: string | null;
+      email: string | null;
+      phone: string | null;
+    } | null = null;
     if (isDatabaseAvailable()) {
       try {
         const existingGuest = await db.user.findFirst({

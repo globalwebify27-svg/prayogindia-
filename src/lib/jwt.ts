@@ -1,41 +1,55 @@
-import { SignJWT, jwtVerify } from "jose";
+import { JWTPayload, SignJWT, jwtVerify } from "jose";
 
-const JWT_SECRET_STRING =
-  process.env.AUTH_SECRET ||
-  process.env.JWT_SECRET ||
-  "prayog-india-super-secret-key-production-hardened-2026";
+const DEV_ONLY_FALLBACK_SECRET =
+  "prayog-dev-local-only-secret-do-not-use-in-prod";
 
-const JWT_SECRET = new TextEncoder().encode(JWT_SECRET_STRING);
+function resolveJwtSecretBytes(): Uint8Array | null {
+  const configured =
+    process.env.AUTH_SECRET?.trim() || process.env.JWT_SECRET?.trim();
+  if (configured) {
+    return new TextEncoder().encode(configured);
+  }
+  if (process.env.NODE_ENV !== "production") {
+    return new TextEncoder().encode(DEV_ONLY_FALLBACK_SECRET);
+  }
+  return null;
+}
 
 /**
  * Sign a cryptographic JWT session token (HS256)
  */
-export async function signSessionToken<T extends Record<string, any>>(
+export async function signSessionToken<T extends object>(
   payload: T,
   expiresIn: string = "7d",
 ): Promise<string> {
-  return await new SignJWT(payload)
+  const secretBytes = resolveJwtSecretBytes();
+  if (!secretBytes) {
+    throw new Error(
+      "AUTH_SECRET or JWT_SECRET environment variable must be configured in production.",
+    );
+  }
+
+  return await new SignJWT(payload as JWTPayload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(expiresIn)
-    .sign(JWT_SECRET);
+    .sign(secretBytes);
 }
 
 /**
  * Verify a cryptographic JWT session token
  * Returns the decoded payload or null if invalid/expired/forged.
  */
-export async function verifySessionToken<T extends Record<string, any>>(
+export async function verifySessionToken<T extends object>(
   token: string,
 ): Promise<T | null> {
   try {
     if (!token || typeof token !== "string") return null;
 
-    // Handle legacy raw JSON gracefully during rolling migration if any
+    // Handle legacy raw JSON gracefully during development only
     if (token.startsWith("{") && token.endsWith("}")) {
       try {
         const parsed = JSON.parse(token);
-        // Only accept legacy raw JSON in non-production development
         if (process.env.NODE_ENV === "development") {
           return parsed as T;
         }
@@ -45,7 +59,15 @@ export async function verifySessionToken<T extends Record<string, any>>(
       }
     }
 
-    const { payload } = await jwtVerify(token, JWT_SECRET);
+    const secretBytes = resolveJwtSecretBytes();
+    if (!secretBytes) {
+      console.error(
+        "[JWT] Production secret missing (AUTH_SECRET / JWT_SECRET). Rejecting token.",
+      );
+      return null;
+    }
+
+    const { payload } = await jwtVerify(token, secretBytes);
     return payload as unknown as T;
   } catch {
     return null;
