@@ -72,7 +72,7 @@ export async function PATCH(request: Request, { params }: Props) {
       success: true,
       message: "Quantity updated (Mock Mode).",
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
       { success: false, message: "Failed to update item quantity." },
       { status: 500 },
@@ -118,7 +118,7 @@ export async function DELETE(request: Request, { params }: Props) {
       success: true,
       message: "Item removed from cart (Mock Mode).",
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
       { success: false, message: "Failed to remove cart item." },
       { status: 500 },

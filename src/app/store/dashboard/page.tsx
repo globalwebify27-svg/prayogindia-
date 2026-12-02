@@ -3,17 +3,13 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
-  Store,
   Boxes,
   ShoppingBag,
-  Tablet,
   TrendingUp,
   AlertTriangle,
-  CheckCircle2,
   ArrowRight,
   ShieldCheck,
   Clock,
-  MapPin,
   RefreshCw,
   ArrowLeftRight,
   XCircle,
@@ -24,12 +20,76 @@ import {
   Layers,
   Sparkles,
   Award,
-  UserCheck,
 } from "lucide-react";
 
+interface StoreDashboardData {
+  kpis?: {
+    todaySales?: number;
+    todayOrdersCount?: number;
+    totalStoreUnits?: number;
+    inventoryHealthScore?: number;
+    lowStockCount?: number;
+    outOfStockCount?: number;
+    pendingOrdersCount?: number;
+    pendingTransfersCount?: number;
+  };
+  payments?: {
+    upi?: number;
+    cash?: number;
+    card?: number;
+    total?: number;
+  };
+  topProducts?: Array<{
+    id: string;
+    name: string;
+    sku: string;
+    revenue?: number;
+    salesCount?: number;
+  }>;
+  recentActivities?: Array<{
+    id: string;
+    title?: string;
+    description?: string;
+    detail?: string;
+    notes?: string;
+    reference?: string;
+  }>;
+  staffLeaderboard?: Array<{
+    achieved?: number;
+    ordersCount?: number;
+    name?: string;
+    id?: string;
+    staffId?: string;
+    role?: string;
+  }>;
+}
+
+interface StoreDashboardOrder {
+  id: string;
+  orderNumber?: string;
+  invoiceNo?: string;
+  storeCode?: string;
+  storeId?: string;
+  storeLocation?: string;
+  customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  user?: { name?: string; phone?: string; email?: string };
+  totalAmount?: number;
+  total?: number;
+  status?: string;
+  createdAt?: string;
+  items?: unknown[];
+  salesExecutive?: string;
+  orderSource?: string;
+  isLiveWalkIn?: boolean;
+  isPaid?: boolean;
+  paymentMethod?: string;
+}
+
 export default function StoreDashboardPage() {
-  const [dashboardData, setDashboardData] = useState<any>(null);
-  const [orders, setOrders] = useState<any[]>([]);
+  const [dashboardData, setDashboardData] = useState<StoreDashboardData | null>(null);
+  const [orders, setOrders] = useState<StoreDashboardOrder[]>([]);
   const [storeCode, setStoreCode] = useState("PATNA");
   const [storeName, setStoreName] = useState("Prayog India Store");
   const [loading, setLoading] = useState(true);
@@ -64,7 +124,7 @@ export default function StoreDashboardPage() {
       }
 
       if (ordData?.success) {
-        let items: any[] = ordData.data.items || [];
+        const items: StoreDashboardOrder[] = ordData.data.items || [];
         try {
           const stored =
             typeof window !== "undefined"
@@ -75,7 +135,7 @@ export default function StoreDashboardPage() {
               ? localStorage.getItem("prayog_walkin_orders")
               : null;
 
-          const rawLocals: any[] = [];
+          const rawLocals: StoreDashboardOrder[] = [];
           if (stored) {
             const parsed = JSON.parse(stored);
             if (Array.isArray(parsed)) rawLocals.push(...parsed);
@@ -86,7 +146,7 @@ export default function StoreDashboardPage() {
           }
 
           const storeLocals = rawLocals
-            .filter((ord: any) => {
+            .filter((ord) => {
               const ordStore = (ord.storeCode || ord.storeId || "").toUpperCase();
               return (
                 ordStore === activeCode ||
@@ -94,10 +154,10 @@ export default function StoreDashboardPage() {
                 ord.id?.toUpperCase().includes(activeCode)
               );
             })
-            .map((ord: any) => ({
-              id: ord.id || ord.orderNumber,
-              orderNumber: ord.orderNumber || ord.id,
-              invoiceNo: ord.invoiceNo || ord.orderNumber || ord.id,
+            .map((ord, idx) => ({
+              id: ord.id || ord.orderNumber || `local-${idx}`,
+              orderNumber: ord.orderNumber || ord.id || `LOCAL-${idx}`,
+              invoiceNo: ord.invoiceNo || ord.orderNumber || ord.id || `INV-${idx}`,
               storeCode: activeCode,
               storeLocation: ord.storeLocation || `${activeCode} Branch`,
               customerName:
@@ -120,7 +180,7 @@ export default function StoreDashboardPage() {
               paymentMethod: ord.paymentMethod || "CASH",
             }));
 
-          const seen = new Set(items.map((i: any) => i.id || i.orderNumber));
+          const seen = new Set(items.map((i) => i.id || i.orderNumber));
           for (const l of storeLocals) {
             const key = l.id || l.orderNumber;
             if (key && !seen.has(key)) {
@@ -130,7 +190,7 @@ export default function StoreDashboardPage() {
           }
 
           items.sort(
-            (a: any, b: any) =>
+            (a, b) =>
               new Date(b.createdAt || 0).getTime() -
               new Date(a.createdAt || 0).getTime(),
           );
@@ -147,7 +207,10 @@ export default function StoreDashboardPage() {
   };
 
   useEffect(() => {
-    loadData();
+    const rafId = requestAnimationFrame(() => {
+      void loadData();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const kpis = dashboardData?.kpis;
@@ -455,7 +518,7 @@ export default function StoreDashboardPage() {
           </div>
 
           <div className="divide-y divide-slate-100">
-            {topProducts.slice(0, 4).map((p: any, idx: number) => (
+            {topProducts.slice(0, 4).map((p, idx: number) => (
               <div
                 key={p.id}
                 className="py-2.5 flex items-center justify-between gap-3 text-xs"
@@ -490,7 +553,7 @@ export default function StoreDashboardPage() {
 
       {/* ── 3.5. Branch Salesmen Performance Overview (Live Database) ── */}
       {(() => {
-        const branchStaff: any[] = dashboardData?.staffLeaderboard || [];
+        const branchStaff = dashboardData?.staffLeaderboard || [];
         const totalBranchAchieved = branchStaff.reduce((sum, s) => sum + Number(s.achieved || 0), 0);
         const totalBranchOrders = branchStaff.reduce((sum, s) => sum + Number(s.ordersCount || 0), 0);
 
@@ -612,7 +675,7 @@ export default function StoreDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
-                {orders.slice(0, 5).map((ord: any) => (
+                {orders.slice(0, 5).map((ord) => (
                   <tr key={ord.id} className="hover:bg-slate-50/60 transition-colors">
                     <td className="py-3 px-3 font-mono font-bold text-slate-900">
                       {ord.orderNumber || ord.id}
@@ -658,7 +721,7 @@ export default function StoreDashboardPage() {
                 No recent inventory activity recorded for {storeCode} yet.
               </div>
             ) : (
-              recentActivities.map((act: any) => (
+              recentActivities.map((act) => (
                 <div
                   key={act.id}
                   className="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs"

@@ -6,14 +6,18 @@ import {
   AlertTriangle,
   X,
   CheckCircle2,
-  Package,
   CreditCard,
-  Check,
   ChevronDown,
   Loader2,
-  ShieldCheck,
 } from "lucide-react";
 import { CANCELLATION_REASONS } from "@/lib/cancellationConstants";
+
+export interface CancellationResult {
+  cancellationReferenceId?: string;
+  cancellationDate?: string;
+  cancellationReason?: string;
+  refundStatus?: string;
+}
 
 export interface OrderCancellationModalProps {
   isOpen: boolean;
@@ -31,9 +35,8 @@ export interface OrderCancellationModalProps {
       quantity?: number;
       price?: number;
     }>;
-    [key: string]: any;
   };
-  onSuccess?: (cancellationData: any) => void;
+  onSuccess?: (cancellationData: CancellationResult) => void;
 }
 
 export const OrderCancellationModal: React.FC<OrderCancellationModalProps> = ({
@@ -47,7 +50,7 @@ export const OrderCancellationModal: React.FC<OrderCancellationModalProps> = ({
   const [isConfirmStep, setIsConfirmStep] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successData, setSuccessData] = useState<any | null>(null);
+  const [successData, setSuccessData] = useState<CancellationResult | null>(null);
 
   if (!isOpen) return null;
 
@@ -109,7 +112,7 @@ export const OrderCancellationModal: React.FC<OrderCancellationModalProps> = ({
           const raw = localStorage.getItem("prayog_placed_orders");
           if (raw) {
             const list = JSON.parse(raw);
-            const updated = list.map((o: any) => {
+            const updated = (list as Array<Record<string, unknown>>).map((o) => {
               if (o.id === order.id || o.orderNumber === order.orderNumber) {
                 return {
                   ...o,
@@ -133,8 +136,8 @@ export const OrderCancellationModal: React.FC<OrderCancellationModalProps> = ({
       if (onSuccess) {
         onSuccess(json.cancellation);
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || "Network error while processing cancellation.");
+    } catch (err: unknown) {
+      setErrorMsg((err instanceof Error ? err.message : String(err)) || "Network error while processing cancellation.");
       setIsConfirmStep(false);
     } finally {
       setIsSubmitting(false);

@@ -57,7 +57,7 @@ const isStale =
 if (isStale && globalForPrisma.prisma) {
   try {
     globalForPrisma.prisma.$disconnect();
-  } catch (_) {}
+  } catch {}
 }
 
 const optimizedUrl = getOptimizedDatabaseUrl();

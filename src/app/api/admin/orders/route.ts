@@ -104,8 +104,6 @@ export async function GET(request: Request) {
 
       if (searchParam) {
       const cleanSearch = searchParam.replace(/^#/, "").trim();
-      const qLower = searchParam.toLowerCase().trim();
-      const qClean = cleanSearch.toLowerCase();
 
       // Detect order number pattern queries (PRG-, WI-, QUO-, B2B-, ORD-, 4+ digit order suffixes)
       // When an order number pattern is typed, ONLY match the orderNumber field.

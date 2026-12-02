@@ -5,23 +5,15 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
-import { MOCK_CUSTOMER_ORDERS, CustomerOrder } from "@/data/accountData";
-import { PRODUCTS } from "@/data/mockData";
+import { CustomerOrder } from "@/data/accountData";
 import {
   Truck,
   CheckCircle2,
   ArrowLeft,
   FileText,
-  RotateCcw,
-  RefreshCw,
   XCircle,
   MessageSquare,
   ExternalLink,
-  ShieldCheck,
-  CreditCard,
-  PhoneCall,
-  DollarSign,
-  AlertCircle,
   Star,
   Loader2,
   Download,
@@ -36,7 +28,15 @@ import {
 import { RateAndReviewModal } from "@/components/reviews/RateAndReviewModal";
 import { OrderCancellationModal } from "@/components/orders/OrderCancellationModal";
 
-function customerOrderToBillOrder(ord: CustomerOrder, user?: any): BillOrder {
+function customerOrderToBillOrder(
+  ord: CustomerOrder,
+  user?: {
+    name?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    gstin?: string | null;
+  } | null,
+): BillOrder {
   const subtotal = ord.subtotal || Math.round(ord.totalAmount / 1.18);
   const tax = ord.gstAmount || Math.round(ord.totalAmount - subtotal);
   return {
@@ -109,7 +109,7 @@ function formatOrderStatus(status: string): CustomerOrder["status"] {
 
 export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
   const router = useRouter();
-  const { addToCart, user, isLoggedIn } = useStore();
+  const { user } = useStore();
 
   const [liveOrder, setLiveOrder] = useState<CustomerOrder | null>(null);
   const [loading, setLoading] = useState(true);
@@ -122,12 +122,6 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
     sku?: string;
     orderId?: string;
   } | null>(null);
-  const [reviewRating, setReviewRating] = useState(5);
-  const [reviewTitle, setReviewTitle] = useState("");
-  const [reviewBody, setReviewBody] = useState("");
-  const [submittingReview, setSubmittingReview] = useState(false);
-  const [reviewSuccess, setReviewSuccess] = useState<string | null>(null);
-  const [reviewError, setReviewError] = useState<string | null>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
 
   // Fetch live order details with strict authorization check
@@ -178,10 +172,17 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
                 d.status === "ORDER_PLACED" || d.status === "PAYMENT_FAILED",
               isReturnable: d.status === "DELIVERED",
               items:
-                d.items?.map((item: any) => ({
+                (d.items as Array<{
+                  productId: string;
+                  productName: string;
+                  productSku?: string;
+                  quantity: number;
+                  price: number;
+                  product?: { slug?: string; images?: Array<{ imageUrl?: string }> };
+                }> | undefined)?.map((item) => ({
                   id: item.productId,
                   name: item.productName,
-                  sku: item.productSku,
+                  sku: item.productSku || "",
                   slug: item.product?.slug || item.productId,
                   quantity: item.quantity,
                   price: item.price,
@@ -207,7 +208,29 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
             const currentEmail = (user.email || "").toLowerCase().trim();
             const currentUserId = user.id ? String(user.id) : "";
 
-            const found = parsed.find((o: any) => {
+            interface LocalDetailOrder {
+              id?: string;
+              orderNumber?: string;
+              userId?: string;
+              user_id?: string;
+              customerEmail?: string;
+              user?: { id?: string; email?: string };
+              createdAt?: string;
+              totalAmount: number;
+              subtotal?: number;
+              status?: string;
+              shippingAddress?: string;
+              items?: Array<{
+                id?: string;
+                name?: string;
+                sku?: string;
+                slug?: string;
+                quantity?: number;
+                price?: number;
+                image?: string;
+              }>;
+            }
+            const found = (parsed as LocalDetailOrder[]).find((o) => {
               if (o.id !== orderId && o.orderNumber !== orderId) return false;
               const orderUserId = o.userId || o.user_id || o.user?.id;
               const orderUserEmail = (
@@ -229,8 +252,8 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
 
             if (found) {
               resolved = {
-                id: found.id || found.orderNumber,
-                orderNumber: found.orderNumber,
+                id: found.id || found.orderNumber || "local-order",
+                orderNumber: found.orderNumber || found.id || "PRG-ORDER",
                 date: found.createdAt
                   ? new Date(found.createdAt).toLocaleDateString("en-IN", {
                       day: "numeric",
@@ -248,7 +271,7 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
                 trackingUrl: "https://www.delhivery.com",
                 isCancelable: true,
                 isReturnable: false,
-                items: (found.items || []).map((i: any) => ({
+                items: (found.items || []).map((i) => ({
                   id: i.id || "item-1",
                   name: i.name || "Hardware Component",
                   sku: i.sku || "PRG-SKU",
@@ -289,7 +312,7 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
         window.removeEventListener("focus", handleSync);
       }
     };
-  }, [orderId, user?.id, user?.email, router]);
+  }, [orderId, user, router]);
 
   const order = liveOrder;
 
@@ -299,7 +322,6 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
   >(null);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [requestReason, setRequestReason] = useState("");
-  const [isCancelling, setIsCancelling] = useState(false);
   const [requestSubmittedMessage, setRequestSubmittedMessage] = useState<
     string | null
   >(null);
@@ -359,19 +381,7 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
 
   const currentStepIndex = getStepIndex(order.status);
 
-  // Reorder Handler
-  const handleReorder = () => {
-    order.items.forEach((item) => {
-      const matchProduct =
-        PRODUCTS.find((p) => p.sku === item.sku || p.id === item.id) ||
-        PRODUCTS[0];
-      addToCart(matchProduct, undefined, item.quantity);
-    });
-    router.push("/cart");
-  };
-
   const handleCancelOrderSubmit = async () => {
-    setIsCancelling(true);
     try {
       const res = await fetch(`/api/orders/${order.id}/cancel`, {
         method: "POST",
@@ -395,43 +405,7 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
         "Network error while processing cancellation.",
       );
     } finally {
-      setIsCancelling(false);
       setModalType(null);
-    }
-  };
-
-  const handleReviewSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!reviewProduct) return;
-    setSubmittingReview(true);
-    setReviewError(null);
-    try {
-      const res = await fetch("/api/reviews", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          productId: reviewProduct.id,
-          rating: reviewRating,
-          title: reviewTitle,
-          body: reviewBody,
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setReviewSuccess(data.message || "Review submitted successfully!");
-        setTimeout(() => {
-          setReviewSuccess(null);
-          setReviewProduct(null);
-          setReviewTitle("");
-          setReviewBody("");
-        }, 2000);
-      } else {
-        setReviewError(data.message || "Failed to submit review.");
-      }
-    } catch {
-      setReviewError("Network error submitting review.");
-    } finally {
-      setSubmittingReview(false);
     }
   };
 
@@ -527,9 +501,14 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
               ? "This Cash on Delivery order was cancelled. No payment was collected."
               : "If you were charged, a refund has been initiated to your original payment method. The refund will reflect in your account within 3–5 business days."}
           </p>
-          {((order as any).cancellationReferenceId || (order as any).cancellation?.cancellationReferenceId) && (
+          {((order as CustomerOrder & { cancellationReferenceId?: string; cancellation?: { cancellationReferenceId?: string } }).cancellationReferenceId ||
+            (order as CustomerOrder & { cancellation?: { cancellationReferenceId?: string } }).cancellation?.cancellationReferenceId) && (
             <div className="pt-1 text-[11px] font-mono text-slate-500">
-              Cancellation Ref: <strong className="text-slate-800">{(order as any).cancellationReferenceId || (order as any).cancellation?.cancellationReferenceId}</strong>
+              Cancellation Ref:{" "}
+              <strong className="text-slate-800">
+                {(order as CustomerOrder & { cancellationReferenceId?: string }).cancellationReferenceId ||
+                  (order as CustomerOrder & { cancellation?: { cancellationReferenceId?: string } }).cancellation?.cancellationReferenceId}
+              </strong>
             </div>
           )}
         </div>
@@ -738,14 +717,24 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
 
         {/* Payment Summary */}
         {(() => {
+          type OrderPricingExtras = CustomerOrder & {
+            couponCode?: string;
+            coupon?: string;
+            couponDiscount?: number;
+            rewardPointsUsed?: number;
+            pointsUsed?: number;
+            coinsUsed?: number;
+            rewardDiscount?: number;
+          };
+          const extOrder = order as OrderPricingExtras;
           const ordSubtotal = Number(order.subtotal || Math.round(order.totalAmount * 0.82));
           const ordTotal = Number(order.totalAmount || 0);
-          const couponCode = (order as any).couponCode || (order as any).coupon || "";
-          let couponDiscount = Number((order as any).couponDiscount || 0);
+          const couponCode = extOrder.couponCode || extOrder.coupon || "";
+          let couponDiscount = Number(extOrder.couponDiscount || 0);
           const rewardPointsUsed = Number(
-            (order as any).rewardPointsUsed || (order as any).pointsUsed || (order as any).coinsUsed || 0
+            extOrder.rewardPointsUsed || extOrder.pointsUsed || extOrder.coinsUsed || 0
           );
-          let rewardDiscount = Number((order as any).rewardDiscount || 0);
+          let rewardDiscount = Number(extOrder.rewardDiscount || 0);
           if (rewardPointsUsed > 0 && rewardDiscount === 0) {
             rewardDiscount = Math.round(rewardPointsUsed * 0.5);
           }
@@ -926,8 +915,8 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
           product={reviewProduct}
           onClose={() => setReviewProduct(null)}
           onSuccess={() => {
-            setReviewSuccess("Review submitted successfully!");
-            setTimeout(() => setReviewSuccess(null), 3000);
+            setRequestSubmittedMessage("Review submitted successfully!");
+            setTimeout(() => setRequestSubmittedMessage(null), 3000);
           }}
         />
       )}
@@ -949,10 +938,10 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
             if (liveOrder) {
               setLiveOrder({
                 ...liveOrder,
-                status: "Cancelled",
+                status: "Cancelled" as CustomerOrder["status"],
                 isCancelable: false,
                 cancellationReferenceId: res.cancellationReferenceId,
-              } as any);
+              } as CustomerOrder & { cancellationReferenceId?: string });
             }
             setIsCancelModalOpen(false);
             if (typeof window !== "undefined") {

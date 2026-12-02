@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getSecurityHeaders } from "@/lib/security";
+import type { Prisma } from "@prisma/client";
 
 // GET /api/admin/crm/dashboard — Aggregated B2B CRM Overview KPIs
-export async function GET(request: Request) {
+export async function GET() {
   const headers = getSecurityHeaders();
   const staff = await getAuthenticatedStaff();
 
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
 
   if (process.env.DATABASE_URL) {
     try {
-      const where: any = {};
+      const where: Prisma.B2BCompanyWhereInput = {};
 
       // Role-based store isolation
       if (staff.role === "STORE_MANAGER" && staff.storeId) {
@@ -111,9 +112,9 @@ export async function GET(request: Request) {
         },
         { headers },
       );
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
-        { success: false, message: error.message },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) },
         { status: 500, headers },
       );
     }

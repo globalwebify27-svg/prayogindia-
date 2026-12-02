@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import { motion } from "framer-motion";
 import { Palette, Plane, Bot, Layers, ArrowRight } from "lucide-react";
 
@@ -88,9 +89,11 @@ export const RoboticsCollectionShowcase: React.FC<Props> = ({
                 className="feature-card-zoom group shrink-0 sm:shrink snap-center select-none border border-slate-200/70 shadow-lg hover:shadow-2xl bg-slate-950 touch-pan-x touch-pan-y"
               >
                 {/* 1. Background Image with Smooth CSS Zoom */}
-                <img
+                <Image
                   src={card.image}
                   alt={card.title}
+                  width={600}
+                  height={400}
                   draggable={false}
                   className="card-zoom-img pointer-events-none select-none"
                   loading={idx < 2 ? "eager" : "lazy"}

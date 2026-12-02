@@ -28,12 +28,12 @@ export async function POST(request: Request) {
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Courier Webhook Error]", error);
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to process courier webhook.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to process courier webhook.",
       },
       { status: 400, headers },
     );

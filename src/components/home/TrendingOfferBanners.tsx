@@ -6,8 +6,6 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Gift,
-  Tag,
   Award,
 } from "lucide-react";
 

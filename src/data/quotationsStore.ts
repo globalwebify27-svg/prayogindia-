@@ -62,7 +62,7 @@ export interface StoredQuotation {
     status: string;
     totalAmount: number;
   } | null;
-  revisions?: any[];
+  revisions?: Array<Record<string, unknown>>;
 }
 
 const STORAGE_PATH = path.join(

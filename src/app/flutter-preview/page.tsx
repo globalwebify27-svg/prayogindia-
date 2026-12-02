@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Image from "next/image";
 import {
   Search,
   Mic,
@@ -9,7 +10,6 @@ import {
   User,
   ChevronRight,
   Zap,
-  ShoppingBag,
   ShoppingCart,
   Bot,
   Flame,
@@ -24,12 +24,10 @@ import {
   Settings,
   Plus,
   Minus,
-  Trash2,
   X,
   CheckCircle2,
   Package,
   MapPin,
-  Clock,
   ShieldCheck,
   CreditCard,
   ArrowLeft,
@@ -109,7 +107,6 @@ export default function FlutterPreviewPage() {
     },
   ]);
   const [activeBannerIndex, setActiveBannerIndex] = useState(0);
-  const [activeNewArrivalIndex, setActiveNewArrivalIndex] = useState(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Cart & Wishlist State
@@ -190,11 +187,6 @@ export default function FlutterPreviewPage() {
           })
           .filter(Boolean) as CartItem[],
     );
-  };
-
-  const removeFromCart = (id: string) => {
-    setCart((prev) => prev.filter((item) => item.id !== id));
-    triggerToast("Item removed from cart");
   };
 
   const toggleWish = (product: ProductItem) => {
@@ -1234,9 +1226,11 @@ export default function FlutterPreviewPage() {
                       </div>
 
                       <div className="w-[115px] h-[95px] rounded-2xl overflow-hidden border-2 border-white/20 shadow-xl bg-slate-900/60 shrink-0">
-                        <img
+                        <Image
                           src={heroBanners[activeBannerIndex].image}
                           alt="Hero Product"
+                          width={230}
+                          height={190}
                           className="w-full h-full object-cover"
                         />
                       </div>
@@ -1294,9 +1288,11 @@ export default function FlutterPreviewPage() {
                           />
                         </button>
                         <div className="w-full h-20 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                          <img
+                          <Image
                             src={prod.image}
                             alt={prod.name}
+                            width={160}
+                            height={160}
                             className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition"
                           />
                         </div>
@@ -1377,9 +1373,11 @@ export default function FlutterPreviewPage() {
                           />
                         </button>
                         <div className="w-full h-18 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                          <img
+                          <Image
                             src={prod.image}
                             alt={prod.name}
+                            width={160}
+                            height={160}
                             className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition"
                           />
                         </div>
@@ -1436,9 +1434,11 @@ export default function FlutterPreviewPage() {
                   </div>
 
                   <div className="w-[110px] h-[70px] rounded-xl overflow-hidden border border-white/20 shadow-md bg-slate-900 shrink-0">
-                    <img
+                    <Image
                       src="https://images.unsplash.com/photo-1581091226825-a6a2a5aee158?auto=format&fit=crop&w=300&q=80"
                       alt="New arrivals"
+                      width={220}
+                      height={140}
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -1478,9 +1478,11 @@ export default function FlutterPreviewPage() {
                             />
                           </button>
                           <div className="w-full h-18 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                            <img
+                            <Image
                               src={prod.image}
                               alt={prod.name}
+                              width={160}
+                              height={160}
                               className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition"
                             />
                           </div>
@@ -1578,9 +1580,11 @@ export default function FlutterPreviewPage() {
                         />
                       </button>
                       <div className="w-full h-24 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                        <img
+                        <Image
                           src={prod.image}
                           alt={prod.name}
+                          width={180}
+                          height={180}
                           className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition"
                         />
                       </div>
@@ -1666,9 +1670,11 @@ export default function FlutterPreviewPage() {
                         className="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-2xs flex items-center gap-3 hover:border-blue-400/80 transition cursor-pointer group"
                       >
                         <div className="w-14 h-14 rounded-xl overflow-hidden bg-slate-50 border border-slate-100 shrink-0 group-hover:scale-105 transition">
-                          <img
+                          <Image
                             src={item.image}
                             alt={item.name}
+                            width={80}
+                            height={80}
                             className="w-full h-full object-cover"
                           />
                         </div>
@@ -1808,9 +1814,11 @@ export default function FlutterPreviewPage() {
                           <Heart className="w-3 h-3 fill-rose-500" />
                         </button>
                         <div className="w-full h-24 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                          <img
+                          <Image
                             src={prod.image}
                             alt={prod.name}
+                            width={180}
+                            height={180}
                             className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition"
                           />
                         </div>
@@ -1985,9 +1993,11 @@ export default function FlutterPreviewPage() {
               {/* Product Gallery Section */}
               <div className="space-y-2">
                 <div className="w-full h-56 rounded-3xl overflow-hidden bg-white border border-slate-200/90 p-4 flex items-center justify-center relative shadow-xs">
-                  <img
+                  <Image
                     src={selectedProduct.image}
                     alt={selectedProduct.name}
+                    width={400}
+                    height={300}
                     className="w-full h-full object-contain hover:scale-105 transition duration-300"
                   />
                   <div className="absolute top-3 left-3 bg-[#00AEEF] text-white text-[8px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-xs">
@@ -2007,9 +2017,11 @@ export default function FlutterPreviewPage() {
                           key={idx}
                           className="w-14 h-14 rounded-2xl border-2 border-blue-600 overflow-hidden bg-white shrink-0 p-1 shadow-2xs"
                         >
-                          <img
+                          <Image
                             src={img}
-                            alt=""
+                            alt="Product preview thumbnail"
+                            width={64}
+                            height={64}
                             className="w-full h-full object-contain"
                           />
                         </div>
@@ -2199,9 +2211,11 @@ export default function FlutterPreviewPage() {
                               {relProd.discount}
                             </span>
                             <div className="w-full h-20 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                              <img
+                              <Image
                                 src={relProd.image}
                                 alt={relProd.name}
+                                width={160}
+                                height={160}
                                 className="w-full h-full object-contain group-hover:scale-105 transition duration-300"
                               />
                             </div>
@@ -2271,9 +2285,11 @@ export default function FlutterPreviewPage() {
                               {relProd.discount}
                             </span>
                             <div className="w-full h-20 rounded-xl overflow-hidden bg-slate-50 flex items-center justify-center p-1">
-                              <img
+                              <Image
                                 src={relProd.image}
                                 alt={relProd.name}
+                                width={160}
+                                height={160}
                                 className="w-full h-full object-contain group-hover:scale-105 transition duration-300"
                               />
                             </div>

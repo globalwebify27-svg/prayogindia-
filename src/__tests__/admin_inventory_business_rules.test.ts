@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
 const reportAuthMock = vi.hoisted(() => ({
   session: null as Record<string, unknown> | null,

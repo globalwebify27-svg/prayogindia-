@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getSecurityHeaders } from "@/lib/security";
+import type { Prisma } from "@prisma/client";
 
 // GET /api/admin/purchases — List all purchase orders with filters
 export async function GET(request: Request) {
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
 
   if (process.env.DATABASE_URL) {
     try {
-      const where: any = {};
+      const where: Prisma.PurchaseOrderWhereInput = {};
 
       // STORE_MANAGER: restrict to own store only
       if (staff.role === "STORE_MANAGER" && staff.storeId) {
@@ -48,7 +49,7 @@ export async function GET(request: Request) {
         where.storeId = { in: stores.map((s) => s.id) };
       }
 
-      if (status !== "all") where.status = status;
+      if (status !== "all") where.status = status as Prisma.EnumPurchaseOrderStatusFilter<"PurchaseOrder"> | Prisma.PurchaseOrderWhereInput["status"];
       if (supplierId) where.supplierId = supplierId;
       if (search) {
         where.OR = [
@@ -90,9 +91,9 @@ export async function GET(request: Request) {
         },
         { headers },
       );
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
-        { success: false, message: error.message },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) },
         { status: 500, headers },
       );
     }
@@ -170,7 +171,7 @@ export async function POST(request: Request) {
       // Compute totals from items
       let subtotal = 0;
       let taxAmount = 0;
-      const enrichedItems: any[] = [];
+      const enrichedItems: Prisma.PurchaseOrderItemUncheckedCreateWithoutPurchaseOrderInput[] = [];
 
       for (const item of items) {
         const product = await db.product.findUnique({
@@ -241,9 +242,9 @@ export async function POST(request: Request) {
       { success: true, data: { id: `po-${Date.now()}`, poNumber } },
       { status: 201, headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500, headers },
     );
   }

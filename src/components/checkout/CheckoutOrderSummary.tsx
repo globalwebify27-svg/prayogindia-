@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { CartItem } from "@/context/StoreContext";
-import { ShieldCheck, ArrowRight, Info, Tag, Coins } from "lucide-react";
+import { ShieldCheck, ArrowRight, Tag, Coins } from "lucide-react";
 import { AnimatedPriceCharacters } from "@/components/checkout/AnimatedPrice";
 
 interface CheckoutSummaryProps {
@@ -45,12 +45,13 @@ export const CheckoutOrderSummary: React.FC<CheckoutSummaryProps> = ({
   isSubmitting = false,
 }) => {
   const [promoInput, setPromoInput] = useState("");
-
-  useEffect(() => {
+  const [prevCouponCode, setPrevCouponCode] = useState(couponCode);
+  if (couponCode !== prevCouponCode) {
+    setPrevCouponCode(couponCode);
     if (!couponCode) {
       setPromoInput("");
     }
-  }, [couponCode]);
+  }
 
   const catalogueSavings = Math.max(0, mrpTotal - subtotal);
   const totalDiscounts =

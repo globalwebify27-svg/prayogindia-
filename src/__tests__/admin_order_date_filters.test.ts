@@ -3,7 +3,7 @@ import { getOrderTimestamp } from "../data/accountData";
 
 // Matching function identical to the Admin Orders desk implementation
 function matchesDateFilter(
-  order: any,
+  order: Parameters<typeof getOrderTimestamp>[0],
   dateFilter: "all" | "today" | "yesterday" | "last_7_days" | "last_30_days" | "this_month" | "custom",
   customStart?: string,
   customEnd?: string

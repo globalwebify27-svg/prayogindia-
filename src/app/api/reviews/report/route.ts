@@ -30,9 +30,9 @@ export async function POST(request: Request) {
         reportedAt: new Date().toISOString(),
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to submit report." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to submit report." },
       { status: 500, headers }
     );
   }

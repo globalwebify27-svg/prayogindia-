@@ -181,7 +181,7 @@ export const UnifiedAuthService = {
         if (dbUser) {
           isExistingCustomer = true;
         }
-      } catch (_) { }
+      } catch { }
 
       if (!isExistingCustomer) {
         try {
@@ -377,7 +377,7 @@ export const UnifiedAuthService = {
             `UPDATE "User" SET "mobileVerified" = true, "updatedAt" = NOW() WHERE "id" = $1`,
             customer.id
           );
-        } catch (_) { }
+        } catch { }
 
         // Ensure identity is linked
         try {
@@ -389,7 +389,7 @@ export const UnifiedAuthService = {
             customer.id,
             clean10
           );
-        } catch (_) { }
+        } catch { }
       }
 
       if (customer.mobileVerified !== undefined) {
@@ -487,7 +487,7 @@ export const UnifiedAuthService = {
             sessionToken.slice(-16),
             deviceInfo || "Web Browser"
           );
-        } catch (_) { }
+        } catch { }
       }
 
       return {
@@ -767,7 +767,7 @@ export const UnifiedAuthService = {
             expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
           },
         });
-      } catch (_) { }
+      } catch { }
     }
 
     return {
@@ -842,7 +842,7 @@ export const UnifiedAuthService = {
               },
             }).catch(() => { });
           }
-        } catch (_) { }
+        } catch { }
       }
 
       if (!existingUser) {
@@ -851,7 +851,7 @@ export const UnifiedAuthService = {
           existingUser = userByEmail;
           try {
             UserDB.linkIdentity(userByEmail.id, "google", googleSub, true);
-          } catch (_) { }
+          } catch { }
         }
       }
     }
@@ -881,7 +881,7 @@ export const UnifiedAuthService = {
             },
           }).catch(() => { });
           existingUser = newUser;
-        } catch (_) { }
+        } catch { }
       }
 
       if (!existingUser) {
@@ -896,7 +896,7 @@ export const UnifiedAuthService = {
         });
         try {
           UserDB.linkIdentity(newUser.id, "google", googleSub, true);
-        } catch (_) { }
+        } catch { }
         existingUser = newUser;
       }
     }

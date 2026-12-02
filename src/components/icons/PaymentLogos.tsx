@@ -1,4 +1,5 @@
 import React from "react";
+import Image from "next/image";
 
 /**
  * Authentic Vector Payment Method Logos
@@ -18,21 +19,23 @@ interface PaymentLogoProps {
 
 // 1. Official UPI Logo
 export const UPILogo: React.FC<PaymentLogoProps> = ({ className = "h-4 w-auto" }) => (
-  <img
+  <Image
     src="/images/payments/upi.webp"
     alt="UPI - Unified Payments Interface"
+    width={64}
+    height={24}
     className={`object-contain inline-block ${className}`}
-    loading="lazy"
   />
 );
 
 // 2. Official RuPay Logo
 export const RuPayLogo: React.FC<PaymentLogoProps> = ({ className = "h-4 w-auto" }) => (
-  <img
+  <Image
     src="/images/payments/rupay.webp"
     alt="RuPay"
+    width={64}
+    height={24}
     className={`object-contain inline-block ${className}`}
-    loading="lazy"
   />
 );
 
@@ -109,10 +112,11 @@ export const NetBankingLogo: React.FC<PaymentLogoProps> = ({ className = "h-4 w-
 
 // 6. Razorpay Official Logo Mark
 export const RazorpayLogo: React.FC<PaymentLogoProps> = ({ className = "h-4 w-auto" }) => (
-  <img
+  <Image
     src="/images/payments/razorpay.webp"
     alt="Razorpay"
+    width={96}
+    height={24}
     className={`object-contain inline-block ${className}`}
-    loading="lazy"
   />
 );

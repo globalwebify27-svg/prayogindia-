@@ -2,13 +2,12 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
 import { createCustomerOrder } from "@/lib/apiServices";
 import { TruckLoader } from "@/components/TruckLoader";
 import {
   ShieldCheck,
-  Phone,
   ArrowRight,
   RefreshCw,
   CheckCircle2,
@@ -17,10 +16,6 @@ import {
   User,
   Mail,
   MapPin,
-  Building,
-  Truck,
-  CreditCard,
-  ShoppingBag,
   PackageCheck,
   Home,
 } from "lucide-react";
@@ -28,9 +23,8 @@ import {
 type FlowStep = "send" | "verify" | "details" | "confirmed";
 
 export const OtpVerificationForm: React.FC = () => {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, loginUser, cart, clearCart } = useStore();
+  const { loginUser, cart, clearCart } = useStore();
 
   const urlPhone = searchParams.get("phone") || "";
 

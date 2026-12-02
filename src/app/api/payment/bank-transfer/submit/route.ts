@@ -295,12 +295,12 @@ export async function POST(req: NextRequest) {
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[BankTransfer Submit Error]:", error);
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to submit bank transfer details.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to submit bank transfer details.",
       },
       { status: 500, headers },
     );

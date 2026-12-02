@@ -93,9 +93,9 @@ export async function POST(
       success: true,
       message: "Admin reply posted (Mock Mode).",
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500 },
     );
   }

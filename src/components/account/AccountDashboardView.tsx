@@ -11,17 +11,13 @@ import {
   Heart,
   MapPin,
   ArrowRight,
-  Package,
   ChevronRight,
   CheckCircle2,
   Truck,
   Building2,
   Headphones,
-  Clock,
-  XCircle,
   Zap,
   LogOut,
-  Wallet,
   User,
 } from "lucide-react";
 import { CustomerOrder, getOrderTimestamp } from "@/data/accountData";
@@ -53,7 +49,7 @@ function formatStatus(status: string): CustomerOrder["status"] {
     case "CANCELLED":
       return "Cancelled";
     default:
-      return (status?.replace(/_/g, " ") as any) || "Order Placed";
+      return (status?.replace(/_/g, " ") as CustomerOrder["status"]) || "Order Placed";
   }
 }
 
@@ -104,8 +100,34 @@ export const AccountDashboardView: React.FC = () => {
         if (res.ok) {
           const json = await res.json();
           if (json.success && json.data) {
-            const items = json.data.items || [];
-            mapped = items.map((o: any) => ({
+            interface RawApiOrder {
+              id: string;
+              orderNumber: string;
+              createdAt?: string;
+              totalAmount?: number | string;
+              status: string;
+              shippingAddress?: string;
+              customerMobile?: string;
+              customerPhone?: string;
+              customerEmail?: string;
+              userId?: string;
+              user_id?: string;
+              user?: { id?: string; email?: string };
+              date?: string;
+              items?: Array<{
+                id?: string;
+                productId?: string;
+                productName?: string;
+                name?: string;
+                productSku?: string;
+                quantity?: number;
+                price?: number;
+                image?: string;
+                product?: { images?: Array<{ imageUrl?: string }> };
+              }>;
+            }
+            const items = (json.data.items || []) as RawApiOrder[];
+            mapped = items.map((o) => ({
               id: o.id,
               orderNumber: o.orderNumber,
               createdAt: o.createdAt,
@@ -123,14 +145,14 @@ export const AccountDashboardView: React.FC = () => {
               totalAmount: typeof o.totalAmount === "number" ? o.totalAmount : Number(o.totalAmount || 0),
               status: formatStatus(o.status),
               itemsCount: o.items?.length || 1,
-              shippingAddress: o.shippingAddress,
+              shippingAddress: o.shippingAddress || "",
               items:
-                o.items?.map((item: any) => ({
-                  id: item.productId,
-                  name: item.productName,
-                  sku: item.productSku,
-                  quantity: item.quantity,
-                  price: item.price,
+                o.items?.map((item) => ({
+                  id: item.productId || item.id || "",
+                  name: item.productName || item.name || "Component",
+                  sku: item.productSku || "",
+                  quantity: item.quantity || 1,
+                  price: item.price || 0,
                   image:
                     item.product?.images?.[0]?.imageUrl || "/placeholder.png",
                 })) || [],
@@ -154,9 +176,41 @@ export const AccountDashboardView: React.FC = () => {
             const currentUserId = user.id ? String(user.id) : "";
             const currentPhone = (user.phone || "").replace(/\D/g, "").slice(-10);
 
+            interface LocalStoredOrder {
+              id?: string;
+              orderNumber?: string;
+              createdAt?: string;
+              date?: string;
+              totalAmount?: number;
+              subtotal?: number;
+              total?: number;
+              status?: string;
+              shippingAddress?: string;
+              customerMobile?: string;
+              customerPhone?: string;
+              customerEmail?: string;
+              userId?: string;
+              user_id?: string;
+              user?: { id?: string; email?: string };
+              items?: Array<{
+                id?: string;
+                productId?: string;
+                name?: string;
+                productName?: string;
+                sku?: string;
+                productSku?: string;
+                slug?: string;
+                qty?: number;
+                quantity?: number;
+                price?: number;
+                unitPrice?: number;
+                image?: string;
+                product?: { image?: string };
+              }>;
+            }
             const existingOrderNums = new Set(mapped.map((o) => o.orderNumber));
-            const userOnlyParsed = parsed.filter((o: any) => {
-              if (existingOrderNums.has(o.orderNumber)) return false;
+            const userOnlyParsed = (parsed as LocalStoredOrder[]).filter((o) => {
+              if (existingOrderNums.has(o.orderNumber || "")) return false;
               const orderPhone = (
                 o.customerMobile ||
                 o.customerPhone ||
@@ -189,11 +243,11 @@ export const AccountDashboardView: React.FC = () => {
               return false;
             });
 
-            const localOrders: CustomerOrder[] = userOnlyParsed.map((o: any) => {
+            const localOrders: CustomerOrder[] = userOnlyParsed.map((o, oIdx) => {
                 const rawItems = o.items || [];
                 const resolvedItems =
                   rawItems.length > 0
-                    ? rawItems.map((item: any, idx: number) => {
+                    ? rawItems.map((item, idx: number) => {
                         const itemName =
                           item.name || item.productName || "Arduino UNO R3 Official Rev3 Board";
                         const matchedProd = PRODUCTS.find(
@@ -227,8 +281,8 @@ export const AccountDashboardView: React.FC = () => {
                       ];
 
                 return {
-                  id: o.id || o.orderNumber,
-                  orderNumber: o.orderNumber,
+                  id: o.id || o.orderNumber || `local-${oIdx}`,
+                  orderNumber: o.orderNumber || o.id || `PRG-LOCAL-${oIdx}`,
                   createdAt: o.createdAt || getOrderTimestamp(o),
                   date: (() => {
                     if (!o.createdAt) return "Today";
@@ -267,17 +321,20 @@ export const AccountDashboardView: React.FC = () => {
     }
 
     if (isLoggedIn) {
-      loadDashboardData();
+      void loadDashboardData();
     } else {
-      setOrders([]);
-      setTotalOrders(0);
-      setOrdersLoading(false);
+      requestAnimationFrame(() => {
+        if (!isMounted) return;
+        setOrders([]);
+        setTotalOrders(0);
+        setOrdersLoading(false);
+      });
     }
 
     return () => {
       isMounted = false;
     };
-  }, [isLoggedIn, user?.id, user?.email]);
+  }, [isLoggedIn, user]);
 
   // Derived real Statistics strictly from real orders
   const totalOrdersCount = totalOrders;
@@ -338,7 +395,7 @@ export const AccountDashboardView: React.FC = () => {
     items: Array<{
       label: string;
       href: string;
-      icon: any;
+      icon: React.ComponentType<{ className?: string }>;
       iconColor?: string;
       badge?: string;
       badgeColor?: string;

@@ -19,53 +19,44 @@ export interface SearchSuggestionItem {
 const clientSearchCache = new Map<string, SearchSuggestionItem[]>();
 
 export function useSearchSuggestions(query: string, delay: number = 300, limit: number = 5) {
-  const debouncedQuery = useDebounce(query.trim(), delay);
-  const [suggestions, setSuggestions] = useState<SearchSuggestionItem[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const trimmedQuery = query.trim();
+  const debouncedQuery = useDebounce(trimmedQuery, delay);
+  const [resolvedState, setResolvedState] = useState<{
+    key: string;
+    items: SearchSuggestionItem[];
+  }>({ key: "", items: [] });
+  const [fetchingKey, setFetchingKey] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Instant feedback: if query is empty, clear suggestions and don't load
+  const trimmedDebounced = debouncedQuery.trim();
+  const activeKey = trimmedDebounced
+    ? `${trimmedDebounced.toLowerCase()}__${limit}`
+    : "";
+
   useEffect(() => {
-    if (!query.trim()) {
-      setSuggestions([]);
-      setIsLoading(false);
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-    } else if (query.trim() !== debouncedQuery) {
-      // User is currently typing (before debounce fires)
-      setIsLoading(true);
+    if (!trimmedQuery && abortControllerRef.current) {
+      abortControllerRef.current.abort();
     }
-  }, [query, debouncedQuery]);
+  }, [trimmedQuery]);
 
   useEffect(() => {
-    const trimmed = debouncedQuery.trim();
-
-    if (!trimmed) {
-      setSuggestions([]);
-      setIsLoading(false);
+    if (!activeKey || !trimmedDebounced) {
       return;
     }
 
-    const cacheKey = `${trimmed.toLowerCase()}__${limit}`;
-
-    // 1. Instant check in client-side memory cache
-    if (clientSearchCache.has(cacheKey)) {
-      setSuggestions(clientSearchCache.get(cacheKey) || []);
-      setIsLoading(false);
+    if (clientSearchCache.has(activeKey)) {
       return;
     }
 
-    // 2. Abort previous in-flight request
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
-    setIsLoading(true);
+    let cancelled = false;
 
-    fetch(`/api/search?q=${encodeURIComponent(trimmed)}&limit=${limit}`, {
+    fetch(`/api/search?q=${encodeURIComponent(trimmedDebounced)}&limit=${limit}`, {
       signal: controller.signal,
     })
       .then((res) => {
@@ -73,32 +64,46 @@ export function useSearchSuggestions(query: string, delay: number = 300, limit: 
         return res.json();
       })
       .then((json) => {
-        if (json?.success && Array.isArray(json.data)) {
-          clientSearchCache.set(cacheKey, json.data);
-          setSuggestions(json.data);
-        } else {
-          setSuggestions([]);
-        }
+        if (cancelled) return;
+        const items: SearchSuggestionItem[] =
+          json?.success && Array.isArray(json.data) ? json.data : [];
+        clientSearchCache.set(activeKey, items);
+        setResolvedState({ key: activeKey, items });
       })
       .catch((err) => {
-        if (err.name !== "AbortError") {
+        if (!cancelled && err.name !== "AbortError") {
           console.warn("[useSearchSuggestions] fetch error:", err);
         }
       })
       .finally(() => {
         if (abortControllerRef.current === controller) {
-          setIsLoading(false);
+          setFetchingKey((prev) => (prev === activeKey ? null : prev));
         }
       });
 
+    Promise.resolve().then(() => {
+      if (!cancelled) setFetchingKey(activeKey);
+    });
+
     return () => {
+      cancelled = true;
       controller.abort();
     };
-  }, [debouncedQuery, limit]);
+  }, [activeKey, trimmedDebounced, limit]);
+
+  const cachedSuggestions = activeKey ? clientSearchCache.get(activeKey) : undefined;
+  const suggestions = !trimmedQuery
+    ? []
+    : cachedSuggestions ?? (resolvedState.key === activeKey ? resolvedState.items : []);
+
+  const isLoading =
+    Boolean(trimmedQuery) &&
+    !cachedSuggestions &&
+    (trimmedQuery !== debouncedQuery || fetchingKey === activeKey);
 
   return {
     suggestions,
     isLoading,
-    debouncedQuery,
+    hasResults: suggestions.length > 0,
   };
 }

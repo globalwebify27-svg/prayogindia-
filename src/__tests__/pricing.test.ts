@@ -3,7 +3,6 @@ import {
   calculateCustomerPrice,
   calculateEarnedRewards,
   getCustomerTypeCode,
-  CUSTOMER_TYPE_RULES,
 } from "../data/customerTypes";
 
 describe("Customer Tier Pricing & Rewards Engine", () => {

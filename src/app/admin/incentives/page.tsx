@@ -4,34 +4,23 @@ import React, { useState, useEffect, useMemo } from "react";
 import {
   Award,
   TrendingUp,
-  DollarSign,
   Target,
-  Users,
   Percent,
-  Calendar,
   CheckCircle2,
   Clock,
-  ArrowUpRight,
   ShieldCheck,
   Calculator,
   Sliders,
-  Layers,
   ShoppingBag,
-  Tablet,
   FileText,
-  Filter,
   Download,
   Building2,
   UserCheck,
   ChevronDown,
   Trophy,
-  Medal,
-  CreditCard,
   Check,
-  Sparkles,
   Tag,
   BarChart3,
-  PieChart,
   RefreshCw,
   Plus,
   X,
@@ -175,8 +164,38 @@ function formatDateStr(dateInput: string | number | Date | undefined): { formatt
   };
 }
 
+interface RawIncentiveOrderItem {
+  name?: string;
+  productName?: string;
+}
+
+interface RawIncentiveOrderInput {
+  id: string;
+  orderNumber?: string;
+  createdAt?: string;
+  date?: string;
+  totalAmount?: number | string;
+  grandTotal?: number | string;
+  total?: number | string;
+  shippingCost?: number;
+  storeLocation?: string;
+  shippingAddress?: string;
+  storeName?: string;
+  storeCode?: string;
+  storeId?: string;
+  salesExecutive?: string;
+  orderSource?: AttributedSale["channel"];
+  customerType?: string;
+  customerName?: string;
+  user?: { name?: string };
+  items?: RawIncentiveOrderItem[];
+  isPaid?: boolean;
+  paymentStatus?: string;
+  status?: string;
+}
+
 // Helper: Map Super Admin Order to Attributed Sale
-function mapApiOrderToAttributedSale(item: any): AttributedSale {
+function mapApiOrderToAttributedSale(item: RawIncentiveOrderInput): AttributedSale {
   const { formatted, timestamp } = formatDateStr(item.createdAt || item.date);
   const rawPrice = Number(item.totalAmount ?? item.grandTotal ?? item.total ?? 0);
   const sellingPrice = isNaN(rawPrice) || rawPrice <= 0 || rawPrice > 1000000 ? 0 : Math.round(rawPrice);
@@ -204,7 +223,7 @@ function mapApiOrderToAttributedSale(item: any): AttributedSale {
     else executiveName = "Abhishek Kumar";
   }
 
-  const itemNames = (item.items || []).map((i: any) => i.name || i.productName || "").join(" ").toLowerCase();
+  const itemNames = (item.items || []).map((i) => i.name || i.productName || "").join(" ").toLowerCase();
   let category = "STEM Kits";
   if (itemNames.includes("drone") || itemNames.includes("pixhawk") || itemNames.includes("esc")) {
     category = "Drone Products";
@@ -234,7 +253,7 @@ function mapApiOrderToAttributedSale(item: any): AttributedSale {
 }
 
 // Helper: Map Store POS Order to Attributed Sale
-function mapStoreOrderToAttributedSale(item: any): AttributedSale {
+function mapStoreOrderToAttributedSale(item: RawIncentiveOrderInput): AttributedSale {
   const { formatted, timestamp } = formatDateStr(item.createdAt || item.date);
   const rawPrice = Number(item.grandTotal ?? item.totalAmount ?? item.total ?? 0);
   const sellingPrice = isNaN(rawPrice) || rawPrice <= 0 || rawPrice > 1000000 ? 0 : Math.round(rawPrice);
@@ -254,9 +273,9 @@ function mapStoreOrderToAttributedSale(item: any): AttributedSale {
     storeCode = "MUMBAI";
   }
 
-  let executiveName = item.salesExecutive || (storeCode === "PATNA" ? "Jay Prakash" : "Abhishek Kumar");
+  const executiveName = item.salesExecutive || (storeCode === "PATNA" ? "Jay Prakash" : "Abhishek Kumar");
 
-  const itemNames = (item.items || []).map((i: any) => i.name || i.productName || "").join(" ").toLowerCase();
+  const itemNames = (item.items || []).map((i) => i.name || i.productName || "").join(" ").toLowerCase();
   let category = "STEM Kits";
   if (itemNames.includes("drone") || itemNames.includes("pixhawk")) category = "Drone Products";
   else if (itemNames.includes("arduino") || itemNames.includes("esp32") || itemNames.includes("pi")) category = "Arduino Products";
@@ -282,7 +301,7 @@ function mapStoreOrderToAttributedSale(item: any): AttributedSale {
 }
 
 // Helper: Map Local Kiosk Order to Attributed Sale
-function mapLocalOrderToAttributedSale(locOrd: any): AttributedSale {
+function mapLocalOrderToAttributedSale(locOrd: RawIncentiveOrderInput): AttributedSale {
   const { formatted, timestamp } = formatDateStr(locOrd.createdAt);
   const rawPrice = Number(locOrd.totalAmount ?? locOrd.total ?? locOrd.grandTotal ?? 0);
   const sellingPrice = isNaN(rawPrice) || rawPrice <= 0 || rawPrice > 1000000 ? 0 : Math.round(rawPrice);
@@ -291,7 +310,7 @@ function mapLocalOrderToAttributedSale(locOrd: any): AttributedSale {
   const storeStr = locOrd.storeName || (locOrd.storeCode ? `${locOrd.storeCode} Branch` : "Patna Branch");
   const storeCodeStr = (locOrd.storeCode || (storeStr.includes("PATNA") ? "PATNA" : "RANCHI")).toUpperCase();
 
-  const itemNames = (locOrd.items || []).map((i: any) => i.name || i.productName || "").join(" ").toLowerCase();
+  const itemNames = (locOrd.items || []).map((i) => i.name || i.productName || "").join(" ").toLowerCase();
   let category = "STEM Kits";
   if (itemNames.includes("drone")) category = "Drone Products";
   else if (itemNames.includes("arduino") || itemNames.includes("esp32")) category = "Arduino Products";
@@ -735,11 +754,6 @@ export default function IncentivesPage() {
   // Chart View Mode (Store Distribution vs Sales Executives)
   const [chartViewMode, setChartViewMode] = useState<"STORES" | "EXECUTIVES">("STORES");
 
-  // Graph View Metric Toggle
-  const [graphMetric, setGraphMetric] = useState<
-    "SALES_VS_TARGET" | "INCENTIVE_PAYOUT" | "CATEGORY_BREAKDOWN"
-  >("SALES_VS_TARGET");
-
   // Incentive Rules Config State (Configurable by Admin)
   const [incentiveType, setIncentiveType] =
     useState<IncentiveType>("CATEGORY_WISE");
@@ -780,7 +794,12 @@ export default function IncentivesPage() {
   const [executiveFilter, setExecutiveFilter] = useState("ALL");
 
   // Role verification state (Strictly restricted to SUPER_ADMIN)
-  const [currentUser, setCurrentUser] = useState<any | null>(null);
+  const [currentUser, setCurrentUser] = useState<{
+    id?: string;
+    name?: string;
+    role?: string;
+    storeCode?: string;
+  } | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
   // 1. Role verification check
@@ -810,15 +829,15 @@ export default function IncentivesPage() {
             const parsed = JSON.parse(localSaved);
             if (Array.isArray(parsed) && parsed.length > 0) {
               // Strictly sanitize: discard any invalid, NaN or giant test orders (> 10 Lakhs)
-              const clean = parsed
+              const clean = (parsed as Array<Partial<AttributedSale>>)
                 .filter(
-                  (s: any) =>
-                    s &&
+                  (s): s is AttributedSale =>
+                    Boolean(s) &&
                     typeof s.orderId === "string" &&
                     Number(s.sellingPrice) > 0 &&
                     Number(s.sellingPrice) <= 1000000
                 )
-                .map((s: any) => ({
+                .map((s) => ({
                   ...s,
                   sellingPrice: Math.round(Number(s.sellingPrice) || 0),
                   purchaseCost: Math.round(Number(s.purchaseCost) || 0),
@@ -844,7 +863,7 @@ export default function IncentivesPage() {
         const resAdmin = await fetch("/api/admin/orders?limit=100");
         const dataAdmin = await resAdmin.json();
         if (dataAdmin?.success && Array.isArray(dataAdmin.data?.items)) {
-          dataAdmin.data.items.forEach((item: any) => {
+          (dataAdmin.data.items as RawIncentiveOrderInput[]).forEach((item) => {
             const oNum = item.orderNumber || item.id;
             if (!oNum) return;
             const alreadyExists = merged.some((s) => s.orderId === oNum || s.orderId === item.id);
@@ -860,7 +879,7 @@ export default function IncentivesPage() {
         const resStore = await fetch("/api/store/orders");
         const dataStore = await resStore.json();
         if (dataStore?.success && Array.isArray(dataStore.data)) {
-          dataStore.data.forEach((item: any) => {
+          (dataStore.data as RawIncentiveOrderInput[]).forEach((item) => {
             const oNum = item.orderNumber || item.id;
             if (!oNum) return;
             const alreadyExists = merged.some((s) => s.orderId === oNum || s.orderId === item.id);
@@ -875,7 +894,7 @@ export default function IncentivesPage() {
       if (typeof window !== "undefined") {
         const stored = localStorage.getItem("prayog_placed_orders");
         const walkinStored = localStorage.getItem("prayog_walkin_orders");
-        const rawLocals: any[] = [];
+        const rawLocals: RawIncentiveOrderInput[] = [];
         if (stored) {
           try {
             const p = JSON.parse(stored);
@@ -889,7 +908,7 @@ export default function IncentivesPage() {
           } catch {}
         }
 
-        rawLocals.forEach((locOrd: any) => {
+        rawLocals.forEach((locOrd) => {
           const oNum = locOrd.orderNumber || locOrd.id;
           if (!oNum) return;
           const alreadyExists = merged.some((s) => s.orderId === oNum || s.orderId === locOrd.id);
@@ -922,7 +941,10 @@ export default function IncentivesPage() {
   };
 
   useEffect(() => {
-    loadDynamicSales();
+    const rafId = requestAnimationFrame(() => {
+      void loadDynamicSales();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   // Handle Recording New Attributed Sale
@@ -962,7 +984,7 @@ export default function IncentivesPage() {
   };
 
   // 3. Dynamic Commission Calculator per Sale based on Selected Rule
-  const getSaleIncentive = (sale: AttributedSale) => {
+  const getSaleIncentive = React.useCallback((sale: AttributedSale) => {
     if (incentiveType === "PERCENTAGE") {
       return {
         pct: flatPercentage,
@@ -1001,7 +1023,18 @@ export default function IncentivesPage() {
       amount: Math.round(sale.sellingPrice * (pct / 100)),
       ruleLabel: `${pct}% Slab Rate`,
     };
-  };
+  }, [
+    incentiveType,
+    flatPercentage,
+    fixedAmountPerSale,
+    droneRate,
+    arduinoRate,
+    stemRate,
+    otherRate,
+    slab1Rate,
+    slab2Rate,
+    slab3Rate,
+  ]);
 
   // Toggle Payout for a Sale
   const toggleSalePayout = (orderId: string) => {
@@ -1024,7 +1057,6 @@ export default function IncentivesPage() {
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-    const yesterdayStart = todayStart - ONE_DAY_MS;
     const sevenDaysAgo = todayStart - 6 * ONE_DAY_MS;
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
 
@@ -1170,20 +1202,7 @@ export default function IncentivesPage() {
       ...e,
       rank: idx + 1,
     }));
-  }, [
-    storeFilteredSales,
-    selectedStore,
-    incentiveType,
-    flatPercentage,
-    fixedAmountPerSale,
-    droneRate,
-    arduinoRate,
-    stemRate,
-    otherRate,
-    slab1Rate,
-    slab2Rate,
-    slab3Rate,
-  ]);
+  }, [storeFilteredSales, selectedStore, datePeriod, getSaleIncentive]);
 
   // 6. Dynamic Store-level Totals & KPIs (Calculated from Data)
   const storeMetrics = useMemo(() => {
@@ -1223,7 +1242,7 @@ export default function IncentivesPage() {
       paidTotal,
       pendingTotal,
     };
-  }, [storeFilteredSales, selectedStore, dynamicExecutives, incentiveType, flatPercentage, fixedAmountPerSale, droneRate, arduinoRate, stemRate, otherRate, slab1Rate, slab2Rate, slab3Rate]);
+  }, [storeFilteredSales, selectedStore, datePeriod, dynamicExecutives, getSaleIncentive]);
 
   // Dynamic Store-level breakdown for Bar Graph (Zero hardcoding)
   const dynamicStoreBreakdown = useMemo(() => {
@@ -1281,19 +1300,7 @@ export default function IncentivesPage() {
         incHeightPct,
       };
     });
-  }, [
-    salesLedger,
-    incentiveType,
-    flatPercentage,
-    fixedAmountPerSale,
-    droneRate,
-    arduinoRate,
-    stemRate,
-    otherRate,
-    slab1Rate,
-    slab2Rate,
-    slab3Rate,
-  ]);
+  }, [salesLedger, getSaleIncentive]);
 
   const highestCapacityStore = useMemo(() => {
     if (dynamicStoreBreakdown.length === 0) return null;
@@ -1381,19 +1388,19 @@ export default function IncentivesPage() {
       <div className="bg-white border border-slate-200/90 rounded-2xl p-3 sm:p-3.5 shadow-2xs flex flex-col 2xl:flex-row items-stretch 2xl:items-center justify-between gap-3">
         {/* Module Navigation Tabs (Single line scrollable, never awkwardly wraps) */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-          {[
+          {([
             { id: "dashboard", label: "Dashboard", icon: BarChart3 },
             { id: "leaderboard", label: "Leaderboard", icon: Award },
             { id: "rules", label: "Incentive Structure", icon: Sliders },
             { id: "ledger", label: "Order Attribution", icon: ShoppingBag },
             { id: "reports", label: "Payout Reports", icon: FileText },
-          ].map((tab) => {
+          ] as const).map((tab) => {
             const isActive = activeTab === tab.id;
             const Icon = tab.icon;
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
+                onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   isActive
                     ? "bg-[#0084FF] text-white shadow-xs font-black"
@@ -1421,7 +1428,11 @@ export default function IncentivesPage() {
               return (
                 <button
                   key={p.id}
-                  onClick={() => setDatePeriod(p.id as any)}
+                  onClick={() =>
+                    setDatePeriod(
+                      p.id as "TODAY" | "LAST_7_DAYS" | "THIS_MONTH" | "ALL",
+                    )
+                  }
                   className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer text-xs whitespace-nowrap ${
                     isSelected
                       ? "bg-white text-slate-900 font-black shadow-xs"
@@ -2801,7 +2812,11 @@ export default function IncentivesPage() {
                   <label className="block text-slate-700 font-bold mb-1">Sales Channel</label>
                   <select
                     value={newOrderChannel}
-                    onChange={(e) => setNewOrderChannel(e.target.value as any)}
+                    onChange={(e) =>
+                      setNewOrderChannel(
+                        e.target.value as "WALK-IN" | "B2B" | "ONLINE",
+                      )
+                    }
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-bold focus:outline-blue-500"
                   >
                     <option value="WALK-IN">Store Walk-in / POS</option>

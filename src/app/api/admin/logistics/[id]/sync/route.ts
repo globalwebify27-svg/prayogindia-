@@ -41,12 +41,12 @@ export async function POST(
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Logistics Sync Error]", error);
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to synchronize tracking.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to synchronize tracking.",
       },
       { status: 500, headers },
     );

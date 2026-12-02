@@ -1,5 +1,5 @@
 import { db, isDatabaseAvailable } from "@/lib/db";
-import { UserDB, UserRecord } from "@/lib/userDB";
+import { UserDB } from "@/lib/userDB";
 import { normalizeEmail, hashPassword } from "@/lib/authUtils";
 import { sendSMS } from "@/lib/smsService";
 

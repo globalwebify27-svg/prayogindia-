@@ -146,7 +146,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const sanitizedItems = items.map((i: any) => ({
+    const sanitizedItems = (items as Array<{ productId?: unknown; quantity?: unknown }>).map((i) => ({
       productId: String(i.productId || ""),
       quantity: Number(i.quantity),
     }));

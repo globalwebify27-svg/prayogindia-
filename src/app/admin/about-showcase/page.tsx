@@ -87,7 +87,7 @@ export default function AdminAboutShowcasePage() {
     setTimeout(() => setFeedback(null), 4000);
   };
 
-  const fetchItems = async () => {
+  const fetchItems = React.useCallback(async () => {
     try {
       setLoading(true);
       const res = await fetch("/api/about-showcase");
@@ -101,11 +101,14 @@ export default function AdminAboutShowcasePage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchItems();
-  }, []);
+    const rafId = requestAnimationFrame(() => {
+      void fetchItems();
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [fetchItems]);
 
   const openCreateModal = () => {
     setEditingItem(null);
@@ -330,7 +333,7 @@ export default function AdminAboutShowcasePage() {
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Manage the showcase pictures, tags, icons, and captions displayed in the "Our Aim At Prayog India" section.
+            Manage the showcase pictures, tags, icons, and captions displayed in the &quot;Our Aim At Prayog India&quot; section.
           </p>
         </div>
 

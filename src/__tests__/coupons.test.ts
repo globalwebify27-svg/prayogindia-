@@ -1,11 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { INITIAL_PROMO_COUPONS, evaluatePromoCoupon, PromoCoupon } from "../data/promoData";
+import { INITIAL_PROMO_COUPONS, evaluatePromoCoupon } from "../data/promoData";
 
 describe("Promotional Coupons Business Logic Engine", () => {
   const b2bCoupon = INITIAL_PROMO_COUPONS.find((c) => c.code === "B2BINSTITUTE20")!;
   const b2cCoupon = INITIAL_PROMO_COUPONS.find((c) => c.code === "MAKERB2C10")!;
   const welcomeCoupon = INITIAL_PROMO_COUPONS.find((c) => c.code === "WELCOMEPRAYOG")!;
-  const registeredCoupon = INITIAL_PROMO_COUPONS.find((c) => c.code === "REGISTERED15")!;
 
   it("should successfully apply B2B coupon for verified B2B customers above minOrderValue", () => {
     const result = evaluatePromoCoupon(

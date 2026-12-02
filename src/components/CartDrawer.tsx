@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -52,8 +52,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     const price = item.variant ? item.variant.price : item.product.price;
     return sum + price * item.quantity;
   }, 0);
-
-  const total = subtotal;
 
   const hasBatteryOrHazardous = items.some((item) => {
     const tag = item.product.shippingTag;

@@ -1,9 +1,5 @@
 import { NextResponse } from "next/server";
-import { signSessionToken } from "@/lib/jwt";
 import { getSecurityHeaders } from "@/lib/security";
-import { AuthSessionUser } from "@/lib/authUtils";
-import { UserDB } from "@/lib/userDB";
-import { db, isDatabaseAvailable } from "@/lib/db";
 
 export async function POST(request: Request) {
   const headers = getSecurityHeaders();
@@ -46,9 +42,9 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(otpData, { headers });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to verify login OTP." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to verify login OTP." },
       { status: 500, headers },
     );
   }

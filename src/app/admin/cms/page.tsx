@@ -13,15 +13,9 @@ import {
   ArrowDown,
   Calendar,
   Clock,
-  AlertTriangle,
   ExternalLink,
-  Sliders,
-RefreshCw,
+  RefreshCw,
   X,
-  Play,
-  Pause,
-  Layers,
-  Tag,
 } from "lucide-react";
 import {
   WebsiteNotification,
@@ -90,7 +84,10 @@ export default function AdminCMSPage() {
   };
 
   useEffect(() => {
-    fetchNotifications();
+    const rafId = requestAnimationFrame(() => {
+      void fetchNotifications();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   // Live Slider Preview timer

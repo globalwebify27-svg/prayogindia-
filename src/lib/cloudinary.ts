@@ -81,7 +81,7 @@ export async function uploadToCloudinary(
   }
 
   return new Promise((resolve, reject) => {
-    const uploadParams: Record<string, any> = {
+    const uploadParams: Record<string, unknown> = {
       folder,
       public_id: publicId,
       resource_type: resourceType,

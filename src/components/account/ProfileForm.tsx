@@ -57,12 +57,14 @@ export const ProfileForm: React.FC = () => {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   // Keep state synced when user profile changes
-  useEffect(() => {
+  const [prevUser, setPrevUser] = useState(user);
+  if (user !== prevUser) {
+    setPrevUser(user);
     if (user?.name) setName(user.name);
     setEmail(getCleanEmail(user?.email));
     if (user?.companyName) setCompanyName(user.companyName);
     if (user?.gstin) setGstin(user.gstin);
-  }, [user, getCleanEmail]);
+  }
 
   // ── Change-phone modal state ───────────────────────────────────────────────
   const [cpStep, setCpStep] = useState<ChangePhoneStep>("idle");

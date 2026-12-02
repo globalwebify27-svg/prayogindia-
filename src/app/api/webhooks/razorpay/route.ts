@@ -3,10 +3,6 @@ import { createHmac } from "crypto";
 import { db } from "@/lib/db";
 import { deductStoreInventory } from "@/lib/inventoryEngine";
 import { NotificationService } from "@/lib/notifications";
-import {
-  calculateEarnedRewards,
-  getCustomerTypeCode,
-} from "@/data/customerTypes";
 import { LoyaltyEngine } from "@/lib/loyaltyEngine";
 
 async function generateInvoiceNumber(): Promise<string> {
@@ -232,10 +228,10 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ success: true, received: true });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[RazorpayWebhook] Error:", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Webhook processing error" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Webhook processing error" },
       { status: 500 },
     );
   }

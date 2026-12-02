@@ -2,8 +2,28 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedCustomer } from "@/lib/authUtils";
 
+interface DemoTrackingCheckpoint {
+  title: string;
+  time: string;
+  location: string;
+  done: boolean;
+  current?: boolean;
+}
+
+interface DemoTrackingSample {
+  orderNumber: string;
+  awb: string;
+  courier: string;
+  courierCode: string;
+  estimatedDelivery: string;
+  destination: string;
+  status: string;
+  currentLocation: string;
+  checkpoints: DemoTrackingCheckpoint[];
+}
+
 // Predefined demo/sample tracking numbers for preview & testing
-const DEMO_SAMPLES: Record<string, any> = {
+const DEMO_SAMPLES: Record<string, DemoTrackingSample> = {
   "ORD-9821-DEL": {
     orderNumber: "ORD-9821-DEL",
     awb: "DEL-849201948",

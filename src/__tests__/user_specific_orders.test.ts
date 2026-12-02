@@ -120,7 +120,23 @@ describe("User-Specific Order Filtering & Isolation", () => {
   });
 
   it("should accurately filter orders when searching by order number (e.g. PRG-2026-7068)", () => {
-    function matchesOrder(ord: any, rawQuery: string): boolean {
+    function matchesOrder(
+      ord: {
+        orderNumber?: string | null;
+        id?: string | null;
+        customerName?: string | null;
+        customerEmail?: string | null;
+        customerPhone?: string | null;
+        user?: { phone?: string | null } | null;
+        items?: Array<{
+          productName?: string | null;
+          name?: string | null;
+          productSku?: string | null;
+          sku?: string | null;
+        }> | null;
+      },
+      rawQuery: string,
+    ): boolean {
       if (!rawQuery || !rawQuery.trim()) return true;
       const q = rawQuery.toLowerCase().trim();
       const qClean = q.replace(/^#/, "");

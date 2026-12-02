@@ -207,10 +207,10 @@ export async function POST(
         },
         { status: 201, headers },
       );
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("[ConvertQuotationToOrder] Error:", error);
       return NextResponse.json(
-        { success: false, message: error.message || "Failed to convert quotation to order." },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to convert quotation to order." },
         { status: 500, headers },
       );
     }

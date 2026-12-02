@@ -152,10 +152,10 @@ describe("Amazon-Style Customer Authentication & Database Flow", () => {
       );
 
       expect(typeof token).toBe("string");
-      const verifiedPayload = await verifySessionToken<any>(token);
+      const verifiedPayload = await verifySessionToken<{ id: string; name: string }>(token);
       expect(verifiedPayload).toBeDefined();
-      expect(verifiedPayload.id).toBe(user.id);
-      expect(verifiedPayload.name).toBe("Priya Sharma");
+      expect(verifiedPayload?.id).toBe(user.id);
+      expect(verifiedPayload?.name).toBe("Priya Sharma");
     });
   });
 

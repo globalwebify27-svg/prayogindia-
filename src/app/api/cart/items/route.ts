@@ -135,11 +135,11 @@ export async function POST(request: Request) {
       message: "Item added to cart (Mock Mode).",
       data: { productId, quantity: requestedQty },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to add item to cart.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to add item to cart.",
       },
       { status: 500 },
     );

@@ -29,9 +29,9 @@ export async function POST(request: Request) {
       status: result.success ? 200 : 400,
       headers,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to send OTP." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to send OTP." },
       { status: 500, headers },
     );
   }

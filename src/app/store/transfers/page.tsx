@@ -3,28 +3,55 @@
 import React, { useState, useEffect } from "react";
 import {
   ArrowLeftRight,
-  Boxes,
-  Clock,
   CheckCircle2,
-  AlertTriangle,
   RefreshCw,
   Plus,
   Search,
   Eye,
   Check,
   X,
-  Truck,
-  ArrowRight,
-  ShieldCheck,
   Building2,
   Minus,
   Trash2,
 } from "lucide-react";
 
+interface StoreTransferItem {
+  name: string;
+  sku?: string;
+  quantity: number;
+}
+
+interface StoreTransferRecord {
+  id: string;
+  transferNumber?: string;
+  sourceStoreId?: string;
+  sourceStoreName?: string;
+  destinationStoreId?: string;
+  destinationStoreName?: string;
+  status: string;
+  createdAt: string;
+  notes?: string;
+  items?: StoreTransferItem[];
+}
+
+interface TransferStoreOption {
+  id?: string;
+  code: string;
+  name: string;
+}
+
+interface TransferCatalogProduct {
+  id: string;
+  productId?: string;
+  name: string;
+  sku: string;
+  quantity?: number;
+}
+
 export default function StoreTransfersPage() {
-  const [transfers, setTransfers] = useState<any[]>([]);
-  const [availableStores, setAvailableStores] = useState<any[]>([]);
-  const [catalogProducts, setCatalogProducts] = useState<any[]>([]);
+  const [transfers, setTransfers] = useState<StoreTransferRecord[]>([]);
+  const [availableStores, setAvailableStores] = useState<TransferStoreOption[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<TransferCatalogProduct[]>([]);
   const [storeCode, setStoreCode] = useState("PATNA");
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"all" | "incoming" | "outgoing">("all");
@@ -32,7 +59,7 @@ export default function StoreTransfersPage() {
 
   // Modals
   const [showRequestModal, setShowRequestModal] = useState(false);
-  const [selectedTransfer, setSelectedTransfer] = useState<any | null>(null);
+  const [selectedTransfer, setSelectedTransfer] = useState<StoreTransferRecord | null>(null);
 
   // New Request Form State
   const [targetSourceStore, setTargetSourceStore] = useState("RANCHI");
@@ -42,10 +69,15 @@ export default function StoreTransfersPage() {
   const [actionSuccess, setActionSuccess] = useState("");
   const [actionError, setActionError] = useState("");
 
-  const fetchTransfers = async (overrideStore?: string) => {
+  const storeCodeRef = React.useRef(storeCode);
+  useEffect(() => {
+    storeCodeRef.current = storeCode;
+  }, [storeCode]);
+
+  const fetchTransfers = React.useCallback(async (overrideStore?: string) => {
     setLoading(true);
     try {
-      const active = (overrideStore || storeCode || "PATNA").toLowerCase();
+      const active = (overrideStore || storeCodeRef.current || "PATNA").toLowerCase();
       const [res, invRes] = await Promise.all([
         fetch(`/api/store/transfers?storeId=${active}`),
         fetch(`/api/store/inventory?storeId=${active}`),
@@ -59,7 +91,7 @@ export default function StoreTransfersPage() {
           setAvailableStores(data.availableStores);
           const currentUpper = (data.store || active).toUpperCase();
           const defaultSource =
-            data.availableStores.find((s: any) => s.code !== currentUpper)?.code || "RANCHI";
+            (data.availableStores as TransferStoreOption[]).find((s) => s.code !== currentUpper)?.code || "RANCHI";
           setTargetSourceStore(defaultSource);
         }
         if (data.store) {
@@ -70,15 +102,19 @@ export default function StoreTransfersPage() {
       if (invData?.success && Array.isArray(invData.data?.items)) {
         const items = invData.data.items;
         setCatalogProducts(items);
-        if (items.length > 0 && requestItems.length === 0) {
-          setRequestItems([
-            {
-              productId: items[0].productId || items[0].id,
-              name: items[0].name,
-              sku: items[0].sku,
-              quantity: 10,
-            },
-          ]);
+        if (items.length > 0) {
+          setRequestItems((prev) =>
+            prev.length === 0
+              ? [
+                  {
+                    productId: items[0].productId || items[0].id,
+                    name: items[0].name,
+                    sku: items[0].sku,
+                    quantity: 10,
+                  },
+                ]
+              : prev,
+          );
         }
       }
     } catch {
@@ -86,12 +122,14 @@ export default function StoreTransfersPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
+    let active = true;
     fetch("/api/staff/auth/me")
       .then((res) => res.json())
       .then((data) => {
+        if (!active) return;
         let chosenStore = "PATNA";
         if (data.success && data.user) {
           if (data.user.role === "STORE_MANAGER") {
@@ -109,12 +147,15 @@ export default function StoreTransfersPage() {
           }
         }
         setStoreCode(chosenStore);
-        fetchTransfers(chosenStore);
+        void fetchTransfers(chosenStore);
       })
       .catch(() => {
-        fetchTransfers("PATNA");
+        if (active) void fetchTransfers("PATNA");
       });
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [fetchTransfers]);
 
   // Filter transfers strictly for current store
   const currentStoreLower = storeCode.toLowerCase();
@@ -132,7 +173,7 @@ export default function StoreTransfersPage() {
       const matchNum = t.transferNumber?.toLowerCase().includes(q);
       const matchNote = t.notes?.toLowerCase().includes(q);
       const matchItem = t.items?.some(
-        (i: any) =>
+        (i) =>
           i.name?.toLowerCase().includes(q) ||
           i.sku?.toLowerCase().includes(q),
       );
@@ -321,7 +362,7 @@ export default function StoreTransfersPage() {
           ].map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => setActiveTab(tab.id as "all" | "incoming" | "outgoing")}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                 activeTab === tab.id
                   ? "bg-[#2563EB] text-white shadow-xs"
@@ -433,11 +474,11 @@ export default function StoreTransfersPage() {
                         <div
                           className="text-[10px] text-slate-400 truncate mt-0.5"
                           title={tr.items
-                            ?.map((i: any) => `${i.name} (×${i.quantity})`)
+                            ?.map((i) => `${i.name} (×${i.quantity})`)
                             .join(", ")}
                         >
                           {tr.items
-                            ?.map((i: any) => `${i.name} (×${i.quantity})`)
+                            ?.map((i) => `${i.name} (×${i.quantity})`)
                             .join(", ")}
                         </div>
                       </td>
@@ -518,7 +559,7 @@ export default function StoreTransfersPage() {
             <div className="space-y-1.5">
               <span className="text-[10px] font-black uppercase text-slate-400">Transfer Manifest</span>
               <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl p-2 bg-white">
-                {selectedTransfer.items?.map((it: any, idx: number) => (
+                {selectedTransfer.items?.map((it, idx: number) => (
                   <div key={idx} className="py-1.5 flex justify-between items-center text-xs">
                     <div>
                       <div className="font-bold text-slate-900">{it.name}</div>

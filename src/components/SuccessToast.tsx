@@ -30,7 +30,9 @@ export const SuccessToast: React.FC<SuccessToastProps> = ({
 }) => {
   const [isPaused, setIsPaused] = useState(false);
   const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const isWishlistAdd =
     toast?.iconType === "wishlist-add" ||
@@ -71,10 +73,13 @@ export const SuccessToast: React.FC<SuccessToastProps> = ({
     content = toast.message;
   }
 
-  useEffect(() => {
-    if (!toast || isPaused) return;
+  const toastId = toast?.id;
+  const toastDuration = toast?.duration;
 
-    const timeoutDuration = toast.duration || 2600;
+  useEffect(() => {
+    if (!toastId || isPaused) return;
+
+    const timeoutDuration = toastDuration || 2600;
 
     const timer = setTimeout(() => {
       onCloseRef.current();
@@ -83,7 +88,7 @@ export const SuccessToast: React.FC<SuccessToastProps> = ({
     return () => {
       clearTimeout(timer);
     };
-  }, [toast?.id, isPaused, toast?.duration]);
+  }, [toastId, isPaused, toastDuration]);
 
   return (
     <AnimatePresence mode="wait">

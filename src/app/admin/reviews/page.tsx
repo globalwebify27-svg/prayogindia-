@@ -2,24 +2,16 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import {
   Star,
   CheckCircle2,
   XCircle,
-  Flag,
   Trash2,
   Edit3,
   Search,
-  Filter,
   RefreshCw,
-  ExternalLink,
   ShieldCheck,
   AlertTriangle,
-  Award,
-  Eye,
-  Camera,
-  Video,
   Play,
   X,
   Check,
@@ -70,7 +62,26 @@ export default function AdminReviewsPage() {
     setLoading(true);
     try {
       // Check localStorage for any newly submitted customer reviews
-      let localReviews: any[] = [];
+      interface LocalStoredReview {
+        id: string;
+        author?: string;
+        rating?: number;
+        date?: string;
+        title?: string;
+        body?: string;
+        comment?: string;
+        productId?: string;
+        productName?: string;
+        productSku?: string;
+        productImage?: string;
+        status?: AdminReview["status"];
+        isFeatured?: boolean;
+        isReported?: boolean;
+        reportReason?: string;
+        images?: string[];
+        videoUrl?: string;
+      }
+      let localReviews: LocalStoredReview[] = [];
       try {
         const stored = localStorage.getItem("prayog_product_reviews");
         if (stored) {
@@ -137,17 +148,20 @@ export default function AdminReviewsPage() {
         }
       } else {
         // Fallback to initial seeds
-        setReviews(INITIAL_ADMIN_REVIEWS as any);
+        setReviews(INITIAL_ADMIN_REVIEWS as unknown as AdminReview[]);
       }
     } catch {
-      setReviews(INITIAL_ADMIN_REVIEWS as any);
+      setReviews(INITIAL_ADMIN_REVIEWS as unknown as AdminReview[]);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadReviews();
+    const rafId = requestAnimationFrame(() => {
+      void loadReviews();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const showToast = (msg: string) => {
@@ -167,9 +181,13 @@ export default function AdminReviewsPage() {
 
       if (updates === null) {
         // Delete review
-        list = list.filter((r: any) => r.id !== reviewId);
+        list = (list as Array<{ id?: string } & Record<string, unknown>>).filter(
+          (r) => r.id !== reviewId,
+        );
       } else {
-        const idx = list.findIndex((r: any) => r.id === reviewId);
+        const idx = (list as Array<{ id?: string } & Record<string, unknown>>).findIndex(
+          (r) => r.id === reviewId,
+        );
         if (idx >= 0) {
           list[idx] = { ...list[idx], ...updates };
         } else {
@@ -512,7 +530,11 @@ export default function AdminReviewsPage() {
             return (
               <button
                 key={tab.id}
-                onClick={() => setStatusFilter(tab.id as any)}
+                onClick={() =>
+                  setStatusFilter(
+                    tab.id as "ALL" | "PENDING" | "APPROVED" | "REPORTED" | "FEATURED" | "REJECTED",
+                  )
+                }
                 className={`px-3.5 py-1.5 rounded-xl font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
                   isActive
                     ? "bg-slate-900 text-white shadow-2xs"

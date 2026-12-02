@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import {
   Boxes,
   Bell,
@@ -10,18 +9,14 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   Plus,
-  ClipboardList,
   Calendar,
   Sliders,
   ChevronDown,
   TrendingUp,
   TrendingDown,
-  Clock,
   ArrowRight,
-  ShieldCheck,
   CheckCircle2,
   CreditCard,
-  Landmark,
 } from "lucide-react";
 
 export default function AdminDashboardPage() {

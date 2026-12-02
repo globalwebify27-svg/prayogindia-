@@ -73,7 +73,7 @@ export async function POST(request: Request) {
       success: true,
       message: "Added to wishlist (Mock Mode).",
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
       { success: false, message: "Failed to add item to wishlist." },
       { status: 500 },

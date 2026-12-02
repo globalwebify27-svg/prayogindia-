@@ -191,11 +191,11 @@ export async function POST(request: Request) {
         maxDiscountAmount: coupon.maxDiscountAmount,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to validate coupon.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to validate coupon.",
       },
       { status: 500, headers },
     );

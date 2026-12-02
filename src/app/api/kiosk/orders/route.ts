@@ -36,10 +36,20 @@ export async function POST(request: Request) {
       b2bDetails = null,
     } = body;
 
+    interface IncomingKioskItem {
+      id: string;
+      name: string;
+      sku?: string;
+      price: number;
+      mrp?: number;
+      quantity?: number;
+    }
+    const typedItems = items as IncomingKioskItem[];
+
     const computedTotal =
       totalAmount ||
-      items.reduce(
-        (sum: number, it: any) => sum + it.price * (it.quantity || 1),
+      typedItems.reduce(
+        (sum: number, it) => sum + it.price * (it.quantity || 1),
         0,
       );
 
@@ -93,12 +103,12 @@ export async function POST(request: Request) {
         : [{ method: paymentMethod, amount: computedTotal }];
 
     const salesExecutive = staff.salesExecutive || staff.name || staff.username || "Store Staff";
-    const subtotal = items.reduce(
-      (acc: number, it: any) => acc + (it.price / 1.18) * (it.quantity || 1),
+    const subtotal = typedItems.reduce(
+      (acc: number, it) => acc + (it.price / 1.18) * (it.quantity || 1),
       0,
     );
     const gstAmount = computedTotal - subtotal;
-    const discount = items.reduce((acc: number, it: any) => {
+    const discount = typedItems.reduce((acc: number, it) => {
       const mrp = it.mrp || it.price;
       return acc + Math.max(0, mrp - it.price) * (it.quantity || 1);
     }, 0);
@@ -130,7 +140,7 @@ export async function POST(request: Request) {
             email: b2bDetails.email || "",
           }
         : null,
-      items: items.map((it: any) => ({
+      items: typedItems.map((it) => ({
         id: it.id,
         name: it.name,
         sku: it.sku,
@@ -153,7 +163,7 @@ export async function POST(request: Request) {
 
     // Deduct inventory from the corresponding physical store (Ranchi walk-in -> Ranchi Central, Patna walk-in -> Patna only, etc.)
     const targetStoreId = (storeCode.toLowerCase() as StoreId) || "ranchi";
-    items.forEach((it: any) => {
+    typedItems.forEach((it) => {
       deductStoreInventory({
         productId: it.id,
         quantity: it.quantity || 1,
@@ -171,9 +181,9 @@ export async function POST(request: Request) {
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to create order" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to create order" },
       { status: 500, headers },
     );
   }

@@ -1,29 +1,20 @@
 "use client";
 
-import React, { useState, useEffect, useTransition } from "react";
+import React, { useState, useEffect } from "react";
 import { DEFAULT_COMPANY_BANK_DETAILS } from "@/data/bankDetails";
 import {
   Landmark,
   Search,
-  Filter,
   CheckCircle2,
   XCircle,
   Clock,
   AlertTriangle,
-  FileText,
   Copy,
   Check,
   Eye,
   RefreshCw,
   Building2,
-  ArrowUpRight,
   ShieldCheck,
-  User,
-  Phone,
-  Mail,
-  Calendar,
-  Layers,
-  ChevronRight,
   X,
   ExternalLink,
 } from "lucide-react";
@@ -159,7 +150,7 @@ export default function AdminPaymentVerificationPage() {
     setIsRejectModalOpen(true);
   };
 
-  const fetchPayments = async () => {
+  const fetchPayments = React.useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch(
@@ -181,11 +172,14 @@ export default function AdminPaymentVerificationPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [statusFilter, methodFilter, searchQuery]);
 
   useEffect(() => {
-    fetchPayments();
-  }, [statusFilter, methodFilter]);
+    const rafId = requestAnimationFrame(() => {
+      void fetchPayments();
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [fetchPayments]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -251,10 +245,10 @@ export default function AdminPaymentVerificationPage() {
           text: data.message || "Failed to verify payment.",
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setFeedbackMessage({
         type: "error",
-        text: err.message || "Network error",
+        text: (err instanceof Error ? err.message : String(err)) || "Network error",
       });
     } finally {
       setActionLoading(false);
@@ -303,10 +297,10 @@ export default function AdminPaymentVerificationPage() {
           text: data.message || "Failed to reject payment.",
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setFeedbackMessage({
         type: "error",
-        text: err.message || "Network error",
+        text: (err instanceof Error ? err.message : String(err)) || "Network error",
       });
     } finally {
       setActionLoading(false);

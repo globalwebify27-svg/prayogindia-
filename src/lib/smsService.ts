@@ -39,7 +39,7 @@ export async function sendSMS(
         success: false,
         error: data?.message || "Fast2SMS dispatch failed",
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Fast2SMS Error:", err);
     }
   }
@@ -78,7 +78,7 @@ export async function sendSMS(
         success: false,
         error: data?.message || "Twilio dispatch failed",
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Twilio Error:", err);
     }
   }

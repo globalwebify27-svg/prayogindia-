@@ -39,7 +39,12 @@ describe("Services, Learning Hub & Offers Engine", () => {
   });
 
   it("should validate service enquiry inputs correctly", () => {
-    const validateServiceEnquiry = (payload: any) => {
+    const validateServiceEnquiry = (payload: {
+      name?: string;
+      email?: string;
+      phone?: string;
+      message?: string;
+    }) => {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!payload.name || payload.name.trim().length < 2)
         return { status: 400, message: "Invalid name" };

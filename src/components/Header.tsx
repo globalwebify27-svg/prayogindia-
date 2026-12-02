@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -12,17 +13,14 @@ import {
   Menu,
   X,
   Headset,
-  Globe,
   Eye,
   EyeOff,
   AlertCircle,
-  Layers,
   Coins,
   Briefcase,
   MapPin,
   LogOut,
   LayoutGrid,
-  Activity,
   Building2,
   Package,
   Truck,
@@ -35,30 +33,23 @@ import { useSearchSuggestions, SearchSuggestionItem } from "@/hooks/useSearchSug
 import { SearchSuggestionsDropdown } from "@/components/ui/SearchSuggestionsDropdown";
 import {
   RoboticsCategoryIcon,
-  ArduinoCategoryIcon,
   SensorsCategoryIcon,
   DroneCategoryIcon,
   StemCategoryIcon,
-  IoTCategoryIcon,
-  DevBoardCategoryIcon,
   ComponentsCategoryIcon,
 } from "@/components/icons/CategoryIcons";
 import { AddToCartIcon } from "@/components/icons/AddToCartIcon";
 import { PrayogLogo } from "./PrayogLogo";
 import { MobileMenuDrawer } from "./MobileMenuDrawer";
-import { PRODUCTS } from "@/data/mockData";
 import { CATEGORIES_DATA, matchCategory } from "@/data/categories";
 import {
   useAuthStore,
   useCartStore,
-  useWishlistStore,
   selectCartCount,
   selectCartSubtotal,
-  selectWishlistCount,
   selectUser,
   selectIsLoggedIn,
 } from "@/store";
-import { searchProductsFuzzy } from "@/lib/fuzzySearch";
 import {
   WebsiteNotification,
   DEFAULT_NOTIFICATIONS,
@@ -276,6 +267,11 @@ export const Header: React.FC<HeaderProps> = ({
   const { suggestions: searchSuggestions, isLoading: isSearchLoading } =
     useSearchSuggestions(searchQuery, 300, 6);
   const [selectedSearchIndex, setSelectedSearchIndex] = useState<number>(-1);
+  const [prevSearchQuery, setPrevSearchQuery] = useState<string>(searchQuery);
+  if (searchQuery !== prevSearchQuery) {
+    setPrevSearchQuery(searchQuery);
+    setSelectedSearchIndex(-1);
+  }
 
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
   const [hoveredCategorySlug, setHoveredCategorySlug] = useState<string | null>(null);
@@ -293,10 +289,6 @@ export const Header: React.FC<HeaderProps> = ({
   const mobileCategoryMenuRef = useRef<HTMLDivElement>(null);
   const mobileCategoryDropdownRef = useRef<HTMLDivElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setSelectedSearchIndex(-1);
-  }, [searchQuery]);
 
   const handleSelectSuggestion = (product: SearchSuggestionItem) => {
     router.push(`/products/${product.slug || product.id}`);
@@ -1059,9 +1051,11 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   {isLoggedIn && user ? (
                     user.avatarUrl ? (
-                      <img
+                      <Image
                         src={user.avatarUrl}
                         alt={user.name || "Customer"}
+                        width={40}
+                        height={40}
                         className="w-full h-full rounded-full object-cover"
                       />
                     ) : user.name && !user.name.startsWith("Customer ") ? (
@@ -1095,9 +1089,11 @@ export const Header: React.FC<HeaderProps> = ({
                           <div className="px-2 py-2 flex items-center gap-3 border-b border-slate-100 pb-3 mb-2">
                             <div className="w-10 h-10 rounded-full bg-[#0A233F] text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
                               {user.avatarUrl ? (
-                                <img
+                                <Image
                                   src={user.avatarUrl}
                                   alt={user.name || "Customer"}
+                                  width={48}
+                                  height={48}
                                   className="w-full h-full rounded-full object-cover"
                                 />
                               ) : user.name && !user.name.startsWith("Customer ") ? (

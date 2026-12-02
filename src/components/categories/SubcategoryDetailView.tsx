@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
@@ -17,20 +18,13 @@ import { FilterFunnelIcon } from "@/components/icons/FilterFunnelIcon";
 import { CATEGORIES_DATA, matchCategory, matchSubcategory } from "@/data/categories";
 import { Product } from "@/data/mockData";
 import { isProductInSubcategory } from "@/lib/categoryMapping";
-import {
-  getCachedProducts,
-  hasCachedProducts,
-  fetchAndCacheLiveCatalog,
-} from "@/lib/productCatalogCache";
+import { getCachedProducts, fetchAndCacheLiveCatalog } from "@/lib/productCatalogCache";
 import { getProductDiscount } from "@/lib/discount";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
   ChevronRight,
   Layers,
   X,
-  ShieldCheck,
-  PanelLeftClose,
-  PanelLeftOpen,
 } from "lucide-react";
 import { AddToCartIcon } from "@/components/icons/AddToCartIcon";
 import { useStore } from "@/context/StoreContext";
@@ -54,7 +48,6 @@ export const SubcategoryDetailView: React.FC<SubcategoryDetailProps> = ({
     category.subcategories[0];
 
   const [productList, setProductList] = useState<Product[]>(() => getCachedProducts());
-  const [isLoading, setIsLoading] = useState(() => !hasCachedProducts());
 
   useEffect(() => {
     let isMounted = true;
@@ -62,12 +55,10 @@ export const SubcategoryDetailView: React.FC<SubcategoryDetailProps> = ({
       .then(({ products }) => {
         if (isMounted) {
           setProductList(products);
-          setIsLoading(false);
         }
       })
       .catch((err) => {
         console.warn("SubcategoryDetailView: API fetch error", err);
-        if (isMounted) setIsLoading(false);
       });
 
     return () => {
@@ -76,11 +67,9 @@ export const SubcategoryDetailView: React.FC<SubcategoryDetailProps> = ({
   }, []);
 
   // Filter products for this subcategory from live DB + catalog
-  const allSubcategoryProducts = useMemo(() => {
-    return productList.filter((p) =>
-      isProductInSubcategory(p, subcategory.name, subcategory.slug),
-    );
-  }, [subcategory, productList]);
+  const allSubcategoryProducts = productList.filter((p) =>
+    isProductInSubcategory(p, subcategory.name, subcategory.slug),
+  );
 
   // Filter states
   const [selectedBrand, setSelectedBrand] = useState<string | null>(null);
@@ -102,90 +91,67 @@ export const SubcategoryDetailView: React.FC<SubcategoryDetailProps> = ({
   useBodyScrollLock(mobileFilterOpen);
 
   // Stock counts
-  const { inStockCount, outOfStockCount } = useMemo(() => {
-    let inCount = 0;
-    let outCount = 0;
-    allSubcategoryProducts.forEach((p) => {
-      if (p.inStock) inCount++;
-      else outCount++;
-    });
-    return { inStockCount: inCount, outOfStockCount: outCount };
-  }, [allSubcategoryProducts]);
-
-  // Available brands in this subcategory
-  const availableBrands = useMemo(() => {
-    const brands = new Set<string>();
-    allSubcategoryProducts.forEach((p) => {
-      if (p.brand) brands.add(p.brand);
-    });
-    return Array.from(brands);
-  }, [allSubcategoryProducts]);
+  let inStockCount = 0;
+  let outOfStockCount = 0;
+  allSubcategoryProducts.forEach((p) => {
+    if (p.inStock) inStockCount++;
+    else outOfStockCount++;
+  });
 
   // Filtered & Sorted products
-  const filteredProducts = useMemo(() => {
-    let list = [...allSubcategoryProducts];
+  let filteredList = [...allSubcategoryProducts];
 
-    if (selectedBrand) {
-      list = list.filter((p) =>
-        (p.brand ?? p.name)
-          .toLowerCase()
-          .includes(selectedBrand.toLowerCase()),
-      );
-    }
-
-    if (stockFilter === "inStock") {
-      list = list.filter((p) => p.inStock);
-    } else if (stockFilter === "outOfStock") {
-      list = list.filter((p) => !p.inStock);
-    }
-
-    list = list.filter(
-      (p) => p.price >= priceRange[0] && p.price <= priceRange[1],
+  if (selectedBrand) {
+    filteredList = filteredList.filter((p) =>
+      (p.brand ?? p.name)
+        .toLowerCase()
+        .includes(selectedBrand.toLowerCase()),
     );
+  }
 
-    if (minDiscount !== null && minDiscount > 0) {
-      list = list.filter((p) => getProductDiscount(p) >= minDiscount);
+  if (stockFilter === "inStock") {
+    filteredList = filteredList.filter((p) => p.inStock);
+  } else if (stockFilter === "outOfStock") {
+    filteredList = filteredList.filter((p) => !p.inStock);
+  }
+
+  filteredList = filteredList.filter(
+    (p) => p.price >= priceRange[0] && p.price <= priceRange[1],
+  );
+
+  if (minDiscount !== null && minDiscount > 0) {
+    filteredList = filteredList.filter((p) => getProductDiscount(p) >= minDiscount);
+  }
+
+  if (minRating) {
+    filteredList = filteredList.filter((p) => (p.rating || 0) >= minRating);
+  }
+
+  if (searchQuery.trim()) {
+    const q = searchQuery.toLowerCase();
+    filteredList = filteredList.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        p.brand?.toLowerCase().includes(q),
+    );
+  }
+
+  const filteredProducts = [...filteredList].sort((a, b) => {
+    if (sortBy === "price-asc") return a.price - b.price;
+    if (sortBy === "price-desc") return b.price - a.price;
+    if (sortBy === "highest-rated") return (b.rating || 0) - (a.rating || 0);
+    if (sortBy === "newest") return b.id.localeCompare(a.id);
+    if (sortBy === "discount") {
+      const mrpA = a.mrp || Math.round(a.price * 1.35);
+      const mrpB = b.mrp || Math.round(b.price * 1.35);
+      const discA = (mrpA - a.price) / mrpA;
+      const discB = (mrpB - b.price) / mrpB;
+      return discB - discA;
     }
-
-    if (minRating) {
-      list = list.filter((p) => (p.rating || 0) >= minRating);
-    }
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      list = list.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.sku.toLowerCase().includes(q) ||
-          p.category.toLowerCase().includes(q) ||
-          p.brand?.toLowerCase().includes(q),
-      );
-    }
-
-    return [...list].sort((a, b) => {
-      if (sortBy === "price-asc") return a.price - b.price;
-      if (sortBy === "price-desc") return b.price - a.price;
-      if (sortBy === "highest-rated") return (b.rating || 0) - (a.rating || 0);
-      if (sortBy === "newest") return b.id.localeCompare(a.id);
-      if (sortBy === "discount") {
-        const mrpA = a.mrp || Math.round(a.price * 1.35);
-        const mrpB = b.mrp || Math.round(b.price * 1.35);
-        const discA = (mrpA - a.price) / mrpA;
-        const discB = (mrpB - b.price) / mrpB;
-        return discB - discA;
-      }
-      return (b.rating || 0) - (a.rating || 0);
-    });
-  }, [
-    allSubcategoryProducts,
-    selectedBrand,
-    stockFilter,
-    priceRange,
-    minDiscount,
-    minRating,
-    searchQuery,
-    sortBy,
-  ]);
+    return (b.rating || 0) - (a.rating || 0);
+  });
 
   const clearAllFilters = () => {
     setSelectedBrand(null);
@@ -333,9 +299,11 @@ export const SubcategoryDetailView: React.FC<SubcategoryDetailProps> = ({
                   className="bg-white rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-start gap-4 p-4 hover:border-[#2563EB]/50 hover:shadow-md transition-all"
                 >
                   <div className="relative w-full sm:w-28 h-28 shrink-0 rounded-xl overflow-hidden bg-slate-50 border border-slate-100 flex items-center justify-center">
-                    <img
+                    <Image
                       src={product.image}
                       alt={product.name}
+                      width={140}
+                      height={140}
                       className="w-full h-full object-contain p-2"
                     />
                   </div>

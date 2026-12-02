@@ -37,7 +37,6 @@ import {
   GraduationCap,
   Wrench,
   LayoutGrid,
-  MapPin,
 } from "lucide-react";
 import { PrayogLogo } from "@/components/PrayogLogo";
 import {
@@ -47,16 +46,13 @@ import {
   WalkInCartItem,
   PaymentMethod,
   saveSession,
-  generateSessionId,
   POS_BROADCAST_CHANNEL,
 } from "@/data/storeConfig";
 import { type Product } from "@/data/mockData";
 import { QuickViewModal } from "@/components/products/QuickViewModal";
 import { RoboticOrderSuccess } from "@/components/walk-in/RoboticOrderSuccess";
 import { OrderTruckButton } from "@/components/walk-in/OrderTruckButton";
-import { ProfessionalBillModal } from "@/components/invoice/ProfessionalBillModal";
-import { CATEGORIES_DATA, matchCategory } from "@/data/categories";
-import { CATEGORIES_HIERARCHY } from "@/data/categoriesHierarchy";
+import { ProfessionalBillModal, type BillOrder } from "@/components/invoice/ProfessionalBillModal";
 import {
   buildCanonicalCategoryTree,
   resolveCanonicalCategoryPair,
@@ -80,318 +76,6 @@ interface KioskCartItem {
 
 type KioskView = "browse" | "cart" | "checkout" | "success";
 
-interface CategorySectionDef {
-  id: string;
-  name: string;
-  icon: string;
-  description: string;
-}
-
-const CANONICAL_CATEGORIES: CategorySectionDef[] = [
-  {
-    id: "electronic-components",
-    name: "Electronic Components",
-    icon: "",
-    description: "Resistors, Capacitors, ICs, Relays & Prototyping Essentials",
-  },
-  {
-    id: "development-boards",
-    name: "Development Boards",
-    icon: "",
-    description: "Arduino Boards, Raspberry Pi, ESP32, and Single Board Computers",
-  },
-  {
-    id: "robotics",
-    name: "Robotics & DIY Kits",
-    icon: "",
-    description: "Robot Chassis, Robotic Arms, Kits & Smart Mechatronics",
-  },
-  {
-    id: "drone-technology",
-    name: "Drone Technology",
-    icon: "",
-    description: "Flight Controllers, ESCs, BLDC Motors & UAV Accessories",
-  },
-  {
-    id: "sensors-iot",
-    name: "Sensors & IoT Modules",
-    icon: "",
-    description: "Ultrasonic, LiDAR, Environmental Sensors & Wireless Modules",
-  },
-  {
-    id: "motors-drivers",
-    name: "Motors, Steppers & Drivers",
-    icon: "",
-    description: "NEMA Steppers, High Torque Servos, DC Motors & Driver Shields",
-  },
-  {
-    id: "batteries-power",
-    name: "Batteries & Power Supplies",
-    icon: "",
-    description: "LiPo Packs, Buck Converters, Battery Management & Power Modules",
-  },
-  {
-    id: "stem-education",
-    name: "Educational & STEM Kits",
-    icon: "",
-    description: "Hands-on School Science Kits, ATL Labs & Tinkering Sets",
-  },
-  {
-    id: "mechanical-hardware",
-    name: "Mechanical & Hardware",
-    icon: "",
-    description: "Frames, 3D Printer Accessories, Standoffs & Brackets",
-  },
-  {
-    id: "industrial-automation",
-    name: "Industrial Automation",
-    icon: "",
-    description: "PLCs, Solid State Relays & Heavy Duty Automation Modules",
-  },
-];
-
-function isProductMatchingCategory(p: Product, categoryName: string): boolean {
-  if (!p || !categoryName) return false;
-  const target = String(categoryName || "").toLowerCase().trim();
-  if (target === "all") return true;
-
-  const rawCat = typeof p.category === "object" ? (p.category as any)?.name : p.category;
-  const pCat = String(rawCat || "").toLowerCase().trim();
-
-  const rawSub = typeof p.subcategory === "object" ? (p.subcategory as any)?.name : p.subcategory;
-  const pSub = String(rawSub || "").toLowerCase().trim();
-
-  const pName = String(p.name || "").toLowerCase();
-  const pSku = String(p.sku || "").toUpperCase();
-
-  // 1. Direct or partial string match
-  if (pCat === target || pSub === target) return true;
-
-  // 2. Electronic Components (Resistors, Capacitors, ICs, Relays, LEDs, Diodes, Connectors)
-  if (
-    target.includes("electronic") ||
-    target.includes("component") ||
-    target === "resistors" ||
-    target === "capacitors"
-  ) {
-    if (
-      pCat.includes("component") ||
-      pCat.includes("resistor") ||
-      pCat.includes("capacitor") ||
-      pCat.includes("relay") ||
-      pCat.includes("diode") ||
-      pCat.includes("transistor") ||
-      /\bics?\b/i.test(pCat) ||
-      /\bleds?\b/i.test(pCat) ||
-      pSub.includes("resistor") ||
-      pSub.includes("capacitor") ||
-      pSub.includes("relay") ||
-      /\bics?\b/i.test(pSub) ||
-      pSku.startsWith("RES") ||
-      pSku.startsWith("CAP") ||
-      pSku.startsWith("CMP") ||
-      pSku.startsWith("REL") ||
-      /\bresistors?\b/i.test(pName) ||
-      /\bcapacitors?\b/i.test(pName)
-    ) {
-      return true;
-    }
-  }
-
-  // 3. Development Boards / Arduino / Raspberry Pi / SBC
-  if (
-    target.includes("development") ||
-    target.includes("dev board") ||
-    target.includes("arduino") ||
-    target.includes("microcontroller") ||
-    target.includes("sbc")
-  ) {
-    if (
-      pCat.includes("arduino") ||
-      pCat.includes("microcontroller") ||
-      pCat.includes("development board") ||
-      pCat.includes("single board") ||
-      pCat.includes("dev board") ||
-      pCat.includes("sbc") ||
-      pCat.includes("raspberry") ||
-      pSub.includes("arduino") ||
-      pSub.includes("raspberry") ||
-      pSku.startsWith("ARD") ||
-      pSku.startsWith("DEV") ||
-      pSku.startsWith("SBC") ||
-      pSku.startsWith("RPI") ||
-      pName.includes("arduino") ||
-      pName.includes("raspberry pi") ||
-      pName.includes("atmega") ||
-      pName.includes("esp32")
-    ) {
-      return true;
-    }
-  }
-
-  // 4. Robotics & DIY Kits
-  if (target.includes("robot") || target.includes("diy kit")) {
-    if (
-      ((pCat.includes("robot") || pCat.includes("diy kit")) &&
-        !pCat.includes("stem")) ||
-      pSub.includes("robot") ||
-      pSku.startsWith("ROB") ||
-      pSku.startsWith("KIT") ||
-      pName.includes("robot") ||
-      pName.includes("chassis") ||
-      pName.includes("arm") ||
-      pName.includes("rover")
-    ) {
-      return true;
-    }
-  }
-
-  // 5. Drone Technology & Aerial Systems
-  if (target.includes("drone") || target.includes("uav")) {
-    if (
-      pCat.includes("drone") ||
-      pCat.includes("uav") ||
-      pSub.includes("drone") ||
-      pSub.includes("flight controller") ||
-      pSub.includes("esc") ||
-      pSub.includes("propeller") ||
-      pSku.startsWith("DRN") ||
-      pSku.startsWith("UAV") ||
-      pName.includes("drone") ||
-      pName.includes("flight controller") ||
-      pName.includes("propeller") ||
-      pName.includes("bldc") ||
-      pName.includes("pixhawk") ||
-      pName.includes("speedybee")
-    ) {
-      return true;
-    }
-  }
-
-  // 6. Sensors & IoT Modules
-  if (
-    target.includes("sensor") ||
-    target.includes("iot") ||
-    target.includes("wireless")
-  ) {
-    if (
-      pCat.includes("sensor") ||
-      pCat.includes("iot") ||
-      pCat.includes("wireless") ||
-      pSub.includes("sensor") ||
-      pSub.includes("iot") ||
-      pSku.startsWith("SEN") ||
-      pSku.startsWith("IOT") ||
-      pName.includes("sensor") ||
-      pName.includes("ultrasonic") ||
-      pName.includes("radar") ||
-      pName.includes("lidar") ||
-      pName.includes("lora")
-    ) {
-      return true;
-    }
-  }
-
-  // 7. Motors, Steppers & Drivers
-  if (
-    target.includes("motor") ||
-    target.includes("stepper") ||
-    target.includes("driver")
-  ) {
-    if (
-      pCat.includes("motor") ||
-      pCat.includes("stepper") ||
-      pCat.includes("driver") ||
-      pSub.includes("motor") ||
-      pSub.includes("driver") ||
-      pSku.startsWith("MOT") ||
-      pName.includes("motor") ||
-      pName.includes("stepper") ||
-      pName.includes("driver") ||
-      pName.includes("servo")
-    ) {
-      return true;
-    }
-  }
-
-  // 8. Batteries & Power
-  if (target.includes("battery") || target.includes("power")) {
-    if (
-      pCat.includes("battery") ||
-      pCat.includes("power") ||
-      pSub.includes("battery") ||
-      pSku.startsWith("BAT") ||
-      pSku.startsWith("PWR") ||
-      pName.includes("battery") ||
-      pName.includes("lipo") ||
-      pName.includes("bms")
-    ) {
-      return true;
-    }
-  }
-
-  // 9. STEM & Educational Kits
-  if (
-    target.includes("stem") ||
-    target.includes("educational") ||
-    target.includes("education")
-  ) {
-    if (
-      pCat.includes("stem") ||
-      pCat.includes("educational") ||
-      pCat.includes("education") ||
-      pSub.includes("stem") ||
-      pSku.startsWith("STM") ||
-      pName.includes("stem") ||
-      pName.includes("science kit")
-    ) {
-      return true;
-    }
-  }
-
-  // 10. Mechanical & Hardware
-  if (
-    target.includes("mechanical") ||
-    target.includes("hardware") ||
-    target.includes("3d")
-  ) {
-    if (
-      pCat.includes("mechanical") ||
-      pCat.includes("hardware") ||
-      pCat.includes("3d") ||
-      pSub.includes("mechanical") ||
-      pSub.includes("hardware") ||
-      pSku.startsWith("MEC") ||
-      pSku.startsWith("HRD")
-    ) {
-      return true;
-    }
-  }
-
-  // 11. Industrial Automation
-  if (target.includes("industrial") || target.includes("automation")) {
-    if (
-      pCat.includes("industrial") ||
-      pCat.includes("automation") ||
-      pSub.includes("automation") ||
-      pSku.startsWith("IND") ||
-      pSku.startsWith("AUT") ||
-      pName.includes("plc")
-    ) {
-      return true;
-    }
-  }
-
-  // Fallback: substring matching
-  return (
-    pCat.includes(target) ||
-    target.includes(pCat) ||
-    (pSub ? pSub.includes(target) || target.includes(pSub) : false)
-  );
-}
-
-const KIOSK_CATEGORIES = ["All", ...CATEGORIES_DATA.map((c) => c.name)];
-
 // ─────────────────────────────────────────────────────
 // Banner Carousel Slide Variants (Matches Website)
 // ─────────────────────────────────────────────────────
@@ -411,42 +95,20 @@ const heroSlideVariants = {
 };
 
 // ─────────────────────────────────────────────────────
-// Mockup Left Sidebar Categories Definition
-// ─────────────────────────────────────────────────────
-const SIDEBAR_CATEGORIES = [
-  { id: "all", name: "All Products", icon: LayoutGrid },
-  { id: "robotics", name: "Robotics Kits", icon: Bot },
-  { id: "arduino", name: "Arduino & Development Boards", icon: Cpu },
-  { id: "sensors", name: "Sensors & Modules", icon: Radio },
-  { id: "motors", name: "Motors & Drivers", icon: Cog },
-  { id: "components", name: "Electronic Components", icon: Zap },
-  { id: "drones", name: "Drones & UAV", icon: Navigation },
-  { id: "3d-printing", name: "3D Printing", icon: Box },
-  { id: "stem", name: "STEM Kits", icon: GraduationCap },
-  { id: "tools", name: "Tools & Accessories", icon: Wrench },
-];
-
-// ─────────────────────────────────────────────────────
 // Kiosk Header
 // ─────────────────────────────────────────────────────
 function KioskHeader({
   store,
-  cartCount,
-  cartTotal,
   view,
   search,
   setSearch,
-  onCartClick,
   onBack,
   onLock,
 }: {
   store: (typeof STORES)[StoreId];
-  cartCount: number;
-  cartTotal: number;
   view: KioskView;
   search?: string;
   setSearch?: (v: string) => void;
-  onCartClick: () => void;
   onBack: () => void;
   onLock?: () => void;
 }) {
@@ -724,37 +386,54 @@ export default function StoreKioskPage() {
   const params = useParams();
   const rawStoreId = String(params?.storeId || "ranchi");
   const storeId = rawStoreId.toLowerCase() as StoreId;
-  const [dbStoreMeta, setDbStoreMeta] = useState<any | null>(null);
-  const baseStore = STORES[storeId] || {
-    id: storeId,
-    name: `Prayog India ${rawStoreId.toUpperCase()} Store`,
-    shortName: `${rawStoreId.toUpperCase()} Store`,
-    city: rawStoreId.toUpperCase(),
-    address: "",
-    phone: "",
-    accentColor: "#2563EB",
-    tagline: "Offline Robotics Store & POS Counter",
-  };
-  const store = useMemo(
-    () =>
-      dbStoreMeta
-        ? {
-            ...baseStore,
-            id: (dbStoreMeta.code || rawStoreId).toLowerCase(),
-            name: dbStoreMeta.name || baseStore.name,
-            shortName: dbStoreMeta.name || baseStore.shortName,
-            city: dbStoreMeta.city || baseStore.city,
-            address: dbStoreMeta.address || baseStore.address,
-            phone: dbStoreMeta.phone || baseStore.phone,
-          }
-        : baseStore,
-    [dbStoreMeta, baseStore, rawStoreId],
-  );
+  const [dbStoreMeta, setDbStoreMeta] = useState<{
+    code?: string;
+    name?: string;
+    city?: string;
+    address?: string;
+    phone?: string;
+  } | null>(null);
+  const store: (typeof STORES)[StoreId] = useMemo(() => {
+    const baseStore: (typeof STORES)[StoreId] = STORES[storeId] || ({
+      id: storeId,
+      name: `Prayog India ${rawStoreId.toUpperCase()} Store`,
+      shortName: `${rawStoreId.toUpperCase()} Store`,
+      city: rawStoreId.toUpperCase(),
+      address: "",
+      phone: "",
+      accentColor: "#2563EB",
+      timings: "10:00 AM - 8:00 PM",
+      terminalKey: storeId,
+      kioskUrl: `/walk-in/${rawStoreId}`,
+      accentLight: "#EFF6FF",
+      managerDevice: "Store Counter",
+      gstin: "",
+      mapUrl: "",
+    } as (typeof STORES)[StoreId]);
+    return dbStoreMeta
+      ? {
+          ...baseStore,
+          id: (dbStoreMeta.code || rawStoreId).toLowerCase() as StoreId,
+          name: dbStoreMeta.name || baseStore.name,
+          shortName: dbStoreMeta.name || baseStore.shortName,
+          city: dbStoreMeta.city || baseStore.city,
+          address: dbStoreMeta.address || baseStore.address,
+          phone: dbStoreMeta.phone || baseStore.phone,
+        }
+      : baseStore;
+  }, [dbStoreMeta, storeId, rawStoreId]);
 
   // ── Kiosk Device Unlock / Salesman Authentication State ──
   const [isDeviceUnlocked, setIsDeviceUnlocked] = useState<boolean>(false);
   const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
-  const [staffSession, setStaffSession] = useState<any>(null);
+  const [staffSession, setStaffSession] = useState<{
+    id?: string;
+    name?: string;
+    username?: string;
+    role?: string;
+    storeCode?: string;
+    salesExecutive?: string;
+  } | null>(null);
   const [kioskUsername, setKioskUsername] = useState<string>("");
   const [kioskPassword, setKioskPassword] = useState<string>("");
   const [loginError, setLoginError] = useState<string>("");
@@ -785,7 +464,7 @@ export default function StoreKioskPage() {
   });
   const [paymentReference, setPaymentReference] = useState("");
   const [checkoutError, setCheckoutError] = useState("");
-  const [completedBillOrder, setCompletedBillOrder] = useState<any | null>(null);
+  const [completedBillOrder, setCompletedBillOrder] = useState<BillOrder | null>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const idempotencyKeyRef = useRef<string>("");
   useEffect(() => {
@@ -817,7 +496,7 @@ export default function StoreKioskPage() {
   const broadcastRef = useRef<BroadcastChannel | null>(null);
 
   const isAuthorizedForStore = useCallback(
-    (user: any) => {
+    (user: { role?: string; storeCode?: string } | null | undefined) => {
       if (!user) return false;
       const role = String(user.role || "").toUpperCase();
       if (role === "SUPER_ADMIN" || role === "REGIONAL_MANAGER") return true;
@@ -936,23 +615,45 @@ export default function StoreKioskPage() {
         if (Array.isArray(json.categoryTree)) {
           setApiCategoryTree(json.categoryTree);
         }
-        const rawProducts = Array.isArray(json.products) ? json.products : [];
-        const apiProducts: Product[] = rawProducts.map((item: any) => {
+        interface RawWalkInApiImage {
+          url?: string;
+          imageUrl?: string;
+        }
+        interface RawWalkInApiProduct extends Record<string, unknown> {
+          id: string;
+          name: string;
+          sku?: string;
+          slug?: string;
+          brand?: string;
+          category?: { name?: string } | string | null;
+          categoryName?: string;
+          subcategory?: string;
+          price: number;
+          mrp?: number;
+          stock?: number;
+          inStock?: boolean;
+          description?: string;
+          image?: string;
+          images?: Array<string | RawWalkInApiImage>;
+          rating?: number;
+          reviews?: number;
+        }
+        const rawProducts = (Array.isArray(json.products) ? json.products : []) as RawWalkInApiProduct[];
+        const apiProducts: Product[] = rawProducts.map((item) => {
+          const firstImg = item.images?.[0];
           const rawPrimary =
-            item.images?.[0]?.url ||
-            item.images?.[0]?.imageUrl ||
-            (Array.isArray(item.images) && typeof item.images[0] === "string"
-              ? item.images[0]
-              : item.image || "");
+            (typeof firstImg === "object" ? firstImg?.url || firstImg?.imageUrl : firstImg) ||
+            item.image ||
+            "";
           const primaryImg =
             rawPrimary && typeof rawPrimary === "string" ? rawPrimary : "";
           const allImages = Array.isArray(item.images)
             ? item.images
-                .map((im: any) =>
+                .map((im) =>
                   typeof im === "string" ? im : im.url || im.imageUrl,
                 )
                 .filter(
-                  (url: any) => typeof url === "string" && url.trim().length > 0,
+                  (url): url is string => typeof url === "string" && url.trim().length > 0,
                 )
             : primaryImg
               ? [primaryImg]
@@ -971,19 +672,26 @@ export default function StoreKioskPage() {
               ? `${Math.round(((mrp - price) / mrp) * 100)}% OFF`
               : "";
 
-          const normalizedSpecs =
+          const rawSpecs = (
             item.specifications &&
             typeof item.specifications === "object" &&
             !Array.isArray(item.specifications)
               ? item.specifications
               : item.specs && typeof item.specs === "object"
                 ? item.specs
-                : {};
+                : {}
+          ) as Record<string, unknown>;
+          const normalizedSpecs: Record<string, string> = {};
+          for (const [k, v] of Object.entries(rawSpecs)) {
+            if (!k.startsWith("_") && (typeof v === "string" || typeof v === "number" || typeof v === "boolean")) {
+              normalizedSpecs[k] = String(v);
+            }
+          }
 
           const rawSub =
             (typeof item.subcategory === "string" && item.subcategory) ||
-            (typeof normalizedSpecs._subcategory === "string"
-              ? normalizedSpecs._subcategory
+            (typeof rawSpecs._subcategory === "string"
+              ? rawSpecs._subcategory
               : "");
           const resolvedCat = resolveCanonicalCategoryPair(rawCategoryName, rawSub);
 
@@ -1022,70 +730,12 @@ export default function StoreKioskPage() {
   }, [isDeviceUnlocked, rawStoreId]);
 
   useEffect(() => {
-    if (isDeviceUnlocked) {
-      fetchStoreCatalog();
-    }
-  }, [isDeviceUnlocked, fetchStoreCatalog]);
-
-  // Group products into category sections
-  const categorizedSections = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    const result: { category: CategorySectionDef; products: Product[] }[] = [];
-    const assignedIds = new Set<string>();
-
-    // Filter products matching search term first
-    const pool = productsList.filter((p) => {
-      if (!term) return true;
-      const rawCat = typeof p.category === "object" ? (p.category as any)?.name : p.category;
-      const pCat = String(rawCat || "").toLowerCase();
-      const pName = String(p.name || "").toLowerCase();
-      const pSku = String(p.sku || "").toLowerCase();
-      const pBrand = String(p.brand || "").toLowerCase();
-      return (
-        pName.includes(term) ||
-        pSku.includes(term) ||
-        pCat.includes(term) ||
-        pBrand.includes(term)
-      );
+    if (!isDeviceUnlocked) return;
+    const rafId = requestAnimationFrame(() => {
+      void fetchStoreCatalog();
     });
-
-    // 1. Group into canonical categories
-    for (const cat of CANONICAL_CATEGORIES) {
-      const matches = pool.filter((p) =>
-        isProductMatchingCategory(p, cat.name),
-      );
-      if (matches.length > 0) {
-        result.push({ category: cat, products: matches });
-        matches.forEach((p) => assignedIds.add(p.id));
-      }
-    }
-
-    // 2. Unassigned products (e.g. newly created custom admin categories)
-    const unassigned = pool.filter((p) => !assignedIds.has(p.id));
-    if (unassigned.length > 0) {
-      const customGroups: Record<string, Product[]> = {};
-      for (const p of unassigned) {
-        const rawCat = typeof p.category === "object" ? (p.category as any)?.name : p.category;
-        const catKey = String(rawCat || "Hardware & Components").trim() || "Hardware & Components";
-        if (!customGroups[catKey]) customGroups[catKey] = [];
-        customGroups[catKey].push(p);
-      }
-      for (const [catName, prods] of Object.entries(customGroups)) {
-        const safeName = String(catName);
-        result.push({
-          category: {
-            id: safeName.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-            name: safeName,
-            icon: "",
-            description: `All ${safeName} items`,
-          },
-          products: prods,
-        });
-      }
-    }
-
-    return result;
-  }, [productsList, search]);
+    return () => cancelAnimationFrame(rafId);
+  }, [isDeviceUnlocked, fetchStoreCatalog]);
 
   // ── Hero Banners: Live Synchronized with Website CMS ──
   const [heroBanners, setHeroBanners] = useState<HeroBanner[]>(DEFAULT_HERO_BANNERS);
@@ -1146,7 +796,8 @@ export default function StoreKioskPage() {
   useEffect(() => {
     if (bannerCount <= 1 || isBannerPaused) return;
     const timer = setInterval(() => {
-      paginate(1);
+      setDirection(1);
+      setCurrentSlide((prev) => (prev + 1 + bannerCount) % bannerCount);
     }, 6000);
     return () => clearInterval(timer);
   }, [bannerCount, isBannerPaused]);
@@ -1193,7 +844,7 @@ export default function StoreKioskPage() {
 
     const parentList = effectiveCategoryTree.map((parent) => {
       const matchingProds = stockScopedProducts.filter((p) => {
-        const rawCat = typeof p.category === "object" ? (p.category as any)?.name : p.category;
+        const rawCat = typeof p.category === "object" ? (p.category as { name?: string })?.name : p.category;
         return String(rawCat || "").trim().toLowerCase() === parent.name.toLowerCase();
       });
       const subcategories = parent.subcategories.map((sub) => {
@@ -1258,7 +909,7 @@ export default function StoreKioskPage() {
       if (stockFilterMode === "IN_STOCK" && Number(p.stock ?? 0) <= 0) {
         return false;
       }
-      const rawCat = typeof p.category === "object" ? (p.category as any)?.name : p.category;
+      const rawCat = typeof p.category === "object" ? (p.category as { name?: string })?.name : p.category;
       const pCat = String(rawCat || "").toLowerCase();
       const pSub = String(p.subcategory || "").toLowerCase();
       const pName = String(p.name || "").toLowerCase();
@@ -1287,7 +938,6 @@ export default function StoreKioskPage() {
 
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
   const subtotal = cart.reduce((s, i) => s + i.product.price * i.quantity, 0);
-  const gstAmount = Math.round(subtotal * 0.18);
   const [couponCode, setCouponCode] = useState("");
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
@@ -1383,10 +1033,27 @@ export default function StoreKioskPage() {
       }
 
       const serverOrder = data.data;
-      const sessionItems: WalkInCartItem[] = (serverOrder.items || cart).map((si: any) => ({
-        productId: si.productId || si.product?.id,
-        name: si.name || si.product?.name,
-        sku: si.sku || si.product?.sku,
+      interface ServerOrderLineItem {
+        productId?: string;
+        name?: string;
+        sku?: string;
+        unitPrice?: number;
+        price?: number;
+        quantity: number;
+        product?: {
+          id?: string;
+          name?: string;
+          sku?: string;
+          image?: string;
+          price?: number;
+        };
+      }
+      const sessionItems: WalkInCartItem[] = (
+        (serverOrder.items || cart) as ServerOrderLineItem[]
+      ).map((si) => ({
+        productId: si.productId || si.product?.id || "",
+        name: si.name || si.product?.name || "",
+        sku: si.sku || si.product?.sku || "",
         image: si.product?.image || "/images/placeholder-product.png",
         price: si.unitPrice ?? si.price ?? si.product?.price ?? 0,
         mrp: si.unitPrice ?? si.price ?? si.product?.price ?? 0,
@@ -1629,9 +1296,11 @@ export default function StoreKioskPage() {
                   className="absolute inset-0 w-full h-full flex items-center justify-center select-none"
                 >
                   {/* Full-Bleed Edge-to-Edge Banner Image (Eliminates Letterbox Blank/Blurred Space) */}
-                  <img
+                  <Image
                     src={activeBanner.image}
                     alt={activeBanner.alt || "Prayog India Banner"}
+                    width={1920}
+                    height={640}
                     className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
                     draggable={false}
                   />
@@ -2640,12 +2309,9 @@ export default function StoreKioskPage() {
     >
       <KioskHeader
         store={store}
-        cartCount={cartCount}
-        cartTotal={subtotal}
         view={view}
         search={search}
         setSearch={setSearch}
-        onCartClick={() => setView("cart")}
         onBack={() => setView(view === "checkout" ? "cart" : "browse")}
         onLock={handleLockKiosk}
       />

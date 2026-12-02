@@ -35,8 +35,23 @@ export async function GET(request: Request) {
   const serviceSlug = searchParams.get("service");
   const search = (searchParams.get("search") || "").trim().toLowerCase();
 
-  let dbEnquiries: any[] = [];
-  let dbServices: any[] = [];
+  interface EnquiryItem {
+    id: string;
+    serviceId?: string | null;
+    serviceName?: string | null;
+    name?: string | null;
+    email?: string | null;
+    phone?: string | null;
+    organization?: string | null;
+    message?: string | null;
+    notes?: string | null;
+    status?: string | null;
+    createdAt: Date | string;
+    service?: { id: string; name: string; slug: string } | null;
+    user?: { id: string; name: string | null; email: string | null; phone?: string | null } | null;
+  }
+
+  let dbEnquiries: EnquiryItem[] = [];
 
   if (process.env.DATABASE_URL) {
     try {
@@ -47,17 +62,8 @@ export async function GET(request: Request) {
         },
         orderBy: { createdAt: "desc" },
       });
-
-      dbServices = await db.service.findMany({
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          _count: { select: { enquiries: true } },
-        },
-      });
-    } catch (error: any) {
-      console.warn("Database query failed in admin services route, using persistent store:", error.message);
+    } catch (error: unknown) {
+      console.warn("Database query failed in admin services route, using persistent store:", (error instanceof Error ? error.message : String(error)));
     }
   }
 
@@ -66,7 +72,7 @@ export async function GET(request: Request) {
 
   // Merge DB and Stored enquiries, avoiding duplicate IDs
   const seenIds = new Set<string>();
-  const mergedEnquiries: any[] = [];
+  const mergedEnquiries: EnquiryItem[] = [];
 
   for (const enq of [...storedEnquiries, ...dbEnquiries]) {
     if (!seenIds.has(enq.id)) {
@@ -161,9 +167,9 @@ export async function PATCH(request: Request) {
       message: "Enquiry status updated successfully.",
       data: updated,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500 },
     );
   }
@@ -195,7 +201,7 @@ export async function DELETE(request: Request) {
     if (process.env.DATABASE_URL) {
       try {
         await db.serviceEnquiry.delete({ where: { id } });
-      } catch (e) {
+      } catch {
         // Silently ignore if not found in db
       }
     }
@@ -204,9 +210,9 @@ export async function DELETE(request: Request) {
       success: true,
       message: "Service enquiry deleted successfully.",
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500 },
     );
   }

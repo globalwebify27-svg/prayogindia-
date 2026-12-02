@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Image from "next/image";
 import Link from "next/link";
 
 import {
@@ -12,17 +13,12 @@ import {
   Trash2,
   Search,
   Tag,
-  Globe,
-  Image as ImageIcon,
-  Filter,
   CheckCircle2,
   X,
   Save,
   FolderOpen,
   Folder,
   Settings,
-  MoveVertical,
-  Eye,
   Layers,
 } from "lucide-react";
 import {
@@ -32,6 +28,10 @@ import {
 } from "@/data/categoriesHierarchy";
 
 // ── Colour helper for level badges ──
+function createTempCategoryId(): string {
+  return `cat-${Date.now()}`;
+}
+
 const LEVEL_STYLES: Record<number, string> = {
   0: "bg-[#00AEEF]/10 text-[#00AEEF] border border-[#00AEEF]/20",
   1: "bg-emerald-50 text-emerald-700 border border-emerald-200",
@@ -198,7 +198,6 @@ export default function AdminCategoriesPage() {
   const [editingNode, setEditingNode] = useState<CategoryNode | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
-  const [apiLoaded, setApiLoaded] = useState(false);
 
   // Try to load from real API on mount
   useEffect(() => {
@@ -207,11 +206,21 @@ export default function AdminCategoriesPage() {
       .then((data) => {
         if (data.success && data.data?.length) {
           // Transform DB Category nodes to CategoryNode shape
+          interface ApiCategoryNode {
+            id: string;
+            name: string;
+            slug: string;
+            parentId?: string | null;
+            description?: string | null;
+            image?: string | null;
+            _count?: { products?: number };
+            children?: ApiCategoryNode[];
+          }
           const transform = (
-            cats: any[],
+            cats: ApiCategoryNode[],
             level: 0 | 1 | 2 = 0,
           ): CategoryNode[] =>
-            cats.map((c: any) => ({
+            cats.map((c) => ({
               id: c.id,
               name: c.name,
               slug: c.slug,
@@ -231,7 +240,6 @@ export default function AdminCategoriesPage() {
           const transformed = transform(data.data);
           setCategories(transformed);
           setExpandedIds(new Set(transformed.slice(0, 5).map((c) => c.id)));
-          setApiLoaded(true);
         }
       })
       .catch(() => {}); // Keep mock data as fallback
@@ -248,16 +256,6 @@ export default function AdminCategoriesPage() {
   const [newProductCount, setNewProductCount] = useState("0");
 
   const allFlat = flattenCategories(categories);
-
-  const filteredCategories = searchQuery
-    ? categories.filter((cat) =>
-        allFlat.find(
-          (n) =>
-            n.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            n.slug.toLowerCase().includes(searchQuery.toLowerCase()),
-        ),
-      )
-    : categories;
 
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => {
@@ -323,7 +321,7 @@ export default function AdminCategoriesPage() {
         .replace(/[^a-z0-9-]/g, "");
 
     // Try real API
-    let newId = `cat-${Date.now()}`;
+    let newId = createTempCategoryId();
     try {
       const res = await fetch("/api/admin/categories", {
         method: "POST",
@@ -663,9 +661,11 @@ export default function AdminCategoriesPage() {
                 />
                 {editingNode.bannerUrl && (
                   <div className="mt-2 h-20 rounded-xl overflow-hidden border border-slate-200">
-                    <img
+                    <Image
                       src={editingNode.bannerUrl}
                       alt="banner preview"
+                      width={400}
+                      height={160}
                       className="w-full h-full object-cover"
                     />
                   </div>

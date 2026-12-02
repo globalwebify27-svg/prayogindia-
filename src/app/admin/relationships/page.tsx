@@ -1,46 +1,24 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  Handshake,
   Users,
   Building2,
   Phone,
-  Mail,
-  Calendar,
   Clock,
   Plus,
   Search,
-  Filter,
-  CheckCircle2,
-  XCircle,
-  AlertCircle,
-  FileText,
   ShoppingBag,
-  TrendingUp,
-  DollarSign,
-  ChevronRight,
   Eye,
-  Edit3,
-  Star,
   RefreshCw,
-  MessageSquare,
   Layers,
-  ArrowRight,
-  GripVertical,
   Trash2,
-  Save,
-  CheckSquare,
-  Square,
-  X,
-  Info,
   SlidersHorizontal,
   ExternalLink,
 } from "lucide-react";
 import { PRODUCTS, Product } from "@/data/mockData";
-import { STORES } from "@/data/storeConfig";
 
 // ────────────────────────────────────────────────────────────────
 // TYPES & ENUMS
@@ -96,6 +74,7 @@ export interface B2BCompany {
   website?: string;
   email?: string;
   phone?: string;
+  notes?: string;
   billingAddress?: string;
   shippingAddress?: string;
   city?: string;
@@ -129,8 +108,6 @@ type ProductRelType =
   | "trending"
   | "bestSellers"
   | "personalized";
-
-type RelationshipMap = Record<string, Record<ProductRelType, string[]>>;
 
 const RELATIONSHIP_CONFIGS: {
   id: ProductRelType;
@@ -180,23 +157,6 @@ const RELATIONSHIP_CONFIGS: {
   },
 ];
 
-function buildInitialMap(): RelationshipMap {
-  const map: RelationshipMap = {};
-  PRODUCTS.forEach((p) => {
-    map[p.id] = {
-      related: p.relatedProductIds ?? [],
-      frequentlyBoughtTogether: p.frequentlyBoughtTogetherIds ?? [],
-      recommendedAccessories: p.recommendedAccessoryIds ?? [],
-      similar: [],
-      recentlyViewed: [],
-      trending: [],
-      bestSellers: [],
-      personalized: [],
-    };
-  });
-  return map;
-}
-
 function renderTextWithLinks(text?: string | null) {
   if (!text) return null;
   const urlRegex = /(https?:\/\/[^\s]+|www\.[^\s]+)/g;
@@ -238,26 +198,69 @@ function renderTextWithLinks(text?: string | null) {
 // ────────────────────────────────────────────────────────────────
 // MAIN RELATIONSHIPS PAGE COMPONENT
 // ────────────────────────────────────────────────────────────────
+interface CrmDashboardMetrics {
+  totalCompanies?: number;
+  activeCustomers?: number;
+  prospects?: number;
+  pendingFollowUps?: number;
+  overdueFollowUps?: number;
+  monthlySales?: number;
+  monthlyQuotes?: number;
+}
+
+interface CompanyQuoteSummary {
+  id: string;
+  quoteNumber: string;
+  createdAt: string;
+  grandTotal?: number;
+  status: string;
+  items?: unknown[];
+}
+
+interface CompanyOrderSummary {
+  id: string;
+  orderNumber: string;
+  createdAt: string;
+  totalAmount?: number;
+  status: string;
+  items?: unknown[];
+}
+
+interface CompanyProfileDetail extends B2BCompany {
+  quotations?: CompanyQuoteSummary[];
+  orders?: CompanyOrderSummary[];
+  activities?: B2BActivity[];
+  followUps?: B2BFollowUp[];
+  metrics?: {
+    totalBusiness?: number;
+    outstanding?: number;
+    avgOrderValue?: number;
+    quoteConversionRate?: number;
+    totalOrders?: number;
+    totalQuotes?: number;
+    [key: string]: number | undefined;
+  };
+}
+
 export default function AdminRelationshipsPage() {
   const [activeTab, setActiveTab] = useState<RelationshipTab>("crm");
 
   // CRM State
   const [companies, setCompanies] = useState<B2BCompany[]>([]);
-  const [dashboardMetrics, setDashboardMetrics] = useState<any>(null);
+  const [dashboardMetrics, setDashboardMetrics] = useState<CrmDashboardMetrics | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(
     null,
   );
-  const [selectedCompanyProfile, setSelectedCompanyProfile] = useState<
-    any | null
-  >(null);
+  const [selectedCompanyProfile, setSelectedCompanyProfile] =
+    useState<CompanyProfileDetail | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
 
   // Filters & Search
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [storeFilter, setStoreFilter] = useState("all");
-  const [industryFilter, setIndustryFilter] = useState("all");
+  const [industryFilter] = useState("all");
 
   // Create Company Modal
   const [isCreatingCompany, setIsCreatingCompany] = useState(false);
@@ -316,13 +319,11 @@ export default function AdminRelationshipsPage() {
   }));
 
   // Product Intelligence State (Preserved)
-  const [relationshipMap, setRelationshipMap] =
-    useState<RelationshipMap>(buildInitialMap);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [productSearch, setProductSearch] = useState("");
 
   // Fetch Companies & Metrics
-  const fetchCompanies = async () => {
+  const fetchCompanies = React.useCallback(async () => {
     setLoading(true);
     try {
       const [compRes, dashRes] = await Promise.all([
@@ -341,13 +342,15 @@ export default function AdminRelationshipsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [statusFilter, storeFilter, industryFilter, searchQuery]);
 
   useEffect(() => {
-    if (activeTab === "crm") {
-      fetchCompanies();
-    }
-  }, [activeTab, statusFilter, storeFilter, industryFilter]);
+    if (activeTab !== "crm") return;
+    const rafId = requestAnimationFrame(() => {
+      void fetchCompanies();
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [activeTab, fetchCompanies]);
 
   // Load Company Profile
   const openCompanyProfile = async (id: string) => {
@@ -1005,7 +1008,17 @@ export default function AdminRelationshipsPage() {
                       ].map((t) => (
                         <button
                           key={t.id}
-                          onClick={() => setActiveDrawerTab(t.id as any)}
+                          onClick={() =>
+                            setActiveDrawerTab(
+                              t.id as
+                                | "overview"
+                                | "contacts"
+                                | "quotes"
+                                | "orders"
+                                | "activities"
+                                | "followups",
+                            )
+                          }
                           className={`px-3 py-1.5 rounded-xl cursor-pointer transition-all ${
                             activeDrawerTab === t.id
                               ? "bg-slate-900 text-white"
@@ -1214,7 +1227,7 @@ export default function AdminRelationshipsPage() {
                         ) : (
                           <div className="space-y-2">
                             {selectedCompanyProfile.quotations?.map(
-                              (q: any) => (
+                              (q) => (
                                 <div
                                   key={q.id}
                                   className="p-3 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between text-xs"
@@ -1268,7 +1281,7 @@ export default function AdminRelationshipsPage() {
                           </div>
                         ) : (
                           <div className="space-y-2">
-                            {selectedCompanyProfile.orders?.map((ord: any) => (
+                            {selectedCompanyProfile.orders?.map((ord) => (
                               <div
                                 key={ord.id}
                                 className="p-3 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between text-xs"
@@ -1875,9 +1888,11 @@ export default function AdminRelationshipsPage() {
                         : "border-slate-200 hover:border-slate-300 bg-white"
                     }`}
                   >
-                    <img
+                    <Image
                       src={prod.image}
                       alt={prod.name}
+                      width={40}
+                      height={40}
                       className="w-10 h-10 object-contain rounded-lg bg-slate-50"
                     />
                     <div className="min-w-0 flex-1">

@@ -63,11 +63,11 @@ export async function POST(request: Request) {
       message: "Upload completed and metadata registered.",
       data: mediaMetadata,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to complete upload registration.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to complete upload registration.",
       },
       { status: 500 },
     );

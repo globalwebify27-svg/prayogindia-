@@ -1374,9 +1374,9 @@ export async function updateStockTransferStatus(params: {
     }
 
     return { success: false, message: `Unsupported status transition to ${status}.` };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[inventoryEngine] updateStockTransferStatus error:", err);
-    return { success: false, message: err.message };
+    return { success: false, message: (err instanceof Error ? err.message : String(err)) };
   }
 }
 
@@ -1435,9 +1435,9 @@ export async function releaseOrderStockOnCancel(orderId: string): Promise<{ succ
       }
     }
     return { success: true, message: `Successfully released stock for order #${order.orderNumber}` };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("[inventoryEngine] releaseOrderStockOnCancel error:", err);
-    return { success: false, message: err.message };
+    return { success: false, message: (err instanceof Error ? err.message : String(err)) };
   }
 }
 

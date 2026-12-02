@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
-import { AuditActionCategory } from "@prisma/client";
+import { AuditActionCategory, Prisma } from "@prisma/client";
 
 export async function GET(req: NextRequest) {
   try {
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
     const startDate = searchParams.get("startDate");
     const endDate = searchParams.get("endDate");
 
-    const where: any = {};
+    const where: Prisma.AuditLogWhereInput = {};
 
     if (isSuperAdmin) {
       if (storeIdParam && storeIdParam !== "ALL") {
@@ -105,7 +105,7 @@ export async function GET(req: NextRequest) {
       "IP Address",
     ];
 
-    const escapeCsv = (val: any) => {
+    const escapeCsv = (val: unknown) => {
       if (val === null || val === undefined) return '""';
       const str = String(val).replace(/"/g, '""');
       return `"${str}"`;
@@ -139,7 +139,7 @@ export async function GET(req: NextRequest) {
         "Content-Disposition": `attachment; filename="audit_logs_${new Date().toISOString().split("T")[0]}.csv"`,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("GET /api/admin/audit/export error:", error);
     return NextResponse.json(
       { error: "Failed to export audit logs" },

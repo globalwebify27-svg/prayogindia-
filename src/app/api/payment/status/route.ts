@@ -1,6 +1,5 @@
 import { NextResponse, NextRequest } from "next/server";
 import { db } from "@/lib/db";
-import { getAuthenticatedCustomer } from "@/lib/authUtils";
 import { getSecurityHeaders } from "@/lib/security";
 import { DEFAULT_COMPANY_BANK_DETAILS } from "@/data/bankDetails";
 
@@ -10,7 +9,6 @@ import { DEFAULT_COMPANY_BANK_DETAILS } from "@/data/bankDetails";
  */
 export async function GET(req: NextRequest) {
   const headers = getSecurityHeaders();
-  const user = await getAuthenticatedCustomer();
   const { searchParams } = new URL(req.url);
   const orderId = searchParams.get("orderId");
   const paymentId = searchParams.get("paymentId");
@@ -134,9 +132,9 @@ export async function GET(req: NextRequest) {
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500, headers },
     );
   }

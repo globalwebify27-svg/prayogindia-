@@ -95,7 +95,7 @@ export async function GET(request: Request) {
         },
       },
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
       { success: false, message: "Failed to fetch rewards." },
       { status: 500, headers },

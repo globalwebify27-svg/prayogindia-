@@ -4,10 +4,6 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import {
   ShoppingBag,
   Search,
-  Printer,
-  Send,
-  Mail,
-  Download,
   FileText,
   X,
   Wallet,
@@ -16,7 +12,6 @@ import {
   CreditCard,
   Check,
   RefreshCw,
-  Building2,
   Lock,
   UserCheck,
 } from "lucide-react";
@@ -28,22 +23,48 @@ import {
   WalkInSession,
   POS_BROADCAST_CHANNEL,
 } from "@/data/storeConfig";
-import { ProfessionalBillModal } from "@/components/invoice/ProfessionalBillModal";
+import { ProfessionalBillModal, BillOrder, BillItem } from "@/components/invoice/ProfessionalBillModal";
+
+interface StoreOrderItemRecord {
+  id: string;
+  orderNumber: string;
+  invoiceNo?: string;
+  storeCode?: string;
+  storeId?: string;
+  storeLocation?: string;
+  customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  user?: { name?: string; phone?: string; email?: string };
+  totalAmount?: number;
+  total?: number;
+  status?: string;
+  createdAt?: string;
+  date?: string;
+  items?: BillItem[];
+  salesExecutive?: string;
+  assignedStaff?: string;
+  orderSource?: string;
+  isLiveWalkIn?: boolean;
+  isPaid?: boolean;
+  paymentStatus?: string;
+  paymentMethod?: string;
+  rawSession?: WalkInSession;
+}
 
 export default function StoreOrdersPage() {
-  const [staff, setStaff] = useState<any | null>(null);
   const [staffLoaded, setStaffLoaded] = useState(false);
 
   // The active store shown in the UI - we also keep a ref so closures always read latest value
   const [storeCode, setStoreCode] = useState("");
   const storeCodeRef = useRef<string>("");
 
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<StoreOrderItemRecord[]>([]);
   const [search, setSearch] = useState("");
   const [statusTab, setStatusTab] = useState<"ALL" | "PAID" | "PENDING">("ALL");
   const [loading, setLoading] = useState(true);
-  const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
-  const [paymentOrder, setPaymentOrder] = useState<any | null>(null);
+  const [selectedInvoice, setSelectedInvoice] = useState<BillOrder | null>(null);
+  const [paymentOrder, setPaymentOrder] = useState<StoreOrderItemRecord | null>(null);
   const [paymentMode, setPaymentMode] = useState<"CASH" | "UPI" | "CARD">("CASH");
   const [processingPayment, setProcessingPayment] = useState(false);
   const [executiveFilter, setExecutiveFilter] = useState("ALL");
@@ -64,7 +85,7 @@ export default function StoreOrdersPage() {
       const activeStore = targetStore.toUpperCase();
 
       // 1. Fetch orders from backend store API
-      let apiOrders: any[] = [];
+      let apiOrders: StoreOrderItemRecord[] = [];
       try {
         const res = await fetch(`/api/store/orders?storeId=${activeStore}`);
         const data = await res.json();
@@ -76,7 +97,7 @@ export default function StoreOrdersPage() {
       }
 
       // 2. Fetch server-side POS sessions for multi-device sync
-      let serverSessions: any[] = [];
+      let serverSessions: WalkInSession[] = [];
       try {
         const sessRes = await fetch(
           `/api/pos/sessions?storeId=${activeStore.toLowerCase()}`,
@@ -95,7 +116,7 @@ export default function StoreOrdersPage() {
       );
 
       // 4. Merge client localStorage walk-in & placed orders (same browser demo/offline fallback)
-      let localPlacedOrders: any[] = [];
+      let localPlacedOrders: StoreOrderItemRecord[] = [];
       try {
         const stored =
           typeof window !== "undefined"
@@ -106,7 +127,7 @@ export default function StoreOrdersPage() {
             ? localStorage.getItem("prayog_walkin_orders")
             : null;
 
-        const rawLocals: any[] = [];
+        const rawLocals: StoreOrderItemRecord[] = [];
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed)) rawLocals.push(...parsed);
@@ -117,7 +138,7 @@ export default function StoreOrdersPage() {
         }
 
         localPlacedOrders = rawLocals
-          .filter((ord: any) => {
+          .filter((ord) => {
             const ordStore = (ord.storeCode || ord.storeId || "").toUpperCase();
             return (
               ordStore === activeStore ||
@@ -125,7 +146,7 @@ export default function StoreOrdersPage() {
               ord.id?.toUpperCase().includes(activeStore)
             );
           })
-          .map((ord: any) => {
+          .map((ord) => {
             const isPaid =
               ord.isPaid ||
               ord.paymentStatus === "PAID" ||
@@ -156,7 +177,7 @@ export default function StoreOrdersPage() {
               isLiveWalkIn: true,
               isPaid,
               paymentMethod: ord.paymentMethod || "CASH",
-              rawSession: ord,
+              rawSession: ord.rawSession,
             };
           });
       } catch (e) {
@@ -166,16 +187,16 @@ export default function StoreOrdersPage() {
       // 5. Combine and map all sessions
       const allSessions = [...serverSessions, ...localSessions];
       const seenSessions = new Set<string>();
-      const uniqueSessions = allSessions.filter((s: any) => {
+      const uniqueSessions = allSessions.filter((s) => {
         if (!s?.id || seenSessions.has(s.id)) return false;
         seenSessions.add(s.id);
         return (s.storeId || "").toUpperCase() === activeStore;
       });
 
-      const walkInOrders = uniqueSessions.map((s) => ({
+      const walkInOrders: StoreOrderItemRecord[] = uniqueSessions.map((s) => ({
         id: s.id,
         orderNumber: s.id,
-        invoiceNo: s.invoiceNo || s.id,
+        invoiceNo: s.id,
         storeCode: activeStore,
         storeLocation: `${activeStore} Branch`,
         customerName: s.customerName || "Walk-in Guest",
@@ -191,8 +212,8 @@ export default function StoreOrdersPage() {
                 ? "PAID & BILLED"
                 : s.status,
         createdAt: s.createdAt,
-        items: s.items || [],
-        salesExecutive: s.salesExecutive || "Branch Terminal",
+        items: s.items as unknown as BillItem[],
+        salesExecutive: (s as WalkInSession & { salesExecutive?: string }).salesExecutive || "Branch Terminal",
         orderSource: "WALK_IN",
         isLiveWalkIn: true,
         isPaid: s.status === "PAID",
@@ -202,7 +223,7 @@ export default function StoreOrdersPage() {
 
       // 6. Merge & deduplicate: local placed orders and sessions take highest priority
       const seen = new Set<string>();
-      const combined: any[] = [];
+      const combined: StoreOrderItemRecord[] = [];
       [...localPlacedOrders, ...walkInOrders, ...apiOrders].forEach((item) => {
         const key = item.id || item.orderNumber;
         if (key && !seen.has(key)) {
@@ -233,8 +254,6 @@ export default function StoreOrdersPage() {
       .then((res) => res.json())
       .then((data) => {
         if (data.success && data.user) {
-          setStaff(data.user);
-
           if (data.user.role === "STORE_MANAGER") {
             // STRICT LOCK: Store Manager is strictly locked to their assigned store only.
             // A Patna manager only sees Patna; a Ranchi manager only sees Ranchi.
@@ -323,7 +342,7 @@ export default function StoreOrdersPage() {
             sessionId: updated.id,
             updates: { status: "PAID", invoiceNo: invNo },
           }),
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       // Also update localStorage orders
@@ -335,7 +354,7 @@ export default function StoreOrdersPage() {
             if (stored) {
               const parsed = JSON.parse(stored);
               if (Array.isArray(parsed)) {
-                const updated = parsed.map((item: any) => {
+                const updated = (parsed as Array<{ id?: string; orderNumber?: string } & Record<string, unknown>>).map((item) => {
                   if (item.id === targetId || item.orderNumber === targetId) {
                     return {
                       ...item,
@@ -430,13 +449,6 @@ export default function StoreOrdersPage() {
     (o) => !o.isPaid && o.status !== "PAID & BILLED" && o.status !== "PAID",
   ).length;
 
-  const managerStore = staff?.storeCode?.toUpperCase() || storeCode;
-  const managerStoreName = {
-    RANCHI: "Prayog India Ranchi Central Hub",
-    PATNA: "Prayog India Patna STEM Branch",
-    DELHI: "Prayog India Delhi NCR Center",
-  }[storeCode] || `${storeCode} Branch`;
-
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Top Banner */}
@@ -517,23 +529,22 @@ export default function StoreOrdersPage() {
             )}
 
             <div className="flex items-center gap-1 bg-slate-200/60 p-1 rounded-xl">
-              {[
+              {([
                 { key: "ALL", label: `All (${orders.length})` },
                 { key: "PAID", label: `Paid (${paidCount})` },
                 { key: "PENDING", label: `New Kiosk (${pendingCount})` },
-              ].map((tab) => (
+              ] as const).map((tab) => (
                 <button
                   key={tab.key}
-                  onClick={() => setStatusTab(tab.key as any)}
-                  className={`text-xs font-bold px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap ${
-                    statusTab === tab.key
-                      ? tab.key === "PENDING"
-                        ? "bg-white text-amber-700 shadow-2xs"
-                        : tab.key === "PAID"
-                          ? "bg-white text-emerald-700 shadow-2xs"
-                          : "bg-white text-slate-900 shadow-2xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
+                  onClick={() => setStatusTab(tab.key)}
+                  className={`text-xs font-bold px-3 py-1.5 rounded-lg transition-all cursor-pointer whitespace-nowrap ${statusTab === tab.key
+                    ? tab.key === "PENDING"
+                      ? "bg-white text-amber-700 shadow-2xs"
+                      : tab.key === "PAID"
+                        ? "bg-white text-emerald-700 shadow-2xs"
+                        : "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                    }`}
                 >
                   {tab.label}
                 </button>
@@ -654,15 +665,15 @@ export default function StoreOrdersPage() {
                         <div className="font-medium text-slate-700">
                           {order.createdAt
                             ? new Date(order.createdAt).toLocaleDateString("en-IN", {
-                                day: "2-digit", month: "short", year: "numeric",
-                              })
+                              day: "2-digit", month: "short", year: "numeric",
+                            })
                             : "—"}
                         </div>
                         <div className="text-[10px] text-slate-400">
                           {order.createdAt
                             ? new Date(order.createdAt).toLocaleTimeString("en-IN", {
-                                hour: "2-digit", minute: "2-digit",
-                              })
+                              hour: "2-digit", minute: "2-digit",
+                            })
                             : "Recent"}
                         </div>
                       </td>
@@ -746,12 +757,11 @@ export default function StoreOrdersPage() {
                   <button
                     key={id}
                     type="button"
-                    onClick={() => setPaymentMode(id as any)}
-                    className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
-                      paymentMode === id
-                        ? "bg-emerald-50 border-emerald-500 text-emerald-700 shadow-sm"
-                        : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
-                    }`}
+                    onClick={() => setPaymentMode(id as "CASH" | "UPI" | "CARD")}
+                    className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 transition-all cursor-pointer ${paymentMode === id
+                      ? "bg-emerald-50 border-emerald-500 text-emerald-700 shadow-sm"
+                      : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
+                      }`}
                   >
                     <Icon className="w-5 h-5" />
                     <span className="text-[11px] font-bold">{label}</span>

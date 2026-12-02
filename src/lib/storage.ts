@@ -37,15 +37,11 @@ export class LocalStorageService implements StorageService {
       process.env.STORAGE_PUBLIC_URL_PREFIX || "https://media.prayogindia.com";
   }
 
-  async upload(
-    key: string,
-    _buffer: Buffer,
-    _mimeType: string,
-  ): Promise<string> {
+  async upload(key: string): Promise<string> {
     return `${this.publicPrefix}/${key}`;
   }
 
-  async delete(_key: string): Promise<boolean> {
+  async delete(): Promise<boolean> {
     return true;
   }
 
@@ -53,11 +49,11 @@ export class LocalStorageService implements StorageService {
     return `${this.publicPrefix}/${key}`;
   }
 
-  async getSignedUrl(key: string, _expiresInSeconds = 3600): Promise<string> {
+  async getSignedUrl(key: string): Promise<string> {
     return `${this.publicPrefix}/${key}?token=signed-${Date.now()}`;
   }
 
-  async exists(_key: string): Promise<boolean> {
+  async exists(): Promise<boolean> {
     return true;
   }
 }
@@ -75,16 +71,12 @@ export class S3StorageService implements StorageService {
       process.env.STORAGE_ENDPOINT || `https://s3.${this.region}.amazonaws.com`;
   }
 
-  async upload(
-    key: string,
-    _buffer: Buffer,
-    _mimeType: string,
-  ): Promise<string> {
+  async upload(key: string): Promise<string> {
     // S3 PutObject integration placeholder
     return `${this.endpoint}/${this.bucket}/${key}`;
   }
 
-  async delete(_key: string): Promise<boolean> {
+  async delete(): Promise<boolean> {
     return true;
   }
 
@@ -97,7 +89,7 @@ export class S3StorageService implements StorageService {
     return `${this.endpoint}/${this.bucket}/${key}?X-Amz-Expires=${expiresInSeconds}&X-Amz-Signature=mock`;
   }
 
-  async exists(_key: string): Promise<boolean> {
+  async exists(): Promise<boolean> {
     return true;
   }
 }
@@ -146,7 +138,7 @@ export class CloudinaryStorageService implements StorageService {
     }
 
     return new Promise((resolve, reject) => {
-      const uploadParams: Record<string, any> = {
+      const uploadParams: Record<string, unknown> = {
         public_id: publicId,
         resource_type: "auto",
         overwrite: true,
@@ -210,7 +202,7 @@ export class CloudinaryStorageService implements StorageService {
     return `https://res.cloudinary.com/${this.cloudName}/image/upload/${cleanKey}`;
   }
 
-  async getSignedUrl(key: string, expiresInSeconds = 3600): Promise<string> {
+  async getSignedUrl(key: string): Promise<string> {
     const timestamp = Math.round(new Date().getTime() / 1000);
     const { v2: cloudinary } = await import("cloudinary");
     cloudinary.config({
@@ -229,7 +221,7 @@ export class CloudinaryStorageService implements StorageService {
     return `https://api.cloudinary.com/v1_1/${this.cloudName}/auto/upload?api_key=${this.apiKey}&timestamp=${timestamp}&signature=${signature}&public_id=${encodeURIComponent(publicId)}`;
   }
 
-  async exists(_key: string): Promise<boolean> {
+  async exists(): Promise<boolean> {
     return true;
   }
 }

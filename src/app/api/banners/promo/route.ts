@@ -97,9 +97,9 @@ export async function POST(request: Request) {
       },
       { headers }
     );
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { success: false, message: err?.message || "Invalid payload." },
+      { success: false, message: (err instanceof Error ? err.message : undefined) || "Invalid payload." },
       { status: 400, headers }
     );
   }

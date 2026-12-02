@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useMemo } from "react";
+import React, { useState, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
@@ -12,7 +12,6 @@ import {
   Check,
   CheckCircle,
   Download,
-  Play,
   Image as ImageIcon,
   ExternalLink,
   Info,
@@ -25,15 +24,10 @@ import {
   FileText,
   Layers,
   MapPin,
-  Clock,
-  Phone,
-  AlertCircle,
-  AlertTriangle,
 } from "lucide-react";
-import { useUIStore } from "@/store";
 import { AddToCartIcon } from "@/components/icons/AddToCartIcon";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
-import { Product, PRODUCTS, getProductStock, getStoreProductStock } from "@/data/mockData";
+import { Product, PRODUCTS, getStoreProductStock } from "@/data/mockData";
 import { STORES, StoreId } from "@/data/storeConfig";
 
 interface QuickViewModalProps {
@@ -156,7 +150,7 @@ const QuickViewModalContent: React.FC<{
       specs: {
         Brand: (typeof product.brand === "string" ? product.brand : "") || masterProduct?.brand || "Prayog India",
         SKU: product.sku || masterProduct?.sku || "PRG-ITEM",
-        Category: (typeof product.category === "object" ? (product.category as any)?.name : product.category) || masterProduct?.category || "Hardware & Components",
+        Category: (typeof product.category === "object" ? (product.category as { name?: string })?.name : product.category) || masterProduct?.category || "Hardware & Components",
         ...(masterProduct?.subcategory ? { Subcategory: masterProduct.subcategory } : {}),
         ...(masterProduct?.specs ?? {}),
         ...(typeof product.specs === "object" && product.specs !== null ? product.specs : {}),
@@ -183,8 +177,6 @@ const QuickViewModalContent: React.FC<{
     const [addedFeedback, setAddedFeedback] = useState(false);
     const [quickPincode, setQuickPincode] = useState("");
     const [quickPinStatus, setQuickPinStatus] = useState<"idle" | "valid" | "invalid">("idle");
-    const [quickSelectedMode, setQuickSelectedMode] = useState<"air" | "surface" | "pickup">("surface");
-    const [quickRestrictionAlert, setQuickRestrictionAlert] = useState<string | null>(null);
 
     const activeVariant = fullProduct.variants?.find((v) => v.id === selectedVariantId);
     const displayPrice = activeVariant?.price ?? fullProduct.price;
@@ -198,9 +190,11 @@ const QuickViewModalContent: React.FC<{
     const topStockTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
     // Store-specific inventory evaluation across all physical branches and central hub
-    const availableStock = useMemo(() => {
-      return getStoreProductStock(fullProduct, storeId || "ranchi", activeVariant);
-    }, [fullProduct, storeId, activeVariant]);
+    const availableStock = getStoreProductStock(
+      fullProduct,
+      storeId || "ranchi",
+      activeVariant
+    );
 
     const isInStock = availableStock > 0;
 
@@ -236,24 +230,32 @@ const QuickViewModalContent: React.FC<{
         ? Math.round(((displayMrp - displayPrice) / displayMrp) * 100)
         : null;
 
-    const allImages = useMemo(() => {
-      const list = [
-        product.image,
-        (product as any).secondaryImage,
-        ...(product.images || []),
-        fullProduct.image,
-        (fullProduct as any).secondaryImage,
-        ...(fullProduct.images || []),
-        masterProduct?.image,
-        (masterProduct as any)?.secondaryImage,
-        ...(masterProduct?.images || []),
-      ]
-        .filter(Boolean)
-        .map((im: any) => (typeof im === "string" ? im : im?.imageUrl || ""))
-        .filter((url) => typeof url === "string" && url.trim().length > 0 && !url.includes("photo-1553406830-ef2513450d76"));
-      const unique = Array.from(new Set(list));
-      return unique;
-    }, [product, fullProduct, masterProduct]);
+    const allImages = [
+      product.image,
+      (product as { secondaryImage?: string }).secondaryImage,
+      ...(product.images || []),
+      fullProduct.image,
+      (fullProduct as { secondaryImage?: string }).secondaryImage,
+      ...(fullProduct.images || []),
+      masterProduct?.image,
+      (masterProduct as { secondaryImage?: string } | undefined)?.secondaryImage,
+      ...(masterProduct?.images || []),
+    ]
+      .filter(Boolean)
+      .map((im) =>
+        typeof im === "string"
+          ? im
+          : typeof im === "object" && im !== null && "imageUrl" in im
+            ? String((im as { imageUrl?: string }).imageUrl || "")
+            : ""
+      )
+      .filter(
+        (url) =>
+          typeof url === "string" &&
+          url.trim().length > 0 &&
+          !url.includes("photo-1553406830-ef2513450d76")
+      )
+      .filter((url, index, arr) => arr.indexOf(url) === index);
 
     const sliderRef = useRef<HTMLDivElement>(null);
     const isDraggingRef = useRef(false);
@@ -370,17 +372,15 @@ const QuickViewModalContent: React.FC<{
       }
     };
 
-    const specEntries = useMemo(() => {
-      return Object.entries(fullProduct.specs ?? {})
-        .filter(
-          ([key, val]) =>
-            !key.startsWith("_") &&
-            val !== null &&
-            val !== undefined &&
-            typeof val !== "object"
-        )
-        .map(([key, val]) => [key, String(val)]);
-    }, [fullProduct.specs]);
+    const specEntries = Object.entries(fullProduct.specs ?? {})
+      .filter(
+        ([key, val]) =>
+          !key.startsWith("_") &&
+          val !== null &&
+          val !== undefined &&
+          typeof val !== "object"
+      )
+      .map(([key, val]) => [key, String(val)]);
 
     return (
       <div
@@ -396,7 +396,7 @@ const QuickViewModalContent: React.FC<{
               <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5 flex-wrap">
                 <span>{fullProduct.sku}</span>
                 <span className="text-slate-300">·</span>
-                <span>{typeof fullProduct.category === "object" ? (fullProduct.category as any)?.name : (fullProduct.category || "Hardware")}</span>
+                <span>{typeof fullProduct.category === "object" ? (fullProduct.category as { name?: string })?.name : (fullProduct.category || "Hardware")}</span>
                 <span className="text-slate-300">|</span>
                 <span className="text-[#2563EB] flex items-center gap-1 font-bold">
                   <MapPin className="w-3 h-3 inline" />
@@ -511,9 +511,11 @@ const QuickViewModalContent: React.FC<{
                             : "border-slate-200 hover:border-slate-300 opacity-70 hover:opacity-100"
                           }`}
                       >
-                        <img
+                        <Image
                           src={img}
                           alt={`view ${idx + 1}`}
+                          width={80}
+                          height={80}
                           className="w-full h-full object-cover"
                         />
                       </button>
@@ -659,36 +661,6 @@ const QuickViewModalContent: React.FC<{
                 const isAirAllowed = fullProduct.airFreightAllowed !== false;
                 const isSurfaceAllowed = fullProduct.surfaceFreightAllowed !== false;
                 const isLocalPickupAllowed = fullProduct.localPickupAllowed !== false;
-                const shippingTag = fullProduct.shippingTag || "Standard Express";
-
-                const handleModeClick = (mode: "air" | "surface" | "pickup") => {
-                  if (mode === "air" && !isAirAllowed) {
-                    useUIStore.getState().showToast({
-                      title: "Air Express is not available on this product.",
-                      type: "error",
-                      duration: 3500,
-                    });
-                    return;
-                  }
-                  if (mode === "surface" && !isSurfaceAllowed) {
-                    useUIStore.getState().showToast({
-                      title: "Surface Delivery is not available on this product.",
-                      type: "error",
-                      duration: 3500,
-                    });
-                    return;
-                  }
-                  if (mode === "pickup" && !isLocalPickupAllowed) {
-                    useUIStore.getState().showToast({
-                      title: "Store Pickup is not available on this product.",
-                      type: "error",
-                      duration: 3500,
-                    });
-                    return;
-                  }
-                  setQuickRestrictionAlert(null);
-                  setQuickSelectedMode(mode);
-                };
 
                 return (
                   <div className="bg-slate-50/60 border border-slate-200 rounded-xl p-2.5 shadow-2xs space-y-2">
@@ -1003,7 +975,7 @@ const QuickViewModalContent: React.FC<{
                       <div className="p-3.5 bg-slate-50/80 border border-slate-200 rounded-2xl space-y-2">
                         <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider flex items-center gap-1.5">
                           <Package className="w-3.5 h-3.5 text-[#2563EB]" />
-                          Package Contents (What's in the box)
+                          Package Contents (What&apos;s in the box)
                         </span>
                         <ul className="space-y-1.5">
                           {fullProduct.whatsIncluded?.map((item, idx) => (

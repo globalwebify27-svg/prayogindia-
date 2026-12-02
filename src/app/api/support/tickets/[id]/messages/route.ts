@@ -125,9 +125,9 @@ export async function POST(
         createdAt: new Date().toISOString(),
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to add message." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to add message." },
       { status: 500 },
     );
   }

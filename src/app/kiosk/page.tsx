@@ -7,7 +7,6 @@ import {
   ShoppingCart,
   Plus,
   Minus,
-  Trash2,
   CheckCircle2,
   QrCode,
   CreditCard,
@@ -18,37 +17,51 @@ import {
   Phone,
   User,
   ArrowRight,
-  Printer,
-  Share2,
-  Download,
-  Mail,
-  Send,
-  FileText,
-  Check,
-  Zap,
   RotateCw,
   RotateCcw,
-  Eye,
-  Scan,
 } from "lucide-react";
 
+interface KioskProduct {
+  id: string;
+  name: string;
+  sku?: string;
+  category: string;
+  price: number;
+  mrp?: number;
+  image: string;
+  rating?: number;
+  reviews?: number | string;
+  badge?: string;
+  inStock: boolean;
+  stock: number;
+  storeOrigin?: string;
+}
+
+interface KioskCartItem extends KioskProduct {
+  quantity: number;
+}
+
+interface KioskOrderComplete {
+  orderNumber: string;
+  store?: string;
+  storeCode?: string;
+  customerName?: string;
+  paymentMethod?: string;
+  totalAmount?: number;
+}
+
 export default function KioskCatalogPage() {
-  const [products, setProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<KioskProduct[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
-  const [cart, setCart] = useState<any[]>([]);
+  const [cart, setCart] = useState<KioskCartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
-  const [storeInfo, setStoreInfo] = useState<{
-    store: string;
-    storeName: string;
-  }>({ store: "", storeName: "" });
   const [loading, setLoading] = useState(true);
 
   // 360 View Modal state
-  const [view360Product, setView360Product] = useState<any | null>(null);
+  const [view360Product, setView360Product] = useState<KioskProduct | null>(null);
   const [rotationAngle, setRotationAngle] = useState(0);
-  const [isRotating, setIsRotating] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
 
   // Checkout modal state
@@ -77,33 +90,31 @@ export default function KioskCatalogPage() {
     bankTransfer: "",
   });
 
-  const [orderComplete, setOrderComplete] = useState<any | null>(null);
+  const [orderComplete, setOrderComplete] = useState<KioskOrderComplete | null>(null);
   const [submittingOrder, setSubmittingOrder] = useState(false);
 
-  const fetchProducts = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(
-        `/api/kiosk/products?category=${activeCategory}&q=${search}`,
-      );
-      const data = await res.json();
-      if (data.success) {
-        setProducts(data.data || []);
-        setStoreInfo({ store: data.store, storeName: data.storeName });
-
-        // Extract distinct categories
-        const cats = Array.from(
-          new Set((data.data || []).map((p: any) => p.category)),
-        ) as string[];
-        setCategories(cats);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchProducts();
+    const rafId = requestAnimationFrame(async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(
+          `/api/kiosk/products?category=${activeCategory}&q=${search}`,
+        );
+        const data = await res.json();
+        if (data.success) {
+          const productItems = (data.data || []) as KioskProduct[];
+          setProducts(productItems);
+
+          const cats = Array.from(
+            new Set(productItems.map((p) => p.category)),
+          );
+          setCategories(cats);
+        }
+      } finally {
+        setLoading(false);
+      }
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [activeCategory, search]);
 
   // Auto rotation timer for 360 view
@@ -115,13 +126,13 @@ export default function KioskCatalogPage() {
     return () => clearInterval(interval);
   }, [view360Product, autoRotate]);
 
-  const open360Viewer = (product: any) => {
+  const open360Viewer = (product: KioskProduct) => {
     setView360Product(product);
     setRotationAngle(0);
     setAutoRotate(true);
   };
 
-  const addToCart = (product: any) => {
+  const addToCart = (product: KioskProduct) => {
     setCart((prev) => {
       const exists = prev.find((item) => item.id === product.id);
       if (exists) {
@@ -135,7 +146,7 @@ export default function KioskCatalogPage() {
     });
   };
 
-  const handleBuyNow = (product: any) => {
+  const handleBuyNow = (product: KioskProduct) => {
     setCart((prev) => {
       const exists = prev.find((item) => item.id === product.id);
       if (exists) {
@@ -156,7 +167,7 @@ export default function KioskCatalogPage() {
           }
           return item;
         })
-        .filter(Boolean),
+        .filter((item): item is KioskCartItem => item !== null),
     );
   };
 
@@ -335,9 +346,11 @@ export default function KioskCatalogPage() {
                   title="Click for 360° Interactive View"
                 >
                   {prod.image ? (
-                    <img
+                    <Image
                       src={prod.image}
                       alt={prod.name}
+                      width={240}
+                      height={240}
                       className="w-full h-full object-contain group-hover/img:scale-110 transition-transform duration-500 ease-out"
                     />
                   ) : (
@@ -996,10 +1009,12 @@ export default function KioskCatalogPage() {
                 }}
               >
                 {view360Product.image ? (
-                  <img
+                  <Image
                     src={view360Product.image}
                     alt={view360Product.name}
-                    className="max-h-[85%] max-w-[85%] object-contain drop-shadow-2xl pointer-events-none"
+                    width={500}
+                    height={500}
+                    className="max-h-[85%] max-w-[85%] w-auto h-auto object-contain drop-shadow-2xl pointer-events-none"
                   />
                 ) : (
                   <Package className="w-16 h-16 text-slate-300" />

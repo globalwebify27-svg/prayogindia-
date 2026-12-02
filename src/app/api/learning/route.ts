@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { LEARNING_RESOURCES, LearningResource } from "@/data/learningData";
+import { LEARNING_RESOURCES } from "@/data/learningData";
+import type { Prisma } from "@prisma/client";
 
 /**
  * GET /api/learning
@@ -19,7 +20,7 @@ export async function GET(request: Request) {
 
   if (process.env.DATABASE_URL) {
     try {
-      const whereClause: any = {};
+      const whereClause: Prisma.LearningContentWhereInput = {};
 
       if (category && category !== "all") {
         whereClause.category = { equals: category, mode: "insensitive" };

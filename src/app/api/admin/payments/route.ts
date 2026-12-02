@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 import { getSecurityHeaders } from "@/lib/security";
+import type { Prisma } from "@prisma/client";
 
 async function getAdminOrStaff() {
   const staff = await getAuthenticatedStaff();
@@ -63,7 +64,7 @@ export async function GET(req: NextRequest) {
 
   if (process.env.DATABASE_URL) {
     try {
-      const where: any = {};
+      const where: Prisma.PaymentWhereInput = {};
 
       // Status filtering
       if (status !== "all") {
@@ -76,7 +77,7 @@ export async function GET(req: NextRequest) {
         } else if (status === "VERIFIED" || status === "PAID") {
           where.status = { in: ["PAID", "VERIFIED"] };
         } else {
-          where.status = status;
+          where.status = status as Prisma.PaymentWhereInput["status"];
         }
       }
 
@@ -206,10 +207,10 @@ export async function GET(req: NextRequest) {
         },
         { headers },
       );
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("[Admin Payments API Error]:", error);
       return NextResponse.json(
-        { success: false, message: error.message },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) },
         { status: 500, headers },
       );
     }

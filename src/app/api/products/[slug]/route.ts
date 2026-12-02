@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { PRODUCTS, Product } from "@/data/mockData";
+import { PRODUCTS } from "@/data/mockData";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -66,10 +66,10 @@ export async function GET(request: Request, { params }: Props) {
             airFreightAllowed,
             surfaceFreightAllowed,
             localPickupAllowed,
-            airFreightCharge: typeof rawShipping.airFreightCharge === "number" ? rawShipping.airFreightCharge : typeof rawSpecs.airFreightCharge === "number" ? rawSpecs.airFreightCharge : (dbProduct as any).shippingCharge ?? 149,
+            airFreightCharge: typeof rawShipping.airFreightCharge === "number" ? rawShipping.airFreightCharge : typeof rawSpecs.airFreightCharge === "number" ? rawSpecs.airFreightCharge : (dbProduct as typeof dbProduct & { shippingCharge?: number | null }).shippingCharge ?? 149,
             surfaceFreightCharge: typeof rawShipping.surfaceFreightCharge === "number" ? rawShipping.surfaceFreightCharge : typeof rawSpecs.surfaceFreightCharge === "number" ? rawSpecs.surfaceFreightCharge : 99,
             pickupCharge: typeof rawShipping.pickupCharge === "number" ? rawShipping.pickupCharge : typeof rawSpecs.pickupCharge === "number" ? rawSpecs.pickupCharge : 0,
-            shippingCharge: typeof rawShipping.shippingCharge === "number" ? rawShipping.shippingCharge : typeof rawSpecs.shippingCharge === "number" ? rawSpecs.shippingCharge : (dbProduct as any).shippingCharge ?? 99,
+            shippingCharge: typeof rawShipping.shippingCharge === "number" ? rawShipping.shippingCharge : typeof rawSpecs.shippingCharge === "number" ? rawSpecs.shippingCharge : (dbProduct as typeof dbProduct & { shippingCharge?: number | null }).shippingCharge ?? 99,
             relatedProducts: related,
           },
           source: "database",
@@ -100,7 +100,7 @@ export async function GET(request: Request, { params }: Props) {
       },
       source: "mock",
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
       { success: false, message: "Failed to fetch product details" },
       { status: 500 },

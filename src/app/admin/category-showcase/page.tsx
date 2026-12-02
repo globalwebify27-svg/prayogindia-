@@ -125,7 +125,7 @@ export default function AdminCategoryShowcasePage() {
         if (json?.success && Array.isArray(json.data) && json.data.length > 0) {
           setItems(json.data);
         }
-      } catch (e: any) {
+      } catch (e: unknown) {
         console.warn("Using default showcase categories:", e);
       } finally {
         setLoading(false);
@@ -199,8 +199,8 @@ export default function AdminCategoryShowcasePage() {
 
       setFormImage(json.url);
       showToast("success", "Image uploaded successfully!");
-    } catch (err: any) {
-      showToast("error", err?.message || "Failed to upload image.");
+    } catch (err: unknown) {
+      showToast("error", (err instanceof Error ? err.message : undefined) || "Failed to upload image.");
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -218,8 +218,8 @@ export default function AdminCategoryShowcasePage() {
       name: formName.trim() || "Category",
       tagline: formTagline.trim(),
       productCount: formProductCount.trim(),
-      badgeIcon: (formBadgeIcon as any) || "robot",
-      themeColor: (formThemeColor as any) || "blue",
+      badgeIcon: (formBadgeIcon as CategoryCardItem["badgeIcon"]) || "robot",
+      themeColor: (formThemeColor as CategoryCardItem["themeColor"]) || "blue",
       isFeatured: formIsFeatured,
       slug: formSlug.trim() || formName.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
       href: formHref.trim() || `/categories/${formSlug.trim()}`,
@@ -282,8 +282,8 @@ export default function AdminCategoryShowcasePage() {
       }
 
       showToast("success", "Category showcase cards published live to homepage!");
-    } catch (err: any) {
-      showToast("error", err?.message || "Failed to publish categories.");
+    } catch (err: unknown) {
+      showToast("error", (err instanceof Error ? err.message : undefined) || "Failed to publish categories.");
     } finally {
       setSaving(false);
     }

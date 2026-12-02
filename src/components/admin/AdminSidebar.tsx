@@ -11,7 +11,6 @@ import {
   Building2,
   SlidersHorizontal,
   ArrowLeftRight,
-  ClipboardList,
   ShoppingBag,
   Truck,
   PackageCheck,
@@ -54,7 +53,7 @@ interface AdminSidebarProps {
 interface NavItem {
   label: string;
   href: string;
-  icon: any;
+  icon: React.ComponentType<{ className?: string }>;
   badge?: string;
   hasSub?: boolean;
 }

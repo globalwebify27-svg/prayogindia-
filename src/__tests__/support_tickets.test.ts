@@ -44,7 +44,7 @@ describe("Support Tickets & Customer Enquiry Isolation", () => {
   });
 
   it("should validate message payload length and reject empty messages", () => {
-    const validateMessagePayload = (text: any) => {
+    const validateMessagePayload = (text: unknown) => {
       if (!text || typeof text !== "string" || text.trim().length < 1) {
         return { valid: false, reason: "Empty message" };
       }

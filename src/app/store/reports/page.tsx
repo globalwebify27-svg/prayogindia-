@@ -5,27 +5,77 @@ import {
   BarChart3,
   TrendingUp,
   CreditCard,
-  Banknote,
-  QrCode,
-  Boxes,
   AlertTriangle,
   RotateCcw,
-  RefreshCw,
   Printer,
-  Calendar,
   Sparkles,
-  ArrowRight,
   ShieldCheck,
 } from "lucide-react";
 
+interface StorePaymentBreakdown {
+  method: string;
+  amount: number;
+  count: number;
+}
+
+interface StoreTopProduct {
+  name: string;
+  sku: string;
+  unitsSold: number;
+  revenue: number;
+}
+
+interface StoreSalesmanStat {
+  staffId?: string;
+  name: string;
+  role?: string;
+  ordersCount: number;
+  revenue?: number;
+}
+
+interface StoreInventoryAlert {
+  sku: string;
+  name: string;
+  status: string;
+  currentStock: number;
+  threshold: number;
+}
+
+interface StoreReportPayload {
+  summary?: {
+    dailyRevenue?: number;
+    weeklyRevenue?: number;
+    monthlyRevenue?: number;
+    dailySales?: number;
+    weeklySales?: number;
+    monthlySales?: number;
+    dailyOrders?: number;
+    weeklyOrders?: number;
+    monthlyOrders?: number;
+    totalOrders?: number;
+    averageOrderValue?: number;
+    avgOrderValue?: number;
+    returnCount?: number;
+    refundAmount?: number;
+  };
+  paymentBreakdown?: StorePaymentBreakdown[];
+  topProducts?: StoreTopProduct[];
+  salesmanStats?: StoreSalesmanStat[];
+  inventoryAlerts?: StoreInventoryAlert[];
+  performanceMetric?: {
+    targetAchievement?: number;
+    topCategory?: string;
+    returningCustomerPct?: number;
+    conversionRate?: string | number;
+  };
+}
+
 export default function StoreReportsPage() {
-  const [reportData, setReportData] = useState<any>(null);
+  const [reportData, setReportData] = useState<StoreReportPayload | null>(null);
   const [storeCode, setStoreCode] = useState("RANCHI");
-  const [loading, setLoading] = useState(true);
   const [timeframe, setTimeframe] = useState<"daily" | "weekly" | "monthly">("weekly");
 
   const fetchReports = async () => {
-    setLoading(true);
     try {
       const res = await fetch("/api/store/reports");
       const data = await res.json();
@@ -33,13 +83,16 @@ export default function StoreReportsPage() {
         setReportData(data.data);
         setStoreCode(data.store || "RANCHI");
       }
-    } finally {
-      setLoading(false);
+    } catch {
+      // ignore
     }
   };
 
   useEffect(() => {
-    fetchReports();
+    const rafId = requestAnimationFrame(() => {
+      void fetchReports();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const summary = reportData?.summary;
@@ -169,7 +222,7 @@ export default function StoreReportsPage() {
           </h2>
 
           <div className="space-y-3.5 pt-1">
-            {paymentBreakdown.map((pm: any) => (
+            {paymentBreakdown.map((pm) => (
               <div key={pm.method} className="space-y-1">
                 <div className="flex justify-between items-center text-xs">
                   <span className="font-bold text-slate-700">{pm.method}</span>
@@ -216,7 +269,7 @@ export default function StoreReportsPage() {
                     </td>
                   </tr>
                 ) : (
-                  topProducts.map((p: any) => (
+                  topProducts.map((p) => (
                     <tr key={p.sku} className="hover:bg-slate-50/60 transition-colors">
                       <td className="py-3 px-3 font-bold text-slate-900">{p.name}</td>
                       <td className="py-3 px-3 font-mono text-[11px] text-slate-500">{p.sku}</td>
@@ -254,7 +307,7 @@ export default function StoreReportsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
-                {salesmanStats.map((s: any) => (
+                {salesmanStats.map((s) => (
                   <tr key={s.staffId || s.name} className="hover:bg-slate-50/60">
                     <td className="py-3 px-3 font-bold text-slate-900">{s.name}</td>
                     <td className="py-3 px-3 text-[11px] text-slate-500">{String(s.role || "").replace(/_/g, " ")}</td>
@@ -285,7 +338,7 @@ export default function StoreReportsPage() {
               All SKUs at {storeCode} are currently above their low-stock thresholds.
             </div>
           ) : (
-            inventoryAlerts.map((al: any) => (
+            inventoryAlerts.map((al) => (
               <div key={al.sku} className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs">
                 <div className="flex justify-between items-start">
                   <span className="font-bold text-slate-900 truncate max-w-[180px]">{al.name}</span>

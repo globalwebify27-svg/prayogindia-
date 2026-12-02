@@ -162,12 +162,12 @@ export async function POST(request: Request) {
         keyId: RAZORPAY_KEY_ID,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Payment Create Order Error]", error);
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to create payment order.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to create payment order.",
       },
       { status: 500, headers },
     );

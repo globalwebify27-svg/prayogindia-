@@ -5,19 +5,7 @@ import {
   MessageSquare,
   Send,
   Settings,
-  Search,
-  CheckCircle2,
-  Clock,
-  Plus,
-  Edit2,
-  Trash2,
   Bot,
-  FileText,
-  User,
-  ExternalLink,
-  Smartphone,
-  ShieldCheck,
-PhoneCall,
 } from "lucide-react";
 
 export interface WhatsAppTemplate {
@@ -127,11 +115,10 @@ const INITIAL_ENQUIRIES: WhatsAppEnquiry[] = [
 ];
 
 export default function AdminWhatsAppPage() {
-  const [templates, setTemplates] =
+  const [templates] =
     useState<WhatsAppTemplate[]>(INITIAL_TEMPLATES);
   const [enquiries, setEnquiries] =
     useState<WhatsAppEnquiry[]>(INITIAL_ENQUIRIES);
-  const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<
     "enquiries" | "templates" | "settings"
   >("enquiries");
@@ -221,8 +208,8 @@ export default function AdminWhatsAppPage() {
                 Product Availability &amp; Price Inquiries
               </h3>
               <p className="text-xs text-slate-500">
-                Customer conversations initiated via "Ask Availability on
-                WhatsApp" with pre-filled SKU attributes.
+                Customer conversations initiated via &quot;Ask Availability on
+                WhatsApp&quot; with pre-filled SKU attributes.
               </p>
             </div>
             <span className="text-xs font-bold text-slate-400">
@@ -282,7 +269,10 @@ export default function AdminWhatsAppPage() {
                       <select
                         value={enq.status}
                         onChange={(e) =>
-                          handleUpdateStatus(enq.id, e.target.value as any)
+                          handleUpdateStatus(
+                            enq.id,
+                            e.target.value as WhatsAppEnquiry["status"],
+                          )
                         }
                         className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border focus:outline-none cursor-pointer ${
                           enq.status === "New Enquiry"

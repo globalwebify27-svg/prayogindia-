@@ -226,7 +226,7 @@ function AdminInventoryContent() {
       .then(([data, storesData]) => {
         if (storesData?.success && Array.isArray(storesData.data) && storesData.data.length > 0) {
           setDynamicStores(
-            storesData.data.map((s: any) => ({
+            (storesData.data as Array<{ code: string; city?: string; isCentralHub?: boolean }>).map((s) => ({
               key: String(s.code).toUpperCase(),
               id: String(s.code).toLowerCase(),
               label: s.city || s.code,

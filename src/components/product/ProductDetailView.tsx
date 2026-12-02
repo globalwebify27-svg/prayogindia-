@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useSyncExternalStore } from "react";
+import Image from "next/image";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,11 +14,9 @@ import { PRODUCTS, Product, ProductVariant, getProductStock } from "@/data/mockD
 import { findMockProduct } from "@/lib/productResolver";
 import { useCartStore, useWishlistStore, useUIStore } from "@/store";
 import {
-  ShoppingBag,
   ShoppingCart,
   ArrowLeft,
   PackageSearch,
-  Check,
   Heart,
   ExternalLink,
   Smartphone,
@@ -25,7 +24,6 @@ import {
   Plus,
   ChevronRight,
 } from "lucide-react";
-import { AddToCartIcon } from "@/components/icons/AddToCartIcon";
 import { triggerFlyToCart } from "@/utils/flyToCart";
 import { recordProductView } from "@/utils/recentProducts";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
@@ -47,45 +45,52 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const slugLower = decodedSlug.toLowerCase();
 
   // ── Product lookup: check passed DB initialProduct first, enrich with mock catalog
-  const matchingMock =
-    findMockProduct(slug) ||
-    PRODUCTS.find(
-      (p) =>
-        (p.slug && p.slug.toLowerCase() === slugLower) ||
-        p.id.toLowerCase() === slugLower ||
-        (p.sku && p.sku.toLowerCase() === slugLower) ||
-        (initialProduct?.sku && p.sku && p.sku.toLowerCase() === initialProduct.sku.toLowerCase()) ||
-        (initialProduct?.name && p.name.toLowerCase() === initialProduct.name.toLowerCase()) ||
-        p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") === slugLower ||
-        p.name.toLowerCase() === slugLower,
-    );
+  const matchingMock = React.useMemo(
+    () =>
+      findMockProduct(slug) ||
+      PRODUCTS.find(
+        (p) =>
+          (p.slug && p.slug.toLowerCase() === slugLower) ||
+          p.id.toLowerCase() === slugLower ||
+          (p.sku && p.sku.toLowerCase() === slugLower) ||
+          (initialProduct?.sku && p.sku && p.sku.toLowerCase() === initialProduct.sku.toLowerCase()) ||
+          (initialProduct?.name && p.name.toLowerCase() === initialProduct.name.toLowerCase()) ||
+          p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") === slugLower ||
+          p.name.toLowerCase() === slugLower,
+      ),
+    [slug, slugLower, initialProduct],
+  );
 
-  const product = initialProduct
-    ? {
-        ...matchingMock,
-        ...initialProduct,
-        image:
-          initialProduct.image && initialProduct.image.trim() !== ""
-            ? initialProduct.image
-            : matchingMock?.image || "/images/products/4wd-robot-chassis-kit.jpg",
-        images:
-          initialProduct.images && initialProduct.images.filter(Boolean).length > 0
-            ? initialProduct.images.filter(Boolean)
-            : matchingMock?.images && matchingMock.images.length > 0
-            ? matchingMock.images
-            : matchingMock?.image
-            ? [matchingMock.image]
-            : ["/images/products/4wd-robot-chassis-kit.jpg"],
-        features:
-          initialProduct.features && initialProduct.features.length > 0
-            ? initialProduct.features
-            : matchingMock?.features || [],
-        specs: {
-          ...(matchingMock?.specs || {}),
-          ...(initialProduct.specs || {}),
-        },
-      }
-    : matchingMock || null;
+  const product = React.useMemo(
+    () =>
+      initialProduct
+        ? {
+            ...matchingMock,
+            ...initialProduct,
+            image:
+              initialProduct.image && initialProduct.image.trim() !== ""
+                ? initialProduct.image
+                : matchingMock?.image || "/images/products/4wd-robot-chassis-kit.jpg",
+            images:
+              initialProduct.images && initialProduct.images.filter(Boolean).length > 0
+                ? initialProduct.images.filter(Boolean)
+                : matchingMock?.images && matchingMock.images.length > 0
+                ? matchingMock.images
+                : matchingMock?.image
+                ? [matchingMock.image]
+                : ["/images/products/4wd-robot-chassis-kit.jpg"],
+            features:
+              initialProduct.features && initialProduct.features.length > 0
+                ? initialProduct.features
+                : matchingMock?.features || [],
+            specs: {
+              ...(matchingMock?.specs || {}),
+              ...(initialProduct.specs || {}),
+            },
+          }
+        : matchingMock || null,
+    [initialProduct, matchingMock],
+  );
 
   const isInvalidSlug = !product;
 
@@ -121,15 +126,21 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const [stickyQuantity, setStickyQuantity] = useState(1);
 
   // Synchronize stickyQuantity with current cart quantity when present in cart
-  useEffect(() => {
+  const [prevCartQty, setPrevCartQty] = useState(currentQuantityInCart);
+  if (currentQuantityInCart !== prevCartQty) {
+    setPrevCartQty(currentQuantityInCart);
     if (currentQuantityInCart > 0) {
       setStickyQuantity(currentQuantityInCart);
     }
-  }, [currentQuantityInCart]);
+  }
   const [showStickyBar, setShowStickyBar] = useState(false);
   const router = useRouter();
   const openB2BModal = useUIStore((s) => s.openB2BModal);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
   useEffect(() => {
     const handleScroll = () => {
@@ -168,10 +179,6 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       targetPrice: product?.price ? String(product.price) : "",
     });
   };
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const [promoBanner, setPromoBanner] = useState<ProductPromoBanner>(
     DEFAULT_PRODUCT_PROMO_BANNER
@@ -497,9 +504,11 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               rel="noopener noreferrer"
               className="rounded-2xl sm:rounded-3xl overflow-hidden border border-slate-200/90 shadow-sm hover:shadow-md transition-all group block relative bg-[#0A1128] min-h-[140px] sm:min-h-[170px]"
             >
-              <img
+              <Image
                 src={promoBanner.bannerImageUrl}
                 alt={promoBanner.title || "Special Promotion - Prayog India"}
+                width={1200}
+                height={320}
                 className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
               />
               <span className="absolute bottom-3 right-3 bg-[#0A1128]/80 hover:bg-black text-white text-[10px] font-bold px-2.5 py-1 rounded-lg backdrop-blur-md border border-white/20 inline-flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -800,9 +809,11 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
           <div className="flex items-center gap-2 sm:gap-4 shrink-0 min-w-0">
             {/* Thumbnail */}
             <div className="flex relative w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 overflow-hidden shrink-0 items-center justify-center p-1">
-              <img
+              <Image
                 src={galleryImages[0] || product.image}
                 alt={product.name}
+                width={48}
+                height={48}
                 className="w-full h-full object-contain"
               />
             </div>

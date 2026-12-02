@@ -1,13 +1,9 @@
 import { NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "crypto";
 import { db } from "@/lib/db";
-import { AuthSessionUser, getAuthenticatedCustomer } from "@/lib/authUtils";
+import { getAuthenticatedCustomer } from "@/lib/authUtils";
 import { NotificationService } from "@/lib/notifications";
 import { getSecurityHeaders } from "@/lib/security";
-import {
-  calculateEarnedRewards,
-  getCustomerTypeCode,
-} from "@/data/customerTypes";
 import { LoyaltyEngine } from "@/lib/loyaltyEngine";
 
 const getAuthenticatedUser = getAuthenticatedCustomer;

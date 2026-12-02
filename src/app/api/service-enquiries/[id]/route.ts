@@ -56,11 +56,11 @@ export async function GET(
         success: true,
         data: enquiry,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
         {
           success: false,
-          message: error.message || "Failed to fetch service enquiry detail.",
+          message: (error instanceof Error ? error.message : String(error)) || "Failed to fetch service enquiry detail.",
         },
         { status: 500 },
       );

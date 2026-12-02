@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { loginSchema, registerSchema } from "@/lib/validations";
-import { hashPassword, verifyPassword, sanitizeUser } from "@/lib/authUtils";
+import { registerSchema } from "@/lib/validations";
+import { hashPassword, verifyPassword } from "@/lib/authUtils";
 import { signSessionToken, verifySessionToken } from "@/lib/jwt";
 import { UserDB } from "@/lib/userDB";
 import { hasRequiredRole, hasStoreAccess, StaffSessionUser } from "@/lib/staffAuth";
@@ -9,9 +9,6 @@ import { POST as loginHandler } from "@/app/api/auth/login/route";
 import { POST as logoutHandler } from "@/app/api/auth/logout/route";
 
 describe("Prayog India Authentication System Audit & Validation", () => {
-  const testEmail = `test.audit.${Date.now()}@prayogindia.com`;
-  const testPhone = "9876543210";
-  const testPass = "SecurePass@2026";
 
   describe("1. Registration Audit & Validation", () => {
     it("should validate a valid registration payload with all PDF required fields", () => {
@@ -279,9 +276,9 @@ describe("Prayog India Authentication System Audit & Validation", () => {
       name: "Normal Customer",
       email: "cust@gmail.com",
       username: "cust",
-      role: "CUSTOMER" as any,
+      role: "CUSTOMER" as unknown as StaffSessionUser["role"],
       storeId: null,
-      status: "ACTIVE" as any,
+      status: "ACTIVE" as unknown as StaffSessionUser["status"],
     };
 
     const storeManager: StaffSessionUser = {

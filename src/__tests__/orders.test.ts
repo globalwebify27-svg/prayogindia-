@@ -31,7 +31,7 @@ describe("Orders & Price Manipulation Prevention", () => {
   });
 
   it("should validate positive integer quantities", () => {
-    const validateQuantity = (qty: any) => {
+    const validateQuantity = (qty: unknown) => {
       const parsed = parseInt(String(qty), 10);
       if (isNaN(parsed) || parsed <= 0) return false;
       return true;
@@ -68,7 +68,7 @@ describe("Orders & Price Manipulation Prevention", () => {
     const prevEnv = process.env.NODE_ENV;
     const prevUrl = process.env.DATABASE_URL;
     try {
-      (process.env as any).NODE_ENV = "production";
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
       process.env.DATABASE_URL = "postgresql://postgres:postgres@localhost:5432/prayog_db"; // localhost in production is marked unavailable
 
       const response = await orderHandler(req);
@@ -78,7 +78,7 @@ describe("Orders & Price Manipulation Prevention", () => {
       expect(data.success).toBe(false);
       expect(data.message).toContain("Database service is currently unavailable");
     } finally {
-      (process.env as any).NODE_ENV = prevEnv;
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevEnv;
       process.env.DATABASE_URL = prevUrl;
     }
   });

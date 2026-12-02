@@ -72,9 +72,9 @@ export async function GET(
       }
 
       return NextResponse.json({ success: true, data: po }, { headers });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
-        { success: false, message: error.message },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) },
         { status: 500, headers },
       );
     }
@@ -158,9 +158,9 @@ export async function PATCH(
     }
 
     return NextResponse.json({ success: true }, { headers });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500, headers },
     );
   }
@@ -227,9 +227,9 @@ export async function DELETE(
         { success: true, message: "Purchase order cancelled" },
         { headers },
       );
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
-        { success: false, message: error.message },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) },
         { status: 500, headers },
       );
     }

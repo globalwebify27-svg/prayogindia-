@@ -71,42 +71,6 @@ const SubcategoryCardItem: React.FC<{
   );
 };
 
-const MobileSubcategoryPill: React.FC<{
-  sub: { id: string; name: string; image?: string; productCount?: number };
-  isSelected: boolean;
-  onSelect: () => void;
-}> = ({ sub, isSelected, onSelect }) => {
-  const [imgError, setImgError] = useState(false);
-
-  return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className={`shrink-0 inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl text-xs font-semibold border transition-all cursor-pointer select-none active:scale-95 ${
-        isSelected
-          ? "bg-[#2563EB] text-white border-[#2563EB] shadow-xs"
-          : "bg-white text-slate-800 border-slate-200/90 active:bg-slate-50 shadow-2xs"
-      }`}
-    >
-      <div className="relative w-6 h-6 rounded-lg overflow-hidden shrink-0 bg-slate-100 border border-slate-200/60 flex items-center justify-center">
-        {!imgError && sub.image ? (
-          <Image
-            src={sub.image}
-            alt={sub.name}
-            fill
-            sizes="24px"
-            onError={() => setImgError(true)}
-            className="object-cover"
-          />
-        ) : (
-          <Layers className={`w-3.5 h-3.5 ${isSelected ? "text-white" : "text-blue-500"}`} />
-        )}
-      </div>
-      <span className="whitespace-nowrap font-medium text-[12px]">{sub.name}</span>
-    </button>
-  );
-};
-
 export const ProductsHeader: React.FC<ProductsHeaderProps> = ({
   selectedCategory = null,
   onSelectCategory,

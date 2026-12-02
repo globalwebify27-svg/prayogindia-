@@ -119,10 +119,10 @@ export async function GET(req: NextRequest) {
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("GET /api/store/devices failed:", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to fetch devices" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to fetch devices" },
       { status: 500, headers },
     );
   }
@@ -300,10 +300,10 @@ export async function POST(req: NextRequest) {
       },
       { status: 201, headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("POST /api/store/devices failed:", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to register kiosk device" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to register kiosk device" },
       { status: 500, headers },
     );
   }
@@ -365,9 +365,9 @@ export async function PATCH(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, data: updated }, { headers });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to update device" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to update device" },
       { status: 500, headers },
     );
   }

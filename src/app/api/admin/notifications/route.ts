@@ -91,7 +91,7 @@ export async function GET() {
         })
         .catch(() => []);
 
-      pendingQuotes.forEach((q: any) => {
+      pendingQuotes.forEach((q: { id: string; quotationNumber?: string | null }) => {
         notifications.push({
           id: `quote-${q.id}`,
           type: "B2B_QUOTATION",
@@ -111,7 +111,7 @@ export async function GET() {
         })
         .catch(() => []);
 
-      openTickets.forEach((ticket: any) => {
+      openTickets.forEach((ticket: { id: string; ticketNumber?: string | null; subject?: string | null }) => {
         notifications.push({
           id: `ticket-${ticket.id}`,
           type: "SUPPORT_TICKET",

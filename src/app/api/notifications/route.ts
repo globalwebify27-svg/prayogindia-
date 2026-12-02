@@ -44,11 +44,11 @@ export async function GET(request: Request) {
           totalPages,
         },
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
         {
           success: false,
-          message: error.message || "Failed to fetch notifications.",
+          message: (error instanceof Error ? error.message : String(error)) || "Failed to fetch notifications.",
         },
         { status: 500 },
       );

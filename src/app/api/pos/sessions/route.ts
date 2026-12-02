@@ -140,7 +140,7 @@ export async function POST(req: NextRequest) {
 
     const normalizedSession: WalkInSession = {
       ...session,
-      storeId: storeKey as any,
+      storeId: storeKey as WalkInSession["storeId"],
       updatedAt: new Date().toISOString(),
     };
 
@@ -160,9 +160,9 @@ export async function POST(req: NextRequest) {
       session: normalizedSession,
       message: `Session ${normalizedSession.id} saved for ${storeRecord.code}`,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to save session" },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || "Failed to save session" },
       { status: 500 },
     );
   }
@@ -232,9 +232,9 @@ export async function PATCH(req: NextRequest) {
       session: list[idx],
       message: `Session ${sessionId} updated`,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to update session" },
+      { success: false, error: (error instanceof Error ? error.message : String(error)) || "Failed to update session" },
       { status: 500 },
     );
   }

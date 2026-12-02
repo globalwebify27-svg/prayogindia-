@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { AuthSessionUser, getAuthenticatedCustomer } from "@/lib/authUtils";
+import { getAuthenticatedCustomer } from "@/lib/authUtils";
 import { getStorageService } from "@/lib/storage";
 
 const getAuthenticatedUser = getAuthenticatedCustomer;

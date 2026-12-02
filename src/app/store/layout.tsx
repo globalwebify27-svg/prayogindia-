@@ -15,7 +15,6 @@ import {
   X,
   MapPin,
   ChevronRight,
-  TrendingUp,
   LayoutDashboard,
   ArrowLeftRight,
   BarChart3,

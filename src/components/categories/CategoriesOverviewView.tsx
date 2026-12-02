@@ -24,7 +24,7 @@ const FILTER_TAGS: { key: FilterTag; label: string }[] = [
 export const CategoriesOverviewView: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTag, setActiveTag] = useState<FilterTag>("all");
-  const [sortBy, setSortBy] = useState<SortOption>("popular");
+  const [sortBy] = useState<SortOption>("popular");
 
   // Client-Side Category Filtering and Sorting
   const filteredCategories = useMemo(() => {

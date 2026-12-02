@@ -3,14 +3,7 @@
 import React, { useState } from "react";
 import { MOCK_SUPPORT_TICKETS, SupportTicket } from "@/data/accountData";
 import { createSupportTicket, addSupportMessage } from "@/lib/apiServices";
-import {
-  Headphones,
-  Plus,
-  Send,
-  MessageSquare,
-  CheckCircle2,
-  Clock,
-} from "lucide-react";
+import { Plus, Send } from "lucide-react";
 
 export const SupportTicketsView: React.FC = () => {
   const [tickets, setTickets] = useState<SupportTicket[]>(MOCK_SUPPORT_TICKETS);
@@ -37,11 +30,11 @@ export const SupportTicketsView: React.FC = () => {
         id: result.data.id || `tkt-${Date.now()}`,
         ticketNumber: result.data.ticketNumber || `TKT-2026-OK`,
         subject: result.data.subject || subject,
-        category: category as any,
+        category: category as SupportTicket["category"],
         status: "Open",
         createdDate: "Just Now",
-        messages: result.data.messages?.map((m: any) => ({
-          sender: m.sender,
+        messages: (result.data.messages as Array<{ sender: "Customer" | "Support Staff" | "Support Desk"; text: string }> | undefined)?.map((m) => ({
+          sender: (m.sender === "Customer" ? "Customer" : "Support Desk") as "Customer" | "Support Desk",
           text: m.text,
           timestamp: "Just Now",
         })) || [
@@ -67,7 +60,7 @@ export const SupportTicketsView: React.FC = () => {
     e.preventDefault();
     if (!replyText.trim() || !selectedTicket) return;
 
-    const result = await addSupportMessage(selectedTicket.id, replyText);
+    await addSupportMessage(selectedTicket.id, replyText);
 
     const updated = tickets.map((t) => {
       if (t.id === selectedTicket.id) {
@@ -143,7 +136,7 @@ export const SupportTicketsView: React.FC = () => {
               <label className="font-bold text-slate-700">Category</label>
               <select
                 value={category}
-                onChange={(e) => setCategory(e.target.value as any)}
+                onChange={(e) => setCategory(e.target.value as SupportTicket["category"])}
                 className="w-full bg-white p-2.5 rounded-xl border border-slate-200 focus:outline-none font-bold"
               >
                 <option value="Technical Support">Technical Support</option>

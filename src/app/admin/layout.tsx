@@ -15,16 +15,16 @@ export default function AdminLayout({
   const router = useRouter();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [adminUser, setAdminUser] = useState<AdminSessionUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => pathname !== "/admin/login");
 
   const isLoginPage = pathname === "/admin/login";
 
   useEffect(() => {
     if (isLoginPage) {
-      setLoading(false);
       return;
     }
 
+    let active = true;
     // Verify Admin Authentication Server-Side
     fetch("/api/admin/auth/me")
       .then((res) => {
@@ -35,16 +35,23 @@ export default function AdminLayout({
         return res.json();
       })
       .then((data) => {
+        if (!active) return;
         if (data?.success && data?.user) {
           setAdminUser(data.user);
-        } else if (!isLoginPage) {
+        } else {
           router.push("/admin/login");
         }
       })
       .catch(() => {
-        if (!isLoginPage) router.push("/admin/login");
+        if (active) router.push("/admin/login");
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [pathname, isLoginPage, router]);
 
   // If viewing login screen, bypass admin layout wrapper

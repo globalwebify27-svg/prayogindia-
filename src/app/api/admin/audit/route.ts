@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
-import { AuditActionCategory } from "@prisma/client";
+import { AuditActionCategory, Prisma } from "@prisma/client";
 
 export async function GET(req: NextRequest) {
   try {
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
     const startDate = searchParams.get("startDate");
     const endDate = searchParams.get("endDate");
 
-    const where: any = {};
+    const where: Prisma.AuditLogWhereInput = {};
 
     // 1. Role-based Store Scope
     if (isSuperAdmin) {
@@ -122,12 +122,12 @@ export async function GET(req: NextRequest) {
         totalPages: Math.ceil(total / limit),
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("GET /api/admin/audit error:", error);
     return NextResponse.json(
       {
         error: "Failed to fetch audit logs",
-        details: error?.message || String(error),
+        details: (error instanceof Error ? error.message : undefined) || String(error),
       },
       { status: 500 },
     );

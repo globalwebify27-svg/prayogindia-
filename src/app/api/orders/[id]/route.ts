@@ -91,11 +91,11 @@ export async function GET(
       success: true,
       data: order,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to fetch order details.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to fetch order details.",
       },
       { status: 500 },
     );

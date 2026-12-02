@@ -66,10 +66,10 @@ export async function POST(request: Request) {
       },
       { headers }
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Category cutout upload error:", error);
     return NextResponse.json(
-      { success: false, message: error?.message || "Failed to upload image." },
+      { success: false, message: (error instanceof Error ? error.message : undefined) || "Failed to upload image." },
       { status: 500, headers }
     );
   }

@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getSecurityHeaders } from "@/lib/security";
 import { recordAuditLog } from "@/lib/auditLogger";
+import { B2BRelationshipStatus, Prisma } from "@prisma/client";
 
 // GET /api/admin/crm/companies — List all B2B companies with search, filters & aggregated metrics
 export async function GET(request: Request) {
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
 
   if (process.env.DATABASE_URL) {
     try {
-      const where: any = {};
+      const where: Prisma.B2BCompanyWhereInput = {};
 
       // Role-based store scoping
       if (staff.role === "STORE_MANAGER" && staff.storeId) {
@@ -48,7 +49,7 @@ export async function GET(request: Request) {
       }
 
       if (status !== "all") {
-        where.status = status;
+        where.status = status as B2BRelationshipStatus;
       }
       if (industry !== "all") {
         where.industry = industry;
@@ -153,9 +154,9 @@ export async function GET(request: Request) {
       );
 
       return NextResponse.json({ success: true, data: enriched }, { headers });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
-        { success: false, message: error.message },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) },
         { status: 500, headers },
       );
     }
@@ -267,8 +268,8 @@ export async function POST(request: Request) {
         "LOST",
         "BLOCKED",
       ];
-      const finalStatus = validStatuses.includes(status)
-        ? (status as any)
+      const finalStatus: B2BRelationshipStatus = validStatuses.includes(status)
+        ? (status as B2BRelationshipStatus)
         : "LEAD";
 
       // Check for duplicate company
@@ -391,9 +392,9 @@ export async function POST(request: Request) {
       },
       { status: 201, headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500, headers },
     );
   }

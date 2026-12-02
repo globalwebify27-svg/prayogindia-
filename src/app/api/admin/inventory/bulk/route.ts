@@ -114,7 +114,7 @@ export async function POST(request: Request) {
     }
 
     // 2. Strict Store Authorization Guard
-    if (!hasStoreAccess(staff as any, store.code)) {
+    if ("username" in staff && !hasStoreAccess(staff, store.code)) {
       return NextResponse.json(
         {
           success: false,
@@ -240,7 +240,7 @@ export async function POST(request: Request) {
             previousQuantity: currentQty,
             newQuantity: newQty,
           });
-        } catch (itemErr: any) {
+        } catch (itemErr: unknown) {
           itemResults.push({
             productId: prod.id,
             sku: prod.sku,
@@ -248,7 +248,7 @@ export async function POST(request: Request) {
             success: false,
             previousQuantity: 0,
             newQuantity: 0,
-            error: itemErr.message || "Failed to update item",
+            error: (itemErr instanceof Error ? itemErr.message : String(itemErr)) || "Failed to update item",
           });
         }
       }
@@ -294,12 +294,12 @@ export async function POST(request: Request) {
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Bulk Inventory Update Error]", error);
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Bulk inventory update failed.",
+        message: (error instanceof Error ? error.message : String(error)) || "Bulk inventory update failed.",
       },
       { status: 500, headers },
     );

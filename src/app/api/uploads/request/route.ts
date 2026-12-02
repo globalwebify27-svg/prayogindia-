@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { AuthSessionUser, getAuthenticatedCustomer } from "@/lib/authUtils";
+import { getAuthenticatedCustomer } from "@/lib/authUtils";
 import {
   generateStorageKey,
   ALLOWED_ATTACHMENT_MIME_TYPES,
@@ -107,11 +107,11 @@ export async function POST(request: Request) {
         ticketId: ticketId || null,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to request upload authorization.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to request upload authorization.",
       },
       { status: 500 },
     );

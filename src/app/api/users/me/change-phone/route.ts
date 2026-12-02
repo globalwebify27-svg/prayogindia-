@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: any;
+  let body: { action?: string; newPhone?: string; code?: string };
   try {
     body = await request.json();
   } catch {
@@ -190,8 +190,8 @@ export async function POST(request: Request) {
             user.id,
           );
         }
-      } catch (dbErr: any) {
-        console.error("[ChangePhone] DB update failed:", dbErr?.message);
+      } catch (dbErr: unknown) {
+        console.error("[ChangePhone] DB update failed:", (dbErr instanceof Error ? dbErr.message : undefined));
         return NextResponse.json(
           {
             success: false,

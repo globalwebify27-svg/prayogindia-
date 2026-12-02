@@ -25,9 +25,7 @@ import {
   Cpu,
   GraduationCap,
   Award,
-  ArrowRight,
   Wrench,
-  BookOpen,
   Layers,
 } from "lucide-react";
 

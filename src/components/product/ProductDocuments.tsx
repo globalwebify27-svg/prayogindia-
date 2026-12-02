@@ -1,5 +1,5 @@
 import React from "react";
-import { FileText, Download, ExternalLink } from "lucide-react";
+import { FileText, Download } from "lucide-react";
 import { ProductDocument } from "@/data/mockData";
 
 interface ProductDocumentsProps {

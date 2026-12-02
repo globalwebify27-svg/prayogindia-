@@ -4,7 +4,7 @@ export const revalidate = 0;
 import { NextResponse } from "next/server";
 import { db, isDatabaseAvailable } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
-import { OrderStatus } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 
 /**
  * GET /api/admin/cancellations
@@ -152,7 +152,7 @@ export async function GET(request: Request) {
 
   try {
     // 1. Build dynamic Prisma where clause
-    const where: any = {};
+    const where: Prisma.OrderCancellationWhereInput = {};
 
     // Date filtering on cancellationDate
     const now = new Date();
@@ -167,13 +167,14 @@ export async function GET(request: Request) {
       const monthStart = new Date(now.getTime() - 30 * ONE_DAY_MS);
       where.cancellationDate = { gte: monthStart };
     } else if (datePreset === "custom" && (startDate || endDate)) {
-      where.cancellationDate = {};
-      if (startDate) where.cancellationDate.gte = new Date(startDate);
+      const dateRange: Prisma.DateTimeFilter = {};
+      if (startDate) dateRange.gte = new Date(startDate);
       if (endDate) {
         const endD = new Date(endDate);
         endD.setHours(23, 59, 59, 999);
-        where.cancellationDate.lte = endD;
+        dateRange.lte = endD;
       }
+      where.cancellationDate = dateRange;
     }
 
     if (cancellationReasonFilter && cancellationReasonFilter !== "all") {
@@ -197,7 +198,6 @@ export async function GET(request: Request) {
 
     if (paymentMethodFilter && paymentMethodFilter !== "all") {
       where.order = {
-        ...(where.order || {}),
         paymentMethod: { contains: paymentMethodFilter, mode: "insensitive" },
       };
     }
@@ -329,8 +329,8 @@ export async function GET(request: Request) {
         },
       },
     });
-  } catch (error: any) {
-    console.warn("[AdminCancellationsGET] Offline fallback active:", error?.message);
+  } catch (error: unknown) {
+    console.warn("[AdminCancellationsGET] Offline fallback active:", (error instanceof Error ? error.message : undefined));
     const mockItems = [
       {
         id: "can-demo-1",

@@ -91,7 +91,7 @@ export async function POST(
     const storeCode = (po.store.code || "RANCHI").toLowerCase() as StoreId;
 
     // Validate and prepare receipt items
-    const receiptItems: any[] = [];
+    const receiptItems: Array<{ purchaseOrderItemId: string; receivedQty: number }> = [];
     const inventoryUpdates: Array<{
       productId: string;
       productDbId: string;
@@ -270,9 +270,9 @@ export async function POST(
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500, headers },
     );
   }
@@ -312,9 +312,9 @@ export async function GET(
       });
 
       return NextResponse.json({ success: true, data: receipts }, { headers });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
-        { success: false, message: error.message },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) },
         { status: 500, headers },
       );
     }

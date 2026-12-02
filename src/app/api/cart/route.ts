@@ -75,8 +75,8 @@ export async function GET() {
           source: "database",
         });
       }
-    } catch (cartErr: any) {
-      console.warn("[Cart] DB cart query notice:", cartErr?.message);
+    } catch (cartErr: unknown) {
+      console.warn("[Cart] DB cart query notice:", (cartErr instanceof Error ? cartErr.message : undefined));
     }
   }
 
@@ -146,7 +146,7 @@ export async function POST(request: Request) {
             if (byPhone) cartUserId = byPhone.id;
           }
         }
-      } catch (_) {}
+      } catch {}
 
       let cart = await db.cart.findUnique({ where: { userId: cartUserId } });
       if (!cart) {
@@ -258,9 +258,9 @@ export async function POST(request: Request) {
       success: true,
       message: "Cart merge completed.",
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { success: false, message: err?.message || "Failed to merge cart." },
+      { success: false, message: (err instanceof Error ? err.message : undefined) || "Failed to merge cart." },
       { status: 500 },
     );
   }

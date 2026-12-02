@@ -3,7 +3,6 @@ import { db } from "@/lib/db";
 import { verifyPassword } from "@/lib/authUtils";
 import {
   AUTH_STAFF_COOKIE_NAME,
-  MOCK_STAFF_USERS,
   sanitizeStaffUser,
   StaffSessionUser,
 } from "@/lib/staffAuth";

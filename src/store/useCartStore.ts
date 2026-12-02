@@ -88,7 +88,7 @@ export const useCartStore = create<CartState>()(
           title: "Product added to cart!",
           message: product.name,
           product,
-          iconType: "cart-add" as any,
+          iconType: "cart-add",
           duration: 2000,
         });
       },
@@ -195,11 +195,12 @@ export const useCartStore = create<CartState>()(
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
       },
-      migrate: (persistedState: any, version: number) => {
-        if (version === 0 || !persistedState || !Array.isArray(persistedState.cart)) {
-          return { cart: [], _hasHydrated: true } as any;
+      migrate: (persistedState: unknown, version: number) => {
+        const state = persistedState as { cart?: unknown } | null;
+        if (version === 0 || !state || !Array.isArray(state.cart)) {
+          return { cart: [], _hasHydrated: true } as unknown as CartState;
         }
-        return persistedState;
+        return state as unknown as CartState;
       },
     }
   )

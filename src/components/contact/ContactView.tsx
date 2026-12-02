@@ -13,7 +13,7 @@ import {
   Send,
   CheckCircle2,
   Headphones,
-ShieldCheck,
+  ShieldCheck,
   Building2,
   Zap,
   ArrowRight,
@@ -21,8 +21,6 @@ ShieldCheck,
   Check,
   ExternalLink,
   ChevronDown,
-  Cpu,
-  Package,
   HelpCircle,
 } from "lucide-react";
 

@@ -60,11 +60,11 @@ export async function GET(
         success: true,
         data: ticket,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
         {
           success: false,
-          message: error.message || "Failed to fetch support ticket details.",
+          message: (error instanceof Error ? error.message : String(error)) || "Failed to fetch support ticket details.",
         },
         { status: 500 },
       );

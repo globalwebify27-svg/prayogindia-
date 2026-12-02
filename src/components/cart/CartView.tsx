@@ -4,12 +4,11 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
-import { useStore, CartItem } from "@/context/StoreContext";
+import { useStore } from "@/context/StoreContext";
 import { CUSTOMER_TYPE_RULES, CustomerType } from "@/data/customerTypes";
 import { getProductStock } from "@/data/mockData";
 import { useUIStore } from "@/store/useUIStore";
 import {
-  ShoppingBag,
   Trash2,
   Plus,
   Minus,
@@ -20,10 +19,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   MapPin,
-  LogIn,
-  RotateCcw,
-  Check,
-  X,
   Info,
 } from "lucide-react";
 
@@ -36,11 +31,7 @@ export interface CartViewProps {
 export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
   const {
     cart,
-    wishlist,
     user,
-    isLoggedIn,
-    loginUser,
-    logoutUser,
     updateQuantity,
     removeFromCart,
     moveToWishlist,
@@ -75,13 +66,11 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
   });
 
   // If battery item in cart, force Surface Freight and trigger Section 29 popup
-  React.useEffect(() => {
-    if (hasBatteryOrHazardous && !restrictionModalShown) {
-      setShowRestrictionModal(true);
-      setRestrictionModalShown(true);
-      setDeliveryMethod("surface");
-    }
-  }, [hasBatteryOrHazardous, restrictionModalShown]);
+  if (hasBatteryOrHazardous && !restrictionModalShown) {
+    setShowRestrictionModal(true);
+    setRestrictionModalShown(true);
+    setDeliveryMethod("surface");
+  }
 
   const effectiveDeliveryMethod =
     hasBatteryOrHazardous && deliveryMethod === "express"

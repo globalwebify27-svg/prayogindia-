@@ -5,6 +5,7 @@
 
 import { db } from "@/lib/db";
 import { getEmailService } from "@/lib/email";
+import type { Prisma } from "@prisma/client";
 
 export interface CreateNotificationParams {
   userId: string;
@@ -17,7 +18,7 @@ export interface CreateNotificationParams {
     | "SYSTEM_NOTICE";
   title: string;
   message: string;
-  data?: Record<string, any>;
+  data?: Record<string, unknown>;
   customerEmail?: string;
 }
 
@@ -28,7 +29,7 @@ export class NotificationService {
    */
   static async createNotification(
     params: CreateNotificationParams,
-  ): Promise<any> {
+  ): Promise<Record<string, unknown>> {
     const { userId, type, title, message, data, customerEmail } = params;
 
     let notificationRecord = null;
@@ -41,7 +42,7 @@ export class NotificationService {
             type,
             title,
             message,
-            data: data || {},
+            data: (data || {}) as Prisma.InputJsonValue,
           },
         });
       } catch (err) {

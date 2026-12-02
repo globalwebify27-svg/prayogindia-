@@ -2,8 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import {
-  Flame,
-  Zap,
   Clock,
   Copy,
   Check,

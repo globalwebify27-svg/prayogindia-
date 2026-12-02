@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { getOptimizedImageUrl } from "@/lib/cloudinaryUrl";
 import {
   Star,
@@ -35,7 +34,6 @@ export const TopDealsProductCard: React.FC<TopDealsProductCardProps> = ({
   claimedPercentage,
   featured = false,
 }) => {
-  const router = useRouter();
   const showToast = useUIStore((s) => s.showToast);
   const addToCart = useCartStore((s) => s.addToCart);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
@@ -105,19 +103,9 @@ export const TopDealsProductCard: React.FC<TopDealsProductCardProps> = ({
       title: "Product added to cart!",
       message: product.name,
       product,
-      iconType: "cart-add" as any,
+      iconType: "cart-add",
       duration: 2000,
     });
-  };
-
-  const handleBuyNow = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    haptic?.medium?.();
-    if (cartQuantity === 0) {
-      addToCart(product);
-    }
-    router.push("/checkout");
   };
 
   const handleToggleWishlist = (e: React.MouseEvent) => {

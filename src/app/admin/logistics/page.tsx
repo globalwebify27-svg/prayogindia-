@@ -6,46 +6,31 @@ import {
   INITIAL_SHIPMENTS,
   ShipmentManifest,
   CourierPartner,
-  checkPincodeServiceability,
-  PinServiceabilityResult,
 } from "@/data/logisticsData";
 import {
   DEFAULT_SHIPPING_RATE_TABLE,
   ConfigurableShippingRateTable,
   WeightSlabRate,
   calculatePreciseShippingCharge,
-  ShippingZone,
 } from "@/data/shippingRateCalculation";
 import {
-  Truck,
   Plus,
   Edit2,
-  Trash2,
-  CheckCircle2,
-  ShieldCheck,
-Search,
-  Filter,
-  FileText,
-  ExternalLink,
+  Search,
   X,
-  MapPin,
   Box,
   RefreshCw,
   Printer,
-  AlertTriangle,
-  Plane,
   XCircle,
-  Clock,
   Layers,
   Scale,
-  DollarSign,
   Loader2,
 } from "lucide-react";
 
 export default function AdminLogisticsPage() {
   const [shipments, setShipments] =
     useState<ShipmentManifest[]>(INITIAL_SHIPMENTS);
-  const [couriers, setCouriers] = useState<CourierPartner[]>(COURIER_PROVIDERS);
+  const [couriers] = useState<CourierPartner[]>(COURIER_PROVIDERS);
   const [rateTable, setRateTable] = useState<ConfigurableShippingRateTable>(
     DEFAULT_SHIPPING_RATE_TABLE,
   );
@@ -75,7 +60,23 @@ export default function AdminLogisticsPage() {
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data && json.data.length > 0) {
-          const mapped: ShipmentManifest[] = json.data.map((s: any) => ({
+          interface ApiShipmentItem {
+            id: string;
+            courierName: string;
+            courierCode?: string;
+            trackingNumber: string;
+            weightKg?: number;
+            status: ShipmentManifest["status"];
+            labelUrl?: string;
+            createdAt: string;
+            estimatedDelivery?: string;
+            order?: {
+              orderNumber?: string;
+              shippingAddress?: string;
+              user?: { name?: string; phone?: string };
+            };
+          }
+          const mapped: ShipmentManifest[] = (json.data as ApiShipmentItem[]).map((s) => ({
             id: s.id,
             orderNumber: s.order?.orderNumber || "PRG-ORD",
             customerName: s.order?.user?.name || "Customer",
@@ -117,7 +118,10 @@ export default function AdminLogisticsPage() {
   };
 
   useEffect(() => {
-    fetchShipments();
+    const rafId = requestAnimationFrame(() => {
+      void fetchShipments();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   // Section 28 Dynamic Simulator State
@@ -252,10 +256,10 @@ export default function AdminLogisticsPage() {
           text: `Manifest created for #${newShipment.orderNumber} with AWB ${generatedAwb}`,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setFeedbackMsg({
         type: "error",
-        text: err.message || "Failed to create shipment.",
+        text: (err instanceof Error ? err.message : String(err)) || "Failed to create shipment.",
       });
     } finally {
       setCreatingShipment(false);
@@ -298,7 +302,7 @@ export default function AdminLogisticsPage() {
           text: `Simulated tracking progression for AWB ${shp.awbNumber}`,
         });
       }
-    } catch (err: any) {
+    } catch {
       setFeedbackMsg({
         type: "error",
         text: "Tracking synchronization failed.",
@@ -540,7 +544,7 @@ export default function AdminLogisticsPage() {
             </label>
             <select
               value={simMode}
-              onChange={(e) => setSimMode(e.target.value as any)}
+              onChange={(e) => setSimMode(e.target.value as "Surface Freight" | "Air Freight")}
               className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-900"
             >
               <option value="Surface Freight">Surface Freight (Ground)</option>
@@ -989,7 +993,7 @@ export default function AdminLogisticsPage() {
                   </label>
                   <select
                     value={manifestMode}
-                    onChange={(e) => setManifestMode(e.target.value as any)}
+                    onChange={(e) => setManifestMode(e.target.value as "Surface Ground" | "Air Priority")}
                     className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-900 focus:outline-none"
                   >
                     <option value="Surface Ground">

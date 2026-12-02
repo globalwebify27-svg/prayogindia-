@@ -96,11 +96,12 @@ export const useWishlistStore = create<WishlistState>()(
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
       },
-      migrate: (persistedState: any, version: number) => {
-        if (version === 0 || !persistedState || !Array.isArray(persistedState.wishlist)) {
-          return { wishlist: [], _hasHydrated: true } as any;
+      migrate: (persistedState: unknown, version: number) => {
+        const state = persistedState as { wishlist?: unknown } | null;
+        if (version === 0 || !state || !Array.isArray(state.wishlist)) {
+          return { wishlist: [], _hasHydrated: true } as unknown as WishlistState;
         }
-        return persistedState;
+        return state as unknown as WishlistState;
       },
     }
   )

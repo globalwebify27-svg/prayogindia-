@@ -27,7 +27,6 @@ interface CheckoutAuthGateProps {
 export const CheckoutAuthGate: React.FC<CheckoutAuthGateProps> = ({
   cart,
   subtotal,
-  onContinueAsGuest,
 }) => {
   const { loginUser } = useStore();
 
@@ -310,10 +309,10 @@ export const CheckoutAuthGate: React.FC<CheckoutAuthGateProps> = ({
       } else {
         setError(data.message || "Failed to authenticate with Google.");
       }
-    } catch (err: any) {
-      if (err?.code !== "auth/popup-closed-by-user") {
+    } catch (err: unknown) {
+      if ((typeof err === "object" && err !== null && "code" in err ? (err as { code?: string }).code : undefined) !== "auth/popup-closed-by-user") {
         setError(
-          err.message || "Google authentication failed. Please try again.",
+          (err instanceof Error ? err.message : String(err)) || "Google authentication failed. Please try again.",
         );
       }
     } finally {

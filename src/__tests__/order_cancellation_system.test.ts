@@ -204,8 +204,7 @@ describe("Production Order Cancellation System (Section 12 Test Matrix)", () => 
 
   // Scenario 10: Export CSV report
   it("Scenario 10: Admin can export cancellations as formatted CSV file", async () => {
-    const req = new Request("http://localhost:3000/api/admin/cancellations/export");
-    const res = await exportCancellationsCSV(req);
+    const res = await exportCancellationsCSV();
 
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toContain("text/csv");

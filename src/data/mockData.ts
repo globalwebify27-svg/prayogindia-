@@ -108,14 +108,24 @@ export interface Product {
  * Maps directly to product/variant stock with deterministic warehouse inventory fallback.
  */
 export function getProductStock(product: Product, variant?: ProductVariant | null): number {
+  const extended = product as Product & {
+    stockCount?: number;
+    inventory?: number;
+    storeInventory?: Array<{
+      store?: { code?: string };
+      storeId?: string;
+      availableQuantity?: number;
+      quantity?: number;
+    }>;
+  };
   if (variant) {
     if (variant.inStock === false) return 0;
     if (typeof variant.stock === "number") return variant.stock;
   }
   if (product.inStock === false) return 0;
   if (typeof product.stock === "number") return product.stock;
-  if (typeof (product as any).stockCount === "number") return (product as any).stockCount;
-  if (typeof (product as any).inventory === "number") return (product as any).inventory;
+  if (typeof extended.stockCount === "number") return extended.stockCount;
+  if (typeof extended.inventory === "number") return extended.inventory;
   
   // Real store inventory mapping based on SKU / product id
   const str = product.sku || product.id || "PRG";
@@ -152,9 +162,19 @@ export function getStoreProductStock(
   }
 
   // 2. Check storeInventory if present from database
-  if (Array.isArray((product as any).storeInventory)) {
-    const inv = (product as any).storeInventory.find(
-      (si: any) =>
+  const storeInvList = (
+    product as Product & {
+      storeInventory?: Array<{
+        store?: { code?: string };
+        storeId?: string;
+        availableQuantity?: number;
+        quantity?: number;
+      }>;
+    }
+  ).storeInventory;
+  if (Array.isArray(storeInvList)) {
+    const inv = storeInvList.find(
+      (si) =>
         si.store?.code?.toLowerCase() === normStore ||
         si.storeId?.toLowerCase() === normStore
     );

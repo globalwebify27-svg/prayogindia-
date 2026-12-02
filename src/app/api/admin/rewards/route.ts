@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { LoyaltyEngine } from "@/lib/loyaltyEngine";
+import type { Prisma } from "@prisma/client";
 
 // GET /api/admin/rewards — List global reward transactions with search & pagination
 export async function GET(req: NextRequest) {
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get("search")?.trim() || "";
     const type = searchParams.get("type");
 
-    const where: any = {};
+    const where: Prisma.RewardTransactionWhereInput = {};
 
     if (type && type !== "ALL") {
       where.type = type;
@@ -84,10 +85,10 @@ export async function GET(req: NextRequest) {
         totalCustomers: stats._count.id || 0,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("GET /api/admin/rewards error:", error);
     return NextResponse.json(
-      { error: "Failed to fetch reward ledger", details: error.message },
+      { error: "Failed to fetch reward ledger", details: (error instanceof Error ? error.message : String(error)) },
       { status: 500 },
     );
   }
@@ -144,10 +145,10 @@ export async function POST(req: NextRequest) {
       message: `Successfully adjusted ${points > 0 ? `+${points}` : points} coins for ${targetUser.name}.`,
       data: result,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("POST /api/admin/rewards error:", error);
     return NextResponse.json(
-      { error: "Failed to create points adjustment", details: error.message },
+      { error: "Failed to create points adjustment", details: (error instanceof Error ? error.message : String(error)) },
       { status: 500 },
     );
   }

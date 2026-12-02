@@ -13,9 +13,7 @@ import {
   Upload,
   Video,
   X,
-  Layers,
   FileText,
-  ListPlus,
   Trash2,
   Globe,
   Tag,
@@ -24,19 +22,14 @@ import {
   RefreshCw,
   ArrowRight,
   ArrowLeft,
-  Info,
   Share2,
-  ExternalLink,
   Copy,
   Smartphone,
   Monitor,
-  Sliders,
   Check,
   CheckCircle,
   TrendingUp,
   TrendingDown,
-  BarChart2,
-  Zap,
   Download,
   MoreVertical,
   Box,
@@ -734,80 +727,6 @@ export default function AdminProductsPage() {
   const [serpPreviewDevice, setSerpPreviewDevice] = useState<"desktop" | "mobile">("desktop");
   const [copiedLink, setCopiedLink] = useState(false);
 
-  // Calculate Real-time SEO Readiness Score (0-100)
-  const seoScore = useMemo(() => {
-    let score = 0;
-    const effectiveTitle = (seoTitle || newName).trim();
-    if (effectiveTitle.length >= 30 && effectiveTitle.length <= 65) score += 25;
-    else if (effectiveTitle.length > 0) score += 12;
-
-    const effectiveDesc = (seoDescription || newDescription).trim();
-    if (effectiveDesc.length >= 80 && effectiveDesc.length <= 170) score += 25;
-    else if (effectiveDesc.length > 0) score += 12;
-
-    const effectiveSlug = (seoSlug || newName).trim();
-    if (effectiveSlug && /^[a-z0-9-]+$/.test(effectiveSlug.toLowerCase())) score += 20;
-    else if (effectiveSlug) score += 10;
-
-    if (seoKeywords.length >= 3) score += 15;
-    else if (seoKeywords.length > 0) score += 8;
-
-    if (seoOgImage || mediaList.length > 0) score += 15;
-
-    return Math.min(100, score);
-  }, [seoTitle, newName, seoDescription, newDescription, seoSlug, seoKeywords, seoOgImage, mediaList]);
-
-  // AI / Smart Auto-Generate SEO assistant
-  const handleAutoGenerateSEO = () => {
-    const brandStr = newBrand.trim() || "Prayog India";
-    const nameStr = newName.trim() || "Robotics Hardware Component";
-    const baseTitle = `${nameStr} - Buy Online at Best Price | ${brandStr}`;
-
-    let generatedDesc = "";
-    if (newDescription.trim()) {
-      generatedDesc =
-        newDescription.trim().length > 155
-          ? newDescription.trim().slice(0, 152) + "..."
-          : newDescription.trim();
-    } else {
-      generatedDesc = `Buy genuine ${nameStr} by ${brandStr} online in India. Best price with fast express delivery, official warranty & STEM project support.`;
-    }
-
-    const autoSlug = (newName.trim() || "product")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)+/g, "");
-
-    const newKws: string[] = [
-      "prayog india",
-      brandStr.toLowerCase(),
-      newCategory.toLowerCase(),
-      "buy online india",
-      "stem kit",
-      "robotics components",
-    ];
-
-    if (newName.trim()) {
-      newKws.unshift(newName.trim().toLowerCase());
-    }
-    if (newSubcategory.trim()) {
-      newKws.push(newSubcategory.trim().toLowerCase());
-    }
-
-    const uniqueKws = Array.from(new Set(newKws.filter(Boolean))).slice(0, 8);
-
-    setSeoTitle(baseTitle.slice(0, 65));
-    setSeoDescription(generatedDesc);
-    setSeoSlug(autoSlug);
-    setSeoKeywords(uniqueKws);
-    if (!seoOgImage && mediaList.length > 0) {
-      setSeoOgImage(mediaList[0].url);
-    }
-    if (!seoCanonicalUrl) {
-      setSeoCanonicalUrl(`https://www.prayogindia.com/products/${autoSlug}`);
-    }
-  };
-
   const handleAddKeyword = () => {
     const kw = keywordInput.trim().toLowerCase();
     if (kw && !seoKeywords.includes(kw)) {
@@ -1315,6 +1234,11 @@ export default function AdminProductsPage() {
 
   // Automatically open product edit modal if navigated with ?edit=... or ?editSku=...
   const autoEditHandledRef = useRef<string | null>(null);
+  const handleOpenEditRef = useRef(handleOpenEdit);
+  useEffect(() => {
+    handleOpenEditRef.current = handleOpenEdit;
+  });
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -1335,7 +1259,9 @@ export default function AdminProductsPage() {
 
     if (found) {
       autoEditHandledRef.current = editParam;
-      handleOpenEdit(found);
+      requestAnimationFrame(() => {
+        handleOpenEditRef.current(found);
+      });
     }
   }, [products]);
 
@@ -1926,9 +1852,11 @@ export default function AdminProductsPage() {
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200/80 overflow-hidden relative shrink-0 flex items-center justify-center">
                             {imgUrl ? (
-                              <img
+                              <Image
                                 src={imgUrl}
                                 alt={p.name}
+                                width={80}
+                                height={80}
                                 className="w-full h-full object-cover"
                               />
                             ) : (
@@ -2024,9 +1952,11 @@ export default function AdminProductsPage() {
                 <div>
                   <div className="w-full aspect-square rounded-xl bg-slate-50 overflow-hidden relative mb-3 border border-slate-100 flex items-center justify-center">
                     {imgUrl ? (
-                      <img
+                      <Image
                         src={imgUrl}
                         alt={p.name}
+                        width={240}
+                        height={240}
                         className="w-full h-full object-cover"
                       />
                     ) : (
@@ -2560,9 +2490,11 @@ export default function AdminProductsPage() {
                                   </span>
                                 </div>
                               ) : (
-                                <img
+                                <Image
                                   src={item.url}
                                   alt={item.name}
+                                  width={240}
+                                  height={240}
                                   className="w-full h-full object-cover"
                                 />
                               )}
@@ -3632,9 +3564,11 @@ export default function AdminProductsPage() {
                             {/* Card Image */}
                             <div className="aspect-video bg-slate-900 relative overflow-hidden flex items-center justify-center">
                               {seoOgImage || mediaList[0]?.url ? (
-                                <img
+                                <Image
                                   src={seoOgImage || mediaList[0]?.url}
                                   alt="Social Preview"
+                                  width={600}
+                                  height={315}
                                   className="w-full h-full object-cover"
                                 />
                               ) : (

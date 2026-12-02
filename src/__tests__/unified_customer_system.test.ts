@@ -6,13 +6,7 @@ import { POST as sendEmailOtpPOST } from "@/app/api/auth/email/send-otp/route";
 import { POST as verifyEmailOtpPOST } from "@/app/api/auth/email/verify-otp/route";
 import { POST as googleAuthPOST } from "@/app/api/auth/google/route";
 import { POST as linkIdentityPOST } from "@/app/api/auth/link-identity/route";
-import { GET as getAddressesGET, POST as postAddressPOST } from "@/app/api/customers/me/addresses/route";
-import { PATCH as patchAddressPATCH, DELETE as deleteAddressDELETE } from "@/app/api/customers/me/addresses/[id]/route";
-import { GET as getSessionsGET, DELETE as deleteSessionsDELETE } from "@/app/api/customers/me/sessions/route";
-import { DELETE as deleteSingleSessionDELETE } from "@/app/api/customers/me/sessions/[id]/route";
 import { UserDB } from "@/lib/userDB";
-import { signSessionToken } from "@/lib/jwt";
-import { AuthSessionUser } from "@/lib/authUtils";
 
 describe("Prayog India Unified Customer Authentication & Account Management", () => {
   const testPhone = "9876500001";
@@ -242,7 +236,7 @@ describe("Prayog India Unified Customer Authentication & Account Management", ()
   describe("4. Multi-Device Active Sessions & Revocation", () => {
     it("creates, retrieves and revokes device sessions", async () => {
       const session1 = UserDB.createSession(testUserId, "hash_device_1", "Chrome MacOS");
-      const session2 = UserDB.createSession(testUserId, "hash_device_2", "Android App");
+      UserDB.createSession(testUserId, "hash_device_2", "Android App");
 
       const sessions = UserDB.getSessions(testUserId);
       expect(sessions.length).toBeGreaterThanOrEqual(2);

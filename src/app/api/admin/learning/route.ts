@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
+import type { Prisma } from "@prisma/client";
 
 // GET /api/admin/learning — List all learning content
 export async function GET(request: Request) {
@@ -19,7 +20,7 @@ export async function GET(request: Request) {
 
   if (process.env.DATABASE_URL) {
     try {
-      const where: any = {};
+      const where: Prisma.LearningContentWhereInput = {};
       if (category !== "all") where.category = category;
       if (level !== "all") where.level = level;
       if (search) {
@@ -35,9 +36,9 @@ export async function GET(request: Request) {
       });
 
       return NextResponse.json({ success: true, data: content });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
-        { success: false, message: error.message },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) },
         { status: 500 },
       );
     }
@@ -107,9 +108,9 @@ export async function POST(request: Request) {
       { success: true, data: { id: `mock-${Date.now()}`, title, slug } },
       { status: 201 },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500 },
     );
   }
@@ -164,9 +165,9 @@ export async function PATCH(request: Request) {
     }
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500 },
     );
   }
@@ -202,9 +203,9 @@ export async function DELETE(request: Request) {
     }
 
     return NextResponse.json({ success: true });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500 },
     );
   }

@@ -4,12 +4,9 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Check,
-  ChevronRight,
   ChevronDown,
   FileText,
   Package,
-  Layers,
-  Star,
   Download,
   Play,
   ExternalLink,
@@ -31,7 +28,6 @@ const YouTubeIcon = ({ className = "w-5 h-5" }: { className?: string }) => (
 );
 import { Product } from "@/data/mockData";
 import { ProductReviewsSection } from "@/components/product/ProductReviewsSection";
-import { ProductDocuments } from "@/components/product/ProductDocuments";
 
 interface ProductTabsSectionProps {
   product: Product;
@@ -58,7 +54,8 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
   };
 
   React.useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (typeof window === "undefined") return;
+    const rafId = requestAnimationFrame(() => {
       const hash = window.location.hash.replace("#", "");
       if (hash === "resources" || hash === "specifications" || hash === "reviews" || hash === "description") {
         setActiveTab(hash as TabType);
@@ -66,7 +63,8 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
       if (["features", "description", "specifications", "resources", "warranty", "reviews"].includes(hash)) {
         setActiveAccordion(hash);
       }
-    }
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   // Resolve ALL real PDF documents & video/YouTube resources attached to product
@@ -128,8 +126,6 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
         typeof val !== "object"
     )
   );
-
-  const specEntries = Object.entries(cleanRawSpecs);
 
   // Build clean specifications strictly from Admin/DB product data (no fake Arduino defaults)
   const allSpecs: Record<string, string> = {

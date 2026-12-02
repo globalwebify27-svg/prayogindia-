@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getSecurityHeaders } from "@/lib/security";
 
-export async function GET(request: Request) {
+export async function GET() {
   const headers = getSecurityHeaders();
   const staff = await getAuthenticatedStaff();
 
@@ -162,11 +162,11 @@ export async function GET(request: Request) {
         },
         { headers },
       );
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
         {
           success: false,
-          message: error.message || "Failed to load incentive data.",
+          message: (error instanceof Error ? error.message : String(error)) || "Failed to load incentive data.",
         },
         { status: 500, headers },
       );

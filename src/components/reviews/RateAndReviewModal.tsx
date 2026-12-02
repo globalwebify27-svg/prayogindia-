@@ -7,7 +7,6 @@ import {
   X,
   Camera,
   Video,
-  UploadCloud,
   CheckCircle2,
   AlertCircle,
   Loader2,
@@ -78,39 +77,43 @@ export const RateAndReviewModal: React.FC<RateAndReviewModalProps> = ({
   useEffect(() => {
     if (!isOpen || !product) return;
 
-    setRating(3);
-    setTitle("");
-    setDescription("");
-    setImages([]);
-    setVideoUrl(null);
-    setErrorMessage(null);
-    setSuccessMessage(null);
-    setIsEditing(false);
-    setExistingReviewId(null);
+    const rafId = requestAnimationFrame(() => {
+      setRating(3);
+      setTitle("");
+      setDescription("");
+      setImages([]);
+      setVideoUrl(null);
+      setErrorMessage(null);
+      setSuccessMessage(null);
+      setIsEditing(false);
+      setExistingReviewId(null);
 
-    // Check localStorage cache or API for existing review by this user
-    try {
-      const storedReviews = localStorage.getItem("prayog_product_reviews");
-      if (storedReviews) {
-        const parsed = JSON.parse(storedReviews);
-        const existing = parsed.find(
-          (r: any) =>
-            r.productId === product.id &&
-            (user?.id ? r.userId === user.id : true)
-        );
-        if (existing) {
-          setIsEditing(true);
-          setExistingReviewId(existing.id);
-          setRating(existing.rating || 3);
-          setTitle(existing.title || "");
-          setDescription(existing.comment || existing.body || "");
-          setImages(existing.images || []);
-          setVideoUrl(existing.videoUrl || null);
+      // Check localStorage cache or API for existing review by this user
+      try {
+        const storedReviews = localStorage.getItem("prayog_product_reviews");
+        if (storedReviews) {
+          const parsed = JSON.parse(storedReviews);
+          const existing = parsed.find(
+            (r: { productId?: string; userId?: string }) =>
+              r.productId === product.id &&
+              (user?.id ? r.userId === user.id : true)
+          );
+          if (existing) {
+            setIsEditing(true);
+            setExistingReviewId(existing.id);
+            setRating(existing.rating || 3);
+            setTitle(existing.title || "");
+            setDescription(existing.comment || existing.body || "");
+            setImages(existing.images || []);
+            setVideoUrl(existing.videoUrl || null);
+          }
         }
+      } catch (err) {
+        console.warn("Failed to check existing review cache:", err);
       }
-    } catch (err) {
-      console.warn("Failed to check existing review cache:", err);
-    }
+    });
+
+    return () => cancelAnimationFrame(rafId);
   }, [isOpen, product, user?.id]);
 
   if (!isOpen || !product) return null;
@@ -224,7 +227,7 @@ export const RateAndReviewModal: React.FC<RateAndReviewModalProps> = ({
 
     try {
       // 1. Send to API
-      const res = await fetch("/api/reviews", {
+      await fetch("/api/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -248,7 +251,7 @@ export const RateAndReviewModal: React.FC<RateAndReviewModalProps> = ({
         if (!Array.isArray(list)) list = [];
 
         if (existingReviewId) {
-          list = list.map((item: any) =>
+          list = list.map((item: { id?: string } & Record<string, unknown>) =>
             item.id === existingReviewId ? { ...item, ...reviewPayload } : item
           );
         } else {
@@ -271,12 +274,12 @@ export const RateAndReviewModal: React.FC<RateAndReviewModalProps> = ({
         if (onSuccess) onSuccess();
         onClose();
       }, 1200);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to submit review:", err);
       // Even if network fails, cache locally and treat as successful demo
       try {
         const stored = localStorage.getItem("prayog_product_reviews");
-        let list = stored ? JSON.parse(stored) : [];
+        const list = stored ? JSON.parse(stored) : [];
         list.unshift(reviewPayload);
         localStorage.setItem("prayog_product_reviews", JSON.stringify(list));
       } catch {}

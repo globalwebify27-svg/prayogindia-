@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { LogisticsEngine } from "@/lib/logisticsEngine";
 import { getSecurityHeaders } from "@/lib/security";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
+import type { Prisma } from "@prisma/client";
 
 /**
  * GET /api/admin/logistics
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
   const skip = (page - 1) * limit;
 
   try {
-    const where: any = {};
+    const where: Prisma.ShipmentWhereInput = {};
     if (status && status !== "All") {
       where.status = status;
     }
@@ -125,12 +126,12 @@ export async function GET(request: Request) {
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Admin Logistics GET Error]", error);
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to fetch shipments.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to fetch shipments.",
       },
       { status: 500, headers },
     );
@@ -190,12 +191,12 @@ export async function POST(request: Request) {
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Admin Logistics POST Error]", error);
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to create shipment.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to create shipment.",
       },
       { status: 500, headers },
     );

@@ -41,13 +41,6 @@ function getErrMsg(err: unknown, fallback = ""): string {
   return err instanceof Error ? err.message : fallback;
 }
 
-// Generate Safe Unique Customer-Facing Order Identifier (e.g., PRG-2026-8941)
-function generateOrderNumber(): string {
-  const year = new Date().getFullYear();
-  const randomDigits = Math.floor(1000 + Math.random() * 9000);
-  return `PRG-${year}-${randomDigits}`;
-}
-
 function generateInvoiceNumber(): string {
   const year = new Date().getFullYear();
   return `INV-${year}-${Math.floor(100000 + Math.random() * 900000)}`;

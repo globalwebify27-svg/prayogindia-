@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       },
       { status: 201, headers },
     );
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { success: false, message: "Failed to create announcement." },
       { status: 500, headers },
@@ -117,7 +117,7 @@ export async function PUT(request: Request) {
       },
       { headers },
     );
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { success: false, message: "Failed to update announcement." },
       { status: 500, headers },

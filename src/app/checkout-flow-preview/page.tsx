@@ -1,27 +1,19 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import {
   Phone,
   ShieldCheck,
   CheckCircle2,
   ArrowRight,
   ArrowLeft,
-  MapPin,
-  User,
-  Mail,
-  Home,
-  Building,
   Plus,
   Edit2,
-  Trash2,
   CreditCard,
   QrCode,
   Truck,
   RotateCcw,
   Lock,
-  ChevronRight,
   ShoppingBag,
   Info,
 } from "lucide-react";
@@ -90,13 +82,10 @@ export default function CheckoutFlowPreviewPage() {
     simulationMode === "existing" ? "9876543210" : "9123456789"
   );
   const [otp, setOtp] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  const [timer, setTimer] = useState(30);
 
   // Existing Customer states
   const [existingAddresses, setExistingAddresses] = useState(MOCK_EXISTING_CUSTOMER.addresses);
   const [selectedAddressId, setSelectedAddressId] = useState("addr-1");
-  const [editingAddress, setEditingAddress] = useState<any | null>(null);
 
   // New Customer Form states
   const [newName, setNewName] = useState("");
@@ -117,7 +106,6 @@ export default function CheckoutFlowPreviewPage() {
     setSimulationMode(mode);
     setStep("phone");
     setOtp("");
-    setOtpSent(false);
     setIsPlaced(false);
     if (mode === "existing") {
       setPhoneNumber("9876543210");
@@ -133,7 +121,6 @@ export default function CheckoutFlowPreviewPage() {
   const handleSendOtp = (e: React.FormEvent) => {
     e.preventDefault();
     if (phoneNumber.replace(/\D/g, "").length < 10) return;
-    setOtpSent(true);
     setOtp("1234"); // Auto-fill test OTP for testing
     setStep("otp");
   };
@@ -208,7 +195,6 @@ export default function CheckoutFlowPreviewPage() {
               onClick={() => {
                 setStep("phone");
                 setOtp("");
-                setOtpSent(false);
               }}
               title="Reset flow to Step 1"
               className="p-1 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer ml-1"
@@ -687,7 +673,7 @@ export default function CheckoutFlowPreviewPage() {
                     return (
                       <div
                         key={method.id}
-                        onClick={() => setSelectedPayment(method.id as any)}
+                        onClick={() => setSelectedPayment(method.id as "upi" | "card" | "cod")}
                         className={`p-4 rounded-xl border-2 transition-all cursor-pointer flex items-center justify-between ${
                           isSelected
                             ? "border-[#00AEEF] bg-sky-50/40 shadow-xs"
@@ -698,7 +684,7 @@ export default function CheckoutFlowPreviewPage() {
                           <input
                             type="radio"
                             checked={isSelected}
-                            onChange={() => setSelectedPayment(method.id as any)}
+                            onChange={() => setSelectedPayment(method.id as "upi" | "card" | "cod")}
                             className="w-4 h-4 text-[#00AEEF] focus:ring-[#00AEEF]"
                           />
                           <div>

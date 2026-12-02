@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import {
-  BarChart3,
   FileSpreadsheet,
   Download,
   Printer,
@@ -13,7 +12,6 @@ import {
   Layers,
   ArrowRightLeft,
   ArrowDownRight,
-  ShieldCheck,
   RefreshCw,
   Smartphone,
   Globe,
@@ -27,6 +25,40 @@ export type ReportType =
   | "CATEGORY"
   | "SALES";
 
+interface StoreBreakdownRecord {
+  storeName?: string;
+  name?: string;
+  isCentralHub?: boolean;
+  websiteSales?: number;
+  websiteOrders?: number;
+  mobileSales?: number;
+  mobileOrders?: number;
+  walkInSales?: number;
+  walkInOrders?: number;
+  totalSales?: number;
+  totalOrders?: number;
+  revenue?: number;
+  ordersCount?: number;
+}
+
+interface StockDeductionRecord {
+  channel?: string;
+  fulfilledFrom?: string;
+  totalUnitsDeducted?: number;
+  estimatedValuation?: number;
+}
+
+interface AdminReportsState {
+  storeSalesBreakdown?: Record<string, StoreBreakdownRecord>;
+  stockMovementDeductions?: Record<string, StockDeductionRecord | number>;
+  summary?: {
+    totalRevenue?: number;
+    totalOrders?: number;
+    ranchiCentralStockUnits?: number;
+    networkStockUnits?: number;
+  };
+}
+
 export default function AdminReportsPage() {
   const [activeReportType, setActiveReportType] =
     useState<ReportType>("STORE_SALES");
@@ -37,7 +69,7 @@ export default function AdminReportsPage() {
   const [loading, setLoading] = useState(false);
 
   // Live reports data state
-  const [reportsData, setReportsData] = useState<any>({
+  const [reportsData, setReportsData] = useState<AdminReportsState>({
     storeSalesBreakdown: {
       RANCHI: {
         storeName: "Ranchi Main Central Hub",
@@ -128,29 +160,28 @@ export default function AdminReportsPage() {
     },
   });
 
-  const fetchReports = async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({
-        dateRange,
-        store: selectedStore,
-        channel: selectedChannel,
-        paymentStatus: selectedPaymentStatus,
-      });
-      const res = await fetch(`/api/admin/reports?${params.toString()}`);
-      const data = await res.json();
-      if (data.success) {
-        setReportsData(data);
-      }
-    } catch {
-      // Retain baseline data
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchReports();
+    const rafId = requestAnimationFrame(async () => {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams({
+          dateRange,
+          store: selectedStore,
+          channel: selectedChannel,
+          paymentStatus: selectedPaymentStatus,
+        });
+        const res = await fetch(`/api/admin/reports?${params.toString()}`);
+        const data = await res.json();
+        if (data.success) {
+          setReportsData(data);
+        }
+      } catch {
+        // Retain baseline data
+      } finally {
+        setLoading(false);
+      }
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [dateRange, selectedStore, selectedChannel, selectedPaymentStatus]);
 
   // Category Sales Dataset (Section 55)
@@ -397,7 +428,7 @@ export default function AdminReportsPage() {
               className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 font-bold text-slate-900 focus:outline-none"
             >
               <option value="ALL">All Stores</option>
-              {Object.entries(stores).map(([code, s]: [string, any]) => (
+              {Object.entries(stores).map(([code, s]) => (
                 <option key={code} value={code}>
                   {s.storeName || s.name || code}
                 </option>
@@ -482,7 +513,7 @@ export default function AdminReportsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
-                  {Object.entries(stores).map(([code, s]: [string, any]) => {
+                  {Object.entries(stores).map(([code, s]) => {
                     if (selectedStore !== "ALL" && selectedStore !== code)
                       return null;
                     return (
@@ -588,7 +619,9 @@ export default function AdminReportsPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {Object.entries(stockDeductions).map(
-                ([k, d]: [string, any]) => (
+                ([k, d]) => {
+                  const rec = typeof d === "object" && d !== null ? d : undefined;
+                  return (
                   <div
                     key={k}
                     className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between"
@@ -596,28 +629,29 @@ export default function AdminReportsPage() {
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                          {d?.channel || k}
+                          {rec?.channel || k}
                         </span>
                         <ArrowDownRight className="w-4 h-4 text-rose-500" />
                       </div>
                       <div className="text-xl font-black text-slate-900">
-                        {Number(d?.totalUnitsDeducted ?? (typeof d === "number" ? d : 0))}{" "}
+                        {Number(rec?.totalUnitsDeducted ?? (typeof d === "number" ? d : 0))}{" "}
                         <span className="text-xs font-medium text-slate-500">
                           units deducted
                         </span>
                       </div>
                       <div className="text-xs text-slate-600 font-bold mt-1">
-                        Est. Valuation: ₹{Number(d?.estimatedValuation ?? 0).toLocaleString()}
+                        Est. Valuation: ₹{Number(rec?.estimatedValuation ?? 0).toLocaleString()}
                       </div>
                     </div>
                     <div className="mt-4 pt-3 border-t border-slate-200/60 text-[11px] text-slate-500 flex items-center justify-between">
                       <span>Deduction Source:</span>
                       <span className="font-extrabold text-slate-800">
-                        {d?.fulfilledFrom || "Branch Inventory"}
+                        {rec?.fulfilledFrom || "Branch Inventory"}
                       </span>
                     </div>
                   </div>
-                ),
+                );
+                },
               )}
             </div>
           </div>

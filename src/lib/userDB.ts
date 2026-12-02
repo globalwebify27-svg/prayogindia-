@@ -179,7 +179,7 @@ export const UserDB = {
     if (cleanPhone.length >= 10) {
       try {
         UserDB.linkIdentity(newRecord.id, "mobile", cleanPhone.slice(-10), true);
-      } catch (_) {
+      } catch {
         const key = `mobile:${cleanPhone.slice(-10)}`;
         const existing = GLOBAL_IDENTITIES.get(key);
         if (existing) {
@@ -190,7 +190,7 @@ export const UserDB = {
     if (cleanEmail && !cleanEmail.includes("@otp.") && !cleanEmail.includes("@prayogindia.local")) {
       try {
         UserDB.linkIdentity(newRecord.id, "email", cleanEmail, Boolean(newRecord.emailVerified));
-      } catch (_) {
+      } catch {
         const key = `email:${cleanEmail.toLowerCase().trim()}`;
         const existing = GLOBAL_IDENTITIES.get(key);
         if (existing) {
@@ -368,7 +368,7 @@ export const UserDB = {
   },
 
   createOrUpdate: (data: Partial<UserRecord> & { id: string }): UserRecord => {
-    let existing = GLOBAL_USERS.get(data.id);
+    const existing = GLOBAL_USERS.get(data.id);
     if (existing) {
       Object.assign(existing, data);
       indexUser(existing);

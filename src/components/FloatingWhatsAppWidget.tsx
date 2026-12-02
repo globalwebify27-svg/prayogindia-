@@ -39,27 +39,30 @@ export const FloatingWhatsAppWidget: React.FC = () => {
 
   // Restore saved position on mount (if user previously dragged it during this session)
   useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem("prayog_wa_mobile_pos");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (typeof parsed?.x === "number" && typeof parsed?.y === "number") {
-          const iconSize = 48;
-          const margin = 12;
-          const screenWidth = window.innerWidth;
-          const screenHeight = window.innerHeight;
-          const midX = parsed.x + iconSize / 2;
-          const snappedX =
-            midX < screenWidth / 2 ? margin : screenWidth - iconSize - margin;
-          const topBound = margin + 55;
-          const bottomBound = screenHeight - iconSize - mobileBottomOffset - margin;
-          setMobilePos({
-            x: snappedX,
-            y: Math.max(topBound, Math.min(bottomBound, parsed.y)),
-          });
+    const rafId = requestAnimationFrame(() => {
+      try {
+        const saved = sessionStorage.getItem("prayog_wa_mobile_pos");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (typeof parsed?.x === "number" && typeof parsed?.y === "number") {
+            const iconSize = 48;
+            const margin = 12;
+            const screenWidth = window.innerWidth;
+            const screenHeight = window.innerHeight;
+            const midX = parsed.x + iconSize / 2;
+            const snappedX =
+              midX < screenWidth / 2 ? margin : screenWidth - iconSize - margin;
+            const topBound = margin + 55;
+            const bottomBound = screenHeight - iconSize - mobileBottomOffset - margin;
+            setMobilePos({
+              x: snappedX,
+              y: Math.max(topBound, Math.min(bottomBound, parsed.y)),
+            });
+          }
         }
-      }
-    } catch {}
+      } catch {}
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [mobileBottomOffset]);
 
   // Keep mobile icon snapped within screen bounds if window resizes or device rotates

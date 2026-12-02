@@ -12,7 +12,7 @@ import {
   AUTH_ADMIN_COOKIE_NAME,
 } from "@/lib/authConstants";
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Read session cookies

@@ -31,9 +31,9 @@ export async function POST(request: Request) {
     }
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to verify email OTP." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to verify email OTP." },
       { status: 500, headers },
     );
   }

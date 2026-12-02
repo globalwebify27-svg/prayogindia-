@@ -62,7 +62,36 @@ export async function GET(
     );
   }
 
-  let invoiceData: any = null;
+  interface InvoiceLineItem {
+    productId?: string;
+    productName: string;
+    sku?: string;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+    imageUrl?: string;
+  }
+  interface InvoicePayload {
+    invoiceNumber: string;
+    invoiceDate: Date | string;
+    orderId: string;
+    customerName: string;
+    customerEmail?: string | null;
+    customerPhone?: string | null;
+    customerGstin?: string | null;
+    companyName?: string | null;
+    shippingAddress?: string | null;
+    billingAddress?: string | null;
+    items: InvoiceLineItem[] | unknown;
+    subtotal: number;
+    discountAmount: number;
+    gstAmount: number;
+    shippingCost: number;
+    totalAmount: number;
+    paymentMethod?: string | null;
+    paymentRef?: string | null;
+  }
+  let invoiceData: InvoicePayload | null = null;
 
   // 1. Try fetching from Prisma Database if configured & available
   if (process.env.DATABASE_URL) {
@@ -233,7 +262,7 @@ export async function GET(
   // 3. Render HTML or JSON response
   if (format === "html" || format === "print") {
     const itemsList = Array.isArray(invoiceData.items)
-      ? (invoiceData.items as any[])
+      ? (invoiceData.items as InvoiceLineItem[])
       : [];
     const logoSrc = getLogoDataUri();
     const html = `<!DOCTYPE html>

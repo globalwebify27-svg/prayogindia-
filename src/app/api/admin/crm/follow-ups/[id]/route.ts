@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getSecurityHeaders } from "@/lib/security";
+import type { Prisma } from "@prisma/client";
 
 // PATCH /api/admin/crm/follow-ups/[id] — Update follow-up status (COMPLETED, CANCELLED, etc.) or reschedule
 export async function PATCH(
@@ -42,7 +43,7 @@ export async function PATCH(
         );
       }
 
-      const updateData: any = {};
+      const updateData: Prisma.B2BFollowUpUpdateInput = {};
       if (status) updateData.status = status;
       if (status === "COMPLETED") updateData.completedAt = new Date();
       if (dueDate) updateData.dueDate = new Date(dueDate);
@@ -87,9 +88,9 @@ export async function PATCH(
       { success: true, message: "Follow-up updated (Mock Mode)" },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500, headers },
     );
   }

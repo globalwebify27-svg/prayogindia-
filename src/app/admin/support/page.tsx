@@ -1,18 +1,32 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  Headset,
-  MessageSquare,
-  Send,
-  CheckCircle2,
-  Clock,
-} from "lucide-react";
+import { Headset, Send } from "lucide-react";
+
+interface AdminTicketMessage {
+  id: string;
+  sender: string;
+  message?: string;
+  text?: string;
+  createdAt: string;
+}
+
+interface AdminSupportTicket {
+  id: string;
+  ticketNumber: string;
+  subject: string;
+  status: string;
+  category?: string;
+  priority?: string;
+  user?: { id?: string; name?: string; email?: string };
+  messages?: AdminTicketMessage[];
+  updatedAt?: string;
+}
 
 export default function AdminSupportPage() {
-  const [tickets, setTickets] = useState<any[]>([]);
+  const [tickets, setTickets] = useState<AdminSupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTicket, setActiveTicket] = useState<any | null>(null);
+  const [activeTicket, setActiveTicket] = useState<AdminSupportTicket | null>(null);
   const [replyText, setReplyText] = useState("");
   const [replying, setReplying] = useState(false);
 
@@ -33,7 +47,23 @@ export default function AdminSupportPage() {
   };
 
   useEffect(() => {
-    fetchTickets();
+    const rafId = requestAnimationFrame(() => {
+      setLoading(true);
+      fetch("/api/admin/support/tickets")
+        .then((res) => res.json())
+        .then((data) => {
+          if (data.success && data.data) {
+            const list = data.data as AdminSupportTicket[];
+            setTickets(list);
+            if (list.length > 0) {
+              setActiveTicket((prev) => prev ?? list[0]);
+            }
+          }
+        })
+        .catch(() => {})
+        .finally(() => setLoading(false));
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const handleSendReply = async (e: React.FormEvent) => {
@@ -156,7 +186,7 @@ export default function AdminSupportPage() {
                     No messages in thread
                   </div>
                 ) : (
-                  activeTicket.messages.map((msg: any) => (
+                  activeTicket.messages.map((msg) => (
                     <div
                       key={msg.id}
                       className={`p-3.5 rounded-2xl max-w-xl text-xs ${

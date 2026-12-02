@@ -4,7 +4,7 @@ import React, { useRef, useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Star, ShoppingCart, Check, Eye } from "lucide-react";
+import { ChevronLeft, ChevronRight, Star, Check } from "lucide-react";
 import { getOptimizedImageUrl } from "@/lib/cloudinaryUrl";
 import { Product } from "@/data/mockData";
 import { useCartStore, useWishlistStore } from "@/store";
@@ -24,7 +24,6 @@ export const BrowsingHistorySection: React.FC<BrowsingHistorySectionProps> = ({
   title = "Recent View",
   onAddToCart,
   onToggleWishlist,
-  onQuickView,
 }) => {
   const router = useRouter();
   const addToCartStore = useCartStore((s) => s.addToCart);

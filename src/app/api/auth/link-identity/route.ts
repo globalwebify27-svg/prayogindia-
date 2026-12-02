@@ -38,9 +38,9 @@ export async function POST(request: Request) {
       { success: false, message: `Unsupported provider: ${provider}` },
       { status: 400, headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to link identity." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to link identity." },
       { status: 500, headers },
     );
   }

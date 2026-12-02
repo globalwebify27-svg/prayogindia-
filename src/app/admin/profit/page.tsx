@@ -1,25 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  TrendingUp,
-  DollarSign,
-  Percent,
-  ShieldCheck,
-  Filter,
-  Lock,
-  Layers,
-  Users,
-  ShoppingBag,
-  Calendar,
-  Building2,
-  FileSpreadsheet,
-  Download,
-  Printer,
-  ChevronDown,
-  ArrowUpRight,
-  PieChart,
-} from "lucide-react";
+import { Percent, Lock } from "lucide-react";
 
 interface ApiOrderSummary {
   id: string;

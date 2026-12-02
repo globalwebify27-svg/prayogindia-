@@ -2,22 +2,18 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
-import { INDUSTRIES, LEARNING_HUB, TESTIMONIALS } from "@/data/mockData";
+import { LEARNING_HUB } from "@/data/mockData";
 import {
   ArrowRight,
   Star,
   GraduationCap,
   CheckCircle2,
-  Shield,
   Truck,
-  Headset,
-  Award,
-  Layers,
   Building2,
   FileText,
   Cpu,
   Headphones,
-ChevronLeft,
+  ChevronLeft,
   ChevronRight,
   X,
 } from "lucide-react";
@@ -30,7 +26,13 @@ export const LearningHubSection: React.FC = () => {
   const [activeFilter, setActiveFilter] = useState<
     "all" | "internship" | "workshops" | "certifications"
   >("all");
-  const [selectedProgram, setSelectedProgram] = useState<any | null>(null);
+  const [selectedProgram, setSelectedProgram] = useState<{
+    id?: string;
+    category: string;
+    title: string;
+    duration: string;
+    level: string;
+  } | null>(null);
   const [isApplying, setIsApplying] = useState(false);
   const [appliedSuccess, setAppliedSuccess] = useState(false);
   const [applicantName, setApplicantName] = useState("");
@@ -38,13 +40,15 @@ export const LearningHubSection: React.FC = () => {
   const [applicantCollege, setApplicantCollege] = useState("");
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (typeof window === "undefined") return;
+    const rafId = requestAnimationFrame(() => {
       const params = new URLSearchParams(window.location.search);
       const tab = params.get("tab");
       if (tab === "internship") setActiveFilter("internship");
       else if (tab === "workshops" || tab === "workshop") setActiveFilter("workshops");
       else if (tab === "certifications" || tab === "certification") setActiveFilter("certifications");
-    }
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const filteredItems = LEARNING_HUB.filter((item) => {
@@ -101,7 +105,11 @@ export const LearningHubSection: React.FC = () => {
               return (
                 <button
                   key={tab.id}
-                  onClick={() => setActiveFilter(tab.id as any)}
+                  onClick={() =>
+                    setActiveFilter(
+                      tab.id as "all" | "internship" | "workshops" | "certifications",
+                    )
+                  }
                   className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                     active
                       ? "bg-[#2563EB] text-white shadow-md shadow-blue-500/20 scale-[1.02]"
@@ -554,11 +562,11 @@ export const TestimonialsSection: React.FC = () => {
     container.style.scrollBehavior = "auto";
     container.scrollLeft = singleSetWidth;
     requestAnimationFrame(() => {
-      if (sliderRef.current) {
-        sliderRef.current.style.scrollBehavior = "smooth";
+      if (container) {
+        container.style.scrollBehavior = "smooth";
       }
     });
-  }, []);
+  }, [VERIFIED_REVIEWS.length]);
 
   const handleScroll = () => {
     if (!sliderRef.current || isWrapping.current) return;
@@ -801,10 +809,3 @@ export const TestimonialsSection: React.FC = () => {
     </section>
   );
 };
-
-const LinkButton: React.FC<{ href: string; label: string }> = ({ label }) => (
-  <button className="text-xs font-bold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 transition-colors cursor-pointer">
-    <span>{label}</span>
-    <ArrowRight className="w-4 h-4" />
-  </button>
-);

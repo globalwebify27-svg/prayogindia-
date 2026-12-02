@@ -7,10 +7,7 @@ import {
   Search,
   Package,
   CheckCircle2,
-  Clock,
   MapPin,
-  Building2,
-  ExternalLink,
   ShieldCheck,
   AlertCircle,
   AlertTriangle,
@@ -22,13 +19,31 @@ import { useStore } from "@/context/StoreContext";
 import { TruckLoader } from "@/components/TruckLoader";
 
 export const TrackOrderView: React.FC = () => {
-  const { user, isLoggedIn } = useStore();
+  const { isLoggedIn } = useStore();
   const [query, setQuery] = useState("");
   const [contactInput, setContactInput] = useState("");
   const [verifyingContact, setVerifyingContact] = useState(false);
   const [searched, setSearched] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [trackingResult, setTrackingResult] = useState<any>(null);
+  interface TrackingCheckpoint {
+    title: string;
+    time: string;
+    location: string;
+    done?: boolean;
+    current?: boolean;
+  }
+  interface TrackingResult {
+    orderNumber?: string;
+    awb?: string;
+    courier?: string;
+    estimatedDelivery?: string;
+    status?: string;
+    destination?: string;
+    currentLocation?: string;
+    requiresVerification?: boolean;
+    checkpoints: TrackingCheckpoint[];
+  }
+  const [trackingResult, setTrackingResult] = useState<TrackingResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<{ query: string; message: string } | null>(null);
 
   const performTrack = async (targetQuery: string, contactVal?: string) => {
@@ -316,7 +331,7 @@ export const TrackOrderView: React.FC = () => {
             </h3>
 
             <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-200">
-              {trackingResult.checkpoints.map((cp: any, idx: number) => (
+              {trackingResult.checkpoints.map((cp, idx) => (
                 <div key={idx} className="relative flex items-start gap-4">
                   {/* Pin Dot */}
                   <div

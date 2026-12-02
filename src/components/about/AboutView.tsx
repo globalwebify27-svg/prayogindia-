@@ -16,13 +16,11 @@ import {
   Target,
   Eye,
   Wrench,
-  BookOpen,
   ShoppingBag,
   ArrowRight,
   Building2,
   CheckCircle2,
   Cpu,
-  Layers,
   Plane,
   Bot,
   Award,
@@ -32,7 +30,6 @@ import {
   Mail,
   MapPin,
   Star,
-  ExternalLink,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -250,7 +247,7 @@ export const AboutView: React.FC = () => {
       const hash = window.location.hash.replace("#", "");
       const matched = COMPLIANCE_POLICIES.find((p) => p.id === hash);
       if (matched) {
-        setSelectedPolicyCategory("all");
+        requestAnimationFrame(() => setSelectedPolicyCategory("all"));
       }
     }
   }, []);
@@ -965,26 +962,6 @@ function UsersIcon(props: React.SVGProps<SVGSVGElement>) {
       <circle cx="9" cy="7" r="4" />
       <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
       <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  );
-}
-
-function Compass(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
     </svg>
   );
 }

@@ -89,13 +89,22 @@ async function getProduct(rawSlug: string): Promise<Product | null> {
           shippingTag.toLowerCase().includes("battery") ||
           (Array.isArray(dbProduct.tags) && dbProduct.tags.some((t: string) => t.toLowerCase().includes("battery")));
 
+        type DbProductExtras = typeof dbProduct & {
+          airFreightAllowed?: boolean;
+          surfaceFreightAllowed?: boolean;
+          localPickupAllowed?: boolean;
+          shippingCharge?: number | null;
+          storeInventory?: Array<{ availableQuantity: number }>;
+        };
+        const extProduct = dbProduct as DbProductExtras;
+
         const airFreightAllowed =
           typeof rawShipping.airFreightAllowed === "boolean"
             ? rawShipping.airFreightAllowed
             : typeof rawSpecs.airFreightAllowed === "boolean"
             ? rawSpecs.airFreightAllowed
-            : typeof (dbProduct as any).airFreightAllowed === "boolean"
-            ? (dbProduct as any).airFreightAllowed
+            : typeof extProduct.airFreightAllowed === "boolean"
+            ? extProduct.airFreightAllowed
             : typeof mockFallbackEnriched?.airFreightAllowed === "boolean"
             ? mockFallbackEnriched.airFreightAllowed
             : !hasBatteryTag;
@@ -105,8 +114,8 @@ async function getProduct(rawSlug: string): Promise<Product | null> {
             ? rawShipping.surfaceFreightAllowed
             : typeof rawSpecs.surfaceFreightAllowed === "boolean"
             ? rawSpecs.surfaceFreightAllowed
-            : typeof (dbProduct as any).surfaceFreightAllowed === "boolean"
-            ? (dbProduct as any).surfaceFreightAllowed
+            : typeof extProduct.surfaceFreightAllowed === "boolean"
+            ? extProduct.surfaceFreightAllowed
             : typeof mockFallbackEnriched?.surfaceFreightAllowed === "boolean"
             ? mockFallbackEnriched.surfaceFreightAllowed
             : true;
@@ -116,8 +125,8 @@ async function getProduct(rawSlug: string): Promise<Product | null> {
             ? rawShipping.localPickupAllowed
             : typeof rawSpecs.localPickupAllowed === "boolean"
             ? rawSpecs.localPickupAllowed
-            : typeof (dbProduct as any).localPickupAllowed === "boolean"
-            ? (dbProduct as any).localPickupAllowed
+            : typeof extProduct.localPickupAllowed === "boolean"
+            ? extProduct.localPickupAllowed
             : typeof mockFallbackEnriched?.localPickupAllowed === "boolean"
             ? mockFallbackEnriched.localPickupAllowed
             : true;
@@ -130,7 +139,7 @@ async function getProduct(rawSlug: string): Promise<Product | null> {
           }
         }
 
-        const ranchiInv = (dbProduct as any).storeInventory?.[0];
+        const ranchiInv = extProduct.storeInventory?.[0];
         const effectiveStock =
           ranchiInv !== undefined ? ranchiInv.availableQuantity : dbProduct.stock;
         const isAvailable = effectiveStock > 0;
@@ -173,18 +182,18 @@ async function getProduct(rawSlug: string): Promise<Product | null> {
               : mockFallbackEnriched?.applications || [],
           documents:
             Array.isArray(rawSpecs._documents) && rawSpecs._documents.length > 0
-              ? (rawSpecs._documents as any[])
+              ? (rawSpecs._documents as Product["documents"])
               : mockFallbackEnriched?.documents || [],
-          shippingTag: shippingTag as any,
+          shippingTag: shippingTag as Product["shippingTag"],
           airFreightAllowed,
           surfaceFreightAllowed,
           localPickupAllowed,
-          airFreightCharge: typeof rawShipping.airFreightCharge === "number" ? rawShipping.airFreightCharge : typeof rawSpecs.airFreightCharge === "number" ? (rawSpecs.airFreightCharge as number) : (dbProduct as any).shippingCharge ?? mockFallbackEnriched?.airFreightCharge ?? 149,
+          airFreightCharge: typeof rawShipping.airFreightCharge === "number" ? rawShipping.airFreightCharge : typeof rawSpecs.airFreightCharge === "number" ? (rawSpecs.airFreightCharge as number) : extProduct.shippingCharge ?? mockFallbackEnriched?.airFreightCharge ?? 149,
           surfaceFreightCharge: typeof rawShipping.surfaceFreightCharge === "number" ? rawShipping.surfaceFreightCharge : typeof rawSpecs.surfaceFreightCharge === "number" ? (rawSpecs.surfaceFreightCharge as number) : mockFallbackEnriched?.surfaceFreightCharge ?? 99,
           pickupCharge: typeof rawShipping.pickupCharge === "number" ? rawShipping.pickupCharge : typeof rawSpecs.pickupCharge === "number" ? (rawSpecs.pickupCharge as number) : mockFallbackEnriched?.pickupCharge ?? 0,
-          shippingCharge: typeof rawShipping.shippingCharge === "number" ? rawShipping.shippingCharge : typeof rawSpecs.shippingCharge === "number" ? (rawSpecs.shippingCharge as number) : (dbProduct as any).shippingCharge ?? mockFallbackEnriched?.shippingCharge ?? 99,
+          shippingCharge: typeof rawShipping.shippingCharge === "number" ? rawShipping.shippingCharge : typeof rawSpecs.shippingCharge === "number" ? (rawSpecs.shippingCharge as number) : extProduct.shippingCharge ?? mockFallbackEnriched?.shippingCharge ?? 99,
           weightGrams: Number(dbProduct.weight) || (rawShipping.weightGrams as number) || mockFallbackEnriched?.weightGrams || 250,
-          dimensionsCm: (rawShipping.dimensionsCm as any) || mockFallbackEnriched?.dimensionsCm || { length: 15, width: 10, height: 5 },
+          dimensionsCm: (rawShipping.dimensionsCm as Product["dimensionsCm"]) || mockFallbackEnriched?.dimensionsCm || { length: 15, width: 10, height: 5 },
           isBatteryProduct: Boolean(rawShipping.isBatteryProduct),
           isHazardousItem: Boolean(rawShipping.isHazardousItem),
           isFragileItem: Boolean(rawShipping.isFragileItem),

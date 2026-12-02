@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { AuditActionCategory } from "@prisma/client";
+import { AuditActionCategory, Prisma } from "@prisma/client";
 import { StaffSessionUser } from "./staffAuth";
 import { AdminSessionUser } from "./adminAuth";
 
@@ -135,7 +135,7 @@ export async function recordAuditLog(params: RecordAuditParams): Promise<void> {
         : null;
 
     const metaJson = params.metadata
-      ? (sanitizeAuditData(params.metadata) as any)
+      ? (sanitizeAuditData(params.metadata) as Prisma.InputJsonValue)
       : undefined;
 
     await prisma.auditLog.create({
@@ -152,7 +152,7 @@ export async function recordAuditLog(params: RecordAuditParams): Promise<void> {
         storeId: params.storeId || null,
         previousValue: prevStr,
         newValue: newStr,
-        metadata: metaJson ?? null,
+        ...(metaJson !== null && metaJson !== undefined ? { metadata: metaJson } : {}),
         ipAddress,
         userAgent,
       },

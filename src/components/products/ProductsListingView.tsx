@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, Suspense } from "react";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
@@ -19,39 +20,15 @@ import { ProductCard } from "@/components/products/ProductCard";
 import { ProductEmptyState } from "@/components/products/ProductEmptyState";
 import { QuickViewModal } from "@/components/products/QuickViewModal";
 import { FilterFunnelIcon } from "@/components/icons/FilterFunnelIcon";
-import { PRODUCTS, Product } from "@/data/mockData";
+import { Product } from "@/data/mockData";
 import { getProductBrand } from "@/data/brands";
 import { getProductDiscount } from "@/lib/discount";
 import { useCartStore, useWishlistStore } from "@/store";
 import { searchProductsFuzzy } from "@/lib/fuzzySearch";
-import { X, Search, Clock, TrendingUp, Tag, Loader2, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { X } from "lucide-react";
 import { AddToCartIcon } from "@/components/icons/AddToCartIcon";
 import { useDebounce } from "@/hooks/useDebounce";
-import { useSearchSuggestions } from "@/hooks/useSearchSuggestions";
-import { SearchSuggestionsDropdown } from "@/components/ui/SearchSuggestionsDropdown";
-import {
-  getCachedProducts,
-  hasCachedProducts,
-  fetchAndCacheLiveCatalog,
-} from "@/lib/productCatalogCache";
-
-const POPULAR_SEARCHES = [
-  "Arduino UNO R4",
-  "ESP32-S3",
-  "Raspberry Pi 5",
-  "Pixhawk 6C",
-  "LiPo 4S",
-  "LiDAR RPLiDAR",
-  "MPU6050",
-  "Mecanum Wheel",
-  "BLDC Motor 1000KV",
-  "NRF24L01",
-  "HC-SR04",
-  "MG996R Servo",
-  "SpeedyBee F405",
-];
-
-const MAX_HISTORY = 8;
+import { getCachedProducts, fetchAndCacheLiveCatalog } from "@/lib/productCatalogCache";
 
 function ProductsContent() {
   const searchParams = useSearchParams();
@@ -65,10 +42,6 @@ function ProductsContent() {
   const [productList, setProductList] = useState<Product[]>(() => getCachedProducts());
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const debouncedSearch = useDebounce(searchQuery, 300);
-  const { suggestions: liveSuggestions, isLoading: isSearchSuggestLoading } =
-    useSearchSuggestions(searchQuery, 300, 6);
-  const [searchFocused, setSearchFocused] = useState(false);
-  const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(
     initialCategory,
   );
@@ -100,7 +73,6 @@ function ProductsContent() {
       isMounted = false;
     };
   }, []);
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const storeAddToCart = useCartStore((s) => s.addToCart);
   const storeToggleWishlist = useWishlistStore((s) => s.toggleWishlist);
   const wishlist = useWishlistStore((s) => s.wishlist);
@@ -142,30 +114,6 @@ function ProductsContent() {
     setTechSpecs((prev) => ({ ...prev, [key]: value }));
   };
 
-  const commitSearch = (query: string) => {
-    if (!query.trim()) return;
-    setSearchHistory((prev) => {
-      const updated = [query, ...prev.filter((h) => h !== query)].slice(
-        0,
-        MAX_HISTORY,
-      );
-      return updated;
-    });
-  };
-
-  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      commitSearch(searchQuery);
-      setSearchFocused(false);
-    }
-  };
-
-  const handlePopularSearch = (q: string) => {
-    setSearchQuery(q);
-    commitSearch(q);
-    setSearchFocused(false);
-  };
-
   const toggleWishlist = (product: Product) => {
     storeToggleWishlist(product);
   };
@@ -179,16 +127,6 @@ function ProductsContent() {
       else outCount++;
     });
     return { inStockCount: inCount, outOfStockCount: outCount };
-  }, [productList]);
-
-  // ── Available brands ──
-  const availableBrands = useMemo(() => {
-    const brands = new Set<string>();
-    productList.forEach((p) => {
-      const b = getProductBrand(p);
-      if (b) brands.add(b);
-    });
-    return Array.from(brands);
   }, [productList]);
 
   // ── Filter & Sort Logic ──
@@ -335,8 +273,6 @@ function ProductsContent() {
     setTechSpecs({});
     setSearchQuery("");
   };
-
-  const showSearchSuggest = searchFocused && searchQuery.length === 0;
 
   const activeFiltersCount =
     (selectedCategory ? 1 : 0) +
@@ -511,9 +447,11 @@ function ProductsContent() {
                   >
                     {/* Image */}
                     <div className="relative w-full sm:w-28 h-28 shrink-0 rounded-xl overflow-hidden bg-slate-50 border border-slate-100 flex items-center justify-center">
-                      <img
+                      <Image
                         src={product.image}
                         alt={product.name}
+                        width={140}
+                        height={140}
                         className="w-full h-full object-contain p-2"
                       />
                     </div>
@@ -694,7 +632,7 @@ function ProductsContent() {
                   <select
                     value={sortBy}
                     onChange={(e) => {
-                      setSortBy(e.target.value as any);
+                      setSortBy(e.target.value as SortOption);
                     }}
                     className="w-full bg-slate-50 text-slate-900 text-xs font-bold px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-900 cursor-pointer"
                   >

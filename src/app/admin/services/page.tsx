@@ -4,12 +4,9 @@ import React, { useState, useEffect } from "react";
 import {
   Wrench,
   Search,
-  Filter,
   Phone,
   Mail,
   Calendar,
-  CheckCircle2,
-  Clock,
   RefreshCw,
   Eye,
   X,
@@ -19,9 +16,6 @@ import {
   BriefcaseBusiness,
   MessageSquare,
   User,
-  Building2,
-  Download,
-  ChevronDown,
   Trash2,
 } from "lucide-react";
 
@@ -87,13 +81,26 @@ const STATUS_OPTIONS = [
   },
 ];
 
+interface AdminServiceEnquiry {
+  id: string;
+  name?: string;
+  email?: string;
+  phone?: string;
+  organization?: string;
+  message?: string;
+  notes?: string;
+  status?: string;
+  createdAt?: string;
+  user?: { id?: string; name?: string | null; email?: string | null } | null;
+  service?: { id?: string; name?: string; slug?: string } | null;
+}
+
 export default function AdminServicesPage() {
-  const [enquiries, setEnquiries] = useState<any[]>([]);
-  const [services, setServices] = useState<any[]>([]);
+  const [enquiries, setEnquiries] = useState<AdminServiceEnquiry[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedService, setSelectedService] = useState("all");
-  const [selectedEnquiry, setSelectedEnquiry] = useState<any | null>(null);
+  const [selectedEnquiry, setSelectedEnquiry] = useState<AdminServiceEnquiry | null>(null);
   const [localStatuses, setLocalStatuses] = useState<Record<string, string>>(
     {},
   );
@@ -108,10 +115,10 @@ export default function AdminServicesPage() {
       const res = await fetch(`/api/admin/services?${params}`);
       const data = await res.json();
       if (data.success) {
-        setEnquiries(data.data || []);
-        setServices(data.services || []);
+        const rows = (data.data || []) as AdminServiceEnquiry[];
+        setEnquiries(rows);
         const initialStatuses: Record<string, string> = {};
-        (data.data || []).forEach((e: any) => {
+        rows.forEach((e) => {
           initialStatuses[e.id] = e.status || "NEW";
         });
         setLocalStatuses((prev) => ({ ...initialStatuses, ...prev }));
@@ -124,7 +131,28 @@ export default function AdminServicesPage() {
   };
 
   useEffect(() => {
-    fetchData();
+    const rafId = requestAnimationFrame(async () => {
+      setLoading(true);
+      try {
+        const params = selectedService !== "all" ? `?service=${selectedService}` : "";
+        const res = await fetch(`/api/admin/services${params}`);
+        const data = await res.json();
+        if (data.success) {
+          const rows = (data.data || []) as AdminServiceEnquiry[];
+          setEnquiries(rows);
+          const initialStatuses: Record<string, string> = {};
+          rows.forEach((e) => {
+            initialStatuses[e.id] = e.status || "NEW";
+          });
+          setLocalStatuses((prev) => ({ ...initialStatuses, ...prev }));
+        }
+      } catch {
+        setEnquiries([]);
+      } finally {
+        setLoading(false);
+      }
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [selectedService]);
 
   const normalizeSlug = (slug?: string) =>
@@ -165,7 +193,7 @@ export default function AdminServicesPage() {
         prev.map((e) => (e.id === id ? { ...e, status: newStatus } : e)),
       );
       if (selectedEnquiry && selectedEnquiry.id === id) {
-        setSelectedEnquiry((prev: any) =>
+        setSelectedEnquiry((prev) =>
           prev ? { ...prev, status: newStatus } : null,
         );
       }
@@ -191,6 +219,7 @@ export default function AdminServicesPage() {
   };
 
   const totalThisMonth = enquiries.filter((e) => {
+    if (!e.createdAt) return false;
     const d = new Date(e.createdAt);
     const now = new Date();
     return (
@@ -433,11 +462,13 @@ export default function AdminServicesPage() {
                       <td className="p-4">
                         <div className="flex items-center gap-1 text-[11px] text-slate-500 font-bold">
                           <Calendar className="w-3 h-3 text-slate-400" />
-                          {new Date(enq.createdAt).toLocaleDateString("en-IN", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })}
+                          {enq.createdAt
+                            ? new Date(enq.createdAt).toLocaleDateString("en-IN", {
+                                day: "2-digit",
+                                month: "short",
+                                year: "numeric",
+                              })
+                            : "—"}
                         </div>
                       </td>
 
@@ -542,14 +573,16 @@ export default function AdminServicesPage() {
                     Submitted
                   </span>
                   <div className="font-bold text-slate-900 text-sm">
-                    {new Date(selectedEnquiry.createdAt).toLocaleDateString(
-                      "en-IN",
-                      {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      },
-                    )}
+                    {selectedEnquiry.createdAt
+                      ? new Date(selectedEnquiry.createdAt).toLocaleDateString(
+                          "en-IN",
+                          {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          },
+                        )
+                      : "—"}
                   </div>
                 </div>
               </div>

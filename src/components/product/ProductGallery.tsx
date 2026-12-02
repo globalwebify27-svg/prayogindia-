@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import {
   getOptimizedImageUrl,
@@ -133,28 +133,25 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
   }, [isAutoRotate360, currentIndex, media360SlideIndex]);
 
   // Navigate to slide and pause video if navigating away from it
-  const goToSlide = useCallback(
-    (idx: number) => {
-      if (totalSlides <= 0) return;
-      const safeIdx = (idx + totalSlides) % totalSlides;
-      if (safeIdx !== videoSlideIndex && videoRef.current) {
-        videoRef.current.pause();
-      }
-      setCurrentIndex(safeIdx);
-      setDragOffset(0);
-      setIsDragging(false);
-      setIsHovering(false);
-    },
-    [totalSlides, videoSlideIndex],
-  );
+  const goToSlide = (idx: number) => {
+    if (totalSlides <= 0) return;
+    const safeIdx = (idx + totalSlides) % totalSlides;
+    if (safeIdx !== videoSlideIndex && videoRef.current) {
+      videoRef.current.pause();
+    }
+    setCurrentIndex(safeIdx);
+    setDragOffset(0);
+    setIsDragging(false);
+    setIsHovering(false);
+  };
 
-  const prevSlide = useCallback(() => {
+  const prevSlide = () => {
     goToSlide(currentIndex - 1);
-  }, [currentIndex, goToSlide]);
+  };
 
-  const nextSlide = useCallback(() => {
+  const nextSlide = () => {
     goToSlide(currentIndex + 1);
-  }, [currentIndex, goToSlide]);
+  };
 
   // Autoplay video on entering video slide
   useEffect(() => {
@@ -300,10 +297,24 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
       isPointerDownRef.current = false;
       const diffX = currentXRef.current - startXRef.current;
       const swipeThreshold = 35;
-      if (diffX < -swipeThreshold) {
-        nextSlide();
-      } else if (diffX > swipeThreshold) {
-        prevSlide();
+      if (diffX < -swipeThreshold && totalSlides > 0) {
+        const safeIdx = (currentIndex + 1 + totalSlides) % totalSlides;
+        if (safeIdx !== videoSlideIndex && videoRef.current) {
+          videoRef.current.pause();
+        }
+        setCurrentIndex(safeIdx);
+        setDragOffset(0);
+        setIsDragging(false);
+        setIsHovering(false);
+      } else if (diffX > swipeThreshold && totalSlides > 0) {
+        const safeIdx = (currentIndex - 1 + totalSlides) % totalSlides;
+        if (safeIdx !== videoSlideIndex && videoRef.current) {
+          videoRef.current.pause();
+        }
+        setCurrentIndex(safeIdx);
+        setDragOffset(0);
+        setIsDragging(false);
+        setIsHovering(false);
       } else {
         setDragOffset(0);
         setIsDragging(false);
@@ -316,7 +327,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
       window.removeEventListener("mousemove", handleGlobalMouseMove);
       window.removeEventListener("mouseup", handleGlobalMouseUp);
     };
-  }, [currentIndex, totalSlides, nextSlide, prevSlide]);
+  }, [currentIndex, totalSlides, videoSlideIndex]);
 
   return (
     <div className="flex flex-col w-full space-y-3">

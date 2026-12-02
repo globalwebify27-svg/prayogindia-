@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, isDatabaseAvailable } from "@/lib/db";
-import { AuthSessionUser, getAuthenticatedCustomer } from "@/lib/authUtils";
+import { getAuthenticatedCustomer } from "@/lib/authUtils";
 import { getSecurityHeaders, checkRateLimit } from "@/lib/security";
 import {
   getApprovedReviewsForProduct,
@@ -252,10 +252,10 @@ export async function GET(request: Request) {
         averageRating: avgRating,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Reviews GET Error]", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to fetch reviews." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to fetch reviews." },
       { status: 500 },
     );
   }
@@ -333,15 +333,20 @@ export async function POST(request: Request) {
           { status: 403, headers },
         );
       }
+      const reviewMeta = body as {
+        productName?: string;
+        productSku?: string;
+        productSlug?: string;
+      };
       const newRev = {
         id: `rev-${Date.now()}`,
         productId,
-        productName: (body as any).productName || "Hardware Component",
-        productSku: (body as any).productSku || "PRG-SKU",
-        productSlug: (body as any).productSlug,
+        productName: reviewMeta.productName || "Hardware Component",
+        productSku: reviewMeta.productSku || "PRG-SKU",
+        productSlug: reviewMeta.productSlug,
         userId: user.id,
         author: user.name || "Customer",
-        role: (user as any).customerType || "Verified Buyer",
+        role: (user as typeof user & { customerType?: string }).customerType || "Verified Buyer",
         rating: numRating,
         title: title || "Customer Review",
         comment: reviewBody,
@@ -475,8 +480,8 @@ export async function POST(request: Request) {
           createdAt: review.createdAt,
         },
       });
-    } catch (err: any) {
-      if (err.code === "P2002") {
+    } catch (err: unknown) {
+      if ((typeof err === "object" && err !== null && "code" in err ? (err as { code?: string }).code : undefined) === "P2002") {
         // Customer is editing their existing review
         try {
           const updated = await db.review.update({
@@ -507,7 +512,7 @@ export async function POST(request: Request) {
               createdAt: updated.createdAt,
             },
           });
-        } catch (updateErr: any) {
+        } catch {
           return NextResponse.json(
             {
               success: false,
@@ -519,9 +524,9 @@ export async function POST(request: Request) {
       }
       throw err;
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to submit review." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to submit review." },
       { status: 500, headers },
     );
   }

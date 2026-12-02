@@ -15,7 +15,14 @@ export async function GET() {
     );
   }
 
-  let sessions: any[] = [];
+  interface SessionSummary {
+    id: string;
+    deviceInfo?: string | null;
+    createdAt: Date | string;
+    expiresAt: Date | string;
+    lastUsedAt?: Date | string | null;
+  }
+  let sessions: SessionSummary[] = [];
 
   if (isDatabaseAvailable()) {
     try {
@@ -33,7 +40,7 @@ export async function GET() {
           lastUsedAt: true,
         },
       });
-    } catch (_) {}
+    } catch {}
   }
 
   if (sessions.length === 0) {
@@ -61,7 +68,7 @@ export async function DELETE() {
       await db.customerSession.deleteMany({
         where: { userId: user.id },
       });
-    } catch (_) {}
+    } catch {}
   }
 
   return NextResponse.json(

@@ -98,11 +98,11 @@ export async function GET(
         deliveredAt: order.shipment.deliveredAt,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to fetch tracking details.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to fetch tracking details.",
       },
       { status: 500 },
     );

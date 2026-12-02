@@ -192,7 +192,15 @@ export const MOCK_SUPPORT_TICKETS: SupportTicket[] = [];
  * using createdAt, embedded timestamp in orderNumber (e.g. WI-PAT-1794316722518),
  * or human-readable date strings.
  */
-export function getOrderTimestamp(order: any): number {
+export function getOrderTimestamp(
+  order?: {
+    createdAt?: string | number | Date | null;
+    timestamp?: number | null;
+    orderNumber?: string | null;
+    id?: string | null;
+    date?: string | null;
+  } | null,
+): number {
   if (!order) return 0;
 
   // 1. Explicit raw createdAt (ISO string, Date, or timestamp number)

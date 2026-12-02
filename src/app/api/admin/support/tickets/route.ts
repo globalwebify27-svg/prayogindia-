@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
+import type { Prisma } from "@prisma/client";
 
 // GET /api/admin/support/tickets - List Support Tickets for Admin Desk
 export async function GET(request: Request) {
@@ -17,8 +18,8 @@ export async function GET(request: Request) {
 
   if (process.env.DATABASE_URL) {
     try {
-      const where: any = {};
-      if (status && status !== "all") where.status = status;
+      const where: Prisma.SupportTicketWhereInput = {};
+      if (status && status !== "all") where.status = status as Prisma.EnumTicketStatusFilter<"SupportTicket"> | Prisma.SupportTicketWhereInput["status"];
 
       const tickets = await db.supportTicket.findMany({
         where,
@@ -30,9 +31,9 @@ export async function GET(request: Request) {
       });
 
       return NextResponse.json({ success: true, data: tickets });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
-        { success: false, message: error.message },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) },
         { status: 500 },
       );
     }

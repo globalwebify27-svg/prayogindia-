@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
-import { OrderStatus } from "@prisma/client";
+import { OrderStatus, Prisma } from "@prisma/client";
 import { recordAuditLog } from "@/lib/auditLogger";
 import { LoyaltyEngine } from "@/lib/loyaltyEngine";
 import { releaseOrderStockOnCancel } from "@/lib/inventoryEngine";
@@ -47,7 +47,7 @@ export async function PATCH(
         );
       }
 
-      const updateData: any = {};
+      const updateData: Prisma.OrderUpdateInput = {};
       const normalizedStatus = (status || "").toUpperCase().replace(/[\s-]/g, "_");
       if (
         normalizedStatus &&
@@ -161,9 +161,9 @@ export async function PATCH(
       success: true,
       message: "Order updated (Mock Mode).",
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500 },
     );
   }

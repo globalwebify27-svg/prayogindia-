@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { PrayogLogo } from "@/components/PrayogLogo";
 import { StaffSessionUser } from "@/lib/staffAuth";
-import { MapPin, LogOut, Tablet, ShieldCheck } from "lucide-react";
+import { MapPin, LogOut } from "lucide-react";
 
 export default function KioskLayout({
   children,

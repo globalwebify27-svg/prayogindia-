@@ -4,7 +4,6 @@ import {
   registerSchema,
   quotationRequestSchema,
   couponValidateSchema,
-  cartItemSchema,
 } from "../lib/validations";
 
 describe("Zod API Input Validation Schemas", () => {

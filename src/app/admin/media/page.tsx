@@ -1,11 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import {
-  FolderKanban,
   UploadCloud,
   Search,
-  Filter,
   Image as ImageIcon,
   FileText,
   Box,
@@ -14,19 +13,13 @@ import {
   Check,
   Trash2,
   Eye,
-  Download,
   ExternalLink,
   CheckCircle2,
   X,
   Layers,
   HardDrive,
-  Plus,
   Grid,
   List,
-  Tag,
-  Info,
-  Calendar,
-  FileType,
 } from "lucide-react";
 
 import { compressImageOnClient } from "@/lib/clientImageCompressor";
@@ -558,9 +551,11 @@ export default function MediaLibraryPage() {
                 className="h-44 bg-slate-100 relative overflow-hidden flex items-center justify-center cursor-pointer group-hover:opacity-95"
               >
                 {asset.type === "image" ? (
-                  <img
+                  <Image
                     src={asset.url}
-                    alt={asset.altText}
+                    alt={asset.altText || "Media asset"}
+                    width={400}
+                    height={300}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                 ) : asset.type === "pdf" ? (
@@ -680,9 +675,11 @@ export default function MediaLibraryPage() {
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
                           {asset.type === "image" ? (
-                            <img
+                            <Image
                               src={asset.url}
-                              alt={asset.altText}
+                              alt={asset.altText || "Media thumbnail"}
+                              width={80}
+                              height={80}
                               className="w-full h-full object-cover"
                             />
                           ) : asset.type === "pdf" ? (
@@ -770,9 +767,11 @@ export default function MediaLibraryPage() {
               {/* Media Preview Box */}
               <div className="h-64 bg-slate-100 rounded-2xl border border-slate-200 overflow-hidden flex items-center justify-center">
                 {activeAsset.type === "image" ? (
-                  <img
+                  <Image
                     src={activeAsset.url}
-                    alt={activeAsset.altText}
+                    alt={activeAsset.altText || "Active asset preview"}
+                    width={600}
+                    height={600}
                     className="w-full h-full object-contain"
                   />
                 ) : activeAsset.type === "pdf" ? (
@@ -1010,7 +1009,7 @@ export default function MediaLibraryPage() {
                   </label>
                   <select
                     value={newFileType}
-                    onChange={(e) => setNewFileType(e.target.value as any)}
+                    onChange={(e) => setNewFileType(e.target.value as "image" | "pdf" | "cad" | "video")}
                     className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-800"
                   >
                     <option value="image">Image (WebP/JPG/PNG)</option>
@@ -1026,7 +1025,7 @@ export default function MediaLibraryPage() {
                   </label>
                   <select
                     value={newFolder}
-                    onChange={(e) => setNewFolder(e.target.value as any)}
+                    onChange={(e) => setNewFolder(e.target.value as "Products" | "Banners" | "Services" | "Datasheets" | "3D Models")}
                     className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-800"
                   >
                     <option value="Products">Products</option>

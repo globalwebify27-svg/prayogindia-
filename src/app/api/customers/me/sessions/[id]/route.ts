@@ -33,7 +33,7 @@ export async function DELETE(
       await db.customerSession.deleteMany({
         where: { id: sessionId, userId: user.id },
       });
-    } catch (_) {}
+    } catch {}
   }
 
   return NextResponse.json(

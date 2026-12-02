@@ -2,42 +2,23 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import {
-  Truck,
   Plus,
   Search,
   Building2,
-  TrendingUp,
-  DollarSign,
   Calendar,
   CheckCircle2,
   FileText,
-  Package,
-  BarChart3,
-  History,
   X,
-  Boxes,
-  ArrowUpRight,
   RefreshCw,
-  ChevronRight,
   Eye,
   Phone,
   Mail,
-  User,
   CreditCard,
-  ShoppingCart,
   AlertCircle,
-  Clock,
-  Filter,
   Save,
   PackageCheck,
-  Receipt,
-  BadgeDollarSign,
   Pencil,
   Trash2,
-  Download,
-  ChevronDown,
-  ArrowLeft,
-  Plus as PlusIcon,
 } from "lucide-react";
 
 // ─────────────────────────────────────────────
@@ -59,6 +40,43 @@ interface Supplier {
   _count?: { purchaseOrders: number };
 }
 
+interface PurchaseCatalogProduct {
+  id: string;
+  name: string;
+  sku: string;
+  price: number;
+}
+
+interface PurchaseStoreOption {
+  id: string;
+  name: string;
+  code: string;
+}
+
+interface PurchaseReceiptItem {
+  id: string;
+  receivedQty: number;
+  purchaseOrderItem?: {
+    productName?: string;
+    product?: { name?: string };
+  };
+}
+
+interface PurchaseReceiptRecord {
+  id: string;
+  receiptNumber: string;
+  receivedAt: string;
+  items?: PurchaseReceiptItem[];
+}
+
+interface PurchasePaymentRecord {
+  id: string;
+  amount: number;
+  paymentMethod: string;
+  referenceNumber?: string | null;
+  paymentDate: string;
+}
+
 interface PurchaseOrderItem {
   id: string;
   productId: string;
@@ -72,7 +90,7 @@ interface PurchaseOrderItem {
   taxAmount: number;
   discountAmount: number;
   totalAmount: number;
-  product?: any;
+  product?: PurchaseCatalogProduct;
 }
 
 interface PurchaseOrder {
@@ -95,8 +113,8 @@ interface PurchaseOrder {
   store?: { id: string; code: string; name: string };
   supplier?: { id: string; name: string; phone: string };
   items?: PurchaseOrderItem[];
-  receipts?: any[];
-  payments?: any[];
+  receipts?: PurchaseReceiptRecord[];
+  payments?: PurchasePaymentRecord[];
   _count?: { receipts: number; payments: number };
 }
 
@@ -185,8 +203,8 @@ export default function PurchasesPage() {
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
 
   // ── Products (for PO creation) ──
-  const [products, setProducts] = useState<any[]>([]);
-  const [stores, setStores] = useState<any[]>([]);
+  const [products, setProducts] = useState<PurchaseCatalogProduct[]>([]);
+  const [stores, setStores] = useState<PurchaseStoreOption[]>([]);
 
   // ── Create PO form state ──
   const [poStoreId, setPoStoreId] = useState("");
@@ -302,16 +320,26 @@ export default function PurchasesPage() {
   };
 
   useEffect(() => {
-    fetchOrders();
+    const rafId = requestAnimationFrame(() => {
+      void fetchOrders();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [fetchOrders]);
   useEffect(() => {
-    if (activeTab === "suppliers") fetchSuppliers();
+    if (activeTab !== "suppliers") return;
+    const rafId = requestAnimationFrame(() => {
+      void fetchSuppliers();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [activeTab, fetchSuppliers]);
   useEffect(() => {
-    fetchStores();
-    fetchProducts();
-    fetchSuppliers();
-  }, []);
+    const rafId = requestAnimationFrame(() => {
+      void fetchStores();
+      void fetchProducts();
+      void fetchSuppliers();
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [fetchStores, fetchProducts, fetchSuppliers]);
 
   // ─── Computed metrics ───
   const totalOrdersValue = orders.reduce((s, o) => s + o.totalAmount, 0);
@@ -568,7 +596,7 @@ export default function PurchasesPage() {
     ]);
   const removePoItem = (i: number) =>
     setPoItems((prev) => prev.filter((_, idx) => idx !== i));
-  const updatePoItem = (i: number, field: string, value: any) =>
+  const updatePoItem = (i: number, field: string, value: string | number) =>
     setPoItems((prev) =>
       prev.map((item, idx) => (idx === i ? { ...item, [field]: value } : item)),
     );
@@ -889,7 +917,7 @@ export default function PurchasesPage() {
                 Select a Purchase Order to receive stock
               </p>
               <p className="text-xs text-amber-700 mt-0.5">
-                Click "View" on any active PO from the Purchase Orders tab, then
+                Click &quot;View&quot; on any active PO from the Purchase Orders tab, then
                 switch here to process received items.
               </p>
             </div>
@@ -1584,7 +1612,7 @@ export default function PurchasesPage() {
                     Goods Receipt History
                   </h3>
                   <div className="space-y-2">
-                    {selectedOrder.receipts.map((r: any) => (
+                    {selectedOrder.receipts.map((r) => (
                       <div
                         key={r.id}
                         className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs"
@@ -1604,7 +1632,7 @@ export default function PurchasesPage() {
                             )}
                           </span>
                         </div>
-                        {r.items?.map((ri: any) => (
+                        {r.items?.map((ri) => (
                           <div key={ri.id} className="text-slate-600 mt-1">
                             +{ri.receivedQty} ×{" "}
                             {ri.purchaseOrderItem?.product?.name ||
@@ -1624,7 +1652,7 @@ export default function PurchasesPage() {
                     Payment History
                   </h3>
                   <div className="space-y-2">
-                    {selectedOrder.payments.map((p: any) => (
+                    {selectedOrder.payments.map((p) => (
                       <div
                         key={p.id}
                         className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs flex justify-between items-center"
@@ -1723,7 +1751,7 @@ export default function PurchasesPage() {
                     className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00AEEF] cursor-pointer"
                   >
                     <option value="">Select store...</option>
-                    {stores.map((s: any) => (
+                    {stores.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name} ({s.code})
                       </option>
@@ -1793,9 +1821,6 @@ export default function PurchasesPage() {
 
                 <div className="space-y-2">
                   {poItems.map((item, idx) => {
-                    const selectedProduct = products.find(
-                      (p: any) => p.id === item.productId,
-                    );
                     const lineTotal = poLineTotal(item);
                     return (
                       <div
@@ -1808,7 +1833,7 @@ export default function PurchasesPage() {
                             value={item.productId}
                             onChange={(e) => {
                               const p = products.find(
-                                (p: any) => p.id === e.target.value,
+                                (p) => p.id === e.target.value,
                               );
                               updatePoItem(idx, "productId", e.target.value);
                               if (p)
@@ -1817,7 +1842,7 @@ export default function PurchasesPage() {
                             className="flex-1 border border-slate-300 rounded-xl px-2 py-1.5 text-xs font-bold focus:outline-none focus:border-[#00AEEF] bg-white cursor-pointer"
                           >
                             <option value="">Select product...</option>
-                            {products.map((p: any) => (
+                            {products.map((p) => (
                               <option key={p.id} value={p.id}>
                                 {p.name} ({p.sku})
                               </option>

@@ -49,7 +49,7 @@ async function seed() {
         update: {
           price: prod.price,
           mrp: prod.mrp || null,
-          stock: (prod as any).stock || 20,
+          stock: prod.stock || 20,
           inStock: prod.inStock !== false,
         },
         create: {
@@ -59,7 +59,7 @@ async function seed() {
           description: prod.description || prod.name,
           price: prod.price,
           mrp: prod.mrp || null,
-          stock: (prod as any).stock || 20,
+          stock: prod.stock || 20,
           inStock: prod.inStock !== false,
           brand: prod.brand || "Prayog India",
           categoryId: firstCat.id,

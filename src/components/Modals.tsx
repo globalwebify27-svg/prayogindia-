@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -13,7 +13,6 @@ import {
   Building2,
   Loader2,
 } from "lucide-react";
-import { PRODUCTS, Product } from "@/data/mockData";
 import { useAuth } from "@/store";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
@@ -119,14 +118,16 @@ export const B2BModal: React.FC<B2BModalProps> = ({
     }
   };
 
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
   // Sync user info and initial product when modal opens
-  useEffect(() => {
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
     if (isOpen) {
       setSubmitted(false);
       setError("");
@@ -160,7 +161,7 @@ export const B2BModal: React.FC<B2BModalProps> = ({
         ]);
       }
     }
-  }, [isOpen, user, initialProduct]);
+  }
 
   // Lock background scroll when open (prevents background cards and page from moving)
   useBodyScrollLock(isOpen);

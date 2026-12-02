@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
@@ -445,7 +445,7 @@ export interface WishlistViewProps {
 export const WishlistView: React.FC<WishlistViewProps> = ({
   embedded = false,
 }) => {
-  const { wishlist, toggleWishlist, addToCart, moveToCart } = useStore();
+  const { wishlist, toggleWishlist, addToCart } = useStore();
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [movedIds, setMovedIds] = useState<Set<string>>(new Set());

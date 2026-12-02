@@ -112,9 +112,9 @@ export async function POST(request: Request) {
           const filePath = path.join(uploadDir, filename);
           await fs.writeFile(filePath, uploadBuffer);
           finalUrl = `/uploads/${filename}`;
-        } catch (writeErr: any) {
+        } catch (writeErr: unknown) {
           console.error("[Upload] Local disk write error:", writeErr);
-          throw new Error(`Failed to store image: ${writeErr.message}`);
+          throw new Error(`Failed to store image: ${(writeErr instanceof Error ? writeErr.message : String(writeErr))}`);
         }
       }
 

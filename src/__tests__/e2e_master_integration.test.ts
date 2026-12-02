@@ -5,11 +5,7 @@ import {
   ALLOWED_ATTACHMENT_MIME_TYPES,
 } from "../lib/storage";
 import { renderEmailTemplate } from "../lib/email";
-import {
-  sanitizeInput,
-  redactSensitiveData,
-  checkRateLimit,
-} from "../lib/security";
+import { sanitizeInput, redactSensitiveData } from "../lib/security";
 import { PRODUCTS } from "../data/mockData";
 
 describe("Prayog India Master End-to-End Integration Suite", () => {
@@ -27,8 +23,8 @@ describe("Prayog India Master End-to-End Integration Suite", () => {
     const sanitizedUser = sanitizeUser({
       ...masterTestUser,
       passwordHash: "$2b$12$secretHash...",
-    } as any);
-    expect((sanitizedUser as any).passwordHash).toBeUndefined();
+    } as unknown as Parameters<typeof sanitizeUser>[0]);
+    expect((sanitizedUser as unknown as Record<string, unknown>).passwordHash).toBeUndefined();
   });
 
   it("should find matching products in catalog search", () => {

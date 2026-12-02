@@ -92,9 +92,9 @@ export async function POST(request: Request) {
     }
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to complete customer profile." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to complete customer profile." },
       { status: 500, headers },
     );
   }

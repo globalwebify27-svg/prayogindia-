@@ -7,6 +7,7 @@ import {
   getStoredServiceEnquiries,
 } from "@/lib/serviceEnquiriesStore";
 import { saveStoredQuotation } from "@/data/quotationsStore";
+import { ServiceSlug } from "@prisma/client";
 
 /**
  * POST /api/service-enquiries
@@ -153,8 +154,13 @@ export async function POST(request: Request) {
       try {
         let matchedService = null;
         if (serviceId) {
+          const slugMatch = Object.values(ServiceSlug).includes(
+            serviceId as ServiceSlug,
+          )
+            ? [{ slug: serviceId as ServiceSlug }]
+            : [];
           matchedService = await db.service.findFirst({
-            where: { OR: [{ id: serviceId }, { slug: serviceId as any }] },
+            where: { OR: [{ id: serviceId }, ...slugMatch] },
           });
         } else if (serviceName) {
           matchedService = await db.service.findFirst({
@@ -201,11 +207,11 @@ export async function POST(request: Request) {
       message: "Service enquiry submitted successfully.",
       data: storedEnquiry,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to submit service enquiry.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to submit service enquiry.",
       },
       { status: 500 },
     );
@@ -241,7 +247,7 @@ export async function GET() {
           data: enquiries,
         });
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.warn("Database read failed in GET /api/service-enquiries:", error);
     }
   }

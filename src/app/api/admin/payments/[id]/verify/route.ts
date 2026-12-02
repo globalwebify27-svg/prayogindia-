@@ -308,10 +308,10 @@ export async function POST(
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Verify Payment Error]:", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to verify payment." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to verify payment." },
       { status: 500, headers },
     );
   }

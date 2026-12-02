@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CATEGORIES_DATA, matchCategory, matchSubcategory, getCategoryBySlug } from "../data/categories";
+import { CATEGORIES_DATA, matchSubcategory, getCategoryBySlug } from "../data/categories";
 import { CATEGORIES_HIERARCHY, PARENT_CATEGORIES } from "../data/categoriesHierarchy";
 import { CATEGORIES } from "../data/mockData";
 

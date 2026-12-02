@@ -38,9 +38,9 @@ export async function GET(request: Request) {
     items.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
     return NextResponse.json({ success: true, data: items });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { success: false, message: err?.message || "Failed to load showcase categories." },
+      { success: false, message: (err instanceof Error ? err.message : undefined) || "Failed to load showcase categories." },
       { status: 500 }
     );
   }
@@ -64,9 +64,9 @@ export async function POST(request: Request) {
       message: "Category showcase items updated successfully.",
       data: body,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json(
-      { success: false, message: err?.message || "Failed to save showcase categories." },
+      { success: false, message: (err instanceof Error ? err.message : undefined) || "Failed to save showcase categories." },
       { status: 500 }
     );
   }

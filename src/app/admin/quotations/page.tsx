@@ -7,30 +7,16 @@ import {
   Printer,
   Send,
   CheckCircle2,
-  Clock,
-  Building2,
-  Download,
   Trash2,
   Search,
-  ArrowRight,
-  ShieldCheck,
   Eye,
-  CreditCard,
-  Edit3,
-  Save,
   RefreshCw,
-  XCircle,
-  AlertCircle,
   ShoppingBag,
   ExternalLink,
-  Phone,
   Mail,
   MessageSquare,
-  Bell,
-  Link2,
 } from "lucide-react";
 import { PRODUCTS, Product } from "@/data/mockData";
-import { STORES } from "@/data/storeConfig";
 
 export type DocStage =
   | "DRAFT"
@@ -92,7 +78,7 @@ export interface QuotationDoc {
     status: string;
     totalAmount: number;
   };
-  revisions?: any[];
+  revisions?: Array<Record<string, unknown>>;
 }
 
 function getItemProductLink(
@@ -149,7 +135,7 @@ export default function QuotationsPage() {
   const [gstinInput, setGstinInput] = useState("");
   const [billingAddr, setBillingAddr] = useState("");
   const [shippingAddr, setShippingAddr] = useState("");
-  const [validDays, setValidDays] = useState(30);
+  const validDays = 30;
   const [shippingFee, setShippingFee] = useState(0);
   const [notes, setNotes] = useState("");
   const [terms, setTerms] = useState(
@@ -167,7 +153,7 @@ export default function QuotationsPage() {
     },
   ]);
 
-  const fetchQuotations = async () => {
+  const fetchQuotations = React.useCallback(async () => {
     setLoading(true);
     try {
       const url = `/api/admin/quotations?status=all&storeId=${storeFilter}`;
@@ -181,11 +167,14 @@ export default function QuotationsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [storeFilter]);
 
   useEffect(() => {
-    fetchQuotations();
-  }, [storeFilter]);
+    const rafId = requestAnimationFrame(() => {
+      void fetchQuotations();
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [fetchQuotations]);
 
   const handleAddItem = (product: Product) => {
     setItems((prev) => [
@@ -208,7 +197,7 @@ export default function QuotationsPage() {
   const handleUpdateItem = (
     index: number,
     field: keyof QuotationItem,
-    val: any,
+    val: string | number,
   ) => {
     setItems((prev) => {
       const next = [...prev];
@@ -358,15 +347,6 @@ export default function QuotationsPage() {
     } catch {
       alert("Error clearing quotations");
     }
-  };
-
-  const calcDocSubtotal = (docItems: QuotationItem[]) => {
-    return (docItems || []).reduce((sum, item) => {
-      const unit = item.unitPrice || 0;
-      const discount = item.discountPct || 0;
-      const discountedUnit = unit * (1 - discount / 100);
-      return sum + discountedUnit * (item.quantity || 1);
-    }, 0);
   };
 
   const formSubtotal = items.reduce((sum, item) => {

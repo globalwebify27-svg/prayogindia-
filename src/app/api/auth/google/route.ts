@@ -42,15 +42,15 @@ export async function POST(request: Request) {
     }
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Google authentication failed." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Google authentication failed." },
       { status: 500, headers },
     );
   }
 }
 
-export async function GET(request: Request) {
+export async function GET() {
   // Safe redirect or info endpoint
   return NextResponse.json({
     success: true,

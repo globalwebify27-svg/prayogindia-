@@ -1,13 +1,10 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
-import Image from "next/image";
-import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ProductCard } from "@/components/products/ProductCard";
-import { Product, PRODUCTS } from "@/data/mockData";
+import { Product } from "@/data/mockData";
 import { isProductInCategory } from "@/lib/categoryMapping";
-import { haptic } from "@/utils/haptics";
 import {
   getCachedPopularProducts,
   hasCachedPopularProducts,

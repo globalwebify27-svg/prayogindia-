@@ -13,7 +13,6 @@ interface PrayogLogoProps {
 export const PrayogLogo: React.FC<PrayogLogoProps> = ({
   className = "",
   size = "md",
-  showSubtitle = false,
   dark = false,
 }) => {
   const sizeClasses = {
@@ -42,13 +41,15 @@ export const PrayogLogo: React.FC<PrayogLogoProps> = ({
             aria-hidden="true"
           />
         )}
-        <img
+        <Image
           src={
             dark ? "/images/prayog-logo-white.png" : "/images/prayog-logo.png"
           }
           alt="Prayog India - The World of Robotics"
-          className={`${sizeClasses[size]} object-contain relative z-10 drop-shadow-xs transition-transform duration-200 group-hover:scale-[1.02]`}
-          loading="eager"
+          width={220}
+          height={64}
+          className={`${sizeClasses[size]} w-auto object-contain relative z-10 drop-shadow-xs transition-transform duration-200 group-hover:scale-[1.02]`}
+          priority
         />
       </div>
     </div>

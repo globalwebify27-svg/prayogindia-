@@ -9,14 +9,11 @@ import {
   EyeOff,
   AlertCircle,
   CheckCircle2,
-  Building2,
   ShieldCheck,
   Phone,
   KeyRound,
   ArrowRight,
   RotateCcw,
-  ChevronRight,
-  Lock,
 } from "lucide-react";
 import { signInWithGoogle } from "@/lib/firebase";
 
@@ -50,7 +47,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
   const [profileCity, setProfileCity] = useState("");
   const [profileState, setProfileState] = useState("");
   const [profilePincode, setProfilePincode] = useState("");
-  const [profileAddressType, setProfileAddressType] = useState<"Home" | "Office" | "Other">("Home");
+  const [profileAddressType] = useState<"Home" | "Office" | "Other">("Home");
 
   // Registration Multi-Step (Amazon-style: Form Details -> Mobile OTP Verification)
   const [registerStep, setRegisterStep] = useState<"form" | "otp">("form");
@@ -85,11 +82,13 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  useEffect(() => {
+  const [prevInitialMode, setPrevInitialMode] = useState(initialMode);
+  if (initialMode !== prevInitialMode) {
+    setPrevInitialMode(initialMode);
     setMode(initialMode);
     setLoginStep("identifier");
     setRegisterStep("form");
-  }, [initialMode]);
+  }
 
   // Resend Countdown Timer
   useEffect(() => {
@@ -473,7 +472,15 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
     setLoading(true);
 
     try {
-      const payload: any = {
+      const payload: {
+        action: string;
+        name: string;
+        phone: string;
+        email?: string;
+        password: string;
+        confirmPassword: string;
+        b2b?: { companyName: string; gstNumber?: string };
+      } = {
         action: "initiate",
         name: cleanName,
         phone: cleanPhone,
@@ -665,9 +672,9 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
       } else {
         setError(data.message || "Failed to authenticate with Google.");
       }
-    } catch (err: any) {
-      if (err?.code !== "auth/popup-closed-by-user") {
-        setError(err.message || "Google authentication failed. Please try again.");
+    } catch (err: unknown) {
+      if ((typeof err === "object" && err !== null && "code" in err ? (err as { code?: string }).code : undefined) !== "auth/popup-closed-by-user") {
+        setError((err instanceof Error ? err.message : String(err)) || "Google authentication failed. Please try again.");
       }
     } finally {
       setGoogleLoading(false);

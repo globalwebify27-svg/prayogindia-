@@ -2,26 +2,31 @@
 
 import React, { useState, useEffect } from "react";
 import {
-  Users,
   Search,
-  Phone,
-  Mail,
-  Calendar,
-  ShoppingBag,
   RefreshCw,
   Eye,
   X,
-  CreditCard,
-  Building2,
   CheckCircle2,
 } from "lucide-react";
 
+interface StoreCustomerSummary {
+  id: string;
+  name: string;
+  customerType?: string;
+  phone: string;
+  email?: string | null;
+  totalOrders?: number;
+  totalSpent?: number;
+  lastVisit: string;
+  recentPurchases?: string[];
+}
+
 export default function StoreCustomersPage() {
-  const [customers, setCustomers] = useState<any[]>([]);
+  const [customers, setCustomers] = useState<StoreCustomerSummary[]>([]);
   const [storeCode, setStoreCode] = useState("RANCHI");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [selectedCustomer, setSelectedCustomer] = useState<any | null>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<StoreCustomerSummary | null>(null);
 
   const fetchCustomers = async () => {
     setLoading(true);
@@ -38,7 +43,10 @@ export default function StoreCustomersPage() {
   };
 
   useEffect(() => {
-    fetchCustomers();
+    const rafId = requestAnimationFrame(() => {
+      void fetchCustomers();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const filtered = customers.filter((c) => {

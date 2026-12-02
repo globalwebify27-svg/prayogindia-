@@ -9,13 +9,12 @@ import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
 import { CheckoutOrderSummary } from "@/components/checkout/CheckoutOrderSummary";
 import { AnimatedPriceCharacters } from "@/components/checkout/AnimatedPrice";
 import { CheckoutAuthGate } from "@/components/checkout/CheckoutAuthGate";
-import { MOCK_SAVED_ADDRESSES, Address } from "@/data/accountData";
+import { Address } from "@/data/accountData";
 import { createCustomerOrder } from "@/lib/apiServices";
 import { TruckLoader } from "@/components/TruckLoader";
 import { OrderCancellationModal } from "@/components/orders/OrderCancellationModal";
 import {
   ShoppingBag,
-  ShoppingCart,
   MapPin,
   Truck,
   CheckCircle2,
@@ -41,14 +40,6 @@ import {
   ChevronUp,
   Tag,
   Headphones,
-  Info,
-  Clock,
-  Phone,
-  Building2,
-  ExternalLink,
-  Bookmark,
-  Trash2,
-  Heart,
   Zap,
   Minus,
   Plus,
@@ -59,13 +50,8 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
-import {
-  CustomerType,
-  calculateCustomerPrice,
-  isCouponEligibleForCustomer,
-} from "@/data/customerTypes";
+import { CustomerType, calculateCustomerPrice } from "@/data/customerTypes";
 import { INITIAL_PROMO_COUPONS, evaluatePromoCoupon } from "@/data/promoData";
-import { calculateDeliveryRules } from "@/data/deliveryRules";
 import { getProductStock } from "@/data/mockData";
 
 const INDIAN_STATES = [
@@ -146,29 +132,22 @@ const MastercardCardLogo: React.FC<{ className?: string }> = ({ className = "h-3
 );
 
 const RuPayCardLogo: React.FC<{ className?: string }> = ({ className = "h-3 w-auto" }) => (
-  <img
+  <Image
     src="/images/payments/rupay.webp"
     alt="RuPay"
+    width={64}
+    height={20}
     className={`object-contain inline-block ${className}`}
-    loading="lazy"
   />
 );
 
 const UpiBadgeLogo: React.FC<{ className?: string }> = ({ className = "h-3.5 w-auto" }) => (
-  <img
+  <Image
     src="/images/payments/upi.webp"
     alt="UPI"
+    width={64}
+    height={20}
     className={`object-contain inline-block ${className}`}
-    loading="lazy"
-  />
-);
-
-const RazorpayBadgeLogo: React.FC<{ className?: string }> = ({ className = "h-3.5 w-auto" }) => (
-  <img
-    src="/images/payments/razorpay.webp"
-    alt="Razorpay"
-    className={`object-contain inline-block ${className}`}
-    loading="lazy"
   />
 );
 
@@ -261,7 +240,6 @@ export const CheckoutView: React.FC = () => {
     redeemRewardPoints,
     updateQuantity,
     removeFromCart,
-    moveToWishlist,
   } = useStore();
 
   // ── Customer Profile Information (Only Mobile number auto-populates; Name is left blank for customer to enter)
@@ -295,7 +273,6 @@ export const CheckoutView: React.FC = () => {
   const [otpError, setOtpError] = useState<string | null>(null);
   const [checkoutReceivedOtp, setCheckoutReceivedOtp] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [guestAllowed, setGuestAllowed] = useState(false);
   const [singleCheckoutItemId, setSingleCheckoutItemId] = useState<string | null>(null);
   const [checkoutStep, setCheckoutStep] = useState<"address" | "summary" | "payment">("summary");
 
@@ -414,15 +391,13 @@ export const CheckoutView: React.FC = () => {
   };
 
   // ── Customer Type Selection
-  const [activeCustomerType, setActiveCustomerType] = useState<CustomerType>(
+  const [activeCustomerType] = useState<CustomerType>(
     user?.customerType || "B2C Customer",
   );
 
   // ── Multiple Addresses Management (Add, Edit, Delete, Set Default)
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [selectedShippingAddressId, setSelectedShippingAddressId] =
-    useState<string>("");
-  const [selectedBillingAddressId, setSelectedBillingAddressId] =
     useState<string>("");
 
   // Add/Edit Address Form State (Empty defaults - no auto-fill for name)
@@ -444,7 +419,6 @@ export const CheckoutView: React.FC = () => {
   const [isEditingAddress, setIsEditingAddress] = useState(false);
   const [isAddingNewAddress, setIsAddingNewAddress] = useState(false);
   const [deliveryInstructions, setDeliveryInstructions] = useState("");
-  const [showInstructionsInput, setShowInstructionsInput] = useState(false);
   const [paymentBank, setPaymentBank] = useState("Choose an Option");
   const [isTopSummaryExpanded, setIsTopSummaryExpanded] = useState(true);
   const [topPromoInput, setTopPromoInput] = useState("");
@@ -727,9 +701,6 @@ export const CheckoutView: React.FC = () => {
   const [cardExpiry, setCardExpiry] = useState("");
   const [cardCvv, setCardCvv] = useState("");
   const [cardName, setCardName] = useState("");
-  const [saveCardForFuture, setSaveCardForFuture] = useState(true);
-
-  const [showMobileOrderDetails, setShowMobileOrderDetails] = useState(false);
 
   const getFormattedDate = (daysAhead: number) => {
     const d = new Date();
@@ -993,22 +964,6 @@ export const CheckoutView: React.FC = () => {
     }
   };
 
-  // ── Customer Type Change
-  const handleCustomerTypeChange = (newType: CustomerType) => {
-    setActiveCustomerType(newType);
-    if (newType === "B2B Customer") {
-      setRequireGSTInvoice(true);
-    }
-    if (appliedCoupon && couponCode) {
-      const validation = isCouponEligibleForCustomer(couponCode, newType);
-      if (!validation.eligible) {
-        setCouponDiscount(0);
-        setAppliedCoupon(null);
-        setCouponError(`Applied coupon removed: ${validation.message}`);
-      }
-    }
-  };
-
   // ── Cart Calculations
   const subtotal = activeCheckoutItems.reduce((sum, item) => {
     const rawPrice = item.variant ? item.variant.price : item.product.price;
@@ -1216,65 +1171,6 @@ export const CheckoutView: React.FC = () => {
     setCouponDiscount(0);
     setCouponError(null);
     setTopPromoInput("");
-  };
-
-  // ── Address CRUD Handlers
-  const handleOpenAddAddress = () => {
-    setEditingAddressId(null);
-    setAddrFormName(customerName);
-    setAddrFormPhone(customerMobile);
-    setAddrFormStreet("");
-    setAddrFormCity("Bengaluru");
-    setAddrFormState("Karnataka");
-    setAddrFormPincode("560100");
-    setAddrFormType("Office");
-    setAddrFormIsDefault(addresses.length === 0);
-    setPincodeValidationMsg(null);
-    setShowAddressModal(true);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
-
-  const handleOpenEditAddress = (addr: Address) => {
-    setEditingAddressId(addr.id);
-    setAddrFormName(addr.name);
-    setAddrFormPhone(addr.phone);
-    setAddrFormStreet(addr.street);
-    setAddrFormCity(addr.city);
-    setAddrFormState(addr.state);
-    setAddrFormPincode(addr.pincode);
-    setAddrFormType(addr.type);
-    setAddrFormIsDefault(addr.isDefault);
-    setPincodeValidationMsg(null);
-    setShowAddressModal(true);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
-
-  const handleDeleteAddress = (id: string) => {
-    if (addresses.length <= 1) {
-      alert("You must have at least one delivery address.");
-      return;
-    }
-    const updated = addresses.filter((a) => a.id !== id);
-    setAddresses(updated);
-    if (selectedShippingAddressId === id) {
-      setSelectedShippingAddressId(updated[0].id);
-    }
-    if (selectedBillingAddressId === id) {
-      setSelectedBillingAddressId(updated[0].id);
-    }
-  };
-
-  const handleSetDefaultAddress = (id: string) => {
-    setAddresses((prev) =>
-      prev.map((a) => ({
-        ...a,
-        isDefault: a.id === id,
-      })),
-    );
   };
 
   const handleSaveAddress = (e: React.FormEvent) => {
@@ -2173,8 +2069,8 @@ export const CheckoutView: React.FC = () => {
             }}
             onSuccess={(res) => {
               setCancelledOrderInfo({
-                referenceId: res.cancellationReferenceId,
-                refundStatus: res.refundStatus,
+                referenceId: res.cancellationReferenceId || "",
+                refundStatus: res.refundStatus || "Initiated",
               });
               setIsCancelModalOpen(false);
             }}
@@ -2576,9 +2472,11 @@ export const CheckoutView: React.FC = () => {
                         className="flex gap-3 items-center"
                       >
                         <div className="w-12 h-12 rounded-lg bg-slate-50 border border-slate-100 p-1 shrink-0 flex items-center justify-center">
-                          <img
+                          <Image
                             src={prodImg}
                             alt={prod.name}
+                            width={48}
+                            height={48}
                             className="w-full h-full object-contain"
                           />
                         </div>

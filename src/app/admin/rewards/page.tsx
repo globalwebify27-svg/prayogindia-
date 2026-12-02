@@ -1,25 +1,18 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { RewardPointsRule, PointsLedgerEntry } from "@/data/rewardsData";
 import {
   Award,
   Coins,
   Plus,
   Edit2,
-  Trash2,
-  CheckCircle2,
   ShieldCheck,
-Calendar,
-  UserCheck,
   Search,
-  Filter,
   RefreshCw,
   X,
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
-  TrendingUp,
   Users,
 } from "lucide-react";
 
@@ -46,8 +39,20 @@ export interface LiveLedgerEntry {
   } | null;
 }
 
+interface RewardTierRule {
+  id?: string;
+  tierCode: string;
+  name: string;
+  pointsPer100Spent: number;
+  redemptionRateRupees: number;
+  minRedemptionPoints: number;
+  maxRedemptionPercentage: number;
+  registrationBonus: number;
+  validityDays: number;
+}
+
 export default function AdminRewardsPage() {
-  const [rules, setRules] = useState<any[]>([]);
+  const [rules, setRules] = useState<RewardTierRule[]>([]);
   const [ledger, setLedger] = useState<LiveLedgerEntry[]>([]);
   const [stats, setStats] = useState<{
     totalCirculatingCoins: number;
@@ -75,7 +80,7 @@ export default function AdminRewardsPage() {
   const [adjustError, setAdjustError] = useState<string | null>(null);
 
   // Edit Rule Modal State
-  const [editingRule, setEditingRule] = useState<any | null>(null);
+  const [editingRule, setEditingRule] = useState<RewardTierRule | null>(null);
   const [savingRule, setSavingRule] = useState(false);
 
   // 1. Fetch Tier Rules
@@ -117,11 +122,17 @@ export default function AdminRewardsPage() {
   }, [page, typeFilter, searchQuery]);
 
   useEffect(() => {
-    fetchRules();
+    const rafId = requestAnimationFrame(() => {
+      void fetchRules();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [fetchRules]);
 
   useEffect(() => {
-    fetchLedger();
+    const rafId = requestAnimationFrame(() => {
+      void fetchLedger();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [fetchLedger]);
 
   // Submit Manual Adjustment
@@ -153,8 +164,8 @@ export default function AdminRewardsPage() {
       setAdjustPoints(100);
       setAdjustNotes("");
       fetchLedger();
-    } catch (err: any) {
-      setAdjustError(err.message || "Adjustment failed");
+    } catch (err: unknown) {
+      setAdjustError((err instanceof Error ? err.message : String(err)) || "Adjustment failed");
     } finally {
       setSubmittingAdjust(false);
     }
@@ -619,7 +630,11 @@ export default function AdminRewardsPage() {
                   </label>
                   <select
                     value={adjustType}
-                    onChange={(e) => setAdjustType(e.target.value as any)}
+                    onChange={(e) =>
+                      setAdjustType(
+                        e.target.value as "Earned" | "Admin Adjustment" | "Expired" | "Bonus",
+                      )
+                    }
                     className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-900 focus:outline-none"
                   >
                     <option value="Admin Adjustment">Admin Adjustment</option>

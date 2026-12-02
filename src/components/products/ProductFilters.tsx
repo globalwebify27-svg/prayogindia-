@@ -12,11 +12,10 @@ import {
   Check,
   X,
   Tag,
-  PanelLeftClose,
 } from "lucide-react";
 import { CATEGORIES_DATA } from "@/data/categories";
-import { BRANDS_DATA, getBrandsForCategory } from "@/data/brands";
-import { PRODUCTS } from "@/data/mockData";
+import { getBrandsForCategory } from "@/data/brands";
+import { PRODUCTS, Product } from "@/data/mockData";
 
 export interface TechnicalSpecFilters {
   voltage?: string | null;
@@ -44,7 +43,7 @@ export interface CategoryFilterItem {
 
 export interface ProductFiltersProps {
   // Source products for live dynamic brand/category derivation
-  products?: any[];
+  products?: Product[];
 
   // Categories
   categories?: CategoryFilterItem[];
@@ -108,12 +107,9 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
   onSelectBrand,
   inStockOnly = false,
   onToggleStockOnly,
-  outOfStockOnly = false,
-  onToggleOutOfStockOnly,
   stockFilter,
   onStockFilterChange,
   inStockCount,
-  outOfStockCount,
   minPriceLimit = 0,
   maxPriceLimit = 60000,
   priceRange,
@@ -122,9 +118,6 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
   onMinDiscountChange,
   minRating,
   onMinRatingChange,
-  techSpecs = {},
-  onTechSpecChange,
-  totalActiveCount,
   onClearAll,
   onToggleCollapse,
   className = "",
@@ -161,11 +154,12 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
   // Local price inputs
   const [inputMin, setInputMin] = useState<number>(priceRange[0]);
   const [inputMax, setInputMax] = useState<number>(priceRange[1]);
-
-  useEffect(() => {
+  const [prevPriceRange, setPrevPriceRange] = useState(priceRange);
+  if (priceRange[0] !== prevPriceRange[0] || priceRange[1] !== prevPriceRange[1]) {
+    setPrevPriceRange(priceRange);
     setInputMin(priceRange[0]);
     setInputMax(priceRange[1]);
-  }, [priceRange]);
+  }
 
   // Context-aware category detection
   const currentCategoryData = selectedCategory

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import Link from "next/link";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
@@ -15,8 +14,8 @@ import { ProductFilters } from "@/components/products/ProductFilters";
 import { ActiveFilters } from "@/components/products/ActiveFilters";
 import { FilterFunnelIcon } from "@/components/icons/FilterFunnelIcon";
 import { ProductEmptyState } from "@/components/products/ProductEmptyState";
-import { CategoryData, CATEGORIES_DATA, matchCategory } from "@/data/categories";
-import { PRODUCTS, Product } from "@/data/mockData";
+import { CATEGORIES_DATA, matchCategory } from "@/data/categories";
+import { Product } from "@/data/mockData";
 import { isProductInCategory, isProductInSubcategory } from "@/lib/categoryMapping";
 import { getProductDiscount } from "@/lib/discount";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
@@ -25,16 +24,7 @@ import {
   hasCachedProducts,
   fetchAndCacheLiveCatalog,
 } from "@/lib/productCatalogCache";
-import {
-  ArrowRight,
-  ChevronRight,
-  Layers,
-  X,
-  Search,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from "lucide-react";
-import { useStore } from "@/context/StoreContext";
+import { Layers, X } from "lucide-react";
 
 interface CategoryDetailProps {
   categorySlug: string;
@@ -88,8 +78,6 @@ const SubcategoryCardItem: React.FC<{
 export const CategoryDetailView: React.FC<CategoryDetailProps> = ({
   categorySlug,
 }) => {
-  const store = useStore();
-
   // Find category data by slug or alias
   const category =
     CATEGORIES_DATA.find((c) => matchCategory(c, categorySlug)) ||
@@ -181,15 +169,6 @@ export const CategoryDetailView: React.FC<CategoryDetailProps> = ({
       else outCount++;
     });
     return { inStockCount: inCount, outOfStockCount: outCount };
-  }, [allCategoryProducts]);
-
-  // Available brands in this category
-  const availableBrands = useMemo(() => {
-    const brands = new Set<string>();
-    allCategoryProducts.forEach((p) => {
-      if (p.brand) brands.add(p.brand);
-    });
-    return Array.from(brands);
   }, [allCategoryProducts]);
 
   // Filtered & Sorted products

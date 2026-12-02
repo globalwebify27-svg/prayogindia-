@@ -265,14 +265,18 @@ export async function POST(request: Request) {
       }
 
       // Ensure each line item preserves its user-provided productLink for admin review
-      if (quotation && Array.isArray((quotation as any).items)) {
-        (quotation as any).items = (quotation as any).items.map((dbItem: any, idx: number) => ({
+      interface QuotationResponseShape extends Record<string, unknown> {
+        items?: Array<Record<string, unknown>>;
+      }
+      const typedQuotation = quotation as unknown as QuotationResponseShape;
+      if (typedQuotation && Array.isArray(typedQuotation.items)) {
+        typedQuotation.items = typedQuotation.items.map((dbItem, idx) => ({
           ...dbItem,
           productLink: items[idx]?.productLink || undefined,
         }));
       }
 
-      saveStoredQuotation(quotation as any);
+      saveStoredQuotation(quotation as unknown as StoredQuotation);
 
       return NextResponse.json(
         {
@@ -283,8 +287,8 @@ export async function POST(request: Request) {
         },
         { status: 201, headers },
       );
-    } catch (dbErr: any) {
-      console.warn("Database quotation creation failed, falling back to stored mode:", dbErr?.message);
+    } catch (dbErr: unknown) {
+      console.warn("Database quotation creation failed, falling back to stored mode:", (dbErr instanceof Error ? dbErr.message : undefined));
     }
   }
 
@@ -294,8 +298,16 @@ export async function POST(request: Request) {
   const validUntilDate = new Date();
   validUntilDate.setDate(validUntilDate.getDate() + 30);
 
-  const quotationItems = items.map((itm: any, idx: number) => {
-    const qty = Math.max(1, parseInt(itm.quantity, 10) || 1);
+  interface IncomingRequestItem {
+    quantity: string | number;
+    unitPrice?: number;
+    productName?: string;
+    productLink?: string;
+    productSku?: string;
+  }
+
+  const quotationItems = (items as IncomingRequestItem[]).map((itm, idx) => {
+    const qty = Math.max(1, parseInt(String(itm.quantity), 10) || 1);
     const price = typeof itm.unitPrice === "number" && itm.unitPrice > 0 ? itm.unitPrice : 0;
     return {
       id: `itm-${Date.now()}-${idx}`,
@@ -310,7 +322,7 @@ export async function POST(request: Request) {
     };
   });
 
-  const subtotal = quotationItems.reduce((acc: number, item: any) => acc + (item.total || 0), 0);
+  const subtotal = quotationItems.reduce((acc, item) => acc + (item.total || 0), 0);
   const taxAmount = Math.round(subtotal * 0.18 * 100) / 100;
   const grandTotal = subtotal + taxAmount;
 
@@ -363,9 +375,9 @@ export async function POST(request: Request) {
     },
     { status: 201, headers },
   );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500, headers },
     );
   }

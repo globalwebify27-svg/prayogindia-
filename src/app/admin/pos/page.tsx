@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import {
   Tablet,
   Search,
@@ -18,22 +17,16 @@ import {
   Mail,
   MapPin,
   User,
-  Building2,
-  Percent,
-ShoppingBag,
+  ShoppingBag,
   RotateCcw,
   ShieldCheck,
   ShieldAlert,
   Lock,
   KeyRound,
   LogOut,
-  Smartphone,
   Check,
-  FileText,
   BadgePercent,
   Gift,
-  Eye,
-  Info,
   Bell,
   Clock,
   CheckCircle,
@@ -47,7 +40,52 @@ ShoppingBag,
   Calendar,
 } from "lucide-react";
 import { PRODUCTS, Product } from "@/data/mockData";
-import { QuickViewModal } from "@/components/Modals";
+
+function formatDateOrNow(value?: string | number | Date): string {
+  return new Date(value ?? Date.now()).toLocaleString("en-IN");
+}
+
+function createAdminPosIdempotencyKey(storeId: string): string {
+  return `ADMINPOS-${storeId}-${Date.now()}`;
+}
+
+function postPosSessionBroadcast(channelName: string, payload: unknown): void {
+  if (typeof BroadcastChannel === "undefined") return;
+  try {
+    const channel = new BroadcastChannel(channelName);
+    channel.postMessage(payload);
+    channel.close();
+  } catch {}
+}
+
+function groupSessionsByDate<T extends { createdAt: string }>(sessions: T[]) {
+  const sorted = [...sessions].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+  const grouped: Record<string, T[]> = {};
+  const todayStr = new Date().toDateString();
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayStr = yesterday.toDateString();
+
+  sorted.forEach((s) => {
+    const dateObj = new Date(s.createdAt);
+    let dateKey = dateObj.toLocaleDateString("en-IN", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+    if (dateObj.toDateString() === todayStr) {
+      dateKey = "Today";
+    } else if (dateObj.toDateString() === yesterdayStr) {
+      dateKey = "Yesterday";
+    }
+    if (!grouped[dateKey]) grouped[dateKey] = [];
+    grouped[dateKey].push(s);
+  });
+  return { sortedSessions: sorted, groupedByDate: grouped };
+}
 import {
   resolveCanonicalCategoryPair,
   type CategoryTreeItem,
@@ -62,12 +100,9 @@ import {
   saveSession,
   generateInvoiceNo,
   POS_BROADCAST_CHANNEL,
-  STORES,
-  getStoreSessionsPending,
 } from "@/data/storeConfig";
 import {
   CustomerType,
-  CustomerTypeCode,
   CUSTOMER_TYPE_RULES,
   calculateCustomerPrice,
   calculateEarnedRewards,
@@ -85,14 +120,12 @@ export type StoreId = "RANCHI" | "PATNA" | "DELHI";
 // ─── Live Walk-in Session Card (for manager POS live orders tab) ─────────────
 function LiveSessionCard({
   session,
-  accentColor,
   onAccept,
   onMarkPaid,
   onCancel,
   onPrint,
 }: {
   session: WalkInSession;
-  accentColor: string;
   onAccept: () => void;
   onMarkPaid: () => void;
   onCancel: () => void;
@@ -373,7 +406,9 @@ export default function WalkInPOSPage() {
   }, [liveStoreFilter, refreshSessions]);
 
   useEffect(() => {
-    refreshSessions();
+    const rafId = requestAnimationFrame(() => {
+      void refreshSessions();
+    });
 
     // BroadcastChannel for real-time same-browser sync
     if (typeof window !== "undefined") {
@@ -396,10 +431,15 @@ export default function WalkInPOSPage() {
     }
 
     // Poll server every 20 seconds for cross-device sync
-    pollServerSessions();
+    const pollRafId = requestAnimationFrame(() => {
+      void pollServerSessions();
+    });
     pollRef.current = setInterval(pollServerSessions, 20000);
 
+  // Also keep cancel rafId cleanup at return:
     return () => {
+      cancelAnimationFrame(rafId);
+      cancelAnimationFrame(pollRafId);
       broadcastRef.current?.close();
       if (pollRef.current) clearInterval(pollRef.current);
     };
@@ -412,7 +452,7 @@ export default function WalkInPOSPage() {
       updatedAt: new Date().toISOString(),
     };
     saveSession(updated);
-    broadcastRef.current?.postMessage({
+    postPosSessionBroadcast(POS_BROADCAST_CHANNEL, {
       type: "SESSION_UPDATED",
       session: updated,
     });
@@ -437,7 +477,7 @@ export default function WalkInPOSPage() {
       updatedAt: new Date().toISOString(),
     };
     saveSession(updated);
-    broadcastRef.current?.postMessage({
+    postPosSessionBroadcast(POS_BROADCAST_CHANNEL, {
       type: "SESSION_UPDATED",
       session: updated,
     });
@@ -474,7 +514,7 @@ export default function WalkInPOSPage() {
       cash: session.paymentMethod === "CASH" ? session.total : 0,
       upi: session.paymentMethod === "UPI" ? session.total : 0,
       card: 0,
-      date: new Date(session.createdAt || Date.now()).toLocaleString("en-IN"),
+      date: formatDateOrNow(session.createdAt),
       store: storeNames[session.storeId] || `${storeIdUpper} Store Branch`,
       customerName: session.customerName || "Walk-in Customer",
       customerPhone: session.customerPhone || "9876543210",
@@ -492,7 +532,11 @@ export default function WalkInPOSPage() {
           price: it.price,
           category: "Mechatronics",
           image: it.image || "/images/products/arduino-uno.png",
-        } as any,
+          description: it.name,
+          rating: 4.8,
+          reviews: 0,
+          inStock: true,
+        } as Product,
         quantity: it.quantity,
         unitPrice: it.price,
       })),
@@ -507,7 +551,7 @@ export default function WalkInPOSPage() {
       updatedAt: new Date().toISOString(),
     };
     saveSession(updated);
-    broadcastRef.current?.postMessage({
+    postPosSessionBroadcast(POS_BROADCAST_CHANNEL, {
       type: "SESSION_UPDATED",
       session: updated,
     });
@@ -517,19 +561,17 @@ export default function WalkInPOSPage() {
   const filteredSessions = liveSessions.filter(
     (s) => liveStoreFilter === "all" || s.storeId === liveStoreFilter,
   );
+  const { sortedSessions: liveSortedSessions, groupedByDate: liveGroupedByDate } =
+    groupSessionsByDate(filteredSessions);
   const pendingCount = filteredSessions.filter(
     (s) => s.status === "PENDING",
   ).length;
 
   // 6.1 Authorized Tablet Security Mode State
   const [isDeviceAuthorized, setIsDeviceAuthorized] = useState<boolean>(false);
-  const [deviceToken, setDeviceToken] = useState<string | null>(null);
-  const [activeStoreId, setActiveStoreId] = useState<StoreId>("RANCHI");
   const [deviceId, setDeviceId] = useState<string>("TAB-RNC-01");
   const [authError, setAuthError] = useState<string | null>(null);
   const [activationKey, setActivationKey] = useState<string>("");
-  const [selectedQuickViewProduct, setSelectedQuickViewProduct] =
-    useState<Product | null>(null);
 
   // Store Selection State
   const [selectedStore, setSelectedStore] = useState<
@@ -568,7 +610,9 @@ export default function WalkInPOSPage() {
   const [posCart, setPosCart] = useState<POSCartItem[]>([]);
 
   // Recalculate cart prices when customerType changes
-  useEffect(() => {
+  const [prevCustomerType, setPrevCustomerType] = useState(customerType);
+  if (customerType !== prevCustomerType) {
+    setPrevCustomerType(customerType);
     setPosCart((prev) =>
       prev.map((item) => {
         const { unitPrice } = calculateCustomerPrice(
@@ -584,7 +628,7 @@ export default function WalkInPOSPage() {
     } else if (!companyName && !gstin) {
       setIsB2B(false);
     }
-  }, [customerType]);
+  }
 
   // 6.2 Split Payment State
   const [cashAmount, setCashAmount] = useState<number>(1000);
@@ -636,11 +680,11 @@ export default function WalkInPOSPage() {
         const data = await res.json();
         if (data?.success && data?.user) {
           setIsDeviceAuthorized(true);
-          setDeviceToken(`PRG_POS_STAFF_${data.user.id || "AUTH"}`);
           const resolvedCode = data.user.storeCode || data.user.storeId;
           if (resolvedCode) {
-            setActiveStoreId(String(resolvedCode).toUpperCase() as StoreId);
-            setSelectedStore(String(resolvedCode).toLowerCase() as any);
+            setSelectedStore(
+              String(resolvedCode).toLowerCase() as "ranchi" | "patna" | "delhi",
+            );
           }
         }
       } catch {
@@ -653,7 +697,7 @@ export default function WalkInPOSPage() {
         const data = await res.json();
         if (data?.success && Array.isArray(data.data) && data.data.length > 0) {
           setDynamicStores(
-            data.data.map((s: any) => ({
+            (data.data as Array<{ code: string; name: string; city?: string; status?: string }>).map((s) => ({
               code: String(s.code).toUpperCase(),
               name: s.name,
               city: s.city || s.code,
@@ -807,10 +851,7 @@ export default function WalkInPOSPage() {
     const config = validKeys[trimmed];
 
     if (config) {
-      const generatedToken = `PRG_POS_AUTH_${config.storeId}_${Date.now()}`;
-      setDeviceToken(generatedToken);
-      setActiveStoreId(config.storeId);
-      setSelectedStore(config.storeId.toLowerCase() as any);
+      setSelectedStore(config.storeId.toLowerCase() as "ranchi" | "patna" | "delhi");
       setDeviceId(config.deviceId);
       setIsDeviceAuthorized(true);
     } else {
@@ -828,7 +869,6 @@ export default function WalkInPOSPage() {
       )
     ) {
       setIsDeviceAuthorized(false);
-      setDeviceToken(null);
     }
   };
 
@@ -841,13 +881,15 @@ export default function WalkInPOSPage() {
   const grandTotal = subtotal + gstAmount;
 
   // Set card amount to balance if defaults don't match
-  useEffect(() => {
+  const [prevGrandTotal, setPrevGrandTotal] = useState(grandTotal);
+  if (grandTotal !== prevGrandTotal) {
+    setPrevGrandTotal(grandTotal);
     const paidSoFar = (Number(cashAmount) || 0) + (Number(upiAmount) || 0);
     const diff = grandTotal - paidSoFar;
     if (diff > 0 && cardAmount === 0) {
       setCardAmount(diff);
     }
-  }, [grandTotal]);
+  }
 
   const totalPaid =
     (Number(cashAmount) || 0) +
@@ -996,7 +1038,7 @@ export default function WalkInPOSPage() {
             paymentMethod === "SPLIT"
               ? { cash: cashVal, upi: upiVal, card: cardVal, bankTransfer: 0 }
               : undefined,
-          idempotencyKey: `ADMINPOS-${currentStoreId}-${Date.now()}`,
+          idempotencyKey: createAdminPosIdempotencyKey(currentStoreId),
         }),
       });
 
@@ -1023,7 +1065,7 @@ export default function WalkInPOSPage() {
         cash: cashVal,
         upi: upiVal,
         card: cardVal,
-        date: new Date(srv.createdAt || Date.now()).toLocaleString("en-IN"),
+        date: formatDateOrNow(srv.createdAt),
         store: srv.storeLocation || `${currentStoreId} Branch`,
         customerName: srv.customerName,
         customerPhone: srv.customerPhone,
@@ -1216,9 +1258,8 @@ export default function WalkInPOSPage() {
               <select
                 value={selectedStore}
                 onChange={(e) => {
-                  const store = e.target.value as any;
+                  const store = e.target.value as "ranchi" | "patna" | "delhi";
                   setSelectedStore(store);
-                  setActiveStoreId(store.toUpperCase());
                 }}
                 className="bg-transparent text-xs font-extrabold text-white focus:outline-none pr-3 py-1 cursor-pointer"
               >
@@ -1340,42 +1381,9 @@ export default function WalkInPOSPage() {
       </div>
 
       {/* LIVE ORDERS TAB */}
-      {activeTab === "live" &&
-        (() => {
-          // Sort newest first by date
-          const sortedSessions = [...filteredSessions].sort(
-            (a, b) =>
-              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-          );
-
-          // Group sessions by date
-          const groupedByDate: Record<string, WalkInSession[]> = {};
-          sortedSessions.forEach((s) => {
-            const dateObj = new Date(s.createdAt);
-            const today = new Date();
-            const yesterday = new Date(today);
-            yesterday.setDate(yesterday.getDate() - 1);
-
-            let dateKey = dateObj.toLocaleDateString("en-IN", {
-              weekday: "short",
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            });
-
-            if (dateObj.toDateString() === today.toDateString()) {
-              dateKey = "Today";
-            } else if (dateObj.toDateString() === yesterday.toDateString()) {
-              dateKey = "Yesterday";
-            }
-
-            if (!groupedByDate[dateKey]) groupedByDate[dateKey] = [];
-            groupedByDate[dateKey].push(s);
-          });
-
-          return (
+      {activeTab === "live" && (
             <div className="space-y-6 animate-in fade-in duration-200">
-              {sortedSessions.length === 0 ? (
+              {liveSortedSessions.length === 0 ? (
                 <div className="bg-white rounded-3xl border border-slate-200 py-20 text-center">
                   <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-slate-200">
                     <ShoppingBag className="w-8 h-8 text-slate-300" />
@@ -1404,7 +1412,7 @@ export default function WalkInPOSPage() {
                   </div>
                 </div>
               ) : (
-                Object.entries(groupedByDate).map(
+                Object.entries(liveGroupedByDate).map(
                   ([dateLabel, sessionsInGroup]) => (
                     <div key={dateLabel} className="space-y-3">
                       {/* Date Section Header */}
@@ -1426,7 +1434,6 @@ export default function WalkInPOSPage() {
                           <LiveSessionCard
                             key={session.id}
                             session={session}
-                            accentColor="#00AEEF"
                             onAccept={() => handleAcceptSession(session)}
                             onMarkPaid={() => handleMarkPaid(session)}
                             onCancel={() => handleCancelSession(session)}
@@ -1439,8 +1446,7 @@ export default function WalkInPOSPage() {
                 )
               )}
             </div>
-          );
-        })()}
+      )}
 
       {/* MANUAL POS BILLING TAB */}
       {activeTab === "manual" && (
@@ -1795,17 +1801,6 @@ export default function WalkInPOSPage() {
                               fill
                               className="object-contain p-1"
                             />
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedQuickViewProduct(product);
-                              }}
-                              title="View Full Technical Specifications"
-                              className="absolute top-1.5 right-1.5 w-6 h-6 bg-white/90 hover:bg-white text-slate-600 hover:text-[#00AEEF] rounded-full flex items-center justify-center shadow-xs transition-colors z-10 cursor-pointer"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </button>
                           </div>
                           <div className="flex items-center justify-between gap-1 mb-0.5">
                             <span className="text-[9px] font-mono font-bold text-slate-400 uppercase">
@@ -1833,15 +1828,6 @@ export default function WalkInPOSPage() {
                             ₹{product.price.toLocaleString()}
                           </span>
                           <div className="flex items-center gap-1">
-                            <button
-                              onClick={() =>
-                                setSelectedQuickViewProduct(product)
-                              }
-                              title="Specs"
-                              className="w-6 h-6 rounded-lg bg-slate-100 text-slate-500 hover:bg-[#00AEEF]/20 hover:text-[#00AEEF] flex items-center justify-center transition-colors cursor-pointer"
-                            >
-                              <Info className="w-3.5 h-3.5" />
-                            </button>
                             <button
                               onClick={() => handleAddToCart(product)}
                               disabled={!isStoreAvailable}
@@ -1895,8 +1881,6 @@ export default function WalkInPOSPage() {
                           "Guest Customer",
                         ] as CustomerType[]
                       ).map((t) => {
-                        const ruleCode = getCustomerTypeCode(t);
-                        const rule = CUSTOMER_TYPE_RULES[ruleCode];
                         const isSelected = customerType === t;
 
                         return (

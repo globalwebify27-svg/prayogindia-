@@ -26,7 +26,23 @@ export async function GET(request: Request) {
 
   const storeCode = staff.storeCode || "RANCHI";
 
-  let dbProducts: any[] = [];
+  interface KioskProductItem {
+    id: string;
+    name: string;
+    sku?: string;
+    category: string;
+    price: number;
+    mrp?: number;
+    image: string;
+    rating?: number;
+    reviews?: number | string;
+    badge?: string;
+    inStock: boolean;
+    stock: number;
+    storeOrigin: string;
+  }
+
+  let dbProducts: KioskProductItem[] = [];
   if (process.env.DATABASE_URL) {
     try {
       const dbItems = await db.product.findMany({
@@ -57,7 +73,7 @@ export async function GET(request: Request) {
   const existingSkus = new Set(dbProducts.map((p) => (p.sku || "").toUpperCase()));
   let items = [
     ...dbProducts,
-    ...PRODUCTS.filter((mp) => !existingIds.has(mp.id) && !existingSkus.has((mp.sku || "").toUpperCase())).map((p: any) => ({
+    ...PRODUCTS.filter((mp) => !existingIds.has(mp.id) && !existingSkus.has((mp.sku || "").toUpperCase())).map((p): KioskProductItem => ({
       id: p.id,
       name: p.name,
       sku: p.sku,
@@ -84,7 +100,7 @@ export async function GET(request: Request) {
     items = items.filter(
       (i) =>
         i.name.toLowerCase().includes(search) ||
-        i.sku.toLowerCase().includes(search) ||
+        (i.sku || "").toLowerCase().includes(search) ||
         i.category.toLowerCase().includes(search),
     );
   }

@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 import { PRODUCTS } from "@/data/mockData";
 import { MOCK_CUSTOMER_ORDERS, MOCK_SUPPORT_TICKETS } from "@/data/accountData";
-import { STORES, StoreId } from "@/data/storeConfig";
+import { StoreId } from "@/data/storeConfig";
 import { INITIAL_STORES } from "@/data/storesData";
 import { INITIAL_STOCK_TRANSFERS } from "@/data/inventoryTransfersData";
 import { getStoredQuotations } from "@/data/quotationsStore";
@@ -57,7 +57,7 @@ function computeFallbackLiveMetrics() {
   );
 
   const totalCatalogValue = genuineProducts.reduce(
-    (sum, p) => sum + ((p as any).stock ?? (p.inStock ? 35 : 0)) * (p.price || 150),
+    (sum, p) => sum + (p.stock ?? (p.inStock ? 35 : 0)) * (p.price || 150),
     0,
   );
 
@@ -162,7 +162,7 @@ function computeFallbackLiveMetrics() {
 
   // Authentic catalog items with low stock (no dummy "test" items)
   const lowStockCandidates = genuineProducts
-    .filter((p) => !p.inStock || ((p as any).stock ?? 25) <= 12)
+    .filter((p) => !p.inStock || (p.stock ?? 25) <= 12)
     .slice(0, 4);
 
   const lowStockAlerts =
@@ -171,7 +171,7 @@ function computeFallbackLiveMetrics() {
           id: p.id,
           name: p.name,
           loc: storeList[idx % storeList.length].name,
-          units: `${(p as any).stock ?? (p.inStock ? 4 : 2)} Units`,
+          units: `${p.stock ?? (p.inStock ? 4 : 2)} Units`,
         }))
       : [
           { id: "ls-1", name: "Pixhawk 2.4.8 Autopilot Flight Controller", loc: "Ranchi Hub", units: "4 Units" },
@@ -389,7 +389,7 @@ export async function GET() {
       let multiLocationStock = fallbackMetrics.multiLocationStock;
       let highestCapacityStore = fallbackMetrics.highestCapacityStore;
       let overallInStockRate = fallbackMetrics.overallInStockRate;
-      let valueByLocation = fallbackMetrics.valueByLocation;
+      const valueByLocation = fallbackMetrics.valueByLocation;
       let recentTransfers = fallbackMetrics.recentTransfers;
       let lowStockAlerts = fallbackMetrics.lowStockAlerts;
 
@@ -486,7 +486,7 @@ export async function GET() {
           metrics: {
             totalProducts: PRODUCTS.filter((p) => !p.name.toLowerCase().includes("test")).length,
             activeProducts: PRODUCTS.filter((p) => p.inStock && !p.name.toLowerCase().includes("test")).length,
-            lowStockProducts: PRODUCTS.filter((p) => (!p.inStock || ((p as any).stock ?? 25) <= 5) && !p.name.toLowerCase().includes("test")).length,
+            lowStockProducts: PRODUCTS.filter((p) => (!p.inStock || (p.stock ?? 25) <= 5) && !p.name.toLowerCase().includes("test")).length,
             totalOrders: MOCK_CUSTOMER_ORDERS.length,
             totalCustomers: 48,
             openSupportTickets: MOCK_SUPPORT_TICKETS.filter(
@@ -509,7 +509,7 @@ export async function GET() {
       metrics: {
         totalProducts: PRODUCTS.filter((p) => !p.name.toLowerCase().includes("test")).length,
         activeProducts: PRODUCTS.filter((p) => p.inStock && !p.name.toLowerCase().includes("test")).length,
-        lowStockProducts: PRODUCTS.filter((p) => (!p.inStock || ((p as any).stock ?? 25) <= 5) && !p.name.toLowerCase().includes("test")).length,
+        lowStockProducts: PRODUCTS.filter((p) => (!p.inStock || (p.stock ?? 25) <= 5) && !p.name.toLowerCase().includes("test")).length,
         totalOrders: MOCK_CUSTOMER_ORDERS.length,
         totalCustomers: 48,
         openSupportTickets: MOCK_SUPPORT_TICKETS.filter(

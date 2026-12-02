@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -35,7 +35,11 @@ interface MobileMenuDrawerProps {
   onOpenCart?: () => void;
   onOpenWishlist?: () => void;
   onOpenB2BModal?: () => void;
-  user?: any;
+  user?: {
+    name?: string | null;
+    email?: string | null;
+    phone?: string | null;
+  } | null;
   isLoggedIn?: boolean;
   onLogout?: () => void;
 }
@@ -53,14 +57,14 @@ export const MobileMenuDrawer: React.FC<MobileMenuDrawerProps> = ({
   onLogout,
 }) => {
   const router = useRouter();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
   const [activeTab, setActiveTab] = useState<"menu" | "categories">("menu");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeAccordion, setActiveAccordion] = useState<string | null>(null);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Lock body scroll when drawer is open (prevents background content and cards from moving)
   useBodyScrollLock(isOpen);

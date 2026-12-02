@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 
 // GET /api/admin/categories — List all categories with hierarchy
-export async function GET(request: Request) {
+export async function GET() {
   const admin = await getAuthenticatedAdmin();
   if (!admin) {
     return NextResponse.json(
@@ -29,9 +29,9 @@ export async function GET(request: Request) {
       });
 
       return NextResponse.json({ success: true, data: categories });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
-        { success: false, message: error.message },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) },
         { status: 500 },
       );
     }
@@ -84,9 +84,9 @@ export async function POST(request: Request) {
       { success: true, data: { id: `mock-${Date.now()}`, name, slug } },
       { status: 201 },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500 },
     );
   }
@@ -122,9 +122,9 @@ export async function PATCH(request: Request) {
     }
 
     return NextResponse.json({ success: true, data: { id, name } });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500 },
     );
   }
@@ -169,9 +169,9 @@ export async function DELETE(request: Request) {
     }
 
     return NextResponse.json({ success: true, message: "Deleted (mock)" });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500 },
     );
   }

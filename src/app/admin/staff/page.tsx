@@ -9,7 +9,6 @@ import {
   Tablet,
   Plus,
   Trash2,
-  CheckCircle2,
   AlertCircle,
   KeyRound,
   UserPlus,
@@ -17,24 +16,57 @@ import {
   X,
   Building2,
   Search,
-  Filter,
   Check,
   Copy,
   MapPin,
-  Lock,
-  Phone,
-  Mail,
   UserCheck,
-  Sparkles,
   LayoutGrid,
   List,
-  Laptop,
 } from "lucide-react";
 import { INITIAL_STORES } from "@/data/storesData";
 
+interface AdminStaffMember {
+  id: string;
+  name: string;
+  email?: string | null;
+  username?: string;
+  phone?: string | null;
+  role: string;
+  status?: string;
+  storeId?: string | null;
+  storeCode?: string | null;
+  storeName?: string | null;
+  setupPending?: boolean;
+  lastLoginAt?: string | null;
+  createdAt?: string;
+  store?: { id?: string; code?: string; name?: string } | null;
+}
+
+interface AdminDeviceItem {
+  id: string;
+  deviceName?: string;
+  deviceModel?: string;
+  token?: string;
+}
+
+interface AdminStoreRecord {
+  id: string;
+  code: string;
+  name: string;
+  city?: string;
+  address?: string;
+  phone?: string;
+  storeManager?: string;
+  isCentralHub?: boolean;
+  devices?: AdminDeviceItem[];
+  authorizedDevices?: AdminDeviceItem[];
+}
+
 export default function AdminStaffManagementPage() {
-  const [staffList, setStaffList] = useState<any[]>([]);
-  const [stores, setStores] = useState<any[]>(INITIAL_STORES);
+  const [staffList, setStaffList] = useState<AdminStaffMember[]>([]);
+  const [stores, setStores] = useState<AdminStoreRecord[]>(
+    INITIAL_STORES as unknown as AdminStoreRecord[],
+  );
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
 
@@ -94,7 +126,10 @@ export default function AdminStaffManagementPage() {
   };
 
   useEffect(() => {
-    fetchStaffAndStores();
+    const rafId = requestAnimationFrame(() => {
+      void fetchStaffAndStores();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const openAddModalForStore = (
@@ -161,7 +196,7 @@ export default function AdminStaffManagementPage() {
     }
   };
 
-  const handleSendResetOrInvite = async (user: any) => {
+  const handleSendResetOrInvite = async (user: AdminStaffMember) => {
     try {
       const endpoint = user.setupPending
         ? "/api/staff/auth/resend-invite"
@@ -540,7 +575,7 @@ export default function AdminStaffManagementPage() {
 
             // Find devices for this store
             const rawDevices = store.devices || store.authorizedDevices || [];
-            const storeDevices = rawDevices.filter((d: any) => {
+            const storeDevices = rawDevices.filter((d) => {
               if (roleFilter !== "ALL" && roleFilter !== "KIOSK_USER")
                 return false;
               if (!searchQuery.trim()) return true;
@@ -702,7 +737,7 @@ export default function AdminStaffManagementPage() {
                                   <span className="truncate">@{user.username}</span>
                                   <button
                                     type="button"
-                                    onClick={() => copyUsername(user.username)}
+                                    onClick={() => copyUsername(user.username || "")}
                                     className="text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
                                     title="Copy Username"
                                   >
@@ -733,7 +768,7 @@ export default function AdminStaffManagementPage() {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    handleToggleStatus(user.id, user.status)
+                                    handleToggleStatus(user.id, user.status || "")
                                   }
                                   className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer border whitespace-nowrap ${
                                     isActive
@@ -781,7 +816,7 @@ export default function AdminStaffManagementPage() {
                       </span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                      {storeDevices.map((dev: any) => (
+                      {storeDevices.map((dev) => (
                         <div
                           key={dev.id}
                           className="bg-white border border-slate-200/80 rounded-xl p-2.5 flex items-center justify-between text-xs shadow-2xs"
@@ -874,7 +909,7 @@ export default function AdminStaffManagementPage() {
                           <span className="truncate">@{user.username}</span>
                           <button
                             type="button"
-                            onClick={() => copyUsername(user.username)}
+                            onClick={() => copyUsername(user.username || "")}
                             className="text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
                             title="Copy Username"
                           >
@@ -994,7 +1029,7 @@ export default function AdminStaffManagementPage() {
                           <span className="truncate">@{user.username}</span>
                           <button
                             type="button"
-                            onClick={() => copyUsername(user.username)}
+                            onClick={() => copyUsername(user.username || "")}
                             className="text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
                             title="Copy Username"
                           >
@@ -1038,7 +1073,7 @@ export default function AdminStaffManagementPage() {
                             </span>
                             <span className="text-slate-300 shrink-0">•</span>
                             <span className="text-slate-600 truncate text-[11px]">
-                              {user.store.name.replace(/^Prayog India\s*/i, "")}
+                              {(user.store.name || "").replace(/^Prayog India\s*/i, "")}
                             </span>
                           </div>
                         ) : (
@@ -1052,7 +1087,7 @@ export default function AdminStaffManagementPage() {
                         <button
                           type="button"
                           onClick={() =>
-                            handleToggleStatus(user.id, user.status)
+                            handleToggleStatus(user.id, user.status || "")
                           }
                           className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer border whitespace-nowrap ${
                             isActive
@@ -1211,7 +1246,16 @@ export default function AdminStaffManagementPage() {
                   </label>
                   <select
                     value={role}
-                    onChange={(e) => setRole(e.target.value as any)}
+                    onChange={(e) =>
+                      setRole(
+                        e.target.value as
+                          | "STORE_MANAGER"
+                          | "POS_CASHIER"
+                          | "KIOSK_USER"
+                          | "REGIONAL_MANAGER"
+                          | "SUPER_ADMIN",
+                      )
+                    }
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white transition-all cursor-pointer"
                   >
                     {isSuperAdmin ? (

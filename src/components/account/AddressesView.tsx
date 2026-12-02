@@ -95,7 +95,10 @@ export const AddressesView: React.FC<AddressesViewProps> = ({
   }, []);
 
   useEffect(() => {
-    fetchAddresses();
+    const rafId = requestAnimationFrame(() => {
+      void fetchAddresses();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [fetchAddresses]);
 
   const showMessage = (msg: string, isError = false) => {

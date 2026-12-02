@@ -1,13 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Star,
   ShieldCheck,
-  Truck,
   Headphones,
   ShoppingCart,
   Heart,
@@ -16,21 +15,12 @@ import {
   AlertCircle,
   FileText,
   Package,
-  MessageSquare,
   Share2,
   Check,
-  Zap,
-  HelpCircle,
   X,
-  Clock,
-Info,
   BatteryCharging,
-  Circle,
-  Plane,
-  Store,
   Minus,
   Plus,
-  ChevronRight,
 } from "lucide-react";
 import { Product, ProductVariant, getProductStock } from "@/data/mockData";
 import { useUIStore, useCartStore } from "@/store";
@@ -116,7 +106,6 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
   isWishlisted,
   quantity,
   onQuantityChange,
-  onOpenB2BModal,
 }) => {
   const router = useRouter();
   const [internalQuantity, setInternalQuantity] = useState(1);
@@ -245,67 +234,6 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
   const isAirAllowed = product.airFreightAllowed !== false;
   const isSurfaceAllowed = product.surfaceFreightAllowed !== false;
   const isLocalPickupAllowed = product.localPickupAllowed !== false;
-  const shippingTag = product.shippingTag || "Standard Express";
-  const isBatteryRestricted = !isAirAllowed || shippingTag.toLowerCase().includes("battery");
-
-  // User selectable delivery mode
-  const defaultDeliveryMode: "air" | "surface" | "pickup" = isAirAllowed
-    ? "air"
-    : isSurfaceAllowed
-    ? "surface"
-    : "pickup";
-
-  const [deliveryChoice, setDeliveryChoice] = useState<{
-    productId: string;
-    mode: "air" | "surface" | "pickup";
-  } | null>(null);
-  const selectedDeliveryMode =
-    deliveryChoice?.productId === product.id
-      ? deliveryChoice.mode
-      : defaultDeliveryMode;
-  const setSelectedDeliveryMode = (mode: "air" | "surface" | "pickup") =>
-    setDeliveryChoice({ productId: product.id, mode });
-
-  const handleSelectDeliveryMode = (mode: "air" | "surface" | "pickup") => {
-    if (mode === "air") {
-      if (!isAirAllowed) {
-        useUIStore.getState().showToast({
-          title: "Air Express is not available on this product.",
-          type: "error",
-          duration: 3500,
-        });
-        return;
-      }
-      setSelectedDeliveryMode("air");
-      return;
-    }
-
-    if (mode === "surface") {
-      if (!isSurfaceAllowed) {
-        useUIStore.getState().showToast({
-          title: "Surface Delivery is not available on this product.",
-          type: "error",
-          duration: 3500,
-        });
-        return;
-      }
-      setSelectedDeliveryMode("surface");
-      return;
-    }
-
-    if (mode === "pickup") {
-      if (!isLocalPickupAllowed) {
-        useUIStore.getState().showToast({
-          title: "Store Pickup is not available on this product.",
-          type: "error",
-          duration: 3500,
-        });
-        return;
-      }
-      setSelectedDeliveryMode("pickup");
-      return;
-    }
-  };
 
   const handleCheckPincode = (e?: React.FormEvent) => {
     if (e) e.preventDefault();

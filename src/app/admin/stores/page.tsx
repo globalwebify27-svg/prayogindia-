@@ -172,7 +172,10 @@ export default function AdminStoresPage() {
   };
 
   useEffect(() => {
-    void fetchStores();
+    const rafId = requestAnimationFrame(() => {
+      void fetchStores();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const copyValue = (text: string) => {

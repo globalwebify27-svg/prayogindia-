@@ -17,8 +17,22 @@ import {
   Power,
 } from "lucide-react";
 
+interface StoreStaffRecord {
+  id: string;
+  name: string;
+  username?: string;
+  employeeId?: string;
+  email?: string;
+  phone?: string;
+  role: string;
+  status: string;
+  setupPending?: boolean;
+  assignedDevice?: string;
+  createdAt?: string;
+}
+
 export default function StoreStaffPage() {
-  const [staffList, setStaffList] = useState<any[]>([]);
+  const [staffList, setStaffList] = useState<StoreStaffRecord[]>([]);
   const [storeCode, setStoreCode] = useState("STORE");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -55,7 +69,10 @@ export default function StoreStaffPage() {
   };
 
   useEffect(() => {
-    fetchStaff();
+    const rafId = requestAnimationFrame(() => {
+      void fetchStaff();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const handleCopyLink = (url: string) => {
@@ -118,14 +135,14 @@ export default function StoreStaffPage() {
       setPassword("");
       setAssignedDevice("");
       await fetchStaff();
-    } catch (err: any) {
-      setFormError(err.message || "Network error.");
+    } catch (err: unknown) {
+      setFormError((err instanceof Error ? err.message : String(err)) || "Network error.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleToggleStatus = async (member: any) => {
+  const handleToggleStatus = async (member: StoreStaffRecord) => {
     if (member.role === "STORE_MANAGER") return;
     const nextStatus = member.status === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
     setUpdatingId(member.id);
@@ -146,7 +163,7 @@ export default function StoreStaffPage() {
     }
   };
 
-  const handleSendResetLink = async (member: any) => {
+  const handleSendResetLink = async (member: StoreStaffRecord) => {
     setUpdatingId(member.id);
     try {
       const res = await fetch(`/api/store/staff/${member.id}`, {
@@ -526,7 +543,7 @@ export default function StoreStaffPage() {
                   </label>
                   <select
                     value={role}
-                    onChange={(e) => setRole(e.target.value as any)}
+                    onChange={(e) => setRole(e.target.value as "POS_CASHIER" | "KIOSK_USER")}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#2563EB]"
                   >
                     <option value="POS_CASHIER">Salesman — POS Counter Billing</option>

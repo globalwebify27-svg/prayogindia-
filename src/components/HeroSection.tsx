@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
@@ -63,20 +64,23 @@ export const HeroSection: React.FC<HeroProps> = ({
     let isMounted = true;
 
     // Check localStorage cache to prevent showing any deleted banners on page load/refresh
-    try {
-      const cached = localStorage.getItem("prayog_hero_banners_v2");
-      const deletedRaw = localStorage.getItem("prayog_deleted_banners");
-      const deletedList: string[] = deletedRaw ? JSON.parse(deletedRaw) : [];
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const active = parsed.filter(
-            (b: HeroBanner) => b.isActive && !deletedList.includes(b.id)
-          );
-          if (active.length > 0) setSlides(sortHeroBanners(active));
+    requestAnimationFrame(() => {
+      if (!isMounted) return;
+      try {
+        const cached = localStorage.getItem("prayog_hero_banners_v2");
+        const deletedRaw = localStorage.getItem("prayog_deleted_banners");
+        const deletedList: string[] = deletedRaw ? JSON.parse(deletedRaw) : [];
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const active = parsed.filter(
+              (b: HeroBanner) => b.isActive && !deletedList.includes(b.id)
+            );
+            if (active.length > 0) setSlides(sortHeroBanners(active));
+          }
         }
-      }
-    } catch {}
+      } catch {}
+    });
 
     async function loadBanners() {
       try {
@@ -116,7 +120,8 @@ export const HeroSection: React.FC<HeroProps> = ({
   useEffect(() => {
     if (slideCount <= 1 || isPaused) return;
     const timer = setInterval(() => {
-      paginate(1);
+      setDirection(1);
+      setCurrentSlide((prev) => (prev + 1 + slideCount) % slideCount);
     }, 6500);
     return () => clearInterval(timer);
   }, [slideCount, isPaused]);
@@ -235,11 +240,14 @@ export const HeroSection: React.FC<HeroProps> = ({
               title={`Click to open ${activeSlide.primaryButtonText || "Products"}`}
             >
               {/* Full-Bleed Background Image (Exact 1920x642 aspect preserves entire banner without cropping) */}
-              <img
+              <Image
                 src={activeSlide.image}
                 alt={activeSlide.alt || "Prayog Banner"}
+                width={1920}
+                height={642}
                 className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
                 draggable={false}
+                priority
               />
 
               {/* Only render HTML Content Layer on desktop/tablets if hasTextOverlay is enabled (on mobile, banner is shown 100% full and clean) */}

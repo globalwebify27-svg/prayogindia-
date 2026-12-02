@@ -111,7 +111,7 @@ export async function PATCH(
           },
           data: { name: name.trim() },
         });
-      } catch (_) {}
+      } catch {}
     }
 
     return NextResponse.json({
@@ -119,9 +119,9 @@ export async function PATCH(
       message: "Address updated successfully.",
       data: updated,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to update address." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to update address." },
       { status: 500, headers },
     );
   }
@@ -194,9 +194,9 @@ export async function DELETE(
       success: true,
       message: "Address deleted successfully.",
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to delete address." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to delete address." },
       { status: 500, headers },
     );
   }

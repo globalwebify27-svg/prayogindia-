@@ -3,25 +3,14 @@
 import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  Layers,
   Search,
-  Filter,
   CheckCircle2,
   Percent,
-  DollarSign,
   Tag,
   Hash,
   Boxes,
-  RefreshCw,
-  Save,
-  AlertTriangle,
-  ArrowRight,
-  ShieldCheck,
   FolderTree,
   TrendingUp,
-  PackageCheck,
-  Building2,
-  FolderSync,
 } from "lucide-react";
 import { PRODUCTS, Product } from "@/data/mockData";
 import { CATEGORIES_HIERARCHY } from "@/data/categoriesHierarchy";

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedCustomer } from "@/lib/authUtils";
-import { MOCK_SAVED_ADDRESSES, Address } from "@/data/accountData";
+import { Address } from "@/data/accountData";
 
 const getAuthenticatedUser = getAuthenticatedCustomer;
 
@@ -27,20 +27,34 @@ export async function GET() {
         orderBy: { createdAt: "desc" },
       });
       return NextResponse.json({ success: true, data: dbAddresses || [] });
-    } catch (err: any) {
-      console.warn("[Addresses] Error fetching addresses from DB:", err?.message);
+    } catch (err: unknown) {
+      console.warn("[Addresses] Error fetching addresses from DB:", (err instanceof Error ? err.message : undefined));
       try {
         const cleanDigits = (user.phone || "").replace(/\D/g, "").slice(-10);
-        const rows = await db.$queryRawUnsafe(
+        const rows = await db.$queryRawUnsafe<
+          Array<{
+            id: string;
+            userId: string;
+            name: string;
+            phone: string;
+            street: string;
+            city: string;
+            state: string;
+            pincode: string;
+            type: string;
+            isDefault: boolean;
+            createdAt: Date;
+          }>
+        >(
           `SELECT "id", "userId", "name", "phone", "street", "city", "state", "pincode", "type", "isDefault", "createdAt"
            FROM "Address"
            WHERE "userId" = $1 OR ("phone" != '' AND "phone" LIKE $2)
            ORDER BY "createdAt" DESC`,
           user.id,
           cleanDigits ? `%${cleanDigits}%` : "---",
-        ) as any[];
+        );
         return NextResponse.json({ success: true, data: rows || [] });
-      } catch (_) {}
+      } catch {}
     }
   }
 
@@ -112,8 +126,8 @@ export async function POST(request: Request) {
             }
           }
         }
-      } catch (userCheckErr: any) {
-        console.warn("[Addresses POST] user verification notice:", userCheckErr?.message);
+      } catch (userCheckErr: unknown) {
+        console.warn("[Addresses POST] user verification notice:", (userCheckErr instanceof Error ? userCheckErr.message : undefined));
       }
 
       if (isDefault) {
@@ -153,16 +167,16 @@ export async function POST(request: Request) {
             },
             data: { name: name.trim() },
           });
-        } catch (_) {}
+        } catch {}
       }
 
       return NextResponse.json({ success: true, data: created });
     }
 
     return NextResponse.json({ success: true, data: newAddress });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to save address." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to save address." },
       { status: 500 },
     );
   }

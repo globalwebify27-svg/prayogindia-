@@ -19,7 +19,6 @@ import {
   Clock,
   ToggleLeft,
   ToggleRight,
-  Filter,
 } from "lucide-react";
 import { JobOpeningRecord } from "@/lib/careersStore";
 
@@ -79,7 +78,7 @@ export default function AdminCareersPage() {
     setTimeout(() => setFeedback(null), 4000);
   };
 
-  const fetchJobs = async () => {
+  const fetchJobs = React.useCallback(async () => {
     try {
       setLoading(true);
       const res = await fetch("/api/admin/careers");
@@ -93,11 +92,14 @@ export default function AdminCareersPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchJobs();
-  }, []);
+    const rafId = requestAnimationFrame(() => {
+      void fetchJobs();
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [fetchJobs]);
 
   const openCreateModal = () => {
     setEditingJob(null);

@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { db, isDatabaseAvailable } from "@/lib/db";
 import { getAuthenticatedCustomer } from "@/lib/authUtils";
 import { getSecurityHeaders } from "@/lib/security";
-import { getStoredQuotations } from "@/data/quotationsStore";
+import { getStoredQuotations, type StoredQuotation } from "@/data/quotationsStore";
 
 // GET /api/quotations — List all quotations for the currently logged in customer
-export async function GET(request: Request) {
+export async function GET() {
   const headers = getSecurityHeaders();
   const user = await getAuthenticatedCustomer();
 
@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     );
   }
 
-  let dbQuotations: any[] = [];
+  let dbQuotations: Array<StoredQuotation | Record<string, unknown>> = [];
 
   if (isDatabaseAvailable()) {
     try {
@@ -36,8 +36,8 @@ export async function GET(request: Request) {
       });
 
       dbQuotations = quotations;
-    } catch (error: any) {
-      console.warn("Database quotation query unavailable, fallback to empty list:", error?.message);
+    } catch (error: unknown) {
+      console.warn("Database quotation query unavailable, fallback to empty list:", (error instanceof Error ? error.message : undefined));
     }
   }
 

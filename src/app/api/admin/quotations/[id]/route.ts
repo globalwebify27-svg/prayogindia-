@@ -9,7 +9,9 @@ import {
   saveStoredQuotation,
   updateStoredQuotationStatus,
   deleteStoredQuotation,
+  type StoredQuotation,
 } from "@/data/quotationsStore";
+import type { Prisma } from "@prisma/client";
 
 // GET /api/admin/quotations/[id] — Full quotation detail with items, store, revisions, and linked order
 export async function GET(
@@ -74,8 +76,8 @@ export async function GET(
       if (quotation) {
         return NextResponse.json({ success: true, data: quotation }, { headers });
       }
-    } catch (error: any) {
-      console.warn("Database quotation lookup failed, checking stored fallback:", error?.message);
+    } catch (error: unknown) {
+      console.warn("Database quotation lookup failed, checking stored fallback:", (error instanceof Error ? error.message : undefined));
     }
   }
 
@@ -167,7 +169,7 @@ export async function PATCH(
         );
       }
 
-      const updateData: any = {};
+      const updateData: Prisma.QuotationUncheckedUpdateInput = {};
       if (status) updateData.status = status;
       if (storeId) updateData.storeId = storeId;
       if (validUntil) updateData.validUntil = new Date(validUntil);
@@ -188,10 +190,22 @@ export async function PATCH(
         // Delete existing items and recreate
         await db.quotationItem.deleteMany({ where: { quotationId: id } });
 
-        const newItemsData = items.map((item: any) => {
-          const qty = Math.max(1, parseInt(item.quantity, 10) || 1);
-          const unitPrice = parseFloat(item.unitPrice) || 0;
-          const discountPct = parseFloat(item.discountPct) || 0;
+        interface IncomingQuotationItem {
+          productId?: string | null;
+          variantId?: string | null;
+          productName?: string;
+          name?: string;
+          productSku?: string;
+          sku?: string;
+          quantity: string | number;
+          unitPrice: string | number;
+          discountPct?: string | number;
+          taxRate?: string | number;
+        }
+        const newItemsData = (items as IncomingQuotationItem[]).map((item) => {
+          const qty = Math.max(1, parseInt(String(item.quantity), 10) || 1);
+          const unitPrice = parseFloat(String(item.unitPrice)) || 0;
+          const discountPct = parseFloat(String(item.discountPct ?? 0)) || 0;
           const lineGross = qty * unitPrice;
           const lineDiscount =
             Math.round(lineGross * (discountPct / 100) * 100) / 100;
@@ -209,7 +223,7 @@ export async function PATCH(
             quantity: qty,
             unitPrice,
             discountPct,
-            taxRate: parseFloat(item.taxRate) || currentTaxRate,
+            taxRate: parseFloat(String(item.taxRate ?? currentTaxRate)) || currentTaxRate,
             total: lineTotal,
           };
         });
@@ -299,7 +313,7 @@ export async function PATCH(
         req: request,
       });
 
-      saveStoredQuotation(updated as any);
+      saveStoredQuotation(updated as unknown as StoredQuotation);
 
       return NextResponse.json(
         {
@@ -319,9 +333,9 @@ export async function PATCH(
       { success: true, message: "Quotation updated successfully." },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500, headers },
     );
   }
@@ -369,9 +383,9 @@ export async function DELETE(
       { success: true, message: `Quotation ${id} deleted successfully.` },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to delete quotation" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to delete quotation" },
       { status: 500, headers },
     );
   }

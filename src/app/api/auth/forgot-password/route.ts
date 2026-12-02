@@ -115,11 +115,11 @@ export async function POST(request: Request) {
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to process password reset request.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to process password reset request.",
       },
       { status: 500, headers },
     );

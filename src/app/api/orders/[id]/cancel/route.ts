@@ -8,7 +8,7 @@ import { LoyaltyEngine } from "@/lib/loyaltyEngine";
 
 const getAuthenticatedUser = getAuthenticatedCustomer;
 
-import { CANCELLATION_REASONS, CancellationReason } from "@/lib/cancellationConstants";
+import { CANCELLATION_REASONS } from "@/lib/cancellationConstants";
 
 /**
  * Eligible statuses for order cancellation

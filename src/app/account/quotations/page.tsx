@@ -16,7 +16,6 @@ import {
   Plus,
   X,
   Loader2,
-  Send,
   Trash2,
   Link2,
   ExternalLink,
@@ -30,12 +29,47 @@ interface QuotationProductItem {
   targetPrice: string;
 }
 
+interface CustomerQuotationItem {
+  id: string;
+  productName: string;
+  productSku?: string;
+  productLink?: string;
+  quantity: number;
+  unitPrice: number;
+  discountPct?: number;
+  total: number;
+}
+
+interface CustomerQuotation {
+  id: string;
+  quoteNumber: string;
+  status: string;
+  institutionType?: string;
+  companyName?: string;
+  customerName?: string;
+  gstin?: string;
+  createdAt?: string;
+  validUntil?: string;
+  store?: { name?: string; code?: string; city?: string } | null;
+  subtotal: number;
+  discountAmount: number;
+  taxRate: number;
+  taxAmount: number;
+  shippingCharge: number;
+  grandTotal: number;
+  notes?: string | null;
+  terms?: string | null;
+  customerFeedback?: string | null;
+  order?: { id?: string; orderNumber: string; status: string } | null;
+  items?: CustomerQuotationItem[];
+}
+
 export default function CustomerQuotationsPage() {
   const { user } = useStore();
-  const [quotations, setQuotations] = useState<any[]>([]);
+  const [quotations, setQuotations] = useState<CustomerQuotation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [selectedQuote, setSelectedQuote] = useState<any | null>(null);
+  const [selectedQuote, setSelectedQuote] = useState<CustomerQuotation | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [feedbackText, setFeedbackText] = useState("");
   const [actionModal, setActionModal] = useState<
@@ -97,7 +131,9 @@ export default function CustomerQuotationsPage() {
     );
   };
 
-  useEffect(() => {
+  const [prevUser, setPrevUser] = useState(user);
+  if (user !== prevUser) {
+    setPrevUser(user);
     if (user) {
       if (user.name) setNewCustomerName(user.name);
       if (user.email) setNewCustomerEmail(user.email);
@@ -105,7 +141,7 @@ export default function CustomerQuotationsPage() {
         setNewCustomerPhone(user.phone.replace(/\D/g, "").slice(-10));
       if (user.companyName) setNewCompanyName(user.companyName);
     }
-  }, [user]);
+  }
 
   const fetchQuotations = async () => {
     setLoading(true);
@@ -413,7 +449,7 @@ export default function CustomerQuotationsPage() {
                   Requested Line Items
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                  {quote.items?.map((item: any) => (
+                  {quote.items?.map((item) => (
                     <div
                       key={item.id}
                       className="p-3 bg-slate-50 rounded-2xl border border-slate-100 text-xs"
@@ -454,11 +490,13 @@ export default function CustomerQuotationsPage() {
                   <span>
                     Valid Until:{" "}
                     <strong>
-                      {new Date(quote.validUntil).toLocaleDateString("en-IN", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
+                      {quote.validUntil
+                        ? new Date(quote.validUntil).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })
+                        : "—"}
                     </strong>
                   </span>
                 </div>
@@ -855,7 +893,7 @@ export default function CustomerQuotationsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium text-slate-800">
-                    {selectedQuote.items?.map((item: any) => (
+                    {selectedQuote.items?.map((item) => (
                       <tr key={item.id}>
                         <td className="p-3">
                           <div className="font-bold flex items-center gap-2">

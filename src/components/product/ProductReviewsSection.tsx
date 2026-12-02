@@ -1,33 +1,24 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Star,
   CheckCircle,
   CheckCircle2,
-  ThumbsUp,
-  ThumbsDown,
   PenSquare,
   X,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ShieldAlert,
-  ShieldCheck,
   Truck,
   Lock,
   ArrowRight,
-  Package,
   PackageCheck,
   User,
   Upload,
-  Share2,
-  Check,
   Sparkles,
   Play,
   Camera,
-  Image as ImageIcon,
 } from "lucide-react";
 import { ProductReview } from "@/data/mockData";
 import { useStore } from "@/context/StoreContext";
@@ -43,13 +34,6 @@ interface ProductReviewsProps {
   reviewItems?: ProductReview[];
   hideTopBorder?: boolean;
 }
-
-const REVIEW_SORT_OPTIONS = [
-  "Most Recent",
-  "Highest Rated",
-  "Lowest Rated",
-  "Most Helpful",
-];
 
 // Helper to extract clean headline if not explicitly provided
 const getReviewHeadline = (comment: string): string => {
@@ -144,7 +128,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
   const { user, isLoggedIn } = useStore();
   const router = useRouter();
 
-  const [sortBy, setSortBy] = useState("Most Recent");
+  const [sortBy] = useState("Most Recent");
   const [showWriteForm, setShowWriteForm] = useState(false);
   const [isCheckingEligibility, setIsCheckingEligibility] = useState(false);
   const [isDeliveredBuyer, setIsDeliveredBuyer] = useState(false);
@@ -167,6 +151,15 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
     isOpen: false,
     reason: "UNAUTHENTICATED",
   });
+
+  // Write Review Form State (declared before effects that prefill formName/formRole)
+  const [formRating, setFormRating] = useState(5);
+  const [hoverRating, setHoverRating] = useState(0);
+  const [formName, setFormName] = useState("");
+  const [formRole, setFormRole] = useState("");
+  const [formComment, setFormComment] = useState("");
+  const [formSubmitted, setFormSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Automatically check if customer purchased this product and it was DELIVERED
   useEffect(() => {
@@ -193,9 +186,16 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
           if (rawOrders) {
             const parsed = JSON.parse(rawOrders);
             if (Array.isArray(parsed)) {
-              const found = parsed.find((ord: any) =>
+              interface LocalOrderSummary {
+                status?: string;
+                orderNumber?: string;
+                customerName?: string;
+                shippingAddress?: { fullName?: string };
+                items?: Array<{ id?: string; slug?: string; productId?: string; name?: string }>;
+              }
+              const found = (parsed as LocalOrderSummary[]).find((ord) =>
                 ord.items?.some(
-                  (item: any) =>
+                  (item) =>
                     item.id === productId ||
                     item.slug === productSlug ||
                     item.productId === productId ||
@@ -373,7 +373,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
       // Local cache approved items (highest priority for instant feedback)
       localCacheApproved.forEach((r) => mergedMap.set(r.id, r));
 
-      let result = Array.from(mergedMap.values());
+      const result = Array.from(mergedMap.values());
 
       if (result.length === 0) {
         for (const fb of FALLBACK_ADDITIONAL_REVIEWS) {
@@ -390,14 +390,19 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
 
   // Synchronize when reviews are approved in admin portal
   useEffect(() => {
-    loadApprovedReviews();
+    const rafId = requestAnimationFrame(() => {
+      void loadApprovedReviews();
+    });
 
-    const handleStorageUpdate = () => loadApprovedReviews();
+    const handleStorageUpdate = () => {
+      void loadApprovedReviews();
+    };
     window.addEventListener("storage", handleStorageUpdate);
     window.addEventListener("prayog_reviews_updated", handleStorageUpdate);
     window.addEventListener("prayog_review_approved", handleStorageUpdate);
 
     return () => {
+      cancelAnimationFrame(rafId);
       window.removeEventListener("storage", handleStorageUpdate);
       window.removeEventListener("prayog_reviews_updated", handleStorageUpdate);
       window.removeEventListener("prayog_review_approved", handleStorageUpdate);
@@ -411,15 +416,6 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
   const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
   const [isPaused, setIsPaused] = useState(false);
   const touchStartXRef = useRef<number | null>(null);
-
-  // Write Review Form State
-  const [formRating, setFormRating] = useState(5);
-  const [hoverRating, setHoverRating] = useState(0);
-  const [formName, setFormName] = useState("");
-  const [formRole, setFormRole] = useState("");
-  const [formComment, setFormComment] = useState("");
-  const [formSubmitted, setFormSubmitted] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Rating breakdown calculation
   const ratingBreakdown = [5, 4, 3, 2, 1].map((stars) => {
@@ -557,9 +553,14 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
         if (rawOrders) {
           const parsed = JSON.parse(rawOrders);
           if (Array.isArray(parsed)) {
-            const found = parsed.find((ord: any) =>
+            interface LocalReviewEligibilityOrder {
+              status?: string;
+              orderNumber?: string;
+              items?: Array<{ id?: string; slug?: string; productId?: string; name?: string }>;
+            }
+            const found = (parsed as LocalReviewEligibilityOrder[]).find((ord) =>
               ord.items?.some(
-                (item: any) =>
+                (item) =>
                   item.id === productId ||
                   item.slug === productSlug ||
                   item.productId === productId ||
@@ -937,9 +938,11 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
                     {/* 1. Author Row: Avatar + Name */}
                     <div className="flex items-center gap-2.5">
                       {activeReview.avatar ? (
-                        <img
+                        <Image
                           src={activeReview.avatar}
                           alt={activeReview.author}
+                          width={36}
+                          height={36}
                           className="w-9 h-9 rounded-full object-cover shrink-0 border border-slate-200"
                         />
                       ) : (
@@ -1017,9 +1020,11 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
                               className="w-16 h-16 relative rounded-xl overflow-hidden border border-slate-200 hover:border-[#2563EB] shadow-2xs transition-all cursor-pointer group bg-slate-100"
                               title="Click to view full photo"
                             >
-                              <img
+                              <Image
                                 src={img}
                                 alt={`Customer photo ${imgIdx + 1}`}
+                                width={120}
+                                height={120}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                               />
                             </button>
@@ -1631,9 +1636,11 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
             >
               <X className="w-4 h-4" />
             </button>
-            <img
+            <Image
               src={selectedMediaImage}
               alt="Customer product photo"
+              width={900}
+              height={700}
               className="max-h-[80vh] w-auto max-w-full rounded-xl object-contain mx-auto"
             />
           </div>

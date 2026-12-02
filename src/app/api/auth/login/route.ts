@@ -38,7 +38,7 @@ export async function POST(request: Request) {
       const cPhone = cDigits.length >= 10 ? cDigits.slice(-10) : "";
 
       const existingRecord = UserDB.findByEmailOrPhone(rawId);
-      let existingDbUser: any = null;
+      let existingDbUser: Awaited<ReturnType<typeof db.user.findFirst>> = null;
       if (!existingRecord && isDatabaseAvailable()) {
         try {
           existingDbUser = await db.user.findFirst({
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
     const userRecord = UserDB.findByEmailOrPhone(identifier);
 
     // 3. Fallback check Prisma Database if available
-    let dbUser: any = null;
+    let dbUser: Awaited<ReturnType<typeof db.user.findFirst>> = null;
     if (!userRecord && isDatabaseAvailable()) {
       try {
         dbUser = await db.user.findFirst({
@@ -242,7 +242,7 @@ export async function POST(request: Request) {
     });
 
     return response;
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
       {
         success: false,

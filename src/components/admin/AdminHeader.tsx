@@ -9,7 +9,6 @@ import {
   Mail,
   Search,
   LogOut,
-  ShieldCheck,
   User,
   AlertTriangle,
   Boxes,
@@ -17,7 +16,6 @@ import {
   FileText,
   LifeBuoy,
   CheckCircle2,
-  X,
 } from "lucide-react";
 import { AdminSessionUser } from "@/lib/adminAuth";
 import { AdminNotificationItem } from "@/app/api/admin/notifications/route";
@@ -37,27 +35,24 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   );
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [showNotifications, setShowNotifications] = useState<boolean>(false);
-  const [loadingNotifs, setLoadingNotifs] = useState<boolean>(false);
+  const loadingNotifs = false;
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const fetchNotifications = async () => {
-    setLoadingNotifs(true);
-    try {
-      const res = await fetch("/api/admin/notifications");
-      const data = await res.json();
-      if (data.success && Array.isArray(data.data)) {
-        setNotifications(data.data);
-        setUnreadCount(data.count ?? data.data.length);
-      }
-    } catch {
-      // Fallback
-    } finally {
-      setLoadingNotifs(false);
-    }
-  };
-
   useEffect(() => {
-    fetchNotifications();
+    let active = true;
+    async function loadInitialNotifications() {
+      try {
+        const res = await fetch("/api/admin/notifications");
+        const data = await res.json();
+        if (active && data.success && Array.isArray(data.data)) {
+          setNotifications(data.data);
+          setUnreadCount(data.count ?? data.data.length);
+        }
+      } catch {
+        // Fallback
+      }
+    }
+    void loadInitialNotifications();
 
     const handleClickOutside = (event: MouseEvent) => {
       if (
@@ -69,7 +64,10 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
     };
 
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    return () => {
+      active = false;
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
   }, []);
 
   const handleMarkAllRead = () => {

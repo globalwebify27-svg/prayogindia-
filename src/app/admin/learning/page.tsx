@@ -5,20 +5,12 @@ import {
   BookOpen,
   Plus,
   Search,
-  Filter,
   Pencil,
   Trash2,
-  Eye,
   X,
   RefreshCw,
   Clock,
-  BarChart3,
-  Layers,
-  Tag,
-  Upload,
   Save,
-  ExternalLink,
-  ChevronRight,
 } from "lucide-react";
 
 const LEVELS = ["Beginner", "Intermediate", "Advanced"];
@@ -68,7 +60,7 @@ export default function AdminLearningPage() {
   const [fContent, setFContent] = useState("");
   const [fBanner, setFBanner] = useState("");
 
-  const fetchItems = async () => {
+  const fetchItems = React.useCallback(async () => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -83,11 +75,14 @@ export default function AdminLearningPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [filterCategory, filterLevel]);
 
   useEffect(() => {
-    fetchItems();
-  }, [filterCategory, filterLevel]);
+    const rafId = requestAnimationFrame(() => {
+      void fetchItems();
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [fetchItems]);
 
   const openCreate = () => {
     setEditItem(null);

@@ -62,11 +62,11 @@ export async function POST(
         message: "Support ticket closed successfully.",
         data: updatedTicket,
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
         {
           success: false,
-          message: error.message || "Failed to close support ticket.",
+          message: (error instanceof Error ? error.message : String(error)) || "Failed to close support ticket.",
         },
         { status: 500 },
       );

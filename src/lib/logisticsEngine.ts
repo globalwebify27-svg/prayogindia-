@@ -6,7 +6,7 @@
 import { db } from "@/lib/db";
 import { recordAuditLog } from "@/lib/auditLogger";
 import { NotificationService } from "@/lib/notifications";
-import { COURIER_PROVIDERS, CourierPartner } from "@/data/logisticsData";
+import { COURIER_PROVIDERS } from "@/data/logisticsData";
 import { OrderStatus } from "@prisma/client";
 
 export interface TrackingCheckpoint {
@@ -84,7 +84,6 @@ export class LogisticsEngine {
       orderId,
       courierCode,
       weightKg = 0.5,
-      shippingCharge,
       customAwb,
       actor,
       req,
@@ -408,9 +407,6 @@ export class LogisticsEngine {
     }
 
     // Default Progressive Milestone Progression Engine (Reliable Fallback)
-    const hoursSinceShipped =
-      (Date.now() - new Date(shipment.shippedAt).getTime()) / (1000 * 60 * 60);
-
     if (shipment.status === "Manifest Created") {
       newStatus = "In Transit";
       newEventToAdd = {
@@ -605,7 +601,7 @@ export class LogisticsEngine {
       ];
     }
 
-    const updatedShipment = await db.shipment.update({
+    await db.shipment.update({
       where: { id: shipment.id },
       data: {
         status: normalizedStatus,

@@ -98,39 +98,75 @@ export async function fetchAndCacheLiveCatalog(popularFallback: PopularProduct[]
       const json = await res.json();
 
       if (json?.success && Array.isArray(json.data) && json.data.length > 0) {
-        const apiProducts: Product[] = json.data.map((item: any) => {
+        interface ApiImageEntry {
+          imageUrl?: string;
+        }
+        interface ApiProductEntry {
+          id: string;
+          slug?: string;
+          sku?: string;
+          name: string;
+          brand?: string;
+          category?: { name?: string };
+          categoryName?: string;
+          subcategory?: string;
+          price: number;
+          mrp?: number;
+          images?: Array<string | ApiImageEntry>;
+          specifications?: Record<string, unknown>;
+          description?: string;
+          badge?: string;
+          rating?: number;
+          reviewsCount?: number;
+          reviewCount?: number;
+          inStock?: boolean;
+          stock?: number;
+          features?: string[];
+          applications?: string[];
+          gstRate?: number;
+          airFreightAllowed?: boolean;
+          surfaceFreightAllowed?: boolean;
+          localPickupAllowed?: boolean;
+        }
+        const apiProducts: Product[] = (json.data as ApiProductEntry[]).map((item) => {
+          const firstImg = item.images?.[0];
+          const secondImg = item.images?.[1];
           const primaryImg =
-            item.images?.[0]?.imageUrl ||
-            (Array.isArray(item.images) && typeof item.images[0] === "string"
-              ? item.images[0]
-              : "/placeholder-product.png");
+            (typeof firstImg === "object" ? firstImg?.imageUrl : firstImg) ||
+            "/placeholder-product.png";
           const secondaryImg =
-            item.images?.[1]?.imageUrl ||
-            (Array.isArray(item.images) && typeof item.images[1] === "string"
-              ? item.images[1]
-              : primaryImg);
+            (typeof secondImg === "object" ? secondImg?.imageUrl : secondImg) ||
+            primaryImg;
           const allImages = Array.isArray(item.images)
-            ? item.images.map((im: any) =>
-                typeof im === "string" ? im : im.imageUrl,
+            ? item.images.map((im) =>
+                typeof im === "string" ? im : im.imageUrl || primaryImg,
               )
             : [primaryImg];
 
           const rawSpecs =
             item.specifications && typeof item.specifications === "object"
-              ? (item.specifications as Record<string, any>)
+              ? item.specifications
               : {};
+          const stringSpecs: Record<string, string> = {};
+          for (const [k, v] of Object.entries(rawSpecs)) {
+            if (!k.startsWith("_") && (typeof v === "string" || typeof v === "number" || typeof v === "boolean")) {
+              stringSpecs[k] = String(v);
+            }
+          }
 
           return {
             id: item.id,
             slug: item.slug || item.id,
-            sku: item.sku,
+            sku: item.sku || item.id,
             name: item.name,
             brand:
               item.brand && item.brand.trim().toLowerCase() !== "prayog india"
                 ? item.brand
                 : undefined,
             category: item.category?.name || item.categoryName || "Robotics & Components",
-            subcategory: item.subcategory || rawSpecs._subcategory || undefined,
+            subcategory:
+              item.subcategory ||
+              (typeof rawSpecs._subcategory === "string" ? rawSpecs._subcategory : undefined),
             price: item.price,
             mrp: item.mrp && item.mrp > item.price ? item.mrp : item.price,
             discount:
@@ -138,18 +174,20 @@ export async function fetchAndCacheLiveCatalog(popularFallback: PopularProduct[]
                 ? `${Math.round(((item.mrp - item.price) / item.mrp) * 100)}% OFF`
                 : "",
             rating: item.rating ?? 4.8,
-            reviews: item.reviewCount ?? 12,
+            reviews: item.reviewCount ?? item.reviewsCount ?? 12,
             stock: item.stock,
-            inStock: item.inStock ?? item.stock > 0,
+            inStock: item.inStock ?? (item.stock ?? 0) > 0,
             image: primaryImg,
             secondaryImage: secondaryImg,
             images: allImages,
             badge: item.badge,
             description: item.description || "",
-            features: item.features || [],
+            features: Array.isArray(item.features) ? item.features : [],
             applications: Array.isArray(item.applications) ? item.applications : [],
-            whatsIncluded: Array.isArray(rawSpecs._whatsIncluded) ? rawSpecs._whatsIncluded : [],
-            specs: rawSpecs,
+            whatsIncluded: Array.isArray(rawSpecs._whatsIncluded)
+              ? rawSpecs._whatsIncluded.map((v) => String(v))
+              : [],
+            specs: stringSpecs,
             gstRate: item.gstRate,
           };
         });

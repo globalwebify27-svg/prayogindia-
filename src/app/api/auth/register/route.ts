@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { name, email, phone, password, confirmPassword, b2b, action, requireOtp } = parseResult.data;
+    const { name, email, phone, password, confirmPassword, b2b, action } = parseResult.data;
     const cleanEmail = email ? normalizeEmail(email) : "";
     const cleanPhone = phone ? phone.replace(/\D/g, "") : "";
     const displayName = (name && name.trim()) || (cleanEmail ? cleanEmail.split("@")[0] : "");
@@ -227,7 +227,7 @@ export async function POST(request: Request) {
       status: "ACTIVE",
     });
 
-    let dbNewUser: any = null;
+    let dbNewUser: Awaited<ReturnType<typeof db.user.create>> | null = null;
     if (isDatabaseAvailable()) {
       try {
         dbNewUser = await db.user.create({
@@ -267,9 +267,9 @@ export async function POST(request: Request) {
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Registration failed." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Registration failed." },
       { status: 500, headers },
     );
   }

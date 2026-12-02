@@ -1,29 +1,25 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
-import Link from "next/link";
+import Image from "next/image";
 import { getOrderTimestamp } from "@/data/accountData";
 import { PRODUCTS } from "@/data/mockData";
 import {
   ShoppingBag,
   Truck,
   CheckCircle2,
-  Clock,
   Filter,
-  Eye,
   Search,
   X,
   AlertTriangle,
   Plane,
   Package,
-  XCircle,
   FileText,
   Printer,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  ShieldCheck,
   Calendar,
   Copy,
   Check,
@@ -43,6 +39,100 @@ import {
   Box,
 } from "lucide-react";
 
+type CatalogProduct = (typeof PRODUCTS)[number] & { hsn?: string };
+
+interface AdminOrderItemRecord {
+  id?: string;
+  productId?: string;
+  slug?: string;
+  name?: string;
+  productName?: string;
+  sku?: string;
+  productSku?: string;
+  variant?: string;
+  image?: string;
+  qty?: number;
+  quantity?: number;
+  price?: number;
+  unitPrice?: number;
+  weightGrams?: number;
+  hsn?: string;
+  isRestricted?: boolean;
+  orderNumber?: string;
+}
+
+interface AdminOrderRecord {
+  id?: string;
+  orderNumber?: string;
+  date?: string;
+  createdAt?: string | number | Date | null;
+  timestamp?: number | null;
+  updatedAt?: string;
+  status?: string;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  totalAmount?: number | string;
+  shippingCost?: number | string | null;
+  discountAmount?: number | string;
+  taxAmount?: number | string;
+  couponCode?: string;
+  couponDiscount?: number | string;
+  coupon?: string;
+  coinsUsed?: number;
+  pointsUsed?: number;
+  rewardPointsUsed?: number;
+  rewardDiscount?: number | string;
+  shippingAddress?: string;
+  orderSource?: string;
+  source?: string;
+  channel?: string;
+  channelName?: string;
+  customerType?: string;
+  customerName?: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  companyName?: string;
+  isLiveWalkIn?: boolean;
+  awbNumber?: string;
+  trackingNumber?: string;
+  courierName?: string;
+  courierProvider?: string;
+  freightMode?: string;
+  hasRestrictedItem?: boolean;
+  weightGm?: number;
+  quotationId?: string;
+  user?: {
+    name?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    customerType?: string | null;
+    companyName?: string | null;
+  } | null;
+  shipment?: {
+    trackingNumber?: string | null;
+    courierName?: string | null;
+  } | null;
+  invoice?: {
+    invoiceNumber?: string | null;
+  } | null;
+  quotation?: {
+    quoteNumber?: string | null;
+  } | null;
+  items?: AdminOrderItemRecord[];
+}
+
+interface AdminProductSpecsSelection extends AdminOrderItemRecord {
+  matchedProduct?: CatalogProduct;
+  itemImage: string;
+  itemSku: string;
+  itemVariant: string;
+  itemSlug: string;
+  itemWeight: string;
+  itemTitle: string;
+  itemQty: number;
+  itemPrice: number;
+}
+
 type OrderDateFilterType =
   | "all"
   | "today"
@@ -57,7 +147,7 @@ type OrderDateFilterType =
  * Works seamlessly across ISO strings, numeric timestamps, embedded timestamps, and human-readable dates.
  */
 function matchesDateFilter(
-  order: any,
+  order: AdminOrderRecord,
   dateFilter: OrderDateFilterType,
   customStart?: string,
   customEnd?: string
@@ -164,7 +254,7 @@ function getStatusPillClasses(status: string): string {
 
 function formatCustomerAddress(rawAddr?: string): string {
   if (!rawAddr) return "";
-  let clean = rawAddr
+  const clean = rawAddr
     .replace(/Phone:\s*(\+91\s*)?\d+/gi, "")
     .replace(/Tel:\s*(\+91\s*)?\d+/gi, "")
     .replace(/,\s*,/g, ",")
@@ -181,7 +271,7 @@ type OrderChannelType = "WEBSITE" | "MOBILE_APP" | "WALK_IN";
  * Accurately routes orders to Website Online, Mobile App, or Store Walk-in POS.
  * (Note: B2B quotation inquiries are handled separately in the dedicated B2B Quotations Desk).
  */
-function getOrderChannel(ord: any): OrderChannelType {
+function getOrderChannel(ord: AdminOrderRecord | null | undefined): OrderChannelType {
   if (!ord) return "WEBSITE";
 
   const num = (ord.orderNumber || ord.id || "").toUpperCase();
@@ -228,7 +318,7 @@ function getOrderChannel(ord: any): OrderChannelType {
  * It strictly matches against orderNumber and id ONLY.
  * It will NEVER leak unrelated walk-in orders into a website order search or vice versa.
  */
-function matchesOrder(ord: any, rawQuery: string): boolean {
+function matchesOrder(ord: AdminOrderRecord, rawQuery: string): boolean {
   if (!rawQuery || !rawQuery.trim()) return true;
   const q = rawQuery.trim().toLowerCase();
   const cleanQ = q.replace(/^#/, "").trim();
@@ -339,7 +429,7 @@ function getPageNumbers(currentPage: number, totalPages: number): (number | stri
 }
 
 export default function AdminOrdersPage() {
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<AdminOrderRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
   const [statusFilter, setStatusFilter] = useState("all");
@@ -349,7 +439,9 @@ export default function AdminOrdersPage() {
   const [customEndDate, setCustomEndDate] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const activeSearchRef = useRef(searchQuery);
-  activeSearchRef.current = searchQuery;
+  useEffect(() => {
+    activeSearchRef.current = searchQuery;
+  }, [searchQuery]);
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -357,28 +449,15 @@ export default function AdminOrdersPage() {
 
   // Section 31 Shipping Info Modal State
   const [selectedOrderForShipping, setSelectedOrderForShipping] = useState<
-    any | null
+    AdminOrderRecord | null
   >(null);
 
   // In-place Product Photos & Specs Inspection Modal
-  const [selectedProductForSpecs, setSelectedProductForSpecs] = useState<any | null>(null);
+  const [selectedProductForSpecs, setSelectedProductForSpecs] = useState<AdminProductSpecsSelection | null>(null);
   const [activeGalleryImageIndex, setActiveGalleryImageIndex] = useState<number>(0);
 
   // Copy Order Number Feedback
   const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
-
-  // Copy Address Feedback
-  const [copiedAddress, setCopiedAddress] = useState(false);
-  const handleCopyAddress = (addrText: string) => {
-    if (!addrText) return;
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(addrText).catch(() => {});
-    }
-    setCopiedAddress(true);
-    setTimeout(() => {
-      setCopiedAddress(false);
-    }, 2000);
-  };
 
   const handleCopyOrderNumber = (orderNum: string) => {
     if (!orderNum) return;
@@ -392,9 +471,9 @@ export default function AdminOrdersPage() {
   };
 
   // Printable Thermal Shipping Label Preview Modal State
-  const [selectedOrderForLabel, setSelectedOrderForLabel] = useState<any | null>(null);
+  const [selectedOrderForLabel, setSelectedOrderForLabel] = useState<AdminOrderRecord | null>(null);
 
-  const handlePrintShippingLabel = (ord: any) => {
+  const handlePrintShippingLabel = (ord: AdminOrderRecord) => {
     if (!ord) return;
     const ordAwb =
       ord.awbNumber ||
@@ -673,11 +752,11 @@ export default function AdminOrdersPage() {
           return;
         }
 
-        let items: any[] = data.success && data.data?.items ? data.data.items : [];
+        let items: AdminOrderRecord[] = data.success && data.data?.items ? data.data.items : [];
 
         // If searching, ensure API items strictly match search query
         if (cleanSearch) {
-          items = items.filter((o: any) => matchesOrder(o, cleanSearch));
+          items = items.filter((o: AdminOrderRecord) => matchesOrder(o, cleanSearch));
         }
 
         // Merge locally stored orders (website + walk-in) for demo/offline fallback.
@@ -685,7 +764,7 @@ export default function AdminOrdersPage() {
           const stored = typeof window !== "undefined" ? localStorage.getItem("prayog_placed_orders") : null;
           const walkinStored = typeof window !== "undefined" ? localStorage.getItem("prayog_walkin_orders") : null;
 
-          let rawLocals: any[] = [];
+          const rawLocals: AdminOrderRecord[] = [];
           if (stored) {
             const parsed = JSON.parse(stored);
             if (Array.isArray(parsed)) rawLocals.push(...parsed);
@@ -697,25 +776,25 @@ export default function AdminOrdersPage() {
 
           // If searching, ONLY include local orders that strictly match the search query!
           const matchingLocals = cleanSearch
-            ? rawLocals.filter((o: any) => matchesOrder(o, cleanSearch))
+            ? rawLocals.filter((o: AdminOrderRecord) => matchesOrder(o, cleanSearch))
             : rawLocals;
 
           if (matchingLocals.length > 0) {
-            const existingOrderNums = new Set(items.map((o: any) => o.orderNumber));
-            const missingLocals = matchingLocals.filter((o: any) => !existingOrderNums.has(o.orderNumber));
+            const existingOrderNums = new Set(items.map((o: AdminOrderRecord) => o.orderNumber));
+            const missingLocals = matchingLocals.filter((o: AdminOrderRecord) => !existingOrderNums.has(o.orderNumber));
             items = [...items, ...missingLocals];
           }
         } catch {}
 
         // Sort: newest first
         items.sort(
-          (a: any, b: any) =>
+          (a: AdminOrderRecord, b: AdminOrderRecord) =>
             getOrderTimestamp(b) - getOrderTimestamp(a),
         );
 
         // Final strict verification before updating state
         const strictlyFiltered = cleanSearch
-          ? items.filter((o: any) => matchesOrder(o, cleanSearch))
+          ? items.filter((o: AdminOrderRecord) => matchesOrder(o, cleanSearch))
           : items;
 
         setOrders(strictlyFiltered);
@@ -730,7 +809,7 @@ export default function AdminOrdersPage() {
         try {
           const stored = typeof window !== "undefined" ? localStorage.getItem("prayog_placed_orders") : null;
           const walkinStored = typeof window !== "undefined" ? localStorage.getItem("prayog_walkin_orders") : null;
-          let rawLocals: any[] = [];
+          const rawLocals: AdminOrderRecord[] = [];
           if (stored) {
             const parsed = JSON.parse(stored);
             if (Array.isArray(parsed)) rawLocals.push(...parsed);
@@ -741,11 +820,11 @@ export default function AdminOrdersPage() {
           }
 
           const matchingLocals = cleanSearch
-            ? rawLocals.filter((o: any) => matchesOrder(o, cleanSearch))
+            ? rawLocals.filter((o: AdminOrderRecord) => matchesOrder(o, cleanSearch))
             : rawLocals;
 
           matchingLocals.sort(
-            (a: any, b: any) =>
+            (a: AdminOrderRecord, b: AdminOrderRecord) =>
               getOrderTimestamp(b) - getOrderTimestamp(a),
           );
           setOrders(matchingLocals);
@@ -795,7 +874,7 @@ export default function AdminOrdersPage() {
               const list = JSON.parse(stored);
               if (Array.isArray(list)) {
                 let changed = false;
-                const updatedList = list.map((item: any) => {
+                const updatedList = list.map((item: AdminOrderRecord) => {
                   const match =
                     item.id === orderId ||
                     item.id === cleanId ||
@@ -906,9 +985,12 @@ export default function AdminOrdersPage() {
   }, [orders, searchQuery, channelFilter, dateFilter, customStartDate, customEndDate, statusFilter]);
 
   // Automatically reset to page 1 whenever any filter or search changes
-  useEffect(() => {
+  const filterResetKey = `${searchQuery}|${channelFilter}|${dateFilter}|${customStartDate}|${customEndDate}|${statusFilter}`;
+  const [prevFilterResetKey, setPrevFilterResetKey] = useState(filterResetKey);
+  if (filterResetKey !== prevFilterResetKey) {
+    setPrevFilterResetKey(filterResetKey);
     setCurrentPage(1);
-  }, [searchQuery, channelFilter, dateFilter, customStartDate, customEndDate, statusFilter]);
+  }
 
   const totalPages = Math.max(1, Math.ceil(filteredOrders.length / pageSize));
   const startIndex = (currentPage - 1) * pageSize;
@@ -1218,7 +1300,7 @@ export default function AdminOrdersPage() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => handleCopyOrderNumber(ord.orderNumber)}
+                          onClick={() => handleCopyOrderNumber(ord.orderNumber || "")}
                           title="Copy Order ID"
                           className="p-1 text-slate-400 hover:text-slate-700 rounded transition-colors cursor-pointer"
                         >
@@ -1347,10 +1429,10 @@ export default function AdminOrdersPage() {
                           <select
                             value={ord.status}
                             onChange={(e) =>
-                              handleStatusChange(ord.id, e.target.value)
+                              handleStatusChange(ord.id || ord.orderNumber || "", e.target.value)
                             }
                             className={`appearance-none font-bold text-[10px] pl-2.5 pr-5 py-1 rounded-full border cursor-pointer focus:outline-none transition-all shadow-2xs tracking-wide uppercase ${getStatusPillClasses(
-                              ord.status
+                              ord.status || ""
                             )}`}
                           >
                             {ORDER_STATUSES.map((st) => (
@@ -1457,7 +1539,7 @@ export default function AdminOrdersPage() {
                             <span>#{ord.orderNumber}</span>
                             <button
                               type="button"
-                              onClick={() => handleCopyOrderNumber(ord.orderNumber)}
+                              onClick={() => handleCopyOrderNumber(ord.orderNumber || "")}
                               title={
                                 copiedOrderId === ord.orderNumber
                                   ? "Copied to clipboard!"
@@ -1602,7 +1684,7 @@ export default function AdminOrdersPage() {
                             {isBankTransfer ? (
                               <a
                                 href={`/admin/payments?search=${encodeURIComponent(
-                                  ord.orderNumber
+                                  ord.orderNumber || ""
                                 )}`}
                                 className="inline-flex items-center gap-1 font-bold text-[#005CA9] hover:underline"
                                 title="Review in Bank Verification Desk"
@@ -1668,10 +1750,10 @@ export default function AdminOrdersPage() {
                             <select
                               value={ord.status}
                               onChange={(e) =>
-                                handleStatusChange(ord.id, e.target.value)
+                                handleStatusChange(ord.id || ord.orderNumber || "", e.target.value)
                               }
                               className={`appearance-none font-bold text-[11px] pl-3 pr-6 py-1 rounded-full border cursor-pointer focus:outline-none transition-all shadow-2xs tracking-wide uppercase ${getStatusPillClasses(
-                                ord.status
+                                ord.status || ""
                               )}`}
                             >
                               {ORDER_STATUSES.map((st) => (
@@ -1826,18 +1908,6 @@ export default function AdminOrdersPage() {
 
         const orderStatus = (ord.status || "ORDER_PLACED").toUpperCase();
         const isCancelled = orderStatus.includes("CANCEL");
-        const isDelivered = orderStatus.includes("DELIVER");
-        const isConfirmed =
-          orderStatus.includes("CONFIRM") ||
-          orderStatus.includes("PAID") ||
-          orderStatus.includes("DISPATCH") ||
-          orderStatus.includes("SHIPPED");
-
-        const statusBadgeClass = isCancelled
-          ? "bg-rose-50 text-rose-700 border-rose-200/80"
-          : isDelivered || isConfirmed
-          ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
-          : "bg-amber-50 text-amber-700 border-amber-200/80";
 
         const customerName =
           ord.user?.name || ord.customerName || "Customer";
@@ -1886,18 +1956,10 @@ export default function AdminOrdersPage() {
           : (ord.paymentMethod || "PREPAID").toUpperCase();
 
         const isPaid = (ord.paymentStatus || "").toUpperCase() === "PAID";
-        const paymentStatusMessage = isCancelled
-          ? "Order Cancelled"
-          : isPaid
-          ? "Payment Confirmed"
-          : isCod
-          ? "Cash on Delivery (Pending Collection)"
-          : "Pending Verification";
-
         const totalAmount = Number(ord.totalAmount || 0);
         const items = Array.isArray(ord.items) ? ord.items : [];
         const itemsSubtotal = items.reduce(
-          (acc: number, item: any) =>
+          (acc: number, item: AdminOrderItemRecord) =>
             acc +
             (item.qty || item.quantity || 1) *
               (item.price || item.unitPrice || 0),
@@ -1912,11 +1974,6 @@ export default function AdminOrdersPage() {
             : 0;
         const taxAmount =
           ord.taxAmount != null ? Number(ord.taxAmount) : 0;
-        const totalUnits = items.reduce(
-          (acc: number, item: any) =>
-            acc + (item.qty || item.quantity || 1),
-          0
-        );
 
         // Discounts breakdown: Coupon, Coins/Loyalty & Promotional
         const couponCode = ord.couponCode || ord.coupon || "";
@@ -2182,7 +2239,7 @@ export default function AdminOrdersPage() {
                         No packaged items registered for this order.
                       </div>
                     ) : (
-                      items.map((item: any, idx: number) => {
+                      items.map((item: AdminOrderItemRecord, idx: number) => {
                         const itemTitle =
                           item.name || item.productName || "Product Item";
                         const itemQty = item.qty || item.quantity || 1;
@@ -2270,9 +2327,11 @@ export default function AdminOrdersPage() {
                                 <span className="absolute top-0 left-0 bg-slate-900 text-white text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-br-md z-10">
                                   #{idx + 1}
                                 </span>
-                                <img
+                                <Image
                                   src={itemImage}
                                   alt={itemTitle}
+                                  width={64}
+                                  height={64}
                                   className="w-full h-full object-contain"
                                   onError={(e) => {
                                     (e.target as HTMLElement).style.display =
@@ -2595,9 +2654,11 @@ export default function AdminOrdersPage() {
                 {/* Left Column: Image Preview + Gallery Thumbnails */}
                 <div className="border border-slate-200/90 rounded-xl sm:rounded-2xl bg-slate-50/50 p-2.5 sm:p-4 flex flex-col justify-between">
                   <div className="min-h-[220px] sm:min-h-[320px] max-h-[280px] sm:max-h-[380px] rounded-xl bg-white p-3 sm:p-4 border border-slate-100 shadow-2xs flex items-center justify-center overflow-hidden">
-                    <img
+                    <Image
                       src={currentImage}
                       alt={productName}
+                      width={500}
+                      height={360}
                       className="max-h-[220px] sm:max-h-[320px] w-full object-contain"
                       onError={(e) => {
                         (e.target as HTMLElement).style.display = "none";
@@ -2619,9 +2680,11 @@ export default function AdminOrdersPage() {
                               : "border-slate-200 hover:border-slate-400 opacity-70 hover:opacity-100"
                           }`}
                         >
-                          <img
+                          <Image
                             src={img}
                             alt={`Thumbnail ${i + 1}`}
+                            width={64}
+                            height={64}
                             className="w-full h-full object-contain"
                           />
                         </button>
@@ -2800,7 +2863,7 @@ export default function AdminOrdersPage() {
                     <h3 className="font-mono font-black text-sm text-slate-900">
                       SHIPPING LABEL PREVIEW
                     </h3>
-                    <p className="text-[10px] text-slate-500 font-medium">Standard 4x6" Thermal Format</p>
+                    <p className="text-[10px] text-slate-500 font-medium">Standard 4x6&quot; Thermal Format</p>
                   </div>
                 </div>
                 <button
@@ -2930,7 +2993,7 @@ export default function AdminOrdersPage() {
                   className="flex-1 bg-slate-900 hover:bg-black text-white py-3 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md cursor-pointer transition-all active:scale-95"
                 >
                   <Printer className="w-4 h-4 text-[#00AEEF]" />
-                  <span>Print Thermal Label (4x6")</span>
+                  <span>Print Thermal Label (4x6&quot;)</span>
                 </button>
                 <button
                   type="button"

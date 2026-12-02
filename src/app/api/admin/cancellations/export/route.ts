@@ -8,7 +8,7 @@ import { getAuthenticatedAdmin } from "@/lib/adminAuth";
  * GET /api/admin/cancellations/export
  * Export cancellation records as standard CSV
  */
-export async function GET(request: Request) {
+export async function GET() {
   const admin = await getAuthenticatedAdmin();
   if (!admin) {
     return NextResponse.json(
@@ -18,7 +18,27 @@ export async function GET(request: Request) {
   }
 
   try {
-    let rows: any[] = [];
+    interface CancellationCsvRow {
+      orderId: string;
+      cancellationRef: string;
+      customerName: string;
+      customerEmail: string;
+      productName: string;
+      productSku: string;
+      quantity: number;
+      orderAmount: number;
+      paymentMethod: string;
+      orderDate: string;
+      cancellationDate: string;
+      cancellationReason: string;
+      cancellationComment: string;
+      initiatedBy: string;
+      refundStatus: string;
+      refundAmount: number;
+      refundTransactionId: string;
+      inventoryRestorationStatus: string;
+    }
+    let rows: CancellationCsvRow[] = [];
 
     try {
       if (isDatabaseAvailable()) {
@@ -60,8 +80,8 @@ export async function GET(request: Request) {
           };
         });
       }
-    } catch (dbErr: any) {
-      console.warn("[AdminCancellationsExport] DB connection fallback:", dbErr?.message);
+    } catch (dbErr: unknown) {
+      console.warn("[AdminCancellationsExport] DB connection fallback:", (dbErr instanceof Error ? dbErr.message : undefined));
     }
 
     if (rows.length === 0) {
@@ -111,7 +131,7 @@ export async function GET(request: Request) {
       "Inventory Restored",
     ];
 
-    const escapeCsv = (str: any) => {
+    const escapeCsv = (str: unknown) => {
       const val = String(str ?? "").replace(/"/g, '""');
       return `"${val}"`;
     };
@@ -151,9 +171,9 @@ export async function GET(request: Request) {
         "Content-Disposition": `attachment; filename="Prayog_India_Order_Cancellations_${new Date().toISOString().slice(0, 10)}.csv"`,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to generate CSV." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to generate CSV." },
       { status: 500 },
     );
   }

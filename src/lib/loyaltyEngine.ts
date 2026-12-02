@@ -338,7 +338,7 @@ export class LoyaltyEngine {
   static async reverseOrderPoints(
     orderId: string,
     reason: string,
-    actor?: any,
+    actor?: { id?: string; name?: string | null; role?: string | null } | null,
     req?: Request | null,
   ): Promise<{
     success: boolean;
@@ -469,7 +469,7 @@ export class LoyaltyEngine {
     points: number; // positive or negative
     type: "Earned" | "Admin Adjustment" | "Expired" | "Bonus";
     reason: string;
-    actor?: any;
+    actor?: { id?: string; name?: string | null; role?: string | null } | null;
     req?: Request | null;
   }): Promise<{ success: boolean; newBalance: number; transactionId: string }> {
     if (!process.env.DATABASE_URL) {

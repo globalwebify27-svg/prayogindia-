@@ -3,13 +3,11 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { getOptimizedImageUrl } from "@/lib/cloudinaryUrl";
 import {
   Star,
   Heart,
   Check,
-  Layers,
   Maximize2,
   Plus,
   Minus,
@@ -40,7 +38,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   isWishlisted,
   className,
 }) => {
-  const router = useRouter();
   const addToCartStore = useCartStore((s) => s.addToCart);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const cartItem = useCartStore((s) =>
@@ -55,7 +52,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const showToast = useUIStore((s) => s.showToast);
 
   const [isAdded, setIsAdded] = useState(false);
-  const [selectedVariantId, setSelectedVariantId] = useState<
+  const [selectedVariantId] = useState<
     string | undefined
   >(product.variants?.[0]?.id);
 
@@ -93,7 +90,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const primaryImage = product.image;
   const secondaryImage =
-    (product as any).secondaryImage ||
+    (product as Product & { secondaryImage?: string }).secondaryImage ||
     (product.images && product.images.length > 1 ? product.images[1] : null);
   const hasSecondary = !!secondaryImage && secondaryImage !== primaryImage;
 
@@ -142,23 +139,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       title: "Product added to cart!",
       message: product.name,
       product,
-      iconType: "cart-add" as any,
+      iconType: "cart-add",
       duration: 2000,
     });
-  };
-
-  const handleBuyNow = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    haptic?.medium?.();
-    if (cartQuantity === 0) {
-      if (onAddToCart) {
-        onAddToCart(product, selectedVariantId);
-      } else {
-        addToCartStore(product, activeVariant);
-      }
-    }
-    router.push("/checkout");
   };
 
   const handleToggleWishlist = (e: React.MouseEvent) => {

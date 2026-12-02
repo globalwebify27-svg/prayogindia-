@@ -9,19 +9,12 @@ import { CustomerOrder, getOrderTimestamp } from "@/data/accountData";
 import { PRODUCTS } from "@/data/mockData";
 import {
   ShoppingBag,
-  Truck,
-  CheckCircle2,
-  Clock,
   FileText,
-  XCircle,
-  Package,
   ChevronRight,
   ChevronLeft,
   Download,
   Copy,
   Check,
-  Search,
-  X,
   Star,
 } from "lucide-react";
 import {
@@ -48,7 +41,15 @@ const TABS: Array<{ key: OrderTab; label: string }> = [
   { key: "cancelled", label: "Cancelled" },
 ];
 
-function customerOrderToBillOrder(ord: CustomerOrder, user?: any): BillOrder {
+function customerOrderToBillOrder(
+  ord: CustomerOrder,
+  user?: {
+    name?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    gstin?: string | null;
+  } | null,
+): BillOrder {
   const subtotal = ord.subtotal || Math.round(ord.totalAmount / 1.18);
   const tax = ord.gstAmount || Math.round(ord.totalAmount - subtotal);
   const rawMethod = (ord.paymentMethod || ord.paymentMode || "").toLowerCase();
@@ -99,7 +100,7 @@ function formatStatus(status: string): CustomerOrder["status"] {
   const norm = (status || "").toUpperCase().replace(/[\s-]/g, "_");
   if (norm.includes("DELIVER") || norm.includes("ARRIV")) return "Delivered";
   if (norm.includes("SHIP") || norm.includes("TRANSIT") || norm.includes("OUT_FOR_DELIVERY")) return "Shipped";
-  if (norm.includes("CANCEL")) return "Cancelled" as any;
+  if (norm.includes("CANCEL")) return "Cancelled" as CustomerOrder["status"];
   if (norm.includes("PROCESS") || norm.includes("PACK")) return "Processing";
   if (norm.includes("CONFIRM") || norm.includes("PAID")) return "Payment Confirmed";
   if (norm.includes("PLACE")) return "Order Placed";
@@ -184,12 +185,14 @@ export const OrdersList: React.FC = () => {
   const [cancellingOrder, setCancellingOrder] = useState<CustomerOrder | null>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (typeof window === "undefined") return;
+    const rafId = requestAnimationFrame(() => {
       const params = new URLSearchParams(window.location.search);
       if (params.get("action") === "invoice") {
         setIsInvoiceAction(true);
       }
-    }
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   // Fetch orders strictly for the authenticated user
@@ -210,7 +213,34 @@ export const OrdersList: React.FC = () => {
         if (res.ok) {
           const json = await res.json();
           if (json.success && json.data?.items && json.data.items.length > 0) {
-            mapped = json.data.items.map((o: any) => ({
+            interface RawApiOrderList {
+              id: string;
+              orderNumber: string;
+              createdAt: string;
+              totalAmount: number;
+              subtotal?: number;
+              gstAmount?: number;
+              discountAmount?: number;
+              status: string;
+              shippingAddress: string;
+              shipment?: { trackingNumber?: string; courierName?: string };
+              paymentMethod?: string;
+              paymentStatus?: string;
+              isPaid?: boolean;
+              items?: Array<{
+                productId: string;
+                productName?: string;
+                productSku?: string;
+                quantity?: number;
+                price?: number;
+                product?: {
+                  slug?: string;
+                  images?: Array<{ imageUrl?: string }>;
+                  image?: string;
+                };
+              }>;
+            }
+            mapped = (json.data.items as RawApiOrderList[]).map((o) => ({
               id: o.id,
               orderNumber: o.orderNumber,
               createdAt: o.createdAt,
@@ -233,7 +263,7 @@ export const OrdersList: React.FC = () => {
               paymentStatus: o.paymentStatus,
               isPaid: o.paymentStatus === "PAID" || o.isPaid,
               items:
-                o.items?.map((item: any) => ({
+                o.items?.map((item) => ({
                   id: item.productId,
                   name: item.productName || "Hardware Component",
                   sku: item.productSku || "PRG-SKU",
@@ -265,9 +295,42 @@ export const OrdersList: React.FC = () => {
             const currentUserId = user.id ? String(user.id) : "";
             const currentPhone = (user.phone || "").replace(/\D/g, "").slice(-10);
 
+            interface LocalOrderRecord {
+              id?: string;
+              orderNumber?: string;
+              createdAt?: string | number;
+              totalAmount?: number;
+              subtotal?: number;
+              status?: string;
+              paymentMethod?: string;
+              paymentMode?: string;
+              paymentStatus?: string;
+              isPaid?: boolean;
+              shippingAddress?: string & { phone?: string };
+              phone?: string;
+              customerMobile?: string;
+              customerPhone?: string;
+              customerEmail?: string;
+              userId?: string;
+              user_id?: string;
+              user?: { id?: string; email?: string };
+              items?: Array<{
+                id?: string;
+                productId?: string;
+                name?: string;
+                productName?: string;
+                sku?: string;
+                productSku?: string;
+                slug?: string;
+                quantity?: number;
+                price?: number;
+                image?: string;
+              }>;
+            }
             const existingOrderNums = new Set(mapped.map((o) => o.orderNumber));
-            const userOnlyParsed = parsed.filter((o: any) => {
-              if (existingOrderNums.has(o.orderNumber)) return false;
+            const typedParsed = parsed as LocalOrderRecord[];
+            const userOnlyParsed = typedParsed.filter((o) => {
+              if (existingOrderNums.has(o.orderNumber || "")) return false;
               const orderUserId = o.userId || o.user_id || o.user?.id;
               const orderUserEmail = (
                 o.customerEmail ||
@@ -302,11 +365,11 @@ export const OrdersList: React.FC = () => {
               return false;
             });
 
-            const localOrders: CustomerOrder[] = userOnlyParsed.map((o: any) => {
+            const localOrders: CustomerOrder[] = userOnlyParsed.map((o) => {
               const rawItems = o.items || [];
               const resolvedItems =
                 rawItems.length > 0
-                  ? rawItems.map((item: any, idx: number) => {
+                  ? rawItems.map((item, idx: number) => {
                       const itemName =
                         item.name || item.productName || "Arduino UNO R3 Official Rev3 Board";
                       const matchedProd = PRODUCTS.find(
@@ -340,9 +403,9 @@ export const OrdersList: React.FC = () => {
                     ];
 
               return {
-                id: o.id || o.orderNumber,
-                orderNumber: o.orderNumber,
-                createdAt: o.createdAt || getOrderTimestamp(o),
+                id: o.id || o.orderNumber || `ord-local-${Math.random().toString(36).slice(2, 8)}`,
+                orderNumber: o.orderNumber || o.id || "ORD-LOCAL",
+                createdAt: o.createdAt || getOrderTimestamp(o as Parameters<typeof getOrderTimestamp>[0]),
                 date: o.createdAt
                   ? new Date(o.createdAt).toLocaleDateString("en-IN", {
                       day: "numeric",
@@ -358,15 +421,15 @@ export const OrdersList: React.FC = () => {
                 paymentStatus: o.paymentStatus || (o.isPaid ? "PAID" : "PENDING"),
                 isPaid: !!o.isPaid,
                 itemsCount: resolvedItems.length,
-                shippingAddress: o.shippingAddress || "",
+                shippingAddress: typeof o.shippingAddress === "string" ? o.shippingAddress : "",
                 items: resolvedItems,
               };
             });
 
             // Reconcile status between server orders and local cache
             mapped = mapped.map((ord) => {
-              const localMatch = parsed.find(
-                (p: any) =>
+              const localMatch = typedParsed.find(
+                (p) =>
                   p.orderNumber === ord.orderNumber ||
                   p.id === ord.id ||
                   p.id === `ord-${ord.orderNumber}`,
@@ -398,15 +461,18 @@ export const OrdersList: React.FC = () => {
     }
 
     if (isLoggedIn) {
-      loadOrders();
+      void loadOrders();
     } else {
-      setAllUserOrders([]);
-      setLoading(false);
+      requestAnimationFrame(() => {
+        if (!isMounted) return;
+        setAllUserOrders([]);
+        setLoading(false);
+      });
     }
 
     const handleSync = () => {
       if (isLoggedIn) {
-        loadOrders();
+        void loadOrders();
       }
     };
 
@@ -424,19 +490,7 @@ export const OrdersList: React.FC = () => {
         window.removeEventListener("focus", handleSync);
       }
     };
-  }, [router, isLoggedIn, user?.id, user?.email]);
-
-  // Compute live tab counts strictly for the logged-in user's orders
-  const statusCounts = useMemo(() => {
-    return {
-      all: allUserOrders.length,
-      pending: allUserOrders.filter((o) => matchesTab(o.status, "pending")).length,
-      processing: allUserOrders.filter((o) => matchesTab(o.status, "processing")).length,
-      shipped: allUserOrders.filter((o) => matchesTab(o.status, "shipped")).length,
-      delivered: allUserOrders.filter((o) => matchesTab(o.status, "delivered")).length,
-      cancelled: allUserOrders.filter((o) => matchesTab(o.status, "cancelled")).length,
-    };
-  }, [allUserOrders]);
+  }, [router, isLoggedIn, user]);
 
   // Filter orders by active tab and search query
   const filteredOrders = useMemo(() => {
@@ -577,12 +631,6 @@ export const OrdersList: React.FC = () => {
             const isShipped = rawStatus.includes("shipped") || rawStatus.includes("out for delivery");
             const isCancelled = rawStatus.includes("cancelled");
             const isPendingOrProcessing = !isDelivered && !isShipped && !isCancelled;
-            const isCancellable =
-              !isCancelled &&
-              !isDelivered &&
-              !isShipped &&
-              !rawStatus.includes("out for delivery") &&
-              !rawStatus.includes("return");
 
             const isCod =
               ord.paymentMethod?.toLowerCase().includes("cod") ||

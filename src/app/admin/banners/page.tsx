@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   Image as ImageIcon,
@@ -30,6 +31,10 @@ import {
   DEFAULT_HERO_BANNERS,
   sortHeroBanners,
 } from "@/data/heroBannersData";
+
+function createTempBannerId(): string {
+  return `banner-${Date.now()}`;
+}
 import {
   ProductPromoBanner,
   DEFAULT_PRODUCT_PROMO_BANNER,
@@ -51,16 +56,6 @@ const PRESET_IMAGES = [
     url: "/images/stem_robot_banner.jpg",
     note: "Powering\nNext-Gen\nMakers",
   },
-];
-
-const PRESET_LINKS = [
-  { label: "All Products", url: "/products" },
-  { label: "Robotics Kits", url: "/categories/robotics" },
-  { label: "Drone Technology", url: "/categories/drone-technology" },
-  { label: "IoT & AI Modules", url: "/categories/iot" },
-  { label: "Arduino Boards", url: "/categories/arduino-development-boards" },
-  { label: "Lab Services", url: "/services" },
-  { label: "Deals & Offers", url: "/#top-deals" },
 ];
 
 export default function AdminHeroBannersPage() {
@@ -100,7 +95,6 @@ export default function AdminHeroBannersPage() {
 
   // File Upload State
   const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
@@ -117,7 +111,6 @@ export default function AdminHeroBannersPage() {
     }
 
     setUploading(true);
-    setUploadError(null);
 
     const formData = new FormData();
     formData.append("file", file);
@@ -135,12 +128,10 @@ export default function AdminHeroBannersPage() {
         );
       } else {
         const msg = data?.message || "Upload failed.";
-        setUploadError(msg);
         showNotification(msg, "error");
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Network error during upload.";
-      setUploadError(msg);
       showNotification(msg, "error");
     } finally {
       setUploading(false);
@@ -195,20 +186,23 @@ export default function AdminHeroBannersPage() {
   };
 
   useEffect(() => {
-    // Immediately hydrate from localStorage to prevent flash of deleted items on refresh
-    try {
-      const cached = localStorage.getItem("prayog_hero_banners_v2");
-      const deletedRaw = localStorage.getItem("prayog_deleted_banners");
-      const deletedList: string[] = deletedRaw ? JSON.parse(deletedRaw) : [];
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setBanners(sortHeroBanners(parsed.filter((b: HeroBanner) => !deletedList.includes(b.id))));
+    const rafId = requestAnimationFrame(() => {
+      // Immediately hydrate from localStorage to prevent flash of deleted items on refresh
+      try {
+        const cached = localStorage.getItem("prayog_hero_banners_v2");
+        const deletedRaw = localStorage.getItem("prayog_deleted_banners");
+        const deletedList: string[] = deletedRaw ? JSON.parse(deletedRaw) : [];
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setBanners(sortHeroBanners(parsed.filter((b: HeroBanner) => !deletedList.includes(b.id))));
+          }
         }
-      }
-    } catch {}
-    fetchBanners();
-    fetchPromoBanner();
+      } catch {}
+      void fetchBanners();
+      void fetchPromoBanner();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const handleSavePromoBanner = async () => {
@@ -319,7 +313,7 @@ export default function AdminHeroBannersPage() {
     }
 
     const payload: HeroBanner = {
-      id: editingBanner ? editingBanner.id : `banner-${Date.now()}`,
+      id: editingBanner ? editingBanner.id : createTempBannerId(),
       badge: badge.trim(),
       titlePrefix: titlePrefix.trim(),
       titleHighlight: titleHighlight.trim(),
@@ -601,9 +595,11 @@ export default function AdminHeroBannersPage() {
         <div className="relative w-full rounded-xl sm:rounded-2xl overflow-hidden min-h-[240px] flex items-center p-5 sm:p-7 bg-slate-900">
           {/* Full-bleed background image */}
           <div className="absolute inset-0 w-full h-full pointer-events-none">
-            <img
+            <Image
               src={previewBanner.image}
-              alt={previewBanner.alt}
+              alt={previewBanner.alt || "Banner preview"}
+              width={1920}
+              height={640}
               className="absolute inset-0 w-full h-full object-cover object-center"
             />
           </div>
@@ -728,9 +724,11 @@ export default function AdminHeroBannersPage() {
 
                 {/* Banner Thumbnail */}
                 <div className="w-24 sm:w-32 h-16 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shrink-0 relative group">
-                  <img
+                  <Image
                     src={banner.image}
-                    alt={banner.alt}
+                    alt={banner.alt || "Banner thumbnail"}
+                    width={256}
+                    height={128}
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -1190,9 +1188,11 @@ export default function AdminHeroBannersPage() {
                       </div>
                     ) : (
                       <div className="w-16 h-12 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 shrink-0">
-                        <img
+                        <Image
                           src={imageUrl}
                           alt="Banner artwork preview"
+                          width={128}
+                          height={96}
                           className="w-full h-full object-cover"
                         />
                       </div>
@@ -1746,9 +1746,11 @@ export default function AdminHeroBannersPage() {
                 <div className="overflow-hidden rounded-2xl">
                   {promoBanner.useCustomImage && promoBanner.bannerImageUrl ? (
                     <div className="relative rounded-2xl overflow-hidden border border-slate-700 bg-black min-h-[160px] flex items-center justify-center">
-                      <img
+                      <Image
                         src={promoBanner.bannerImageUrl}
                         alt="Promo Banner Preview"
+                        width={1200}
+                        height={400}
                         className="w-full h-auto object-cover"
                       />
                       <span className="absolute bottom-2 right-2 bg-black/70 text-white text-[9px] px-2 py-0.5 rounded border border-white/20">

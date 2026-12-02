@@ -3,19 +3,13 @@
 import React, { useState, useEffect } from "react";
 import {
   Tablet,
-  ShieldCheck,
   CheckCircle2,
   RefreshCw,
   Plus,
   X,
   KeyRound,
   User,
-  Smartphone,
   UserCheck,
-  Award,
-  TrendingUp,
-  Tag,
-  Building2,
 } from "lucide-react";
 
 const KNOWN_EXECUTIVES = [
@@ -26,8 +20,19 @@ const KNOWN_EXECUTIVES = [
   "Jay Prakash",
 ];
 
+interface StoreDeviceRecord {
+  id: string;
+  deviceName: string;
+  deviceModel?: string;
+  deviceCode?: string;
+  status?: string;
+  salesExecutive?: string;
+  assignedStaff?: string;
+  lastActiveAt?: string;
+}
+
 export default function StoreDevicesPage() {
-  const [devices, setDevices] = useState<any[]>([]);
+  const [devices, setDevices] = useState<StoreDeviceRecord[]>([]);
   const [storeCode, setStoreCode] = useState("");
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -60,7 +65,10 @@ export default function StoreDevicesPage() {
   };
 
   useEffect(() => {
-    fetchDevices();
+    const rafId = requestAnimationFrame(() => {
+      void fetchDevices();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const handleExecutiveChange = (name: string) => {
@@ -111,8 +119,8 @@ export default function StoreDevicesPage() {
           setSuccessMsg("");
         }, 1200);
       }
-    } catch (err: any) {
-      setFormError(err.message || "Network error creating kiosk.");
+    } catch (err: unknown) {
+      setFormError((err instanceof Error ? err.message : String(err)) || "Network error creating kiosk.");
     } finally {
       setSubmitting(false);
     }
@@ -361,7 +369,9 @@ export default function StoreDevicesPage() {
                 </label>
                 <select
                   value={deviceType}
-                  onChange={(e) => setDeviceType(e.target.value as any)}
+                  onChange={(e) =>
+                    setDeviceType(e.target.value as "KIOSK_TABLET" | "POS_TERMINAL")
+                  }
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="KIOSK_TABLET">

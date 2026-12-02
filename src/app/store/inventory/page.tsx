@@ -3,24 +3,56 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
-  Boxes,
   Search,
   AlertTriangle,
   CheckCircle2,
   RefreshCw,
-  Plus,
   XCircle,
   Clock,
   ArrowLeftRight,
-  FileText,
   X,
-  ShieldCheck,
   Check,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
 
+interface StoreInventoryRow {
+  id: string;
+  productId?: string;
+  product?: {
+    id?: string;
+    name?: string;
+    sku?: string;
+    price?: number;
+    category?: { name?: string } | string;
+    images?: Array<{ imageUrl?: string }>;
+  };
+  name?: string;
+  sku?: string;
+  category?: string;
+  price?: number;
+  quantity: number;
+  localStock?: number;
+  stock?: number;
+  reservedQuantity?: number;
+  availableQuantity?: number;
+  lowStockThreshold?: number;
+  status?: string;
+}
+
+interface StockTransactionRow {
+  id: string;
+  transactionType: string;
+  productName?: string;
+  sku?: string;
+  quantityBefore: number;
+  quantityAfter: number;
+  quantityChange: number;
+  createdAt?: string;
+  notes?: string;
+}
+
 export default function StoreInventoryPage() {
-  const [inventory, setInventory] = useState<any[]>([]);
+  const [inventory, setInventory] = useState<StoreInventoryRow[]>([]);
   const [storeCode, setStoreCode] = useState("");
   const [isCentralInventory, setIsCentralInventory] = useState(false);
   const [search, setSearch] = useState("");
@@ -28,7 +60,7 @@ export default function StoreInventoryPage() {
   const [loading, setLoading] = useState(true);
 
   // Stock Adjustment Request Modal State
-  const [adjustmentItem, setAdjustmentItem] = useState<any | null>(null);
+  const [adjustmentItem, setAdjustmentItem] = useState<StoreInventoryRow | null>(null);
   const [adjType, setAdjType] = useState<"DAMAGED" | "DISCREPANCY" | "FOUND">("DAMAGED");
   const [adjQuantity, setAdjQuantity] = useState(1);
   const [adjReason, setAdjReason] = useState("");
@@ -38,7 +70,7 @@ export default function StoreInventoryPage() {
 
   // Movement History Modal
   const [showHistory, setShowHistory] = useState(false);
-  const [transactions, setTransactions] = useState<any[]>([]);
+  const [transactions, setTransactions] = useState<StockTransactionRow[]>([]);
 
   const fetchInventory = async () => {
     setLoading(true);
@@ -57,7 +89,10 @@ export default function StoreInventoryPage() {
   };
 
   useEffect(() => {
-    fetchInventory();
+    const rafId = requestAnimationFrame(() => {
+      void fetchInventory();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const filtered = inventory.filter((it) => {
@@ -199,7 +234,7 @@ export default function StoreInventoryPage() {
           ].map((pill) => (
             <button
               key={pill.id}
-              onClick={() => setStatusFilter(pill.id as any)}
+              onClick={() => setStatusFilter(pill.id as "all" | "instock" | "low" | "out")}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
                 statusFilter === pill.id
                   ? "bg-[#2563EB] text-white shadow-xs"
@@ -395,7 +430,7 @@ export default function StoreInventoryPage() {
                 </label>
                 <select
                   value={adjType}
-                  onChange={(e) => setAdjType(e.target.value as any)}
+                  onChange={(e) => setAdjType(e.target.value as "DAMAGED" | "DISCREPANCY" | "FOUND")}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="DAMAGED">Damaged / Defective Stock (- Units)</option>
@@ -498,7 +533,7 @@ export default function StoreInventoryPage() {
                   No stock movement transactions logged for {storeCode} yet.
                 </div>
               ) : (
-                transactions.map((m: any) => (
+                transactions.map((m) => (
                   <div key={m.id} className="p-3 bg-slate-50 border border-slate-100 rounded-xl flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="font-bold text-slate-900 truncate">

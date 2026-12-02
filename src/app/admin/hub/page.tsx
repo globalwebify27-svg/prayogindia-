@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import {
   Users,
   ShoppingBag,
@@ -10,37 +9,18 @@ import {
   Plus,
   Edit3,
   Search,
-  Filter,
   CheckCircle2,
-  Clock,
-  Truck,
-  AlertTriangle,
   Plane,
   X,
   Trash2,
   Tag,
   Eye,
-  RefreshCw,
   Coins,
-  Award,
-  DollarSign,
   TrendingUp,
   FileText,
   Printer,
-  ChevronRight,
-  ShieldCheck,
-  Building2,
-  Phone,
-  Mail,
-  Sliders,
   Layers,
-  Check,
-  Zap,
-  ExternalLink,
-  MessageSquare,
   Headphones,
-  Boxes,
-  Lock,
   ArrowRight,
   UploadCloud,
   Loader2,
@@ -234,7 +214,7 @@ export default function UnifiedAdminHubPage() {
   const [newProdSku, setNewProdSku] = useState("");
   const [newProdBrand, setNewProdBrand] = useState("Prayog India");
   const [newProdCategory, setNewProdCategory] = useState(CATEGORIES_LIST[0]);
-  const [newProdSubcategory, setNewProdSubcategory] = useState("Development Boards");
+  const newProdSubcategory = "Development Boards";
   const [newProdPrice, setNewProdPrice] = useState<number>(1499);
   const [newProdMrp, setNewProdMrp] = useState<number>(2499);
   const [newProdStock, setNewProdStock] = useState<number>(50);
@@ -308,10 +288,6 @@ export default function UnifiedAdminHubPage() {
     [ordersList],
   );
   const totalItemsCount = productsList.length;
-  const lowStockCount = useMemo(
-    () => productsList.filter((p) => (p.specs?.stock ? parseInt(p.specs.stock) < 10 : false)).length,
-    [productsList],
-  );
 
   // Filtered Products
   const filteredProducts = useMemo(() => {
@@ -741,9 +717,11 @@ export default function UnifiedAdminHubPage() {
                         <div className="flex items-center gap-3">
                           <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center relative">
                             {p.image ? (
-                              <img
+                              <Image
                                 src={p.image}
                                 alt={p.name}
+                                width={80}
+                                height={80}
                                 className="w-full h-full object-contain"
                               />
                             ) : (
@@ -1066,7 +1044,7 @@ export default function UnifiedAdminHubPage() {
                     />
                     {newProdImage ? (
                       <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center p-0.5">
-                        <img src={newProdImage} alt="Preview" className="w-full h-full object-contain" />
+                        <Image src={newProdImage} alt="Preview" width={40} height={40} className="w-full h-full object-contain" />
                       </div>
                     ) : null}
                   </div>
@@ -1172,9 +1150,11 @@ export default function UnifiedAdminHubPage() {
               <div className="bg-white text-slate-900 rounded-2xl p-4 shadow-lg border border-slate-100 space-y-3">
                 <div className="w-full h-44 bg-slate-50 rounded-xl overflow-hidden flex items-center justify-center p-3 relative border border-slate-100">
                   {newProdImage ? (
-                    <img
+                    <Image
                       src={newProdImage}
                       alt="Preview"
+                      width={240}
+                      height={240}
                       className="w-full h-full object-contain"
                     />
                   ) : (
@@ -1488,7 +1468,7 @@ export default function UnifiedAdminHubPage() {
                 <div className="flex items-center gap-4">
                   <div className="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-200 p-2 overflow-hidden flex items-center justify-center shrink-0">
                     {catImg ? (
-                      <img src={catImg} alt={cat} className="w-full h-full object-contain" />
+                      <Image src={catImg} alt={cat} width={80} height={80} className="w-full h-full object-contain" />
                     ) : (
                       <Layers className="w-7 h-7 text-[#005CA9]" />
                     )}

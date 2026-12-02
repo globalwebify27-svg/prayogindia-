@@ -13,14 +13,13 @@ import {
 import { ProductFilters } from "@/components/products/ProductFilters";
 import { ActiveFilters } from "@/components/products/ActiveFilters";
 import { ProductEmptyState } from "@/components/products/ProductEmptyState";
-import { PRODUCTS, Product } from "@/data/mockData";
+import { PRODUCTS } from "@/data/mockData";
 import { getProductDiscount } from "@/lib/discount";
 import { OFFERS_DATA, COUPONS_DATA } from "@/data/offersData";
 import { FilterFunnelIcon } from "@/components/icons/FilterFunnelIcon";
 import {
   Search,
   X,
-  Tag,
   CheckCircle2,
   Ticket,
   Copy,

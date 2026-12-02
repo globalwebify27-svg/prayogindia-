@@ -45,7 +45,7 @@ export async function DELETE(request: Request, { params }: Props) {
       success: true,
       message: "Removed from wishlist (Mock Mode).",
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
       { success: false, message: "Failed to remove wishlist item." },
       { status: 500 },

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { normalizeEmail, sanitizeUser } from "@/lib/authUtils";
+import { normalizeEmail } from "@/lib/authUtils";
 import { UserDB } from "@/lib/userDB";
 import { getSecurityHeaders } from "@/lib/security";
 import { signSessionToken } from "@/lib/jwt";
@@ -27,7 +27,16 @@ export async function POST(request: Request) {
       displayName ||
       (cleanEmail ? cleanEmail.split("@")[0] : "");
 
-    let userPayload: any = null;
+    let userPayload: {
+      id: string;
+      name: string;
+      email: string;
+      phone: string;
+      customerType: "B2B Customer" | "Registered Customer";
+      rewardPoints: number;
+      role: "CUSTOMER" | "ADMIN";
+      avatarUrl?: string;
+    } | null = null;
 
     // 1. Check or upsert in PostgreSQL if DATABASE_URL is available
     if (process.env.DATABASE_URL) {
@@ -58,7 +67,7 @@ export async function POST(request: Request) {
         userPayload = {
           id: existing.id,
           name: existing.name || name,
-          email: existing.email,
+          email: existing.email || cleanEmail,
           phone: existing.phone || cleanPhone || "+91 98765 43210",
           customerType: "Registered Customer",
           rewardPoints: 100,
@@ -91,14 +100,20 @@ export async function POST(request: Request) {
         name: existing.name,
         email: existing.email,
         phone: existing.phone,
-        customerType: existing.customerType,
+        customerType:
+          existing.customerType === "B2B Customer"
+            ? "B2B Customer"
+            : "Registered Customer",
         rewardPoints: existing.rewardPoints,
         role: "CUSTOMER",
         avatarUrl: photoURL || undefined,
       };
     }
 
-    const sessionToken = await signSessionToken(userPayload, "7d");
+    const sessionToken = await signSessionToken(
+      userPayload as unknown as Record<string, unknown>,
+      "7d",
+    );
 
     const response = NextResponse.json({
       success: true,
@@ -118,11 +133,11 @@ export async function POST(request: Request) {
     });
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to sync Firebase user session.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to sync Firebase user session.",
       },
       { status: 500, headers },
     );

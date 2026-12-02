@@ -1,16 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useSyncExternalStore } from "react";
+import React, { useState, useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import Image from "next/image";
 import {
   ArrowLeft,
   Download,
   Printer,
-  X,
   MessageCircle,
-  Building2,
-  Check,
 } from "lucide-react";
 import { STORES, StoreId } from "@/data/storeConfig";
 import { numberToIndianWords } from "@/lib/numberToWords";
@@ -85,7 +81,7 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
   showThermalFormats = false,
 }) => {
   const mounted = useSyncExternalStore(
-    () => () => {},
+    () => () => { },
     () => true,
     () => false,
   );
@@ -123,7 +119,6 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
   const resolvedStoreCode = (order.storeCode || "PATNA").toLowerCase() as StoreId;
   const storeConfig = STORES[resolvedStoreCode] || STORES.patna || STORES.ranchi;
 
-  const companyTitle = "PRAYOGTECH";
   const storeAddress =
     order.storeAddress ||
     (resolvedStoreCode === "patna"
@@ -165,14 +160,14 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
     rawItems.length > 0
       ? rawItems
       : [
-          {
-            name: "Test 2",
-            sku: "PG: 160",
-            quantity: 1,
-            rate: 1200,
-            total: 1200,
-          },
-        ];
+        {
+          name: "Test 2",
+          sku: "PG: 160",
+          quantity: 1,
+          rate: 1200,
+          total: 1200,
+        },
+      ];
 
   // Resolve Totals
   const totalAmount =
@@ -218,17 +213,13 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
     order.isPaid !== undefined
       ? order.isPaid
       : !isCod &&
-        (order.status?.toLowerCase() === "paid" ||
-          order.status?.toLowerCase() === "payment confirmed" ||
-          order.status?.toLowerCase() === "delivered");
+      (order.status?.toLowerCase() === "paid" ||
+        order.status?.toLowerCase() === "payment confirmed" ||
+        order.status?.toLowerCase() === "delivered");
 
   const paymentMode = isCod
     ? "Cash on Delivery (COD)"
     : rawPaymentMode;
-
-  const receivedAmount = isOrderPaid
-    ? (order.receivedAmount ?? totalAmount)
-    : 0;
 
   const amountInWords = numberToIndianWords(totalAmount);
 
@@ -265,8 +256,8 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
       const pageSize = activeFormat.startsWith("2inch")
         ? "58mm auto"
         : activeFormat.startsWith("3inch")
-        ? "80mm auto"
-        : "A4 portrait";
+          ? "80mm auto"
+          : "A4 portrait";
 
       doc.open();
       doc.write(`
@@ -279,9 +270,8 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
             <style>
               * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
               @page { size: ${pageSize}; margin: ${isThermal ? "2mm" : "8mm"}; }
-              body { margin: 0; padding: ${
-                isThermal ? "0" : "10px"
-              }; background: white !important; color: #000 !important; font-family: Inter, system-ui, -apple-system, sans-serif; }
+              body { margin: 0; padding: ${isThermal ? "0" : "10px"
+        }; background: white !important; color: #000 !important; font-family: Inter, system-ui, -apple-system, sans-serif; }
               #printable-bill-document { width: 100% !important; max-width: 100% !important; min-height: auto !important; margin: 0 !important; box-shadow: none !important; border: none !important; padding: 0 !important; }
               .no-print { display: none !important; }
             </style>
@@ -331,7 +321,7 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
         onWheel={(e) => e.stopPropagation()}
         className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[95vh] print:max-h-none print:shadow-none print:w-full print:max-w-none print:rounded-none select-auto"
       >
-        
+
         {/* ── Top Blue Header Bar (Matches user's reference) ── */}
         <div className="bg-[#0084FF] text-white px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 shadow-xs shrink-0 no-print select-none">
           <div className="flex items-center gap-3">
@@ -362,11 +352,10 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                   <button
                     key={tab.id}
                     onClick={() => setActiveFormat(tab.id as BillFormat)}
-                    className={`px-3 py-1 rounded-md text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
-                      active
-                        ? "bg-white text-[#0084FF] shadow-xs"
-                        : "bg-white/20 text-white hover:bg-white/30"
-                    }`}
+                    className={`px-3 py-1 rounded-md text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${active
+                      ? "bg-white text-[#0084FF] shadow-xs"
+                      : "bg-white/20 text-white hover:bg-white/30"
+                      }`}
                   >
                     {tab.label}
                   </button>
@@ -388,7 +377,7 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
           onWheel={(e) => e.stopPropagation()}
           className="flex-1 overflow-y-auto p-4 sm:p-8 pb-20 sm:pb-24 bg-slate-100/90 print:p-0 print:bg-white flex justify-center overscroll-contain"
         >
-          
+
           {/* ========================================================================= */}
           {/* 1. A4 STANDARD TAX INVOICE FORMAT (210mm x 297mm proportions) */}
           {/* ========================================================================= */}
@@ -400,7 +389,7 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                 minHeight: "1050px",
               }}
             >
-              
+
               {/* Header: Company Details & A4 Tax Invoice Tag */}
               <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
                 <div className="space-y-1">
@@ -485,9 +474,6 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                   </thead>
                   <tbody className="divide-y divide-slate-300 text-slate-900 font-medium">
                     {items.map((item, idx) => {
-                      const sku =
-                        item.sku ||
-                        `PG: ${160 + idx * 85}`;
                       const rate = item.rate || item.price || item.unitPrice || 0;
                       const qty = item.quantity || 1;
                       const itTotal = item.total || rate * qty;
@@ -556,7 +542,7 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
 
               {/* Bottom Summary: Words & Bank on Left, Financials on Right */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-3 border-t border-slate-200/90 text-xs">
-                
+
                 {/* Left: Invoice Amount in Words & Company Payment Details (Read-only) */}
                 <div className="space-y-4">
                   <div>
@@ -635,11 +621,10 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                     <div className="flex justify-between items-center text-slate-700">
                       <span className="font-medium">Payment Status :</span>
                       <span
-                        className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded tracking-wide ${
-                          isOrderPaid
-                            ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                            : "bg-amber-100 text-amber-800 border border-amber-200"
-                        }`}
+                        className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded tracking-wide ${isOrderPaid
+                          ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                          : "bg-amber-100 text-amber-800 border border-amber-200"
+                          }`}
                       >
                         {isOrderPaid ? "PAID" : "PENDING (COD)"}
                       </span>
@@ -650,9 +635,8 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                         {isOrderPaid ? "Received Amount :" : "Amount Due on Delivery :"}
                       </span>
                       <span
-                        className={`font-mono font-bold text-xs sm:text-sm ${
-                          isOrderPaid ? "text-emerald-700" : "text-amber-800"
-                        }`}
+                        className={`font-mono font-bold text-xs sm:text-sm ${isOrderPaid ? "text-emerald-700" : "text-amber-800"
+                          }`}
                       >
                         ₹{totalAmount.toLocaleString("en-IN")}
                       </span>
@@ -675,7 +659,7 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
           {/* ========================================================================= */}
           {(activeFormat === "3inchA" || activeFormat === "3inchB") && (
             <div id="printable-bill-document" className="w-full max-w-[360px] bg-white border border-slate-300 rounded-lg p-5 shadow-sm text-slate-900 font-mono text-xs space-y-3 print:border-none print:shadow-none print:p-0">
-              
+
               {/* Centered Store Heading */}
               <div className="flex flex-col items-center justify-center text-center">
                 <div className="py-1">

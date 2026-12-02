@@ -2,14 +2,11 @@
 
 import React, { useState, useEffect } from "react";
 import {
-  Store,
   Building2,
   MapPin,
   Phone,
-  Mail,
   FileText,
   Clock,
-  ShieldCheck,
   User,
   KeyRound,
   Lock,
@@ -75,7 +72,10 @@ export default function StoreProfilePage() {
   };
 
   useEffect(() => {
-    fetchProfile();
+    const rafId = requestAnimationFrame(() => {
+      void fetchProfile();
+    });
+    return () => cancelAnimationFrame(rafId);
   }, []);
 
   const handleChangePassword = async (e: React.FormEvent) => {

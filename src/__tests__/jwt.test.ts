@@ -35,8 +35,8 @@ describe("Cryptographic JWT Session Token Hardening", () => {
 
   it("should reject invalid and empty token inputs", async () => {
     expect(await verifySessionToken("")).toBeNull();
-    expect(await verifySessionToken(null as any)).toBeNull();
-    expect(await verifySessionToken(undefined as any)).toBeNull();
+    expect(await verifySessionToken(null as unknown as string)).toBeNull();
+    expect(await verifySessionToken(undefined as unknown as string)).toBeNull();
     expect(await verifySessionToken("not-a-valid-jwt-token")).toBeNull();
   });
 });

@@ -61,13 +61,13 @@ export async function GET(request: Request) {
         db.product.count({ where }),
       ]);
 
-      const enrichedItems = items.map((p: any) => {
+      const enrichedItems = items.map((p) => {
         const rawSpecs =
           p.specifications && typeof p.specifications === "object"
-            ? (p.specifications as Record<string, any>)
+            ? (p.specifications as Record<string, unknown>)
             : {};
-        const rawShipping = (rawSpecs._shipping as Record<string, any>) || {};
-        const rawSeo = (rawSpecs._seo as Record<string, any>) || {};
+        const rawShipping = (rawSpecs._shipping as Record<string, unknown>) || {};
+        const rawSeo = (rawSpecs._seo as Record<string, unknown>) || {};
         const cleanSpecs = Object.fromEntries(
           Object.entries(rawSpecs).filter(
             ([k, v]) =>

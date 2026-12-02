@@ -63,12 +63,12 @@ export async function apiClient<T>(
 
     // Return parsed JSON response
     return (await response.json()) as T;
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof ApiError) {
       throw err;
     }
     throw new ApiError(
-      err.message ||
+      (err instanceof Error ? err.message : String(err)) ||
         "Network error occurred. Please check your internet connection.",
       0,
     );

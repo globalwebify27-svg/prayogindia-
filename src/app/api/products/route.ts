@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { PRODUCTS, Product } from "@/data/mockData";
+import { PRODUCTS } from "@/data/mockData";
 import { resolveCanonicalCategoryPair } from "@/lib/categoryResolver";
+import type { Prisma } from "@prisma/client";
 
 // Allowed Predefined Sorting Whitelist
 const ALLOWED_SORT_OPTIONS = ["newest", "price-asc", "price-desc", "name"];
@@ -61,7 +62,7 @@ export async function GET(request: Request) {
 
     // 1. PostgreSQL Relational Database Mode
     if (process.env.DATABASE_URL) {
-      const where: any = {};
+      const where: Prisma.ProductWhereInput = {};
 
       if (category && category !== "all") {
         where.OR = [
@@ -93,7 +94,9 @@ export async function GET(request: Request) {
       }
 
       // Determine sort order based on tag or sort param
-      let orderBy: any = { createdAt: "desc" };
+      let orderBy:
+        | Prisma.ProductOrderByWithRelationInput
+        | Prisma.ProductOrderByWithRelationInput[] = { createdAt: "desc" };
       if (tag === "new-arrivals") orderBy = { createdAt: "desc" };
       else if (tag === "trending")
         orderBy = [{ rating: "desc" }, { reviewCount: "desc" }];
@@ -146,7 +149,7 @@ export async function GET(request: Request) {
           : products;
 
       // Online Storefront Rule: Availability is strictly calculated from Ranchi Main Branch
-      const mappedProducts = filteredProducts.map((p: any) => {
+      const mappedProducts = filteredProducts.map((p) => {
         const ranchiInv = p.storeInventory?.[0];
         const effectiveAvailable =
           ranchiInv !== undefined ? ranchiInv.availableQuantity : p.stock;
@@ -263,7 +266,7 @@ export async function GET(request: Request) {
       },
       source: "mock",
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
       { success: false, message: "Failed to fetch products catalogue." },
       { status: 500 },

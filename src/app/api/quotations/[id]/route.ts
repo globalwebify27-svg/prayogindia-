@@ -75,8 +75,8 @@ export async function GET(
       }
 
       return NextResponse.json({ success: true, data: quotation }, { headers });
-    } catch (error: any) {
-      console.warn("Quotation fetch error:", error?.message);
+    } catch (error: unknown) {
+      console.warn("Quotation fetch error:", (error instanceof Error ? error.message : undefined));
       return NextResponse.json(
         { success: false, message: "Quotation details could not be loaded at this time." },
         { status: 500, headers },

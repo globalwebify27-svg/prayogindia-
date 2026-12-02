@@ -9,13 +9,11 @@ import { OFFERS_DATA } from "@/data/offersData";
 import { PRODUCTS } from "@/data/mockData";
 import {
   Calendar,
-  Tag,
   ArrowLeft,
   ShieldCheck,
   Copy,
   Check,
   Zap,
-  Flame,
   Truck,
   FileText,
 } from "lucide-react";

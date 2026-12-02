@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedCustomer } from "@/lib/authUtils";
-import { TicketCategory, TicketStatus } from "@prisma/client";
+import { TicketCategory, TicketStatus, Prisma } from "@prisma/client";
 
 const getAuthenticatedUser = getAuthenticatedCustomer;
 
@@ -131,11 +131,11 @@ export async function POST(request: Request) {
         ],
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to create support ticket.",
+        message: (error instanceof Error ? error.message : String(error)) || "Failed to create support ticket.",
       },
       { status: 500 },
     );
@@ -165,7 +165,7 @@ export async function GET(request: Request) {
 
   if (process.env.DATABASE_URL) {
     try {
-      const whereClause: any = { userId: user.id };
+      const whereClause: Prisma.SupportTicketWhereInput = { userId: user.id };
       if (
         statusParam &&
         Object.values(TicketStatus).includes(
@@ -200,11 +200,11 @@ export async function GET(request: Request) {
           totalPages,
         },
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
         {
           success: false,
-          message: error.message || "Failed to fetch support tickets.",
+          message: (error instanceof Error ? error.message : String(error)) || "Failed to fetch support tickets.",
         },
         { status: 500 },
       );

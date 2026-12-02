@@ -2,14 +2,11 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "fs";
 import path from "path";
 import {
-  getCareersRecordsFromDisk,
   getCareersJobs,
   getCareersJobBySlug,
   createCareersJob,
   updateCareersJob,
   deleteCareersJob,
-  saveCareersRecordsToDisk,
-  JobOpeningRecord,
 } from "@/lib/careersStore";
 
 const STORAGE_PATH = path.join(

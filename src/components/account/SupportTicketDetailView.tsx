@@ -3,15 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { MOCK_SUPPORT_TICKETS, SupportTicket } from "@/data/accountData";
-import {
-  Headphones,
-  Plus,
-  Send,
-  MessageSquare,
-  CheckCircle2,
-  ArrowLeft,
-  Clock,
-} from "lucide-react";
+import { Send, ArrowLeft } from "lucide-react";
 
 interface SupportTicketDetailProps {
   ticketId: string;

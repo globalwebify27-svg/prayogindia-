@@ -33,7 +33,9 @@ export async function GET() {
   let freshUser: AuthSessionUser = {
     ...user,
     email: cleanDisplayEmail(user.email),
-    mobileVerified: Boolean((user as any).mobileVerified),
+    mobileVerified: Boolean(
+      (user as AuthSessionUser & { mobileVerified?: boolean }).mobileVerified,
+    ),
   };
 
   if (isDatabaseAvailable() && user.id) {
@@ -68,7 +70,7 @@ export async function GET() {
           email: cleanDisplayEmail(dbRecord.email),
           phone: dbRecord.phone,
           mobileVerified: Boolean(dbRecord.mobileVerified),
-          role: (dbRecord.role as any) === "ADMIN" ? "ADMIN" : "CUSTOMER",
+          role: String(dbRecord.role) === "ADMIN" ? "ADMIN" : "CUSTOMER",
           customerType:
             dbRecord.customerType === "B2B"
               ? "B2B Customer"

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getSecurityHeaders } from "@/lib/security";
+import type { Prisma } from "@prisma/client";
 
 // GET /api/admin/crm/companies/[id] — Full CRM profile: metadata, multiple contacts, activities, quotes, orders, follow-ups
 export async function GET(
@@ -133,9 +134,9 @@ export async function GET(
       };
 
       return NextResponse.json({ success: true, data: profile }, { headers });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
-        { success: false, message: error.message },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) },
         { status: 500, headers },
       );
     }
@@ -228,7 +229,7 @@ export async function PATCH(
         dbStaffId = foundStaff ? foundStaff.id : null;
       }
 
-      const updateData: any = {};
+      const updateData: Prisma.B2BCompanyUncheckedUpdateInput = {};
       if (name) updateData.name = name.trim();
       if (companyType) updateData.companyType = companyType;
       if (industry !== undefined) updateData.industry = industry;
@@ -327,9 +328,9 @@ export async function PATCH(
       { success: true, message: "Company updated (Mock Mode)" },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500, headers },
     );
   }
@@ -374,9 +375,9 @@ export async function DELETE(
       { success: true, message: "B2B account deleted (Mock Mode)." },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to delete account" },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to delete account" },
       { status: 500, headers },
     );
   }

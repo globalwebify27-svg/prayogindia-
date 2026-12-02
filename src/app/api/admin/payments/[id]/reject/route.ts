@@ -188,10 +188,10 @@ export async function POST(
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Reject Payment Error]:", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to reject payment." },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) || "Failed to reject payment." },
       { status: 500, headers },
     );
   }

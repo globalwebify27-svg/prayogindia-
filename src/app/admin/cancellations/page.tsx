@@ -1,35 +1,19 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useTransition, Suspense } from "react";
-import Link from "next/link";
-import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   XCircle,
   Search,
-  Filter,
   Download,
   RefreshCw,
   Eye,
   CheckCircle2,
-  Clock,
-  CreditCard,
-  Package,
-  User,
-  MapPin,
-  Calendar,
   AlertTriangle,
   RotateCcw,
-  ChevronRight,
   X,
-  FileSpreadsheet,
-  ArrowRight,
-  TrendingDown,
-  DollarSign,
   AlertCircle,
-  Truck,
   Check,
-  History,
 } from "lucide-react";
 
 type DateFilterPreset = "all" | "today" | "last_7_days" | "last_30_days" | "custom";
@@ -110,12 +94,28 @@ function AdminCancellationsContent() {
   const [paymentFilter, setPaymentFilter] = useState("all");
   const [reasonFilter, setReasonFilter] = useState("all");
   const [refundFilter, setRefundFilter] = useState("all");
-  const [initiatorFilter, setInitiatorFilter] = useState("all");
+  const [initiatorFilter] = useState("all");
 
   // Detailed Drawer State
   const [selectedRecord, setSelectedRecord] = useState<CancellationRecord | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [selectedDetailFull, setSelectedDetailFull] = useState<any | null>(null);
+  const [selectedDetailFull, setSelectedDetailFull] = useState<{
+    cancellation?: {
+      refundStatus?: string;
+      adminRemarks?: string;
+      cancellationReferenceId?: string;
+      refundTransactionId?: string;
+      refundAmount?: number;
+      cancellationReason?: string;
+      reason?: string;
+      cancellationDate?: string;
+      initiatedBy?: string;
+      inventoryRestored?: boolean;
+      [key: string]: unknown;
+    };
+    order?: Record<string, unknown>;
+    [key: string]: unknown;
+  } | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   // Admin action state
@@ -168,7 +168,7 @@ function AdminCancellationsContent() {
   }, [cancellations, activeTab]);
 
   // Fetch cancellation list & metrics
-  const fetchCancellations = async () => {
+  const fetchCancellations = React.useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -195,12 +195,14 @@ function AdminCancellationsContent() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [searchQuery, datePreset, customStart, customEnd, paymentFilter, reasonFilter, refundFilter, initiatorFilter]);
 
   useEffect(() => {
-    fetchCancellations();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [datePreset, customStart, customEnd, paymentFilter, reasonFilter, refundFilter, initiatorFilter]);
+    const rafId = requestAnimationFrame(() => {
+      void fetchCancellations();
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [fetchCancellations]);
 
   // Handle Search submit or debounced
   const handleSearchSubmit = (e: React.FormEvent) => {

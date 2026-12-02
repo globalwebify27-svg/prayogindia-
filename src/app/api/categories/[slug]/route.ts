@@ -50,7 +50,7 @@ export async function GET(request: Request, { params }: Props) {
         products: categoryProducts,
       },
     });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
       { success: false, message: "Failed to fetch category details" },
       { status: 500 },

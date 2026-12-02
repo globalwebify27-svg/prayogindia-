@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronRight, Check } from "lucide-react";
@@ -44,10 +44,11 @@ const FrequentlyBoughtTogetherSection: React.FC<{
 
   // Selected item IDs: empty by default (do not auto-select items)
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-
-  useEffect(() => {
+  const [prevMainProductId, setPrevMainProductId] = useState(mainProduct?.id);
+  if (mainProduct?.id !== prevMainProductId) {
+    setPrevMainProductId(mainProduct?.id);
     setSelectedIds([]);
-  }, [mainProduct?.id]);
+  }
 
   const toggleItem = (id: string) => {
     setSelectedIds((prev) =>
@@ -391,17 +392,15 @@ export const ProductRecommendations: React.FC<ProductRecommendationsProps> = ({
     validGroups[0]?.id ??
     "";
   const [activeTab, setActiveTab] = useState(defaultTab);
-
-  useEffect(() => {
-    if (defaultTab && (!activeTab || !validGroups.some((g) => g.id === activeTab))) {
-      setActiveTab(defaultTab);
-    }
-  }, [defaultTab]);
+  const resolvedTab =
+    activeTab && validGroups.some((g) => g.id === activeTab)
+      ? activeTab
+      : defaultTab;
 
   if (validGroups.length === 0) return null;
 
   const activeGroup =
-    validGroups.find((g) => g.id === activeTab) ?? validGroups[0];
+    validGroups.find((g) => g.id === resolvedTab) ?? validGroups[0];
   const isFBT = activeGroup.id === "fbt";
 
   const getMobileLabel = (id: string, fullLabel: string) => {

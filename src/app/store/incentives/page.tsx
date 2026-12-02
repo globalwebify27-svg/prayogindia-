@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import Link from "next/link";
 import {
   Award,
   TrendingUp,
@@ -9,26 +8,16 @@ import {
   Percent,
   Clock,
   CheckCircle2,
-  Calendar,
-  Building2,
-  Users,
   Search,
-  Filter,
   Download,
   Plus,
   RefreshCw,
   ShoppingBag,
   Tag,
-  Sliders,
   Trophy,
-  ArrowRight,
-  ShieldCheck,
-  ChevronDown,
   X,
-  CreditCard,
   FileText,
   BarChart3,
-  UserCheck,
 } from "lucide-react";
 import { StaffSessionUser } from "@/lib/staffAuth";
 
@@ -230,7 +219,6 @@ function getBranchBaselineSales(storeCode: string): BranchAttributedSale[] {
 
 export default function StoreIncentivesPage() {
   const [staff, setStaff] = useState<StaffSessionUser | null>(null);
-  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"dashboard" | "leaderboard" | "ledger" | "reports">("dashboard");
   const [datePeriod, setDatePeriod] = useState<"TODAY" | "THIS_MONTH" | "LAST_7_DAYS" | "ALL">("THIS_MONTH");
   const [salesLedger, setSalesLedger] = useState<BranchAttributedSale[]>([]);
@@ -250,6 +238,8 @@ export default function StoreIncentivesPage() {
   const storeCode = (staff?.storeCode || "PATNA").toUpperCase();
   const storeInfo = STORE_BRANCH_METRICS[storeCode] || STORE_BRANCH_METRICS.PATNA;
   const storeStaffList = STORE_STAFF_ROSTER[storeCode] || STORE_STAFF_ROSTER.PATNA;
+  const defaultStoreName = storeInfo.name;
+  const defaultExecName = storeStaffList[0]?.name || "Jay Prakash";
 
   // 1. Fetch Staff Session & Verify Store Access
   useEffect(() => {
@@ -263,24 +253,40 @@ export default function StoreIncentivesPage() {
           setNewExecutive(roster[0]?.name || "Jay Prakash");
         }
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch(() => {});
   }, []);
 
   // 2. Load Sales Data strictly for this store
-  const loadStoreSales = async () => {
+  const loadStoreSales = React.useCallback(async () => {
     if (!storeCode) return;
     setLoadingSales(true);
     try {
-      let merged: BranchAttributedSale[] = getBranchBaselineSales(storeCode);
+      const merged: BranchAttributedSale[] = getBranchBaselineSales(storeCode);
 
       // Fetch live branch orders from API
       try {
         const res = await fetch(`/api/store/orders?storeId=${storeCode}`);
         const data = await res.json();
-        const ordersList = data?.data?.items || data?.data;
+        interface RawStoreOrder {
+          storeCode?: string;
+          storeId?: string;
+          orderNumber?: string;
+          id?: string;
+          grandTotal?: number | string;
+          totalAmount?: number | string;
+          total?: number | string;
+          date?: string;
+          createdAt?: string;
+          orderSource?: string;
+          customerName?: string;
+          salesExecutive?: string;
+          isPaid?: boolean;
+          paymentStatus?: string;
+          user?: { name?: string };
+        }
+        const ordersList = (data?.data?.items || data?.data) as RawStoreOrder[] | undefined;
         if (Array.isArray(ordersList)) {
-          ordersList.forEach((ord: any) => {
+          ordersList.forEach((ord) => {
             const ordCode = (ord.storeCode || ord.storeId || storeCode).toUpperCase();
             if (ordCode !== storeCode) return;
 
@@ -297,10 +303,10 @@ export default function StoreIncentivesPage() {
                   date: ord.date || "Today",
                   timestamp: ord.createdAt ? new Date(ord.createdAt).getTime() : Date.now(),
                   channel: ord.orderSource || "WALK-IN",
-                  store: storeInfo.name,
+                  store: defaultStoreName,
                   storeCode,
                   clientName: ord.customerName || ord.user?.name || "Walk-in Guest",
-                  executiveName: ord.salesExecutive || storeStaffList[0]?.name || "Jay Prakash",
+                  executiveName: ord.salesExecutive || defaultExecName,
                   sellingPrice: price,
                   purchaseCost: Math.round(price * 0.65),
                   shippingCost: 0,
@@ -321,9 +327,24 @@ export default function StoreIncentivesPage() {
           try {
             const raw = localStorage.getItem(key);
             if (raw) {
-              const parsed = JSON.parse(raw);
+              const parsed = JSON.parse(raw) as Array<{
+                storeCode?: string;
+                storeId?: string;
+                orderNumber?: string;
+                id?: string;
+                totalAmount?: number | string;
+                total?: number | string;
+                grandTotal?: number | string;
+                createdAt?: string;
+                orderSource?: string;
+                customerName?: string;
+                salesExecutive?: string;
+                isPaid?: boolean;
+                paymentStatus?: string;
+                user?: { name?: string };
+              }>;
               if (Array.isArray(parsed)) {
-                parsed.forEach((locOrd: any) => {
+                parsed.forEach((locOrd) => {
                   const locStore = (locOrd.storeCode || locOrd.storeId || "").toUpperCase();
                   if (locStore && locStore !== storeCode) return;
 
@@ -340,10 +361,10 @@ export default function StoreIncentivesPage() {
                         date: "Today",
                         timestamp: locOrd.createdAt ? new Date(locOrd.createdAt).getTime() : Date.now(),
                         channel: locOrd.orderSource || "WALK-IN",
-                        store: storeInfo.name,
+                        store: defaultStoreName,
                         storeCode,
                         clientName: locOrd.customerName || locOrd.user?.name || "Walk-in Guest",
-                        executiveName: locOrd.salesExecutive || storeStaffList[0]?.name || "Jay Prakash",
+                        executiveName: locOrd.salesExecutive || defaultExecName,
                         sellingPrice: price,
                         purchaseCost: Math.round(price * 0.65),
                         shippingCost: 0,
@@ -365,13 +386,15 @@ export default function StoreIncentivesPage() {
     } finally {
       setLoadingSales(false);
     }
-  };
+  }, [storeCode, defaultStoreName, defaultExecName]);
 
   useEffect(() => {
-    if (storeCode) {
-      loadStoreSales();
-    }
-  }, [storeCode]);
+    if (!storeCode) return;
+    const rafId = requestAnimationFrame(() => {
+      void loadStoreSales();
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [storeCode, loadStoreSales]);
 
   // 3. Incentive Calculation Helper: 3% standard branch commission rate
   const getSaleIncentive = (sale: BranchAttributedSale) => {
@@ -580,7 +603,7 @@ export default function StoreIncentivesPage() {
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
+                onClick={() => setActiveTab(tab.id as "dashboard" | "leaderboard" | "ledger" | "reports")}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                   isActive
                     ? "bg-[#2563EB] text-white shadow-xs font-black"
@@ -606,7 +629,7 @@ export default function StoreIncentivesPage() {
             return (
               <button
                 key={p.id}
-                onClick={() => setDatePeriod(p.id as any)}
+                onClick={() => setDatePeriod(p.id as "TODAY" | "THIS_MONTH" | "LAST_7_DAYS" | "ALL")}
                 className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                   isSelected
                     ? "bg-white text-slate-900 font-black shadow-xs"
@@ -1203,7 +1226,7 @@ export default function StoreIncentivesPage() {
                 <label className="block text-slate-700 font-bold mb-1">Channel</label>
                 <select
                   value={newChannel}
-                  onChange={(e) => setNewChannel(e.target.value as any)}
+                  onChange={(e) => setNewChannel(e.target.value as "WALK-IN" | "B2B")}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 font-bold focus:outline-blue-500"
                 >
                   <option value="WALK-IN">Store Walk-in / POS Counter</option>

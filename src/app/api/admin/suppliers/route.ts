@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getSecurityHeaders } from "@/lib/security";
+import type { Prisma } from "@prisma/client";
 
 // GET /api/admin/suppliers — List all suppliers
 export async function GET(request: Request) {
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
 
   if (process.env.DATABASE_URL) {
     try {
-      const where: any = {};
+      const where: Prisma.SupplierWhereInput = {};
       if (status !== "all") where.status = status;
       if (search) {
         where.OR = [
@@ -47,9 +48,9 @@ export async function GET(request: Request) {
       });
 
       return NextResponse.json({ success: true, data: suppliers }, { headers });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
-        { success: false, message: error.message },
+        { success: false, message: (error instanceof Error ? error.message : String(error)) },
         { status: 500, headers },
       );
     }
@@ -129,9 +130,9 @@ export async function POST(request: Request) {
       { success: true, data: { id: `sup-${Date.now()}`, name, phone } },
       { status: 201, headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500, headers },
     );
   }
@@ -168,9 +169,9 @@ export async function PATCH(request: Request) {
     }
 
     return NextResponse.json({ success: true }, { headers });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500, headers },
     );
   }
@@ -208,9 +209,9 @@ export async function DELETE(request: Request) {
     }
 
     return NextResponse.json({ success: true }, { headers });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: (error instanceof Error ? error.message : String(error)) },
       { status: 500, headers },
     );
   }
