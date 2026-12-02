@@ -87,6 +87,13 @@ function resetMockState() {
       mrp: 699,
       gstRate: 18,
       brand: "Arduino",
+      rating: 4.9,
+      reviewCount: 42,
+      specifications: { MCU: "ATmega328P", Voltage: "5V" },
+      features: ["USB-B Programming", "14 Digital I/O"],
+      applications: ["Robotics Prototyping", "STEM Labs"],
+      tags: [],
+      variants: [],
       category: { id: "cat-1", name: "Microcontrollers", slug: "microcontrollers" },
       images: [{ id: "img-1", imageUrl: "/images/arduino.png", altText: "Arduino", sortOrder: 0 }],
     },
@@ -1232,5 +1239,55 @@ describe("Offline Physical Store Management & POS Suite", () => {
       new NextRequest("http://localhost:3000/api/pos/products?storeId=PATNA"),
     );
     expect(deniedPatna.status).toBe(403);
+  });
+
+  it("10. Unifies canonical catalog attributes (category, name, description, price, features, specs) while keeping store stock separate", async () => {
+    mocks.staffSession = {
+      id: "staff-patna",
+      name: "Patna Cashier",
+      username: "patna_pos",
+      role: "POS_CASHIER",
+      storeCode: "PATNA",
+      status: "ACTIVE",
+    };
+
+    const patnaRes = await posProductsGet(
+      new NextRequest("http://localhost:3000/api/pos/products?storeId=PATNA"),
+    );
+    const patnaJson = await patnaRes.json();
+    expect(patnaRes.status).toBe(200);
+    expect(patnaJson.categories).toContain("Microcontrollers");
+    expect(patnaJson.products[0]).toMatchObject({
+      name: "Arduino Uno R3 Board",
+      description: "ATmega328P Dev Board",
+      price: 550,
+      mrp: 699,
+      categoryName: "Microcontrollers",
+      specifications: { MCU: "ATmega328P", Voltage: "5V" },
+      features: ["USB-B Programming", "14 Digital I/O"],
+      applications: ["Robotics Prototyping", "STEM Labs"],
+      stock: 20,
+    });
+
+    mocks.staffSession = {
+      id: "staff-ranchi",
+      name: "Ranchi Cashier",
+      username: "ranchi_pos",
+      role: "POS_CASHIER",
+      storeCode: "RANCHI",
+      status: "ACTIVE",
+    };
+
+    const ranchiRes = await posProductsGet(
+      new NextRequest("http://localhost:3000/api/pos/products?storeId=RANCHI"),
+    );
+    const ranchiJson = await ranchiRes.json();
+    expect(ranchiRes.status).toBe(200);
+    expect(ranchiJson.products[0].name).toBe(patnaJson.products[0].name);
+    expect(ranchiJson.products[0].description).toBe(patnaJson.products[0].description);
+    expect(ranchiJson.products[0].price).toBe(patnaJson.products[0].price);
+    expect(ranchiJson.products[0].categoryName).toBe(patnaJson.products[0].categoryName);
+    // Stock remains strictly store-specific (100 in Ranchi vs 20 in Patna)
+    expect(ranchiJson.products[0].stock).toBe(100);
   });
 });

@@ -118,11 +118,16 @@ export default function StorePOSPage() {
       p.category?.toLowerCase().includes(q);
     const matchesCat =
       selectedCategory === "All" ||
-      p.category?.toLowerCase().includes(selectedCategory.toLowerCase());
+      p.category?.toLowerCase() === selectedCategory.toLowerCase();
     return matchesSearch && matchesCat;
   });
 
-  const categories = ["All", "Controllers", "Sensors", "Motors", "Robotics Kits", "Electronic Components"];
+  const categories = [
+    "All",
+    ...Array.from(
+      new Set(inventoryList.map((p) => p.category).filter((c): c is string => Boolean(c))),
+    ).sort((a, b) => a.localeCompare(b)),
+  ];
 
   // Cart operations
   const addToCart = (product: Product, stockLimit: number = 999) => {

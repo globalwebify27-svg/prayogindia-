@@ -57,30 +57,42 @@ export async function GET(req: NextRequest) {
     const search = (searchParams.get("search") || "").trim().toLowerCase();
     const categoryFilter = (searchParams.get("category") || "").trim();
 
-    const dbProducts = await db.product.findMany({
-      include: {
-        category: { select: { id: true, name: true, slug: true } },
-        images: { orderBy: { sortOrder: "asc" }, take: 3 },
-        storeInventory: {
-          where: { storeId: storeRecord.id },
-          select: {
-            quantity: true,
-            reservedQuantity: true,
-            reorderLevel: true,
-            lowStockThreshold: true,
+    const [dbProducts, dbCategories] = await Promise.all([
+      db.product.findMany({
+        include: {
+          category: {
+            select: { id: true, name: true, slug: true, description: true, image: true },
+          },
+          images: { orderBy: { sortOrder: "asc" }, take: 5 },
+          variants: { orderBy: { price: "asc" } },
+          storeInventory: {
+            where: { storeId: storeRecord.id },
+            select: {
+              quantity: true,
+              reservedQuantity: true,
+              reorderLevel: true,
+              lowStockThreshold: true,
+            },
+          },
+          storeSettings: {
+            where: { storeId: storeRecord.id },
+            select: {
+              priceOverride: true,
+              isEnabled: true,
+              reorderLevel: true,
+            },
           },
         },
-        storeSettings: {
-          where: { storeId: storeRecord.id },
-          select: {
-            priceOverride: true,
-            isEnabled: true,
-            reorderLevel: true,
-          },
-        },
-      },
-      orderBy: { name: "asc" },
-    });
+        orderBy: { name: "asc" },
+      }),
+      typeof (db as { category?: { findMany?: unknown } }).category?.findMany ===
+      "function"
+        ? db.category.findMany({
+            select: { id: true, name: true, slug: true, description: true, image: true },
+            orderBy: { name: "asc" },
+          })
+        : Promise.resolve([]),
+    ]);
 
     const mapped = dbProducts
       .filter((p) => {
@@ -94,7 +106,8 @@ export async function GET(req: NextRequest) {
           0,
           (inv?.quantity ?? 0) - (inv?.reservedQuantity ?? 0),
         );
-        const unitPrice = Number(setting?.priceOverride ?? p.price);
+        // Canonical catalog pricing synced across Website, Mobile App, and Offline Store
+        const unitPrice = Number(p.price);
         const categoryName = p.category?.name || "General";
 
         return {
@@ -108,13 +121,21 @@ export async function GET(req: NextRequest) {
           mrp: p.mrp ?? unitPrice,
           gstRate: p.gstRate ?? 18,
           brand: p.brand,
+          rating: p.rating ?? 4.9,
+          reviewCount: p.reviewCount ?? 12,
+          specifications: p.specifications ?? {},
+          features: Array.isArray(p.features) ? p.features : [],
+          applications: Array.isArray(p.applications) ? p.applications : [],
+          tags: Array.isArray(p.tags) ? p.tags : [],
+          variants: Array.isArray(p.variants) ? p.variants : [],
           category: {
             id: p.category?.id || "",
             name: categoryName,
             slug: p.category?.slug || "",
+            image: p.category?.image || null,
           },
           categoryName,
-          images: p.images.map((img, idx) => ({
+          images: (p.images || []).map((img, idx) => ({
             url: img.imageUrl,
             imageUrl: img.imageUrl,
             alt: img.altText || p.name,
@@ -131,9 +152,18 @@ export async function GET(req: NextRequest) {
         };
       });
 
-    const categories = Array.from(
-      new Set(mapped.map((p) => p.categoryName).filter(Boolean)),
-    ).sort((a, b) => a.localeCompare(b));
+    const canonicalCategoryNames =
+      dbCategories.length > 0
+        ? Array.from(
+            new Set([
+              ...dbCategories.map((c) => c.name).filter(Boolean),
+              ...mapped.map((p) => p.categoryName).filter((n) => n && n !== "General"),
+            ]),
+          ).sort((a, b) => a.localeCompare(b))
+        : Array.from(
+            new Set(mapped.map((p) => p.categoryName).filter(Boolean)),
+          ).sort((a, b) => a.localeCompare(b));
+    const categories = canonicalCategoryNames;
 
     let filtered = mapped;
     if (categoryFilter && categoryFilter !== "ALL") {

@@ -536,8 +536,8 @@ export async function POST(req: NextRequest) {
 
         const inv = product.storeInventory?.[0];
         const availableStock = Math.max(0, (inv?.quantity ?? 0) - (inv?.reservedQuantity ?? 0));
-        // Authoritative price from DB (store local price override or base catalog price)
-        const unitPrice = Number(setting?.priceOverride ?? product.price);
+        // Authoritative canonical price from DB (identical across Website, App, and Offline Store)
+        const unitPrice = Number(product.price);
 
         const existing = consolidatedByProduct.get(product.id);
         const cumulativeQty = (existing?.quantity ?? 0) + line.quantity;

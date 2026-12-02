@@ -533,10 +533,12 @@ export default function WalkInPOSPage() {
   const [companyAddress, setCompanyAddress] = useState("");
   const [communityOptIn, setCommunityOptIn] = useState(true);
 
-  // API-fetched products with real DB stock data
+  // API-fetched canonical catalog products & real DB store-scoped stock data
   const [apiProducts, setApiProducts] = useState<
     Record<string, { availableQuantity: number }>
   >({});
+  const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
+  const [catalogCategories, setCatalogCategories] = useState<string[]>([]);
 
   // Helper: get live stock for a product from API-fetched data
   const getLocalStock = (productId: string): number => {
@@ -648,7 +650,7 @@ export default function WalkInPOSPage() {
     loadStores();
   }, []);
 
-  // Fetch live stock data from API whenever store changes
+  // Fetch live synchronized catalog & store-specific stock from API whenever store changes
   useEffect(() => {
     async function fetchStoreStock() {
       try {
@@ -659,19 +661,103 @@ export default function WalkInPOSPage() {
         const items = Array.isArray(data.products) ? data.products : Array.isArray(data.data) ? data.data : [];
         if (data?.success && items.length > 0) {
           const stockMap: Record<string, { availableQuantity: number }> = {};
-          items.forEach(
-            (p: {
-              id: string;
-              stock?: number;
-              availableQuantity?: number;
-              localStock?: number;
-            }) => {
-              stockMap[p.id] = {
-                availableQuantity: p.stock ?? p.availableQuantity ?? p.localStock ?? 0,
-              };
-            },
-          );
+          interface PosApiItem {
+            id: string;
+            slug?: string;
+            name: string;
+            sku?: string;
+            brand?: string;
+            category?: { name?: string } | string | null;
+            categoryName?: string;
+            price?: number;
+            mrp?: number;
+            description?: string;
+            features?: string[];
+            applications?: string[];
+            specifications?: Record<string, string>;
+            specs?: Record<string, string>;
+            rating?: number;
+            reviewCount?: number;
+            reviews?: number;
+            stock?: number;
+            availableQuantity?: number;
+            localStock?: number;
+            image?: string;
+            images?: Array<string | { url?: string; imageUrl?: string }>;
+          }
+          const syncedProducts: Product[] = (items as PosApiItem[]).map((item) => {
+            const avail = Number(item.stock ?? item.availableQuantity ?? item.localStock ?? 0);
+            stockMap[item.id] = { availableQuantity: avail };
+            const firstImg = item.images?.[0];
+            const rawPrimary =
+              (typeof firstImg === "object" ? firstImg?.url || firstImg?.imageUrl : firstImg) ||
+              item.image ||
+              "";
+            const primaryImg =
+              rawPrimary && typeof rawPrimary === "string"
+                ? rawPrimary
+                : "/images/placeholder-product.png";
+            const allImages = Array.isArray(item.images)
+              ? item.images
+                  .map((im) =>
+                    typeof im === "string" ? im : im.url || im.imageUrl,
+                  )
+                  .filter(
+                    (url): url is string =>
+                      typeof url === "string" && url.trim().length > 0,
+                  )
+              : [primaryImg];
+            const rawCat = item.category;
+            const categoryName =
+              typeof rawCat === "object" && rawCat !== null
+                ? String(rawCat.name || "General")
+                : String(item.categoryName || rawCat || "General");
+            const price = Number(item.price) || 0;
+            const mrp = Number(item.mrp) || price;
+            const discountPct =
+              mrp > price
+                ? `${Math.round(((mrp - price) / mrp) * 100)}% OFF`
+                : "";
+            const specs =
+              item.specifications &&
+              typeof item.specifications === "object" &&
+              !Array.isArray(item.specifications)
+                ? (item.specifications as Record<string, string>)
+                : item.specs && typeof item.specs === "object"
+                  ? (item.specs as Record<string, string>)
+                  : {};
+
+            return {
+              id: item.id,
+              slug: item.slug || item.id,
+              name: item.name,
+              sku: item.sku || `SKU-${item.id.slice(0, 6)}`,
+              brand: item.brand || "Prayog India",
+              category: categoryName,
+              subcategory: "",
+              price,
+              mrp,
+              discount: discountPct,
+              rating: Number(item.rating ?? 4.9),
+              reviews: Number(item.reviewCount ?? item.reviews ?? 12),
+              inStock: avail > 0,
+              stock: avail,
+              image: primaryImg,
+              images: allImages.length > 0 ? allImages : [primaryImg],
+              description: item.description || "",
+              features: Array.isArray(item.features) ? item.features : [],
+              applications: Array.isArray(item.applications) ? item.applications : [],
+              whatsIncluded: [],
+              specs,
+              documents: [],
+            };
+          });
           setApiProducts(stockMap);
+          setCatalogProducts(syncedProducts);
+          const apiCats = Array.isArray(data.categories)
+            ? data.categories.filter((c: unknown): c is string => typeof c === "string" && c.trim().length > 0)
+            : Array.from(new Set(syncedProducts.map((p) => p.category).filter(Boolean))).sort();
+          setCatalogCategories(apiCats);
         }
       } catch {
         // Fallback: stock remains at 0 until connected
@@ -744,12 +830,16 @@ export default function WalkInPOSPage() {
     (Number(cardAmount) || 0);
   const remainingBalance = grandTotal - totalPaid;
 
-  const filteredProducts = PRODUCTS.filter((p) => {
+  const activeCatalog = catalogProducts.length > 0 ? catalogProducts : PRODUCTS;
+  const filteredProducts = activeCatalog.filter((p) => {
+    const q = searchQuery.toLowerCase();
     const matchesSearch =
-      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.sku.toLowerCase().includes(searchQuery.toLowerCase());
+      p.name.toLowerCase().includes(q) ||
+      p.sku.toLowerCase().includes(q) ||
+      p.category.toLowerCase().includes(q);
     const matchesCategory =
-      selectedCategory === "All" || p.category === selectedCategory;
+      selectedCategory === "All" ||
+      p.category.toLowerCase() === selectedCategory.toLowerCase();
     return matchesSearch && matchesCategory;
   });
 
@@ -1581,16 +1671,15 @@ export default function WalkInPOSPage() {
                     />
                   </div>
 
-                  {/* Category Pills */}
+                  {/* Category Pills (Synchronized with canonical Website/App DB categories) */}
                   <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
                     {[
                       "All",
-                      "Arduino & Microcontrollers",
-                      "Drones & UAV Parts",
-                      "IoT & Wireless Modules",
-                      "Single Board Computers & Dev Boards",
-                      "Robotics & DIY Kits",
-                      "Sensors & Electronic Modules",
+                      ...(catalogCategories.length > 0
+                        ? catalogCategories
+                        : Array.from(
+                            new Set(activeCatalog.map((p) => p.category).filter(Boolean)),
+                          ).sort()),
                     ].map((cat) => (
                       <button
                         key={cat}

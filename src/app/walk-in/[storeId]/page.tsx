@@ -761,6 +761,7 @@ export default function StoreKioskPage() {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [stockFilterMode, setStockFilterMode] = useState<"IN_STOCK" | "ALL">("IN_STOCK");
   const [productsList, setProductsList] = useState<Product[]>([]);
+  const [apiCategories, setApiCategories] = useState<string[]>([]);
   const [loadingProducts, setLoadingProducts] = useState<boolean>(false);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -915,6 +916,13 @@ export default function StoreKioskPage() {
         if (json.store) {
           setDbStoreMeta(json.store);
         }
+        if (Array.isArray(json.categories)) {
+          setApiCategories(
+            json.categories.filter(
+              (c: unknown): c is string => typeof c === "string" && c.trim().length > 0,
+            ),
+          );
+        }
         const rawProducts = Array.isArray(json.products) ? json.products : [];
         const apiProducts: Product[] = rawProducts.map((item: any) => {
           const rawPrimary =
@@ -940,8 +948,8 @@ export default function StoreKioskPage() {
           const rawCat = item.category;
           const categoryName =
             typeof rawCat === "object" && rawCat !== null
-              ? String(rawCat.name || "Robotics & Components")
-              : String(item.categoryName || rawCat || "Robotics & Components");
+              ? String(rawCat.name || "General")
+              : String(item.categoryName || rawCat || "General");
 
           const price = Number(item.price) || 0;
           const mrp = Number(item.mrp) || price;
@@ -950,31 +958,37 @@ export default function StoreKioskPage() {
               ? `${Math.round(((mrp - price) / mrp) * 100)}% OFF`
               : "";
 
+          const normalizedSpecs =
+            item.specifications &&
+            typeof item.specifications === "object" &&
+            !Array.isArray(item.specifications)
+              ? item.specifications
+              : item.specs && typeof item.specs === "object"
+                ? item.specs
+                : {};
+
           return {
             id: item.id,
             slug: item.slug || item.id,
             name: item.name,
             sku: item.sku || `SKU-${item.id.slice(0, 6)}`,
-            brand:
-              item.brand && item.brand.trim().toLowerCase() !== "prayog india"
-                ? item.brand
-                : undefined,
+            brand: item.brand || "Prayog India",
             category: categoryName,
             subcategory: "",
             price,
             mrp,
             discount: discountPct,
-            rating: 4.9,
-            reviews: 12,
+            rating: Number(item.rating ?? 4.9),
+            reviews: Number(item.reviewCount ?? item.reviews ?? 12),
             inStock: Number(item.stock ?? 0) > 0,
             stock: Number(item.stock ?? 0),
             image: primaryImg,
             images: allImages.filter(Boolean),
             description: item.description || "",
-            features: [],
-            applications: [],
+            features: Array.isArray(item.features) ? item.features : [],
+            applications: Array.isArray(item.applications) ? item.applications : [],
             whatsIncluded: [],
-            specs: {},
+            specs: normalizedSpecs,
             documents: [],
           };
         });
@@ -1125,47 +1139,62 @@ export default function StoreKioskPage() {
     [productsList, stockFilterMode],
   );
 
-  // Compute live product counts for standard sidebar categories
+  // Canonical sidebar categories (synchronized identically with Website & Mobile App DB categories)
   const sidebarCategoriesWithCounts = useMemo(() => {
-    return SIDEBAR_CATEGORIES.map((cat) => {
-      let count = 0;
-      if (cat.id === "all") {
-        count = stockScopedProducts.length;
-      } else {
-        count = stockScopedProducts.filter((p) => isProductMatchingCategory(p, cat.name)).length;
-      }
+    const getCategoryIcon = (name: string) => {
+      const n = name.toLowerCase();
+      if (n.includes("robot")) return Bot;
+      if (n.includes("arduino") || n.includes("microcontroller") || n.includes("board") || n.includes("pi")) return Cpu;
+      if (n.includes("sensor") || n.includes("iot") || n.includes("wireless")) return Radio;
+      if (n.includes("motor") || n.includes("driver") || n.includes("servo")) return Cog;
+      if (n.includes("drone") || n.includes("uav")) return Navigation;
+      if (n.includes("3d")) return Box;
+      if (n.includes("stem") || n.includes("edu")) return GraduationCap;
+      if (n.includes("tool")) return Wrench;
+      if (n.includes("battery") || n.includes("power") || n.includes("electronic") || n.includes("component")) return Zap;
+      return Package;
+    };
+
+    const productCatNames = stockScopedProducts
+      .map((p) => {
+        const rawCat = typeof p.category === "object" ? (p.category as any)?.name : p.category;
+        return String(rawCat || "").trim();
+      })
+      .filter(Boolean);
+
+    const allCategoryNames = Array.from(
+      new Set([...apiCategories, ...productCatNames]),
+    ).sort((a, b) => a.localeCompare(b));
+
+    const dynamicList = allCategoryNames.map((catName) => {
+      const count = stockScopedProducts.filter((p) => {
+        const rawCat = typeof p.category === "object" ? (p.category as any)?.name : p.category;
+        return String(rawCat || "").trim().toLowerCase() === catName.toLowerCase();
+      }).length;
       return {
-        ...cat,
+        id: catName.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        name: catName,
+        icon: getCategoryIcon(catName),
         count,
       };
     });
-  }, [stockScopedProducts]);
 
-  // Compute extra dynamic categories (e.g. custom admin categories like Resistors)
-  const extraCategories = useMemo(() => {
-    const canonicalMatches = new Set<string>();
-    for (const cat of SIDEBAR_CATEGORIES) {
-      if (cat.id !== "all") {
-        for (const p of stockScopedProducts) {
-          if (isProductMatchingCategory(p, cat.name)) {
-            canonicalMatches.add(p.id);
-          }
-        }
-      }
-    }
-    const unassigned = stockScopedProducts.filter((p) => !canonicalMatches.has(p.id));
-    const groups: Record<string, number> = {};
-    for (const p of unassigned) {
-      const rawCat = typeof p.category === "object" ? (p.category as any)?.name : p.category;
-      const catKey = String(rawCat || "Other Hardware").trim() || "Other Hardware";
-      groups[catKey] = (groups[catKey] || 0) + 1;
-    }
-    return Object.entries(groups).map(([name, count]) => ({
-      id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-      name,
-      count,
-    }));
-  }, [productsList]);
+    return [
+      {
+        id: "all",
+        name: "All Products",
+        icon: LayoutGrid,
+        count: stockScopedProducts.length,
+      },
+      ...dynamicList,
+    ];
+  }, [apiCategories, stockScopedProducts]);
+
+  // All canonical categories are listed directly above; no duplicate overflow bucket needed
+  const extraCategories = useMemo(
+    () => [] as { id: string; name: string; count: number }[],
+    [],
+  );
 
   const availableInStoreCount = useMemo(
     () => productsList.filter((p) => Number(p.stock ?? 0) > 0).length,
@@ -1176,7 +1205,7 @@ export default function StoreKioskPage() {
     [productsList],
   );
 
-  // Derived filtered products (respects per-store availability filter, category, and search)
+  // Derived filtered products (respects per-store availability filter, exact category, and search)
   const filteredProducts = useMemo(() => {
     const term = search.trim().toLowerCase();
     return productsList.filter((p) => {
@@ -1199,7 +1228,7 @@ export default function StoreKioskPage() {
       if (!matchesSearch) return false;
       if (selectedCategory === "All" || selectedCategory === "All Products") return true;
 
-      return isProductMatchingCategory(p, selectedCategory);
+      return pCat === selectedCategory.trim().toLowerCase();
     });
   }, [productsList, search, selectedCategory, stockFilterMode]);
 
