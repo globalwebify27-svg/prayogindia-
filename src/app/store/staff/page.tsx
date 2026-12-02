@@ -31,6 +31,8 @@ export default function StoreStaffPage() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"POS_CASHIER" | "KIOSK_USER">("POS_CASHIER");
   const [assignedDevice, setAssignedDevice] = useState("");
+  const [onboardingMode, setOnboardingMode] = useState<"PASSWORD" | "INVITE">("PASSWORD");
+  const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
@@ -72,6 +74,7 @@ export default function StoreStaffPage() {
     setSubmitting(true);
 
     try {
+      const useInviteOnly = onboardingMode === "INVITE" || !password.trim();
       const res = await fetch("/api/store/staff", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -83,26 +86,36 @@ export default function StoreStaffPage() {
           email,
           role,
           assignedDevice,
-          inviteOnly: true,
+          inviteOnly: useInviteOnly,
+          password: useInviteOnly ? undefined : password.trim(),
         }),
       });
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setFormError(data.message || "Failed to invite salesman.");
+        setFormError(data.message || "Failed to create sales manager account.");
         return;
       }
 
       setSuccessMsg(
-        data.message || "Salesman invitation created. Share the setup link below.",
+        data.message ||
+          (useInviteOnly
+            ? "Salesman invitation created. Share the setup link below."
+            : "Sales Manager created & activated. Share their ID & store POS login URL."),
       );
       if (data.setupUrl) {
         setGeneratedLink(data.setupUrl);
+      } else {
+        setTimeout(() => {
+          setShowModal(false);
+          setSuccessMsg("");
+        }, 1200);
       }
       setName("");
       setEmployeeId("");
       setPhone("");
       setEmail("");
+      setPassword("");
       setAssignedDevice("");
       await fetchStaff();
     } catch (err: any) {
@@ -209,6 +222,27 @@ export default function StoreStaffPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span>Refresh</span>
           </button>
+        </div>
+      </div>
+
+      {/* Sales Manager POS Access Banner */}
+      <div className="bg-slate-50 border border-slate-200/90 p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div className="text-slate-700 font-semibold">
+          Sales Manager POS Terminal URL for{" "}
+          <span className="font-black text-slate-900">{storeCode}</span>:{" "}
+          <code className="bg-white border border-slate-200 px-2 py-0.5 rounded-md font-mono text-[#2563EB]">
+            /walk-in/{storeCode.toLowerCase()}
+          </code>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <a
+            href={`/walk-in/${storeCode.toLowerCase()}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-[11px] transition-colors"
+          >
+            Open Salesman POS
+          </a>
         </div>
       </div>
 
@@ -513,9 +547,64 @@ export default function StoreStaffPage() {
                   />
                 </div>
 
+                {/* Credential Provisioning Mode */}
+                <div className="pt-1 space-y-2">
+                  <label className="block text-[11px] font-bold text-slate-700">
+                    Login Credentials Setup
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setOnboardingMode("PASSWORD")}
+                      className={`py-2 px-3 rounded-xl border text-[11px] font-bold cursor-pointer ${
+                        onboardingMode === "PASSWORD"
+                          ? "border-[#2563EB] bg-blue-50 text-[#2563EB]"
+                          : "border-slate-200 bg-slate-50 text-slate-600"
+                      }`}
+                    >
+                      Set ID &amp; Password Now
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOnboardingMode("INVITE")}
+                      className={`py-2 px-3 rounded-xl border text-[11px] font-bold cursor-pointer ${
+                        onboardingMode === "INVITE"
+                          ? "border-[#2563EB] bg-blue-50 text-[#2563EB]"
+                          : "border-slate-200 bg-slate-50 text-slate-600"
+                      }`}
+                    >
+                      Send Setup Invite Link
+                    </button>
+                  </div>
+
+                  {onboardingMode === "PASSWORD" && (
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1 mt-1">
+                        Sales Manager Password <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="password"
+                        required={onboardingMode === "PASSWORD"}
+                        minLength={6}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Min 6 characters for immediate login"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:bg-white focus:outline-none focus:border-[#2563EB]"
+                      />
+                    </div>
+                  )}
+                </div>
+
                 {formError && (
                   <div className="bg-red-50 border border-red-200 p-2.5 rounded-xl text-red-700 text-xs font-bold">
                     {formError}
+                  </div>
+                )}
+
+                {successMsg && !generatedLink && (
+                  <div className="bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl text-emerald-800 text-xs font-bold flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>{successMsg}</span>
                   </div>
                 )}
 
@@ -526,7 +615,13 @@ export default function StoreStaffPage() {
                     className="flex-1 py-2.5 bg-[#2563EB] hover:bg-blue-700 disabled:opacity-60 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
                   >
                     <UserCheck className="w-4 h-4" />
-                    <span>{submitting ? "Generating Invite..." : "Send Salesman Invite"}</span>
+                    <span>
+                      {submitting
+                        ? "Saving..."
+                        : onboardingMode === "PASSWORD"
+                          ? "Create Sales Manager Account"
+                          : "Send Salesman Invite"}
+                    </span>
                   </button>
                   <button
                     type="button"

@@ -50,7 +50,7 @@ import {
   generateSessionId,
   POS_BROADCAST_CHANNEL,
 } from "@/data/storeConfig";
-import { PRODUCTS, Product } from "@/data/mockData";
+import { type Product } from "@/data/mockData";
 import { QuickViewModal } from "@/components/products/QuickViewModal";
 import { RoboticOrderSuccess } from "@/components/walk-in/RoboticOrderSuccess";
 import { OrderTruckButton } from "@/components/walk-in/OrderTruckButton";
@@ -759,7 +759,8 @@ export default function StoreKioskPage() {
   const [cart, setCart] = useState<KioskCartItem[]>([]);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
-  const [productsList, setProductsList] = useState<Product[]>(PRODUCTS);
+  const [stockFilterMode, setStockFilterMode] = useState<"IN_STOCK" | "ALL">("IN_STOCK");
+  const [productsList, setProductsList] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState<boolean>(false);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -1116,35 +1117,43 @@ export default function StoreKioskPage() {
     return () => clearInterval(timer);
   }, [bannerCount, isBannerPaused]);
 
+  const stockScopedProducts = useMemo(
+    () =>
+      stockFilterMode === "IN_STOCK"
+        ? productsList.filter((p) => Number(p.stock ?? 0) > 0)
+        : productsList,
+    [productsList, stockFilterMode],
+  );
+
   // Compute live product counts for standard sidebar categories
   const sidebarCategoriesWithCounts = useMemo(() => {
     return SIDEBAR_CATEGORIES.map((cat) => {
       let count = 0;
       if (cat.id === "all") {
-        count = productsList.length;
+        count = stockScopedProducts.length;
       } else {
-        count = productsList.filter((p) => isProductMatchingCategory(p, cat.name)).length;
+        count = stockScopedProducts.filter((p) => isProductMatchingCategory(p, cat.name)).length;
       }
       return {
         ...cat,
         count,
       };
     });
-  }, [productsList]);
+  }, [stockScopedProducts]);
 
   // Compute extra dynamic categories (e.g. custom admin categories like Resistors)
   const extraCategories = useMemo(() => {
     const canonicalMatches = new Set<string>();
     for (const cat of SIDEBAR_CATEGORIES) {
       if (cat.id !== "all") {
-        for (const p of productsList) {
+        for (const p of stockScopedProducts) {
           if (isProductMatchingCategory(p, cat.name)) {
             canonicalMatches.add(p.id);
           }
         }
       }
     }
-    const unassigned = productsList.filter((p) => !canonicalMatches.has(p.id));
+    const unassigned = stockScopedProducts.filter((p) => !canonicalMatches.has(p.id));
     const groups: Record<string, number> = {};
     for (const p of unassigned) {
       const rawCat = typeof p.category === "object" ? (p.category as any)?.name : p.category;
@@ -1158,10 +1167,22 @@ export default function StoreKioskPage() {
     }));
   }, [productsList]);
 
-  // Derived filtered products (when a specific category or search is active)
+  const availableInStoreCount = useMemo(
+    () => productsList.filter((p) => Number(p.stock ?? 0) > 0).length,
+    [productsList],
+  );
+  const totalStoreUnits = useMemo(
+    () => productsList.reduce((sum, p) => sum + Math.max(0, Number(p.stock ?? 0)), 0),
+    [productsList],
+  );
+
+  // Derived filtered products (respects per-store availability filter, category, and search)
   const filteredProducts = useMemo(() => {
     const term = search.trim().toLowerCase();
     return productsList.filter((p) => {
+      if (stockFilterMode === "IN_STOCK" && Number(p.stock ?? 0) <= 0) {
+        return false;
+      }
       const rawCat = typeof p.category === "object" ? (p.category as any)?.name : p.category;
       const pCat = String(rawCat || "").toLowerCase();
       const pName = String(p.name || "").toLowerCase();
@@ -1180,7 +1201,7 @@ export default function StoreKioskPage() {
 
       return isProductMatchingCategory(p, selectedCategory);
     });
-  }, [productsList, search, selectedCategory]);
+  }, [productsList, search, selectedCategory, stockFilterMode]);
 
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
   const subtotal = cart.reduce((s, i) => s + i.product.price * i.quantity, 0);
@@ -1572,6 +1593,59 @@ export default function StoreKioskPage() {
             )}
           </div>
 
+          {/* 1.5 Store Inventory & Salesman Dashboard Summary Bar */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <div className="inline-flex items-center gap-2 bg-slate-900 text-white px-3 py-1.5 rounded-xl font-bold">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                <span>{staffSession?.name || "Store Staff"}</span>
+                {staffSession?.username && (
+                  <span className="text-slate-400 font-mono text-[10px]">
+                    @{staffSession.username}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 text-slate-600 font-semibold">
+                <span className="bg-blue-50 text-[#2563EB] border border-blue-200 px-2.5 py-1 rounded-lg font-bold text-[11px]">
+                  {rawStoreId.toUpperCase()} Store
+                </span>
+                <span>
+                  <strong className="text-slate-900 font-mono">{availableInStoreCount}</strong> products available
+                </span>
+                <span className="text-slate-300">•</span>
+                <span>
+                  <strong className="text-slate-900 font-mono">{totalStoreUnits.toLocaleString("en-IN")}</strong> total units
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 text-[11px] font-bold self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setStockFilterMode("IN_STOCK")}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  stockFilterMode === "IN_STOCK"
+                    ? "bg-white text-slate-900 shadow-xs font-black"
+                    : "text-slate-500 hover:text-slate-900"
+                }`}
+              >
+                Available in Store ({availableInStoreCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStockFilterMode("ALL")}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                  stockFilterMode === "ALL"
+                    ? "bg-white text-slate-900 shadow-xs font-black"
+                    : "text-slate-500 hover:text-slate-900"
+                }`}
+              >
+                All Catalog ({productsList.length})
+              </button>
+            </div>
+          </div>
+
           {/* 2. Products Section */}
           <div>
             <div className="flex items-center justify-between mb-4">
@@ -1580,8 +1654,10 @@ export default function StoreKioskPage() {
                 <h2 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
                   {search.trim()
                     ? `Search Results for "${search}"`
+                    : stockFilterMode === "IN_STOCK" && isAllSelected
+                    ? `Available Products in ${rawStoreId.toUpperCase()}`
                     : isAllSelected
-                    ? "Featured Products"
+                    ? "All Catalog Products"
                     : selectedCategory}
                 </h2>
                 <span className="text-xs font-bold text-slate-400 ml-1">
@@ -1607,12 +1683,29 @@ export default function StoreKioskPage() {
             {loadingProducts && productsList.length === 0 ? (
               <KioskGridSkeleton count={8} />
             ) : filteredProducts.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center text-slate-400 shadow-2xs">
-                <Package className="w-12 h-12 mx-auto mb-3 opacity-40" />
-                <p className="font-bold text-sm text-slate-700">No products found</p>
-                <p className="text-xs mt-1">
-                  Try another keyword or select a different category
-                </p>
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-slate-400 shadow-2xs space-y-3">
+                <Package className="w-12 h-12 mx-auto opacity-40" />
+                <div>
+                  <p className="font-bold text-sm text-slate-700">
+                    {stockFilterMode === "IN_STOCK" && availableInStoreCount === 0
+                      ? `No in-stock inventory allocated to ${store.name} yet`
+                      : "No products found"}
+                  </p>
+                  <p className="text-xs mt-1 text-slate-500">
+                    {stockFilterMode === "IN_STOCK" && availableInStoreCount === 0
+                      ? "Ask your Super Admin or Store Manager to add inward stock or approve a transfer to this store."
+                      : "Try another keyword, select a different category, or view all catalog items."}
+                  </p>
+                </div>
+                {stockFilterMode === "IN_STOCK" && productsList.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setStockFilterMode("ALL")}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                  >
+                    View Full Store Catalog ({productsList.length})
+                  </button>
+                )}
               </div>
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">

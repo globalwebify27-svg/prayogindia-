@@ -421,6 +421,7 @@ vi.mock("@/lib/db", () => {
         findFirst: vi.fn(async () => null),
         findMany: vi.fn(async () => []),
         updateMany: vi.fn(async () => ({ count: 0 })),
+        upsert: vi.fn(async ({ create }: any) => create),
       },
       order: {
         findMany: vi.fn(async ({ where }: any = {}) => {
@@ -628,6 +629,7 @@ import {
   POST as storeTransferPost,
   PATCH as storeTransferPatch,
 } from "@/app/api/store/transfers/route";
+import { POST as storeStaffPost } from "@/app/api/store/staff/route";
 import { GET as invoiceGet } from "@/app/api/invoices/[orderId]/route";
 import { createStaffActionToken, generateInvitedPasswordPlaceholder } from "@/lib/staffInvites";
 import { hashPassword } from "@/lib/authUtils";
@@ -1122,5 +1124,113 @@ describe("Offline Physical Store Management & POS Suite", () => {
       { params: Promise.resolve({ orderId }) },
     );
     expect(crossStoreInv.status).toBe(403);
+  });
+
+  // ── 8. End-to-End Hierarchy: Super Admin -> Store Owner (ID/Pwd) -> Sales Manager (ID/Pwd) -> Separate Store Inventory ─
+  it("supports direct ID & password creation from Super Admin to Store Owner to Sales Manager with isolated store inventory", async () => {
+    mocks.staffSession = {
+      id: "admin-1",
+      name: "Super Admin",
+      email: "admin@prayogindia.com",
+      role: "SUPER_ADMIN",
+    };
+
+    // 1. Super Admin creates JAIPUR offline store + sets Store Owner ID & password directly
+    const createStoreRes = await createStorePost(
+      new NextRequest("http://localhost:3000/api/admin/stores", {
+        method: "POST",
+        body: JSON.stringify({
+          code: "JAIPUR",
+          name: "Prayog India Jaipur Store",
+          address: "MI Road",
+          city: "Jaipur",
+          state: "Rajasthan",
+          pincode: "302001",
+          contactPhone: "+91 98290 12345",
+          contactEmail: "jaipur@prayogindia.com",
+          managerName: "Vikram Rathore",
+          managerUsername: "jaipur_owner",
+          managerEmail: "vikram@prayogindia.com",
+          managerPassword: "OwnerPass#2026",
+        }),
+      }),
+    );
+    const createdStore = await createStoreRes.json();
+    expect(createStoreRes.status).toBe(201);
+    expect(createdStore.data.code).toBe("JAIPUR");
+    expect(createdStore.data.status).toBe("Operational");
+    expect(JSON.stringify(createdStore)).not.toContain("OwnerPass#2026");
+
+    // 2. Store Owner logs in immediately with the ID & password Super Admin created
+    const ownerLoginRes = await staffLoginPost(
+      new NextRequest("http://localhost:3000/api/staff/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          username: "jaipur_owner",
+          password: "OwnerPass#2026",
+        }),
+      }),
+    );
+    const ownerLogin = await ownerLoginRes.json();
+    expect(ownerLoginRes.status).toBe(200);
+    expect(ownerLogin.user.storeCode).toBe("JAIPUR");
+    expect(ownerLogin.redirectTo).toBe("/store/dashboard");
+
+    // 3. Store Owner creates a Sales Manager with ID & password strictly for JAIPUR
+    mocks.staffSession = ownerLogin.user;
+    const createSalesRes = await storeStaffPost(
+      new NextRequest("http://localhost:3000/api/store/staff", {
+        method: "POST",
+        body: JSON.stringify({
+          name: "Meena Kumari",
+          username: "jaipur_sales_1",
+          email: "meena@prayogindia.com",
+          phone: "+91 98290 99887",
+          role: "POS_CASHIER",
+          password: "SalesPass#2026",
+          inviteOnly: false,
+        }),
+      }),
+    );
+    const createdSales = await createSalesRes.json();
+    expect(createSalesRes.status).toBe(201);
+    expect(createdSales.data.status).toBe("ACTIVE");
+    expect(createdSales.data.storeCode).toBe("JAIPUR");
+
+    // 4. Sales Manager logs in with their ID & password -> routed to /walk-in/jaipur & sees ONLY Jaipur's separate stock
+    const salesLoginRes = await staffLoginPost(
+      new NextRequest("http://localhost:3000/api/staff/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          username: "jaipur_sales_1",
+          password: "SalesPass#2026",
+        }),
+      }),
+    );
+    const salesLogin = await salesLoginRes.json();
+    expect(salesLoginRes.status).toBe(200);
+    expect(salesLogin.redirectTo).toBe("/walk-in/jaipur");
+
+    // Allocate 7 Arduino Uno specifically to JAIPUR store inventory
+    const jaipurInv = mocks.storeInventories.find(
+      (i) => i.productId === "prd-arduino-uno" && i.storeId === createdStore.data.id,
+    );
+    expect(jaipurInv).toBeTruthy();
+    jaipurInv.quantity = 7;
+    jaipurInv.availableQuantity = 7;
+
+    mocks.staffSession = salesLogin.user;
+    const jaipurPosRes = await posProductsGet(
+      new NextRequest("http://localhost:3000/api/pos/products?storeId=JAIPUR"),
+    );
+    const jaipurPos = await jaipurPosRes.json();
+    expect(jaipurPosRes.status).toBe(200);
+    expect(jaipurPos.products[0].stock).toBe(7);
+
+    // Jaipur Sales Manager cannot access Patna or Ranchi inventory
+    const deniedPatna = await posProductsGet(
+      new NextRequest("http://localhost:3000/api/pos/products?storeId=PATNA"),
+    );
+    expect(deniedPatna.status).toBe(403);
   });
 });

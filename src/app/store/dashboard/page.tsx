@@ -266,7 +266,7 @@ export default function StoreDashboardPage() {
             </div>
           </div>
           <div className="text-xl sm:text-2xl font-black text-teal-600 font-mono">
-            {kpis?.inventoryHealthScore || 92}%
+            {kpis?.inventoryHealthScore ?? 0}%
           </div>
           <div className="text-[10px] text-slate-500 mt-1">
             Catalog availability index

@@ -132,10 +132,20 @@ export async function GET(req: NextRequest) {
     const outOfStockCount = inventoryRows.filter(
       (r) => Math.max(0, r.quantity - r.reservedQuantity) <= 0,
     ).length;
+    const totalSkus = inventoryRows.length;
+    const inStockSkus = totalSkus - outOfStockCount;
+    const inventoryHealthScore =
+      totalSkus > 0 ? Math.round((inStockSkus / totalSkus) * 100) : 0;
 
     const paymentMap = Object.fromEntries(
       analytics.paymentBreakdown.map((pm) => [pm.method, pm.amount]),
     );
+    const paymentsTotal =
+      (paymentMap.CASH || 0) +
+      (paymentMap.UPI || 0) +
+      (paymentMap.CARD || 0) +
+      (paymentMap.BANK_TRANSFER || 0) +
+      (paymentMap.SPLIT || 0);
 
     // Enrich staff leaderboard with all salesmen registered at this store
     const salesByStaffMap = new Map(
@@ -182,12 +192,17 @@ export async function GET(req: NextRequest) {
           todayOrdersCount: analytics.todayOrders.length,
           avgOrderValue: analytics.avgOrderValue,
           pendingOrders: analytics.pendingOrders.length,
+          pendingOrdersCount: analytics.pendingOrders.length,
           cancelledOrReturnedCount: analytics.returnedOrCancelled.length,
           totalStock,
-          totalSkus: inventoryRows.length,
+          totalStoreUnits: totalStock,
+          totalSkus,
+          inStockSkus,
+          inventoryHealthScore,
           lowStockCount: lowStockItems.length,
           outOfStockCount,
           incomingTransfers: transfersCount,
+          pendingTransfersCount: transfersCount,
           activeDevices: devices.filter((d) => d.status === "ACTIVE").length,
           totalDevices: devices.length,
           staffCount: branchStaff.length,
@@ -198,6 +213,7 @@ export async function GET(req: NextRequest) {
           card: paymentMap.CARD || 0,
           bankTransfer: paymentMap.BANK_TRANSFER || 0,
           split: paymentMap.SPLIT || 0,
+          total: paymentsTotal,
         },
         lowStockItems: lowStockItems.slice(0, 12).map((r) => ({
           productId: r.productId,

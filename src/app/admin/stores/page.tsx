@@ -133,6 +133,7 @@ export default function AdminStoresPage() {
   const [newMgrEmail, setNewMgrEmail] = useState("");
   const [newMgrPhone, setNewMgrPhone] = useState("");
   const [newMgrUsername, setNewMgrUsername] = useState("");
+  const [newMgrPassword, setNewMgrPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -203,7 +204,8 @@ export default function AdminStoresPage() {
           managerEmail: newMgrEmail.trim() || undefined,
           managerPhone: newMgrPhone.trim() || undefined,
           managerUsername: newMgrUsername.trim() || undefined,
-          activateImmediately: false,
+          managerPassword: newMgrPassword.trim() || undefined,
+          activateImmediately: Boolean(newMgrPassword.trim()),
         }),
       });
 
@@ -224,6 +226,7 @@ export default function AdminStoresPage() {
         setNewMgrEmail("");
         setNewMgrPhone("");
         setNewMgrUsername("");
+        setNewMgrPassword("");
         setFeedback({
           type: "success",
           message: `Store "${data.data.name}" (${data.data.code}) created with status "${data.data.status}".`,
@@ -825,6 +828,22 @@ export default function AdminStoresPage() {
                       value={newMgrPhone}
                       onChange={(e) => setNewMgrPhone(e.target.value)}
                       placeholder="+91 98..."
+                      className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-slate-900"
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Manager Password{" "}
+                      <span className="font-normal text-slate-400">
+                        (Set directly for immediate Store Owner login, or leave blank to generate invite link)
+                      </span>
+                    </label>
+                    <input
+                      type="password"
+                      minLength={6}
+                      value={newMgrPassword}
+                      onChange={(e) => setNewMgrPassword(e.target.value)}
+                      placeholder="Min 6 characters (optional)"
                       className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-slate-900"
                     />
                   </div>

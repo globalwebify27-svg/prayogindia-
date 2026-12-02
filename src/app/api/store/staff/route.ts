@@ -235,9 +235,9 @@ export async function POST(request: Request) {
       .replace(/[^a-z0-9_.-]/g, "_");
     const cleanEmail = email ? normalizeEmail(String(email)) : null;
 
-    if (!inviteOnly && (!password || String(password).length < 8)) {
+    if (!inviteOnly && (!password || String(password).length < 6)) {
       return NextResponse.json(
-        { success: false, message: "Password must be at least 8 characters." },
+        { success: false, message: "Password must be at least 6 characters." },
         { status: 400, headers },
       );
     }

@@ -35,14 +35,22 @@ export interface InventoryItemRow {
   patnaStock: number;
   delhiStock: number;
   mumbaiStock: number;
+  storeStocks: Record<string, number>;
   reservedStock: number;
   inStock: boolean;
   shippingTag: string;
 }
 
 type InventoryTab = "stock" | "transfers" | "adjustments";
-type StoreKey = "ALL" | "RANCHI" | "PATNA" | "DELHI" | "MUMBAI";
+type StoreKey = "ALL" | string;
 type StockStatusFilter = "ALL" | "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK";
+
+interface DynamicStoreMeta {
+  key: string;
+  id: string;
+  label: string;
+  sublabel: string;
+}
 
 type TransferRow = InterStoreTransfer & {
   rawStatus?: string;
@@ -138,6 +146,14 @@ function AdminInventoryContent() {
   const searchParams = useSearchParams();
 
   const [items, setItems] = useState<InventoryItemRow[]>([]);
+  const [dynamicStores, setDynamicStores] = useState<DynamicStoreMeta[]>(
+    STORE_META.map((s) => ({
+      key: s.key,
+      id: s.id,
+      label: s.label,
+      sublabel: s.sublabel,
+    })),
+  );
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [storeFilter, setStoreFilter] = useState<StoreKey>("ALL");
@@ -182,9 +198,7 @@ function AdminInventoryContent() {
   // Modal States
   const [showAddStockModal, setShowAddStockModal] = useState(false);
   const [selectedProductId, setSelectedProductId] = useState<string>("");
-  const [addStockStore, setAddStockStore] = useState<"ranchi" | "patna" | "delhi" | "mumbai">(
-    "ranchi",
-  );
+  const [addStockStore, setAddStockStore] = useState<string>("ranchi");
   const [addStockQuantity, setAddStockQuantity] = useState<number>(25);
   const [addStockNotes, setAddStockNotes] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -205,22 +219,52 @@ function AdminInventoryContent() {
   const [adjustNotes, setAdjustNotes] = useState<string>("");
 
   const fetchInventory = useCallback(() => {
-    return fetch("/api/admin/inventory")
-      .then((res) => res.json())
-      .then((data) => {
+    return Promise.all([
+      fetch("/api/admin/inventory").then((r) => r.json()),
+      fetch("/api/admin/stores").then((r) => r.json()).catch(() => null),
+    ])
+      .then(([data, storesData]) => {
+        if (storesData?.success && Array.isArray(storesData.data) && storesData.data.length > 0) {
+          setDynamicStores(
+            storesData.data.map((s: any) => ({
+              key: String(s.code).toUpperCase(),
+              id: String(s.code).toLowerCase(),
+              label: s.city || s.code,
+              sublabel: s.isCentralHub ? "Main Hub" : s.code,
+            })),
+          );
+        } else if (Array.isArray(data?.availableStores) && data.availableStores.length > 0) {
+          setDynamicStores(
+            data.availableStores.map((code: string) => ({
+              key: code.toUpperCase(),
+              id: code.toLowerCase(),
+              label: STORE_SHORT_LABEL[code.toLowerCase()] || code.toUpperCase(),
+              sublabel: code.toLowerCase() === "ranchi" ? "Main Hub" : "Branch",
+            })),
+          );
+        }
+
         if (data.success && Array.isArray(data.data)) {
           const mapped: InventoryItemRow[] = data.data.map((item: ApiInventoryMatrixRow) => {
-            const ranchi =
-              item.storeStocks?.ranchi?.stock ?? item.ranchiStock ?? item.centralStock ?? 0;
-            const patna = item.storeStocks?.patna?.stock ?? item.patnaStock ?? 0;
-            const delhi = item.storeStocks?.delhi?.stock ?? item.delhiStock ?? 0;
-            const mumbai = item.storeStocks?.mumbai?.stock ?? item.mumbaiStock ?? 0;
-            const reserved =
-              (item.storeStocks?.ranchi?.allocated ?? 0) +
-              (item.storeStocks?.patna?.allocated ?? 0) +
-              (item.storeStocks?.delhi?.allocated ?? 0) +
-              (item.storeStocks?.mumbai?.allocated ?? 0);
-            const total = item.totalNetworkStock ?? item.stock ?? ranchi + patna + delhi + mumbai;
+            const perStoreMap: Record<string, number> = {};
+            let computedReserved = 0;
+            if (item.storeStocks) {
+              for (const [k, val] of Object.entries(item.storeStocks)) {
+                perStoreMap[k.toLowerCase()] = Number(val?.stock ?? 0);
+                computedReserved += Number(val?.allocated ?? 0);
+              }
+            }
+            const ranchi = perStoreMap.ranchi ?? item.ranchiStock ?? item.centralStock ?? 0;
+            const patna = perStoreMap.patna ?? item.patnaStock ?? 0;
+            const delhi = perStoreMap.delhi ?? item.delhiStock ?? 0;
+            const mumbai = perStoreMap.mumbai ?? item.mumbaiStock ?? 0;
+            perStoreMap.ranchi = ranchi;
+            perStoreMap.patna = patna;
+            perStoreMap.delhi = delhi;
+            perStoreMap.mumbai = mumbai;
+
+            const dynamicSum = Object.values(perStoreMap).reduce((s, n) => s + n, 0);
+            const total = item.totalNetworkStock ?? item.stock ?? dynamicSum;
 
             return {
               id: item.productId || item.id || item.sku,
@@ -233,7 +277,8 @@ function AdminInventoryContent() {
               patnaStock: patna,
               delhiStock: delhi,
               mumbaiStock: mumbai,
-              reservedStock: reserved,
+              storeStocks: perStoreMap,
+              reservedStock: computedReserved,
               inStock: total > 0,
               shippingTag: "Standard",
             };
@@ -357,8 +402,8 @@ function AdminInventoryContent() {
     setSelectedProductId(targetId);
     setAddStockStore(
       storeFilter !== "ALL"
-        ? (storeFilter.toLowerCase() as "ranchi" | "patna" | "delhi" | "mumbai")
-        : "ranchi",
+        ? storeFilter.toLowerCase()
+        : dynamicStores[0]?.id || "ranchi",
     );
     setAddStockQuantity(25);
     setAddStockNotes("");
@@ -537,23 +582,24 @@ function AdminInventoryContent() {
 
   // Summary Metrics
   const summary = useMemo(() => {
-    const totals = {
+    const totals: Record<string, number> = {
       ALL: items.reduce((s, i) => s + i.stock, 0),
-      RANCHI: items.reduce((s, i) => s + i.ranchiStock, 0),
-      PATNA: items.reduce((s, i) => s + i.patnaStock, 0),
-      DELHI: items.reduce((s, i) => s + i.delhiStock, 0),
-      MUMBAI: items.reduce((s, i) => s + i.mumbaiStock, 0),
     };
-    const counts = {
+    const counts: Record<string, number> = {
       ALL: items.length,
-      RANCHI: items.filter((i) => i.ranchiStock > 0).length,
-      PATNA: items.filter((i) => i.patnaStock > 0).length,
-      DELHI: items.filter((i) => i.delhiStock > 0).length,
-      MUMBAI: items.filter((i) => i.mumbaiStock > 0).length,
     };
+    for (const st of dynamicStores) {
+      totals[st.key] = items.reduce(
+        (s, i) => s + Number(i.storeStocks?.[st.id] ?? 0),
+        0,
+      );
+      counts[st.key] = items.filter(
+        (i) => Number(i.storeStocks?.[st.id] ?? 0) > 0,
+      ).length;
+    }
     const lowOrOutCount = items.filter((i) => i.stock <= 5).length;
     return { totals, counts, lowOrOutCount };
-  }, [items]);
+  }, [items, dynamicStores]);
 
   const availableCategories = useMemo(() => {
     const cats = new Set<string>();
@@ -577,15 +623,9 @@ function AdminInventoryContent() {
         item.category.toLowerCase() === categoryFilter.toLowerCase();
 
       const activeStoreQty =
-        storeFilter === "RANCHI"
-          ? item.ranchiStock
-          : storeFilter === "PATNA"
-            ? item.patnaStock
-            : storeFilter === "DELHI"
-              ? item.delhiStock
-              : storeFilter === "MUMBAI"
-                ? item.mumbaiStock
-                : item.stock;
+        storeFilter === "ALL"
+          ? item.stock
+          : Number(item.storeStocks?.[storeFilter.toLowerCase()] ?? 0);
 
       const matchesStore = storeFilter === "ALL" || activeStoreQty > 0;
 
@@ -723,7 +763,7 @@ function AdminInventoryContent() {
           <div className="text-[11px] text-slate-400 font-medium">Network total</div>
         </button>
 
-        {STORE_META.map((store) => {
+        {dynamicStores.map((store) => {
           const isSelected = storeFilter === store.key && activeTab === "stock";
           return (
             <button
@@ -745,11 +785,11 @@ function AdminInventoryContent() {
                   {store.label}
                 </span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                  {summary.counts[store.key]} in stock
+                  {summary.counts[store.key] ?? 0} in stock
                 </span>
               </div>
               <div className="text-lg font-black text-slate-900">
-                {summary.totals[store.key].toLocaleString("en-IN")} units
+                {(summary.totals[store.key] ?? 0).toLocaleString("en-IN")} units
               </div>
               <div className="text-[11px] text-slate-400 font-medium">{store.sublabel}</div>
             </button>
@@ -898,10 +938,16 @@ function AdminInventoryContent() {
               <thead>
                 <tr className="border-b border-slate-200 text-slate-400 uppercase text-[10px] font-bold tracking-wider">
                   <th className="py-2.5 pr-4">Product</th>
-                  <th className="py-2.5 px-3 text-center whitespace-nowrap text-blue-700">Ranchi</th>
-                  <th className="py-2.5 px-3 text-center whitespace-nowrap">Patna</th>
-                  <th className="py-2.5 px-3 text-center whitespace-nowrap">Delhi</th>
-                  <th className="py-2.5 px-3 text-center whitespace-nowrap">Mumbai</th>
+                  {dynamicStores.map((st) => (
+                    <th
+                      key={st.key}
+                      className={`py-2.5 px-3 text-center whitespace-nowrap ${
+                        st.key === "RANCHI" ? "text-blue-700" : ""
+                      }`}
+                    >
+                      {st.label}
+                    </th>
+                  ))}
                   <th className="py-2.5 px-3 text-center whitespace-nowrap">Total</th>
                   <th className="py-2.5 pl-3 text-right whitespace-nowrap">Actions</th>
                 </tr>
@@ -909,13 +955,19 @@ function AdminInventoryContent() {
               <tbody className="divide-y divide-slate-100">
                 {loading && items.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-slate-400 font-medium">
+                    <td
+                      colSpan={dynamicStores.length + 3}
+                      className="py-10 text-center text-slate-400 font-medium"
+                    >
                       Loading inventory...
                     </td>
                   </tr>
                 ) : filteredItems.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-10 text-center text-slate-400 font-medium">
+                    <td
+                      colSpan={dynamicStores.length + 3}
+                      className="py-10 text-center text-slate-400 font-medium"
+                    >
                       No matching products found.
                     </td>
                   </tr>
@@ -929,53 +981,24 @@ function AdminInventoryContent() {
                         <div className="text-[11px] text-slate-400 font-mono mt-0.5">{item.sku}</div>
                       </td>
 
-                      <td className="py-3 px-3 text-center">
-                        <span
-                          className={`inline-block min-w-[2.25rem] px-2 py-0.5 rounded-lg border font-bold text-[11px] ${
-                            item.ranchiStock > 0
-                              ? "bg-blue-50 text-blue-800 border-blue-200"
-                              : "bg-slate-100 text-slate-400 border-slate-200/70"
-                          }`}
-                        >
-                          {item.ranchiStock}
-                        </span>
-                      </td>
-
-                      <td className="py-3 px-3 text-center">
-                        <span
-                          className={`inline-block min-w-[2.25rem] px-2 py-0.5 rounded-lg border font-bold text-[11px] ${
-                            item.patnaStock > 0
-                              ? "bg-slate-100 text-slate-800 border-slate-200"
-                              : "bg-slate-50 text-slate-400 border-slate-200/70"
-                          }`}
-                        >
-                          {item.patnaStock}
-                        </span>
-                      </td>
-
-                      <td className="py-3 px-3 text-center">
-                        <span
-                          className={`inline-block min-w-[2.25rem] px-2 py-0.5 rounded-lg border font-bold text-[11px] ${
-                            item.delhiStock > 0
-                              ? "bg-slate-100 text-slate-800 border-slate-200"
-                              : "bg-slate-50 text-slate-400 border-slate-200/70"
-                          }`}
-                        >
-                          {item.delhiStock}
-                        </span>
-                      </td>
-
-                      <td className="py-3 px-3 text-center">
-                        <span
-                          className={`inline-block min-w-[2.25rem] px-2 py-0.5 rounded-lg border font-bold text-[11px] ${
-                            item.mumbaiStock > 0
-                              ? "bg-slate-100 text-slate-800 border-slate-200"
-                              : "bg-slate-50 text-slate-400 border-slate-200/70"
-                          }`}
-                        >
-                          {item.mumbaiStock}
-                        </span>
-                      </td>
+                      {dynamicStores.map((st) => {
+                        const qty = Number(item.storeStocks?.[st.id] ?? 0);
+                        return (
+                          <td key={st.key} className="py-3 px-3 text-center">
+                            <span
+                              className={`inline-block min-w-[2.25rem] px-2 py-0.5 rounded-lg border font-bold text-[11px] ${
+                                st.key === "RANCHI" && qty > 0
+                                  ? "bg-blue-50 text-blue-800 border-blue-200"
+                                  : qty > 0
+                                    ? "bg-slate-100 text-slate-800 border-slate-200"
+                                    : "bg-slate-50 text-slate-400 border-slate-200/70"
+                              }`}
+                            >
+                              {qty}
+                            </span>
+                          </td>
+                        );
+                      })}
 
                       <td className="py-3 px-3 text-center">
                         <span
@@ -1316,15 +1339,14 @@ function AdminInventoryContent() {
                   <label className="block font-semibold text-slate-700 mb-1">Store</label>
                   <select
                     value={addStockStore}
-                    onChange={(e) =>
-                      setAddStockStore(e.target.value as "ranchi" | "patna" | "delhi" | "mumbai")
-                    }
+                    onChange={(e) => setAddStockStore(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-semibold text-slate-900"
                   >
-                    <option value="ranchi">Ranchi (Main Hub)</option>
-                    <option value="patna">Patna Branch</option>
-                    <option value="delhi">Delhi NCR</option>
-                    <option value="mumbai">Mumbai Hub</option>
+                    {dynamicStores.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.label} ({st.key})
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1403,10 +1425,11 @@ function AdminInventoryContent() {
                     onChange={(e) => setTransferSource(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-semibold text-slate-900"
                   >
-                    <option value="ranchi">Ranchi</option>
-                    <option value="patna">Patna</option>
-                    <option value="delhi">Delhi</option>
-                    <option value="mumbai">Mumbai</option>
+                    {dynamicStores.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.label} ({st.key})
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1417,10 +1440,11 @@ function AdminInventoryContent() {
                     onChange={(e) => setTransferDest(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-semibold text-slate-900"
                   >
-                    <option value="patna">Patna</option>
-                    <option value="delhi">Delhi</option>
-                    <option value="mumbai">Mumbai</option>
-                    <option value="ranchi">Ranchi</option>
+                    {dynamicStores.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.label} ({st.key})
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -1529,10 +1553,11 @@ function AdminInventoryContent() {
                     onChange={(e) => setAdjustStore(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-semibold text-slate-900"
                   >
-                    <option value="ranchi">Ranchi</option>
-                    <option value="patna">Patna</option>
-                    <option value="delhi">Delhi</option>
-                    <option value="mumbai">Mumbai</option>
+                    {dynamicStores.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.label} ({st.key})
+                      </option>
+                    ))}
                   </select>
                 </div>
 

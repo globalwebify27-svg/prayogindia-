@@ -4,7 +4,7 @@ import { hasRequiredRole } from "@/lib/staffAuth";
 import { getStaffOrAdminSession } from "@/lib/adminAuth";
 import { INITIAL_STORES } from "@/data/storesData";
 import { getSecurityHeaders } from "@/lib/security";
-import { normalizeEmail } from "@/lib/authUtils";
+import { normalizeEmail, hashPassword } from "@/lib/authUtils";
 import {
   createStaffActionToken,
   generateInvitedPasswordPlaceholder,
@@ -246,6 +246,7 @@ export async function POST(request: Request) {
       managerEmail: flatManagerEmail,
       managerPhone: flatManagerPhone,
       managerUsername: flatManagerUsername,
+      managerPassword: flatManagerPassword,
       manager,
       existingManagerId,
       activateImmediately = false,
@@ -255,6 +256,7 @@ export async function POST(request: Request) {
     const managerEmail = flatManagerEmail || manager?.email;
     const managerPhone = flatManagerPhone || manager?.phone;
     const managerUsername = flatManagerUsername || manager?.username;
+    const managerPassword = flatManagerPassword || manager?.password;
 
     if (!code || !name || !address || !city || !state || !pincode) {
       return NextResponse.json(
@@ -331,9 +333,28 @@ export async function POST(request: Request) {
         }
       }
 
-      const hasInvite = Boolean(managerName && cleanMgrUsername);
+      const hasDirectPassword = Boolean(
+        managerPassword && String(managerPassword).trim().length > 0,
+      );
+      if (hasDirectPassword && String(managerPassword).trim().length < 6) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Manager password must be at least 6 characters.",
+          },
+          { status: 400, headers },
+        );
+      }
+
+      const directPasswordHash = hasDirectPassword
+        ? await hashPassword(String(managerPassword).trim())
+        : null;
+
+      const hasInvite = Boolean(managerName && cleanMgrUsername && !hasDirectPassword);
       const initialStatus =
-        !hasInvite && activateImmediately ? "Operational" : "Pending Setup";
+        hasDirectPassword || (!hasInvite && activateImmediately)
+          ? "Operational"
+          : "Pending Setup";
 
       const result = await db.$transaction(async (tx) => {
         const createdStore = await tx.store.create({
@@ -379,11 +400,38 @@ export async function POST(request: Request) {
           passwordHash: string;
           role: string;
         } | null = null;
+        let createdDirectManager: {
+          id: string;
+          name: string;
+          username: string;
+          email: string | null;
+          status: string;
+        } | null = null;
 
         if (existingManagerId) {
           await tx.staffUser.update({
             where: { id: String(existingManagerId) },
             data: { storeId: createdStore.id, role: "STORE_MANAGER" },
+          });
+        } else if (managerName && cleanMgrUsername && directPasswordHash) {
+          createdDirectManager = await tx.staffUser.create({
+            data: {
+              name: String(managerName).trim(),
+              email: cleanMgrEmail,
+              username: cleanMgrUsername,
+              passwordHash: directPasswordHash,
+              role: "STORE_MANAGER",
+              storeId: createdStore.id,
+              phone: managerPhone ? String(managerPhone).trim() : null,
+              status: "ACTIVE",
+            },
+            select: {
+              id: true,
+              name: true,
+              username: true,
+              email: true,
+              status: true,
+            },
           });
         } else if (hasInvite && cleanMgrUsername) {
           const placeholderHash = generateInvitedPasswordPlaceholder();
@@ -409,7 +457,7 @@ export async function POST(request: Request) {
           });
         }
 
-        return { createdStore, invitedManager };
+        return { createdStore, invitedManager, createdDirectManager };
       });
 
       let managerInvite: {

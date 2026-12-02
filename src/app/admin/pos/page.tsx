@@ -328,9 +328,7 @@ export default function WalkInPOSPage() {
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // ── Active Store for Live Orders ──────────────────
-  const [liveStoreFilter, setLiveStoreFilter] = useState<
-    "ranchi" | "patna" | "delhi" | "all"
-  >("all");
+  const [liveStoreFilter, setLiveStoreFilter] = useState<string>("all");
 
   // Load live sessions from memory / server
   const refreshSessions = useCallback(() => {
@@ -578,6 +576,14 @@ export default function WalkInPOSPage() {
   const [emailSentAlert, setEmailSentAlert] = useState(false);
 
   // Success Receipt State with 6.1 Walk-in & 2.2 Customer Type Metadata Tags
+  const [dynamicStores, setDynamicStores] = useState<
+    Array<{ code: string; name: string; city: string; status: string }>
+  >([
+    { code: "RANCHI", name: "Ranchi Main Branch (Central Stock)", city: "Ranchi", status: "Operational" },
+    { code: "PATNA", name: "Patna Branch Store", city: "Patna", status: "Operational" },
+    { code: "DELHI", name: "Delhi Branch Store", city: "New Delhi", status: "Operational" },
+  ]);
+
   const [completedTransaction, setCompletedTransaction] = useState<{
     invoiceNo: string;
     orderSource: "WALK-IN";
@@ -612,16 +618,34 @@ export default function WalkInPOSPage() {
         if (data?.success && data?.user) {
           setIsDeviceAuthorized(true);
           setDeviceToken(`PRG_POS_STAFF_${data.user.id || "AUTH"}`);
-          if (data.user.storeId) {
-            setActiveStoreId(data.user.storeId as StoreId);
-            setSelectedStore(data.user.storeId.toLowerCase() as any);
+          const resolvedCode = data.user.storeCode || data.user.storeId;
+          if (resolvedCode) {
+            setActiveStoreId(String(resolvedCode).toUpperCase() as StoreId);
+            setSelectedStore(String(resolvedCode).toLowerCase() as any);
           }
         }
       } catch {
         // Continue in unauthorized state until activation key entered
       }
     }
+    async function loadStores() {
+      try {
+        const res = await fetch("/api/admin/stores");
+        const data = await res.json();
+        if (data?.success && Array.isArray(data.data) && data.data.length > 0) {
+          setDynamicStores(
+            data.data.map((s: any) => ({
+              code: String(s.code).toUpperCase(),
+              name: s.name,
+              city: s.city || s.code,
+              status: s.status || "Operational",
+            })),
+          );
+        }
+      } catch {}
+    }
     checkStaffAuth();
+    loadStores();
   }, []);
 
   // Fetch live stock data from API whenever store changes
@@ -1043,17 +1067,17 @@ export default function WalkInPOSPage() {
 
         <div className="flex items-center gap-2 flex-wrap">
           {/* Kiosk Quick Links */}
-          <div className="flex items-center gap-1.5">
-            {(["ranchi", "patna", "delhi"] as const).map((sid) => (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {dynamicStores.map((st) => (
               <a
-                key={sid}
-                href={`/walk-in/${sid}`}
+                key={st.code}
+                href={`/walk-in/${st.code.toLowerCase()}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-1 bg-slate-800 border border-slate-700 text-slate-300 hover:text-white hover:border-[#00AEEF] text-[10px] font-bold px-2.5 py-1.5 rounded-xl transition-colors"
               >
                 <Store className="w-3 h-3" />
-                {sid.charAt(0).toUpperCase() + sid.slice(1)}
+                {st.city || st.code}
                 <ExternalLink className="w-2.5 h-2.5 opacity-50" />
               </a>
             ))}
@@ -1072,15 +1096,15 @@ export default function WalkInPOSPage() {
                 }}
                 className="bg-transparent text-xs font-extrabold text-white focus:outline-none pr-3 py-1 cursor-pointer"
               >
-                <option value="ranchi" className="bg-slate-900 text-white">
-                  Ranchi Main Branch (Central Stock)
-                </option>
-                <option value="patna" className="bg-slate-900 text-white">
-                  Patna Branch Store
-                </option>
-                <option value="delhi" className="bg-slate-900 text-white">
-                  Delhi Branch Store
-                </option>
+                {dynamicStores.map((st) => (
+                  <option
+                    key={st.code}
+                    value={st.code.toLowerCase()}
+                    className="bg-slate-900 text-white"
+                  >
+                    {st.name} ({st.code})
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -1156,15 +1180,14 @@ export default function WalkInPOSPage() {
 
         {activeTab === "live" && (
           <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-              {(
-                [
-                  { value: "all", label: "All Stores" },
-                  { value: "ranchi", label: "Ranchi" },
-                  { value: "patna", label: "Patna" },
-                  { value: "delhi", label: "Delhi" },
-                ] as const
-              ).map((opt) => (
+            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl flex-wrap">
+              {[
+                { value: "all", label: "All Stores" },
+                ...dynamicStores.map((st) => ({
+                  value: st.code.toLowerCase(),
+                  label: st.city || st.code,
+                })),
+              ].map((opt) => (
                 <button
                   key={opt.value}
                   onClick={() => setLiveStoreFilter(opt.value)}
@@ -1239,16 +1262,16 @@ export default function WalkInPOSPage() {
                     appear here instantly.
                   </p>
                   <div className="mt-6 flex items-center justify-center gap-3 flex-wrap">
-                    {(["ranchi", "patna", "delhi"] as const).map((sid) => (
+                    {dynamicStores.map((st) => (
                       <a
-                        key={sid}
-                        href={`/walk-in/${sid}`}
+                        key={st.code}
+                        href={`/walk-in/${st.code.toLowerCase()}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center gap-1.5 text-xs font-extrabold text-[#00AEEF] bg-[#E0F7FC] px-3 py-2 rounded-xl hover:bg-[#00AEEF] hover:text-white transition-colors"
                       >
                         <Store className="w-3.5 h-3.5" />
-                        Open {sid.charAt(0).toUpperCase() + sid.slice(1)} Kiosk
+                        Open {st.city || st.code} Kiosk
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     ))}
