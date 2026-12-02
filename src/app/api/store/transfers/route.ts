@@ -1,356 +1,452 @@
-import { NextResponse } from "next/server";
-import { getAuthenticatedStaff, hasStoreAccess } from "@/lib/staffAuth";
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { hasRequiredRole, hasStoreAccess } from "@/lib/staffAuth";
+import { getStaffOrAdminSession } from "@/lib/adminAuth";
 import {
+  createStockTransferRequest,
   getStockTransfers,
+  resolveStoreRecord,
   updateStockTransferStatus,
   TransferStatus,
 } from "@/lib/inventoryEngine";
-import { StoreId, STORES } from "@/data/storeConfig";
-import { getSecurityHeaders } from "@/lib/security";
+import { recordAuditLog } from "@/lib/auditLogger";
 
-// Persistent inter-store transfers log using globalThis across all API routes and dev hot-reloads
-const globalForTransfers = globalThis as unknown as {
-  _PRAYOG_STORE_TRANSFERS: any[] | undefined;
-};
+export const dynamic = "force-dynamic";
 
-const INITIAL_TRANSFERS: any[] = [
-  {
-    id: "TRF-2026-5074",
-    transferNumber: "TRF-2026-5074",
-    sourceStoreId: "ranchi",
-    sourceStoreName: "Prayog India Central Experience Hub",
-    destinationStoreId: "patna",
-    destinationStoreName: "Prayog India Robotics & STEM Branch",
-    status: "REQUESTED",
-    requestedBy: "Jay Prakash",
-    requesterRole: "STORE_MANAGER",
-    items: [
-      {
-        productId: "prod-ard-nano",
-        name: "Arduino Nano V3 CH340 Type-C Microcontroller",
-        sku: "PRG-ARD-003",
-        quantity: 9,
-      },
-      {
-        productId: "prod-ard-mega",
-        name: "Arduino Mega 2560 R3 Board (ATmega2560)",
-        sku: "PRG-ARD-002",
-        quantity: 5,
-      },
-    ],
-    notes: "Urgent replenishment for upcoming STEM robotics workshop in Patna",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: "TRF-2026-901",
-    transferNumber: "TRF-2026-901",
-    sourceStoreId: "ranchi",
-    sourceStoreName: "Prayog India Ranchi Main Branch & Central Hub",
-    destinationStoreId: "patna",
-    destinationStoreName: "Prayog India Patna Robotics & STEM Branch",
-    status: "DISPATCHED",
-    items: [
-      {
-        productId: "prod-ard-uno",
-        name: "Arduino Uno R3 Official Rev3 Board",
-        sku: "PRG-ARD-001",
-        quantity: 20,
-      },
-      {
-        productId: "prod-esp32",
-        name: "ESP32 Development Board (Wi-Fi + BLE)",
-        sku: "ESP32-001",
-        quantity: 35,
-      },
-    ],
-    notes: "Restocking monthly quota for Patna STEM labs",
-    createdAt: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
-    updatedAt: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: "TRF-2026-902",
-    transferNumber: "TRF-2026-902",
-    sourceStoreId: "ranchi",
-    sourceStoreName: "Prayog India Ranchi Main Branch & Central Hub",
-    destinationStoreId: "delhi",
-    destinationStoreName: "Prayog India NCR Innovation Center",
-    status: "APPROVED",
-    items: [
-      {
-        productId: "prod-arm",
-        name: "4-DOF Acrylic Robotic Arm Manipulator Kit",
-        sku: "ROB-ARM-01",
-        quantity: 10,
-      },
-    ],
-    notes: "Exhibition and workshop stock for Delhi center",
-    createdAt: new Date(Date.now() - 12 * 3600 * 1000).toISOString(),
-    updatedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: "TRF-2026-899",
-    transferNumber: "TRF-2026-899",
-    sourceStoreId: "patna",
-    sourceStoreName: "Prayog India Patna Robotics & STEM Branch",
-    destinationStoreId: "ranchi",
-    destinationStoreName: "Prayog India Ranchi Main Branch & Central Hub",
-    status: "RECEIVED",
-    items: [
-      {
-        productId: "prod-sg90",
-        name: "Tower Pro SG90 9g Micro Servo Motor",
-        sku: "PRG-MOT-808",
-        quantity: 50,
-      },
-    ],
-    notes: "Inter-branch balance transfer completed",
-    createdAt: new Date(Date.now() - 5 * 86400 * 1000).toISOString(),
-    updatedAt: new Date(Date.now() - 3 * 86400 * 1000).toISOString(),
-  },
-];
-
-if (!globalForTransfers._PRAYOG_STORE_TRANSFERS) {
-  globalForTransfers._PRAYOG_STORE_TRANSFERS = [...INITIAL_TRANSFERS];
-}
-
-const STORE_TRANSFER_REQUESTS = globalForTransfers._PRAYOG_STORE_TRANSFERS;
-
-// GET /api/store/transfers - List transfers strictly scoped to this store
-export async function GET(request: Request) {
-  const headers = getSecurityHeaders();
-  const staff = await getAuthenticatedStaff();
-
-  if (
-    !staff ||
-    (staff.role !== "STORE_MANAGER" && staff.role !== "SUPER_ADMIN")
-  ) {
-    return NextResponse.json(
-      { success: false, message: "Forbidden. Store Manager access required." },
-      { status: 403, headers },
-    );
-  }
-
-  const { searchParams } = new URL(request.url);
-  const targetStore = (
-    staff.role === "STORE_MANAGER"
-      ? staff.storeCode || "PATNA"
-      : searchParams.get("storeId") || staff.storeCode || "PATNA"
-  ).toLowerCase() as StoreId;
-
-  // Retrieve global transfers and merge with local requests
-  let engineTransfers: any[] = [];
+/**
+ * GET /api/store/transfers
+ * Returns inter-store stock transfers involving the requested (and authorized) store.
+ */
+export async function GET(req: NextRequest) {
   try {
-    engineTransfers = await getStockTransfers();
-  } catch {}
+    const staff = await getStaffOrAdminSession();
+    if (!staff) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" },
+        { status: 401 },
+      );
+    }
 
-  const combined = [...STORE_TRANSFER_REQUESTS, ...engineTransfers];
-  const seenIds = new Set<string>();
-  const unique = combined.filter((t) => {
-    if (!t.id || seenIds.has(t.id)) return false;
-    seenIds.add(t.id);
-    return true;
-  });
+    if (
+      !hasRequiredRole(
+        staff,
+        "SUPER_ADMIN",
+        "REGIONAL_MANAGER",
+        "STORE_MANAGER",
+      )
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: insufficient role for transfers" },
+        { status: 403 },
+      );
+    }
 
-  // Strictly filter where this store is either the Source or Destination
-  const storeTransfers = unique.filter((t) => {
-    const src = (t.sourceStoreId || "").toLowerCase();
-    const dest = (t.destinationStoreId || "").toLowerCase();
-    return src === targetStore || dest === targetStore;
-  });
+    const { searchParams } = new URL(req.url);
+    const requestedStore = (
+      searchParams.get("storeId") ||
+      staff.storeCode ||
+      ""
+    ).trim();
 
-  return NextResponse.json(
-    {
+    if (!requestedStore) {
+      return NextResponse.json(
+        { success: false, error: "storeId is required" },
+        { status: 400 },
+      );
+    }
+
+    const storeRecord = await resolveStoreRecord(requestedStore);
+    if (!storeRecord) {
+      return NextResponse.json(
+        { success: false, error: `Store '${requestedStore}' not found` },
+        { status: 404 },
+      );
+    }
+
+    if (!hasStoreAccess(staff, storeRecord.code)) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: cross-store transfer access denied" },
+        { status: 403 },
+      );
+    }
+
+    const [allTransfers, allStores] = await Promise.all([
+      getStockTransfers(),
+      db.store.findMany({
+        select: { id: true, code: true, name: true, city: true, status: true },
+        orderBy: { name: "asc" },
+      }),
+    ]);
+
+    const storeCodeMap: Record<string, { code: string; name: string }> = {};
+    allStores.forEach((s) => {
+      storeCodeMap[s.code.toLowerCase()] = { code: s.code, name: s.name };
+    });
+
+    const targetCodeLower = storeRecord.code.toLowerCase();
+    const scoped = allTransfers
+      .filter(
+        (t) =>
+          (t.sourceStoreId || "").toLowerCase() === targetCodeLower ||
+          (t.destinationStoreId || "").toLowerCase() === targetCodeLower,
+      )
+      .map((t) => ({
+        ...t,
+        sourceStoreName:
+          storeCodeMap[(t.sourceStoreId || "").toLowerCase()]?.name ||
+          t.sourceStoreId.toUpperCase(),
+        destinationStoreName:
+          storeCodeMap[(t.destinationStoreId || "").toLowerCase()]?.name ||
+          t.destinationStoreId.toUpperCase(),
+      }));
+
+    return NextResponse.json({
       success: true,
-      store: targetStore.toUpperCase(),
-      total: storeTransfers.length,
-      data: storeTransfers,
-    },
-    { headers },
-  );
-}
-
-// POST /api/store/transfers - Store Manager requests stock from Central Hub or peer store
-export async function POST(request: Request) {
-  const headers = getSecurityHeaders();
-  const staff = await getAuthenticatedStaff();
-
-  if (
-    !staff ||
-    (staff.role !== "STORE_MANAGER" && staff.role !== "SUPER_ADMIN")
-  ) {
+      store: storeRecord.code,
+      storeRecord: {
+        id: storeRecord.id,
+        code: storeRecord.code,
+        name: storeRecord.name,
+      },
+      availableStores: allStores,
+      data: scoped,
+    });
+  } catch (error) {
+    console.error("GET /api/store/transfers failed:", error);
     return NextResponse.json(
-      { success: false, message: "Forbidden. Store Manager access required." },
-      { status: 403, headers },
+      { success: false, error: "Failed to load store transfers" },
+      { status: 500 },
     );
   }
+}
 
+/**
+ * POST /api/store/transfers
+ * Creates a real stock transfer request in PostgreSQL via createStockTransferRequest.
+ */
+export async function POST(req: NextRequest) {
   try {
-    const body = await request.json();
-    const { sourceStoreId = "ranchi", items, notes = "" } = body;
-
-    const currentStore = (
-      staff.role === "STORE_MANAGER" ? staff.storeCode || "RANCHI" : "RANCHI"
-    ).toLowerCase() as StoreId;
-
-    if (!items || !Array.isArray(items) || items.length === 0) {
+    const staff = await getStaffOrAdminSession();
+    if (!staff) {
       return NextResponse.json(
-        { success: false, message: "Transfer request must include at least one item." },
-        { status: 400, headers },
+        { success: false, error: "Authentication required" },
+        { status: 401 },
       );
     }
 
-    const src = (sourceStoreId || "ranchi").toLowerCase() as StoreId;
-    if (src === currentStore) {
+    if (
+      !hasRequiredRole(
+        staff,
+        "SUPER_ADMIN",
+        "REGIONAL_MANAGER",
+        "STORE_MANAGER",
+      )
+    ) {
       return NextResponse.json(
-        { success: false, message: "Source and destination store cannot be the same." },
-        { status: 400, headers },
+        { success: false, error: "Forbidden: only Store Managers or Admins can request transfers" },
+        { status: 403 },
       );
     }
 
-    const newTransfer = {
-      id: `TRF-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-      transferNumber: `TRF-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-      sourceStoreId: src,
-      sourceStoreName: STORES[src]?.name || `${src.toUpperCase()} Store`,
-      destinationStoreId: currentStore,
-      destinationStoreName: STORES[currentStore]?.name || `${currentStore.toUpperCase()} Store`,
-      status: "REQUESTED",
-      requestedBy: staff.name,
-      requesterRole: staff.role,
-      items: items.map((it: any) => ({
-        productId: it.productId || it.id,
-        name: it.name,
-        sku: it.sku,
-        quantity: Math.max(1, parseInt(it.quantity, 10) || 1),
-      })),
-      notes: notes.trim(),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
+    const body = await req.json();
+    const { sourceStoreId, destinationStoreId, items, notes } = body || {};
 
-    STORE_TRANSFER_REQUESTS.unshift(newTransfer);
+    const isMultiStoreAdmin = hasRequiredRole(
+      staff,
+      "SUPER_ADMIN",
+      "REGIONAL_MANAGER",
+    );
+
+    const destInput = isMultiStoreAdmin
+      ? String(destinationStoreId || staff.storeCode || "").trim()
+      : String(staff.storeCode || "").trim();
+
+    if (!sourceStoreId || !destInput) {
+      return NextResponse.json(
+        { success: false, error: "Source store and destination store are required" },
+        { status: 400 },
+      );
+    }
+
+    const [sourceStore, destStore] = await Promise.all([
+      resolveStoreRecord(String(sourceStoreId)),
+      resolveStoreRecord(destInput),
+    ]);
+
+    if (!sourceStore || !destStore) {
+      return NextResponse.json(
+        { success: false, error: "Invalid source or destination store" },
+        { status: 404 },
+      );
+    }
+
+    if (sourceStore.id === destStore.id) {
+      return NextResponse.json(
+        { success: false, error: "Source and destination store must be different" },
+        { status: 400 },
+      );
+    }
+
+    if (
+      !hasStoreAccess(staff, destStore.code) &&
+      !hasStoreAccess(staff, sourceStore.code)
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: cannot initiate transfer for another store" },
+        { status: 403 },
+      );
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "At least one transfer item is required" },
+        { status: 400 },
+      );
+    }
+
+    const resolvedItems: Array<{ productId: string; quantity: number }> = [];
+    for (const item of items) {
+      const qty = Number(item?.quantity);
+      if (!Number.isInteger(qty) || qty <= 0) {
+        return NextResponse.json(
+          { success: false, error: "Transfer item quantities must be positive whole numbers" },
+          { status: 400 },
+        );
+      }
+
+      let productId = item?.productId ? String(item.productId).trim() : "";
+      if (productId) {
+        const byId = await db.product.findFirst({
+          where: { OR: [{ id: productId }, { sku: productId }] },
+          select: { id: true },
+        });
+        if (!byId && item?.sku) {
+          const bySku = await db.product.findUnique({
+            where: { sku: String(item.sku).trim() },
+            select: { id: true },
+          });
+          productId = bySku?.id || "";
+        } else {
+          productId = byId?.id || "";
+        }
+      } else if (item?.sku) {
+        const bySku = await db.product.findUnique({
+          where: { sku: String(item.sku).trim() },
+          select: { id: true },
+        });
+        productId = bySku?.id || "";
+      }
+
+      if (!productId) {
+        return NextResponse.json(
+          { success: false, error: `Product not found (${item?.productId || item?.sku})` },
+          { status: 404 },
+        );
+      }
+
+      resolvedItems.push({ productId, quantity: qty });
+    }
+
+    const result = await createStockTransferRequest({
+      sourceStoreId: sourceStore.code,
+      destinationStoreId: destStore.code,
+      items: resolvedItems,
+      userId: staff.id,
+      notes: notes ? String(notes).trim() : undefined,
+    });
+
+    if (!result.success || !result.transfer) {
+      return NextResponse.json(
+        { success: false, error: result.message || "Failed to create transfer request" },
+        { status: 400 },
+      );
+    }
+
+    await recordAuditLog({
+      actionCategory: "INVENTORY",
+      action: "STOCK_TRANSFER_REQUESTED",
+      entityType: "StockTransfer",
+      entityId: result.transfer.id,
+      description: `Transfer ${result.transfer.transferNumber} requested (${sourceStore.code} -> ${destStore.code})`,
+      actor: { id: staff.id, name: staff.name, email: staff.email, role: staff.role },
+      storeId: destStore.id,
+      newValue: {
+        transferNumber: result.transfer.transferNumber,
+        sourceStoreCode: sourceStore.code,
+        destinationStoreCode: destStore.code,
+        itemsCount: resolvedItems.length,
+      },
+      req,
+    });
 
     return NextResponse.json(
       {
         success: true,
-        message: "Stock transfer request created and queued for Central Admin approval.",
-        data: newTransfer,
+        message: result.message,
+        data: result.transfer,
       },
-      { headers },
+      { status: 201 },
     );
-  } catch (error: any) {
+  } catch (error) {
+    console.error("POST /api/store/transfers failed:", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to create transfer request" },
-      { status: 500, headers },
+      { success: false, error: "Failed to submit transfer request" },
+      { status: 500 },
     );
   }
 }
 
-// PATCH /api/store/transfers - Store Manager confirms stock received
-export async function PATCH(request: Request) {
-  const headers = getSecurityHeaders();
-  const staff = await getAuthenticatedStaff();
-
-  if (
-    !staff ||
-    (staff.role !== "STORE_MANAGER" && staff.role !== "SUPER_ADMIN")
-  ) {
-    return NextResponse.json(
-      { success: false, message: "Forbidden. Store Manager access required." },
-      { status: 403, headers },
-    );
-  }
-
+/**
+ * PATCH /api/store/transfers
+ * Advances transfer workflow in DB with strict source/destination authorization checks:
+ * - Destination Store Manager (or Admin) can confirm RECEIVED
+ * - Source Store Manager (or Admin) can APPROVED / DISPATCHED / IN_TRANSIT
+ */
+export async function PATCH(req: NextRequest) {
   try {
-    const body = await request.json();
-    const { transferId, status, notes = "" } = body;
+    const staff = await getStaffOrAdminSession();
+    if (!staff) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" },
+        { status: 401 },
+      );
+    }
+
+    if (
+      !hasRequiredRole(
+        staff,
+        "SUPER_ADMIN",
+        "REGIONAL_MANAGER",
+        "STORE_MANAGER",
+      )
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: insufficient role" },
+        { status: 403 },
+      );
+    }
+
+    const body = await req.json();
+    const { transferId, status, notes } = body || {};
 
     if (!transferId || !status) {
       return NextResponse.json(
-        { success: false, message: "Missing transferId or status." },
-        { status: 400, headers },
+        { success: false, error: "transferId and status are required" },
+        { status: 400 },
       );
     }
 
-    const currentStore = (
-      staff.role === "STORE_MANAGER" ? staff.storeCode || "RANCHI" : "RANCHI"
-    ).toLowerCase();
-
-    // Store Managers are ONLY permitted to confirm incoming stock as RECEIVED
-    const targetStatus = status.toUpperCase() as TransferStatus;
-    if (staff.role === "STORE_MANAGER" && targetStatus !== "RECEIVED") {
+    const targetStatus = String(status).toUpperCase() as TransferStatus;
+    const validStatuses: TransferStatus[] = [
+      "APPROVED",
+      "DISPATCHED",
+      "IN_TRANSIT",
+      "RECEIVED",
+      "CANCELLED",
+    ];
+    if (!validStatuses.includes(targetStatus)) {
       return NextResponse.json(
-        {
-          success: false,
-          message:
-            "Forbidden: Store Managers can only confirm stock as 'RECEIVED'. Approvals and dispatches require Super Admin.",
-        },
-        { status: 403, headers },
+        { success: false, error: `Invalid transfer status '${status}'` },
+        { status: 400 },
       );
     }
 
-    // Update in-memory record
-    const localIdx = STORE_TRANSFER_REQUESTS.findIndex(
-      (t) => t.id === transferId || t.transferNumber === transferId,
+    const dbTransfer = await db.stockTransfer.findUnique({
+      where: { id: String(transferId) },
+      include: {
+        sourceStore: { select: { id: true, code: true, name: true } },
+        destinationStore: { select: { id: true, code: true, name: true } },
+      },
+    });
+
+    if (!dbTransfer) {
+      return NextResponse.json(
+        { success: false, error: `Transfer '${transferId}' not found` },
+        { status: 404 },
+      );
+    }
+
+    const isAdmin = hasRequiredRole(
+      staff,
+      "SUPER_ADMIN",
+      "REGIONAL_MANAGER",
     );
 
-    if (localIdx >= 0) {
-      const tr = STORE_TRANSFER_REQUESTS[localIdx];
-      // Verify destination is this store
+    if (!isAdmin) {
+      const canAccessSource = hasStoreAccess(staff, dbTransfer.sourceStore.code);
+      const canAccessDest = hasStoreAccess(staff, dbTransfer.destinationStore.code);
+
+      if (targetStatus === "RECEIVED" && !canAccessDest) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Only the destination store manager can mark stock as RECEIVED.",
+          },
+          { status: 403 },
+        );
+      }
+
       if (
-        staff.role === "STORE_MANAGER" &&
-        tr.destinationStoreId.toLowerCase() !== currentStore
+        (targetStatus === "APPROVED" ||
+          targetStatus === "DISPATCHED" ||
+          targetStatus === "IN_TRANSIT") &&
+        !canAccessSource
       ) {
         return NextResponse.json(
           {
             success: false,
-            message: "Forbidden: You can only confirm receipt for shipments to your store.",
+            error: "Only the source store manager or central operations can approve/dispatch transfers.",
           },
-          { status: 403, headers },
+          { status: 403 },
         );
       }
 
-      STORE_TRANSFER_REQUESTS[localIdx] = {
-        ...tr,
-        status: targetStatus,
-        receivedBy: staff.name,
-        receivedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        notes: notes ? `${tr.notes || ""} | Receipt note: ${notes}` : tr.notes,
-      };
+      if (targetStatus === "CANCELLED" && !canAccessSource && !canAccessDest) {
+        return NextResponse.json(
+          { success: false, error: "Forbidden: cross-store transfer cancellation denied" },
+          { status: 403 },
+        );
+      }
+    }
 
+    const result = await updateStockTransferStatus({
+      transferId: dbTransfer.id,
+      status: targetStatus,
+      userId: staff.id,
+      notes: notes ? String(notes).trim() : undefined,
+    });
+
+    if (!result.success) {
       return NextResponse.json(
-        {
-          success: true,
-          message: `Stock confirmed as RECEIVED for transfer ${transferId}. Local inventory replenished.`,
-          data: STORE_TRANSFER_REQUESTS[localIdx],
-        },
-        { headers },
+        { success: false, error: result.message },
+        { status: 400 },
       );
     }
 
-    // Try engine update
-    try {
-      await updateStockTransferStatus({
-        transferId,
-        status: targetStatus,
-        userId: staff.id,
-        notes,
-      });
-    } catch {}
+    await recordAuditLog({
+      actionCategory: "INVENTORY",
+      action: `STOCK_TRANSFER_${targetStatus}`,
+      entityType: "StockTransfer",
+      entityId: dbTransfer.id,
+      description: `Transfer ${dbTransfer.transferNumber} marked ${targetStatus} by ${staff.name}`,
+      actor: { id: staff.id, name: staff.name, email: staff.email, role: staff.role },
+      storeId:
+        targetStatus === "RECEIVED"
+          ? dbTransfer.destinationStore.id
+          : dbTransfer.sourceStore.id,
+      req,
+    });
 
+    return NextResponse.json({
+      success: true,
+      message: result.message,
+      data: result.transfer,
+    });
+  } catch (error) {
+    console.error("PATCH /api/store/transfers failed:", error);
     return NextResponse.json(
-      {
-        success: true,
-        message: `Stock transfer marked as ${targetStatus}.`,
-      },
-      { headers },
-    );
-  } catch (error: any) {
-    return NextResponse.json(
-      { success: false, message: error.message || "Failed to update transfer" },
-      { status: 500, headers },
+      { success: false, error: "Failed to update transfer status" },
+      { status: 500 },
     );
   }
 }

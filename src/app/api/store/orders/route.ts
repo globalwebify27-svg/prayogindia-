@@ -1,929 +1,1360 @@
-import { NextResponse } from "next/server";
-import { getAuthenticatedStaff, hasStoreAccess } from "@/lib/staffAuth";
-import { db, isDatabaseAvailable } from "@/lib/db";
-import { getSecurityHeaders } from "@/lib/security";
-import {
-  validateCartForStore,
-  deductStoreInventory,
-  getProductPriceForStore,
-} from "@/lib/inventoryEngine";
-import { StoreId, STORES } from "@/data/storeConfig";
+import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
+import { db } from "@/lib/db";
+import { hasRequiredRole, hasStoreAccess } from "@/lib/staffAuth";
+import { getStaffOrAdminSession } from "@/lib/adminAuth";
+import { resolveStoreRecord } from "@/lib/inventoryEngine";
+import { recordAuditLog } from "@/lib/auditLogger";
 
-// Initial seed orders for each branch (Patna, Ranchi, Delhi)
-const INITIAL_STORE_ORDERS: any[] = [
-  // ─── PATNA STORE WALK-IN & COUNTER ORDERS ───
-  {
-    id: "ORD-PATNA-2026-9041",
-    invoiceNo: "POS-PAT-10821",
-    orderNumber: "PRG-POS-PATNA-3102",
-    storeId: "patna",
-    storeCode: "PATNA",
-    salesExecutive: "Abhishek Kumar",
-    storeLocation: "Prayog India Patna Robotics & STEM Branch",
-    customerName: "Ramesh Sharma",
-    customerPhone: "+91 94312 88450",
-    customerEmail: "ramesh.patna.stem@gmail.com",
-    customerType: "WALK_IN",
-    orderSource: "WALK_IN",
-    channelName: "Store Walk-in POS",
-    paymentMethod: "CASH",
-    paymentStatus: "PAID",
-    isPaid: true,
-    orderStatus: "DELIVERED",
-    status: "PAID & BILLED",
-    subtotal: 11295,
-    discount: 0,
-    gstAmount: 2033.1,
-    totalAmount: 13328,
-    grandTotal: 13328,
-    items: [
-      {
-        productId: "prd-rpi4-4gb",
-        name: "Raspberry Pi 4 Model B (4GB RAM)",
-        sku: "PRG-2026-RPI-004",
-        quantity: 1,
-        unitPrice: 7850,
-        total: 7850,
-      },
-      {
-        productId: "prd-esp32-wroom",
-        name: "ESP32 Development Board (Wi-Fi + Bluetooth)",
-        sku: "PRG-2026-ESP-032",
-        quantity: 5,
-        unitPrice: 499,
-        total: 2495,
-      },
-      {
-        productId: "prd-rpi-pwr",
-        name: "Raspberry Pi 4 Official Power Supply 15.3W",
-        sku: "PRG-2026-ACC-012",
-        quantity: 1,
-        unitPrice: 950,
-        total: 950,
-      },
-    ],
-    createdAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: "ORD-PATNA-2026-9042",
-    invoiceNo: "POS-PAT-10822",
-    orderNumber: "PRG-POS-PATNA-3105",
-    storeId: "patna",
-    storeCode: "PATNA",
-    salesExecutive: "Jay Prakash",
-    storeLocation: "Prayog India Patna Robotics & STEM Branch",
-    customerName: "Prof. Rajesh Sahay",
-    customerPhone: "+91 94310 77120",
-    customerEmail: "rajesh.sahay@nitp.ac.in",
-    customerType: "WALK_IN",
-    orderSource: "WALK_IN",
-    channelName: "Store Walk-in POS",
-    paymentMethod: "UPI",
-    paymentStatus: "PAID",
-    isPaid: true,
-    orderStatus: "DELIVERED",
-    status: "PAID & BILLED",
-    subtotal: 5118,
-    discount: 0,
-    gstAmount: 921.24,
-    totalAmount: 6039,
-    grandTotal: 6039,
-    items: [
-      {
-        productId: "prd-ard-mega",
-        name: "Arduino Mega 2560 R3 Official Board",
-        sku: "PRG-2026-ARD-256",
-        quantity: 2,
-        unitPrice: 1899,
-        total: 3798,
-      },
-      {
-        productId: "prd-drv-l298n",
-        name: "L298N Dual H-Bridge Motor Driver Module",
-        sku: "PRG-2026-DRV-298",
-        quantity: 4,
-        unitPrice: 210,
-        total: 840,
-      },
-      {
-        productId: "prd-sns-hc04",
-        name: "HC-SR04 Ultrasonic Distance Sensor",
-        sku: "PRG-2026-SNS-004",
-        quantity: 4,
-        unitPrice: 120,
-        total: 480,
-      },
-    ],
-    createdAt: new Date(Date.now() - 5 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: "ORD-PATNA-2026-9043",
-    invoiceNo: "POS-PAT-10823",
-    orderNumber: "PRG-POS-PATNA-3108",
-    storeId: "patna",
-    storeCode: "PATNA",
-    salesExecutive: "Abhishek Kumar",
-    storeLocation: "Prayog India Patna Robotics & STEM Branch",
-    customerName: "Priya Kumari",
-    customerPhone: "+91 91223 45678",
-    customerEmail: "priya.robotics@gmail.com",
-    customerType: "WALK_IN",
-    orderSource: "WALK_IN",
-    channelName: "Store Walk-in POS",
-    paymentMethod: "CARD",
-    paymentStatus: "PAID",
-    isPaid: true,
-    orderStatus: "DELIVERED",
-    status: "PAID & BILLED",
-    subtotal: 3175,
-    discount: 0,
-    gstAmount: 571.5,
-    totalAmount: 3746,
-    grandTotal: 3746,
-    items: [
-      {
-        productId: "prd-arm-4dof",
-        name: "4-DOF Acrylic Robot Arm Manipulator Kit",
-        sku: "PRG-2026-ROB-4DF",
-        quantity: 1,
-        unitPrice: 2499,
-        total: 2499,
-      },
-      {
-        productId: "prd-srv-sg90",
-        name: "Tower Pro SG90 9g Micro Servo Motor",
-        sku: "PRG-2026-SRV-090",
-        quantity: 4,
-        unitPrice: 169,
-        total: 676,
-      },
-    ],
-    createdAt: new Date(Date.now() - 22 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: "ORD-PATNA-2026-9044",
-    invoiceNo: "POS-PAT-10824",
-    orderNumber: "PRG-POS-PATNA-3112",
-    storeId: "patna",
-    storeCode: "PATNA",
-    storeLocation: "Prayog India Patna Robotics & STEM Branch",
-    customerName: "Amitav Sen",
-    customerPhone: "+91 93344 11223",
-    customerEmail: "amitav.sen@gmail.com",
-    customerType: "WALK_IN",
-    orderSource: "WALK_IN",
-    channelName: "Store Walk-in POS",
-    paymentMethod: "CASH",
-    paymentStatus: "PENDING",
-    isPaid: false,
-    orderStatus: "PENDING",
-    status: "NEW KIOSK ORDER",
-    subtotal: 2120,
-    discount: 0,
-    gstAmount: 381.6,
-    totalAmount: 2501,
-    grandTotal: 2501,
-    items: [
-      {
-        productId: "prd-esp-cam",
-        name: "ESP32-CAM AI WiFi + Bluetooth Camera Module",
-        sku: "PRG-2026-CAM-032",
-        quantity: 2,
-        unitPrice: 890,
-        total: 1780,
-      },
-      {
-        productId: "prd-ftdi-mod",
-        name: "FTDI USB to TTL Serial Adapter Module",
-        sku: "PRG-2026-MOD-FTD",
-        quantity: 1,
-        unitPrice: 340,
-        total: 340,
-      },
-    ],
-    createdAt: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
-  },
+export const dynamic = "force-dynamic";
 
-  // ─── RANCHI STORE WALK-IN & COUNTER ORDERS ───
-  {
-    id: "ORD-RANCHI-2026-8021",
-    invoiceNo: "POS-RNC-10701",
-    orderNumber: "PRG-POS-RANCHI-3101",
-    storeId: "ranchi",
-    storeCode: "RANCHI",
-    storeLocation: "Prayog India Ranchi Main Branch & Central Hub",
-    customerName: "Abhinav Singh",
-    customerPhone: "+91 98351 44210",
-    customerEmail: "abhinav.singh@gmail.com",
-    customerType: "WALK_IN",
-    orderSource: "WALK_IN",
-    channelName: "Store Walk-in POS",
-    paymentMethod: "UPI",
-    paymentStatus: "PAID",
-    isPaid: true,
-    orderStatus: "DELIVERED",
-    status: "PAID & BILLED",
-    subtotal: 4110,
-    discount: 0,
-    gstAmount: 740,
-    totalAmount: 4850,
-    grandTotal: 4850,
-    items: [
-      {
-        productId: "prd-ard-uno",
-        name: "Arduino Uno R3 Official Rev3 Board",
-        sku: "PRG-2026-ARD-001",
-        quantity: 2,
-        unitPrice: 1499,
-        total: 2998,
-      },
-      {
-        productId: "prd-srv-sg90",
-        name: "Tower Pro SG90 9g Micro Servo Motor",
-        sku: "PRG-2026-SRV-090",
-        quantity: 4,
-        unitPrice: 189,
-        total: 756,
-      },
-      {
-        productId: "prd-sns-hc04",
-        name: "HC-SR04 Ultrasonic Distance Sensor",
-        sku: "PRG-2026-SNS-004",
-        quantity: 2,
-        unitPrice: 120,
-        total: 240,
-      },
-    ],
-    createdAt: new Date(Date.now() - 35 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "ORD-RANCHI-2026-8022",
-    invoiceNo: "POS-RNC-10702",
-    orderNumber: "PRG-POS-RANCHI-3103",
-    storeId: "ranchi",
-    storeCode: "RANCHI",
-    storeLocation: "Prayog India Ranchi Main Branch & Central Hub",
-    customerName: "Sunita Soren",
-    customerPhone: "+91 94311 22890",
-    customerEmail: "sunita.soren@bitmesra.ac.in",
-    customerType: "WALK_IN",
-    orderSource: "WALK_IN",
-    channelName: "Store Walk-in POS",
-    paymentMethod: "CASH",
-    paymentStatus: "PAID",
-    isPaid: true,
-    orderStatus: "DELIVERED",
-    status: "PAID & BILLED",
-    subtotal: 6100,
-    discount: 0,
-    gstAmount: 1100,
-    totalAmount: 7200,
-    grandTotal: 7200,
-    items: [
-      {
-        productId: "prd-drn-f450",
-        name: "Drone F450 Quadcopter Frame with Integrated PCB",
-        sku: "PRG-2026-DRN-450",
-        quantity: 1,
-        unitPrice: 1850,
-        total: 1850,
-      },
-      {
-        productId: "prd-mot-1000kv",
-        name: "A2212 1000KV Brushless Motor for Drone",
-        sku: "PRG-2026-MOT-221",
-        quantity: 4,
-        unitPrice: 750,
-        total: 3000,
-      },
-      {
-        productId: "prd-esc-30a",
-        name: "SimonK 30A Brushless ESC with 5V BEC",
-        sku: "PRG-2026-ESC-030",
-        quantity: 4,
-        unitPrice: 312,
-        total: 1250,
-      },
-    ],
-    createdAt: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: "ORD-RANCHI-2026-8023",
-    invoiceNo: "POS-RNC-10703",
-    orderNumber: "PRG-POS-RANCHI-3106",
-    storeId: "ranchi",
-    storeCode: "RANCHI",
-    storeLocation: "Prayog India Ranchi Main Branch & Central Hub",
-    customerName: "Vikash Kumar",
-    customerPhone: "+91 87097 55120",
-    customerEmail: "vikash.stem@gmail.com",
-    customerType: "WALK_IN",
-    orderSource: "WALK_IN",
-    channelName: "Store Walk-in POS",
-    paymentMethod: "UPI",
-    paymentStatus: "PAID",
-    isPaid: true,
-    orderStatus: "DELIVERED",
-    status: "PAID & BILLED",
-    subtotal: 1568,
-    discount: 0,
-    gstAmount: 282,
-    totalAmount: 1850,
-    grandTotal: 1850,
-    items: [
-      {
-        productId: "prd-tool-sld",
-        name: "Temperature Controlled Soldering Iron 60W Kit",
-        sku: "PRG-2026-TOL-060",
-        quantity: 1,
-        unitPrice: 1250,
-        total: 1250,
-      },
-      {
-        productId: "prd-tool-dmm",
-        name: "Digital Multimeter DT830D with Probes",
-        sku: "PRG-2026-TOL-830",
-        quantity: 1,
-        unitPrice: 318,
-        total: 318,
-      },
-    ],
-    createdAt: new Date(Date.now() - 6 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: "ORD-RANCHI-2026-8024",
-    invoiceNo: "POS-RNC-10704",
-    orderNumber: "PRG-POS-RANCHI-3109",
-    storeId: "ranchi",
-    storeCode: "RANCHI",
-    storeLocation: "Prayog India Ranchi Main Branch & Central Hub",
-    customerName: "Rohit Verma",
-    customerPhone: "+91 87097 12345",
-    customerEmail: "rohit.verma@gmail.com",
-    customerType: "WALK_IN",
-    orderSource: "WALK_IN",
-    channelName: "Store Walk-in POS",
-    paymentMethod: "CASH",
-    paymentStatus: "PENDING",
-    isPaid: false,
-    orderStatus: "PENDING",
-    status: "NEW KIOSK ORDER",
-    subtotal: 2034,
-    discount: 0,
-    gstAmount: 366,
-    totalAmount: 2400,
-    grandTotal: 2400,
-    items: [
-      {
-        productId: "prd-ard-kit",
-        name: "Arduino Uno Starter Kit with Sensors & Components",
-        sku: "PRG-2026-KIT-UNO",
-        quantity: 1,
-        unitPrice: 2034,
-        total: 2034,
-      },
-    ],
-    createdAt: new Date(Date.now() - 25 * 60 * 1000).toISOString(),
-  },
+class OrderCheckoutError extends Error {
+  statusCode: number;
+  code: string;
 
-  // ─── DELHI STORE WALK-IN & COUNTER ORDERS ───
-  {
-    id: "ORD-DELHI-2026-7011",
-    invoiceNo: "POS-DEL-10601",
-    orderNumber: "PRG-POS-DELHI-3103",
-    storeId: "delhi",
-    storeCode: "DELHI",
-    storeLocation: "Prayog India NCR Innovation Center",
-    customerName: "Devendra Mehra",
-    customerPhone: "+91 98110 55219",
-    customerEmail: "d.mehra@delhi-robotics.org",
-    customerType: "WALK_IN",
-    orderSource: "WALK_IN",
-    channelName: "Store Walk-in POS",
-    paymentMethod: "UPI",
-    paymentStatus: "PAID",
-    isPaid: true,
-    orderStatus: "DELIVERED",
-    status: "PAID & BILLED",
-    subtotal: 7796,
-    discount: 0,
-    gstAmount: 1404,
-    totalAmount: 9200,
-    grandTotal: 9200,
-    items: [
-      {
-        productId: "prd-jet-case",
-        name: "NVIDIA Jetson Nano Metal Case with Cooling Fan",
-        sku: "PRG-2026-JET-CSE",
-        quantity: 2,
-        unitPrice: 1950,
-        total: 3900,
-      },
-      {
-        productId: "prd-rpi-cam",
-        name: "Raspberry Pi Camera Module V2 8MP",
-        sku: "PRG-2026-CAM-RP2",
-        quantity: 2,
-        unitPrice: 1948,
-        total: 3896,
-      },
-    ],
-    createdAt: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: "ORD-DELHI-2026-7012",
-    invoiceNo: "POS-DEL-10602",
-    orderNumber: "PRG-POS-DELHI-3107",
-    storeId: "delhi",
-    storeCode: "DELHI",
-    storeLocation: "Prayog India NCR Innovation Center",
-    customerName: "Ananya Sharma",
-    customerPhone: "+91 98711 33456",
-    customerEmail: "ananya.sharma@dtu.ac.in",
-    customerType: "WALK_IN",
-    orderSource: "WALK_IN",
-    channelName: "Store Walk-in POS",
-    paymentMethod: "CARD",
-    paymentStatus: "PAID",
-    isPaid: true,
-    orderStatus: "DELIVERED",
-    status: "PAID & BILLED",
-    subtotal: 4576,
-    discount: 0,
-    gstAmount: 824,
-    totalAmount: 5400,
-    grandTotal: 5400,
-    items: [
-      {
-        productId: "prd-rob-mcnm",
-        name: "4WD Omnidirectional Mecanum Wheel Robot Chassis Kit",
-        sku: "PRG-2026-ROB-MCN",
-        quantity: 1,
-        unitPrice: 3850,
-        total: 3850,
-      },
-      {
-        productId: "prd-mot-dcgr",
-        name: "12V 300RPM DC Geared Motor with Encoder",
-        sku: "PRG-2026-MOT-300",
-        quantity: 2,
-        unitPrice: 363,
-        total: 726,
-      },
-    ],
-    createdAt: new Date(Date.now() - 7 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: "ORD-DELHI-2026-7013",
-    invoiceNo: "POS-DEL-10603",
-    orderNumber: "PRG-POS-DELHI-3110",
-    storeId: "delhi",
-    storeCode: "DELHI",
-    storeLocation: "Prayog India NCR Innovation Center",
-    customerName: "Kavita Aggarwal",
-    customerPhone: "+91 99100 22345",
-    customerEmail: "kavita.dtu@gmail.com",
-    customerType: "WALK_IN",
-    orderSource: "WALK_IN",
-    channelName: "Store Walk-in POS",
-    paymentMethod: "CASH",
-    paymentStatus: "PAID",
-    isPaid: true,
-    orderStatus: "DELIVERED",
-    status: "PAID & BILLED",
-    subtotal: 3262,
-    discount: 0,
-    gstAmount: 588,
-    totalAmount: 3850,
-    grandTotal: 3850,
-    items: [
-      {
-        productId: "prd-esp-s3ai",
-        name: "ESP32-S3 AI Development Kit with 2.4 inch Screen",
-        sku: "PRG-2026-ESP-S3A",
-        quantity: 1,
-        unitPrice: 2400,
-        total: 2400,
-      },
-      {
-        productId: "prd-bat-1865",
-        name: "18650 2600mAh Li-ion Rechargeable Battery (Pack of 2)",
-        sku: "PRG-2026-BAT-186",
-        quantity: 2,
-        unitPrice: 431,
-        total: 862,
-      },
-    ],
-    createdAt: new Date(Date.now() - 12 * 3600 * 1000).toISOString(),
-  },
-];
-
-// ── Persistent order log using globalThis to survive Next.js hot-reloads in dev ──
-// This keeps POS-created orders visible in the Branch Orders page within the same Node process.
-const globalForOrders = globalThis as unknown as {
-  _PRAYOG_STORE_ORDERS_LOG: any[] | undefined;
-};
-
-if (!globalForOrders._PRAYOG_STORE_ORDERS_LOG) {
-  globalForOrders._PRAYOG_STORE_ORDERS_LOG = [...INITIAL_STORE_ORDERS];
-} else {
-  const existingIds = new Set(
-    globalForOrders._PRAYOG_STORE_ORDERS_LOG.map(
-      (o: any) => o.id || o.orderNumber,
-    ),
-  );
-  for (const initOrd of INITIAL_STORE_ORDERS) {
-    if (!existingIds.has(initOrd.id)) {
-      globalForOrders._PRAYOG_STORE_ORDERS_LOG.push(initOrd);
-    }
+  constructor(message: string, statusCode = 400, code = "ORDER_ERROR") {
+    super(message);
+    this.statusCode = statusCode;
+    this.code = code;
   }
 }
-const STORE_ORDERS_LOG = globalForOrders._PRAYOG_STORE_ORDERS_LOG;
 
-// GET /api/store/orders - Store-scoped Orders Endpoint
-export async function GET(request: Request) {
-  const headers = getSecurityHeaders();
-  const staff = await getAuthenticatedStaff();
+const VALID_PAYMENT_METHODS = [
+  "CASH",
+  "UPI",
+  "CARD",
+  "BANK_TRANSFER",
+  "SPLIT",
+] as const;
+type NormalizedPaymentMethod = (typeof VALID_PAYMENT_METHODS)[number];
 
-  if (!staff) {
-    return NextResponse.json(
-      { success: false, message: "Unauthorized. Staff session required." },
-      { status: 401, headers },
-    );
+function normalizePaymentMethod(raw: unknown): NormalizedPaymentMethod | null {
+  const val = String(raw || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "_");
+  if (val === "CASH") return "CASH";
+  if (val === "UPI") return "UPI";
+  if (val === "CARD" || val === "DEBIT_CARD" || val === "CREDIT_CARD") return "CARD";
+  if (val === "BANK_TRANSFER" || val === "NEFT" || val === "RTGS" || val === "IMPS") {
+    return "BANK_TRANSFER";
   }
+  if (val === "SPLIT" || val === "SPLIT_PAYMENT") return "SPLIT";
+  return null;
+}
 
-  const { searchParams } = new URL(request.url);
-  const requestedStore = searchParams.get("storeId");
+function generatePosOrderNumber(storeCode: string): string {
+  const datePart = new Date().toISOString().slice(2, 10).replace(/-/g, "");
+  const suffix = crypto.randomBytes(3).toString("hex").toUpperCase();
+  return `POS-${storeCode.toUpperCase()}-${datePart}-${suffix}`;
+}
 
-  // ── STRICT STORE AUTHORIZATION CHECK ──
-  // If staff is a STORE_MANAGER, they CANNOT view other stores.
-  // E.g. Patna Store Manager (staff.storeCode === "PATNA") is strictly locked to PATNA.
-  if (staff.role === "STORE_MANAGER") {
-    const managerStore = (staff.storeCode || "PATNA").toUpperCase();
-    if (requestedStore && requestedStore.toUpperCase() !== managerStore) {
+function generatePosInvoiceNumber(storeCode: string): string {
+  const prefix = storeCode.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) || "STR";
+  const datePart = new Date().toISOString().slice(2, 10).replace(/-/g, "");
+  const suffix = crypto.randomBytes(2).toString("hex").toUpperCase();
+  return `INV-${prefix}-${datePart}-${suffix}`;
+}
+
+function extractOrderStoreCode(order: any): string {
+  const gw = (order.payment?.gatewayResponse as Record<string, any> | null) || null;
+  if (gw?.storeCode && typeof gw.storeCode === "string") {
+    return gw.storeCode.toUpperCase();
+  }
+  const addr = String(order.shippingAddress || "");
+  const posTagMatch = addr.match(/\[POS:([A-Z0-9_-]+)\]/i);
+  if (posTagMatch?.[1]) {
+    return posTagMatch[1].toUpperCase();
+  }
+  const ordNo = String(order.orderNumber || "");
+  const numMatch = ordNo.match(/^(?:PRG-)?POS-([A-Z0-9_-]+?)-/i);
+  if (numMatch?.[1]) {
+    return numMatch[1].toUpperCase();
+  }
+  return "";
+}
+
+function formatDbOrderForUi(order: any, storeRecord?: { name?: string; code?: string; address?: string; city?: string; state?: string; pincode?: string; contactPhone?: string }) {
+  const gw = (order.payment?.gatewayResponse as Record<string, any> | null) || {};
+  const storeCode = extractOrderStoreCode(order) || storeRecord?.code || "";
+  const isPaid = order.paymentStatus === "PAID" || order.payment?.status === "PAID";
+  const isCancelled = order.status === "CANCELLED" || order.status === "RETURNED" || order.status === "REFUNDED";
+
+  return {
+    id: order.id,
+    orderNumber: order.orderNumber,
+    invoiceNo: order.invoice?.invoiceNumber || gw.invoiceNumber || null,
+    storeId: gw.storeId || storeCode.toLowerCase(),
+    storeCode,
+    storeLocation:
+      gw.storeName ||
+      storeRecord?.name ||
+      `${storeCode} Branch`,
+    storeAddress: storeRecord
+      ? `${storeRecord.address || ""}, ${storeRecord.city || ""}, ${storeRecord.state || ""} - ${storeRecord.pincode || ""}`
+      : order.shippingAddress,
+    storePhone: storeRecord?.contactPhone || undefined,
+    customerName: order.invoice?.customerName || order.user?.name || "Walk-in Customer",
+    customerPhone: order.invoice?.customerPhone || order.user?.phone || "",
+    customerEmail: order.invoice?.customerEmail || order.user?.email || "",
+    customerGstin: order.invoice?.customerGstin || order.user?.gstin || undefined,
+    companyName: order.invoice?.companyName || order.user?.companyName || undefined,
+    customerType: order.customerType || "WALK_IN",
+    orderSource: "WALK_IN",
+    channelName: "Store Walk-in POS",
+    paymentMethod: order.paymentMethod || order.payment?.method || "CASH",
+    paymentStatus: order.paymentStatus,
+    isPaid,
+    orderStatus: order.status,
+    status: isCancelled
+      ? order.status
+      : isPaid
+        ? "PAID & BILLED"
+        : "NEW KIOSK ORDER",
+    subtotal: Number(order.subtotal || 0),
+    discount: Number((order.discountAmount || 0) + (order.couponDiscount || 0)),
+    discountAmount: Number(order.discountAmount || 0),
+    couponCode: order.couponCode || undefined,
+    couponDiscount: Number(order.couponDiscount || 0),
+    gstAmount: Number(order.gstAmount || 0),
+    totalAmount: Number(order.totalAmount || 0),
+    grandTotal: Number(order.totalAmount || 0),
+    splitBreakdown: gw.splitBreakdown || undefined,
+    splitPayments: gw.splitBreakdown || undefined,
+    paymentReference: order.payment?.gatewayPaymentId || gw.paymentReference || undefined,
+    salesmanId: order.payment?.verifiedByStaffId || gw.salesmanId || undefined,
+    salesmanName: order.payment?.verifiedByStaffName || gw.salesmanName || undefined,
+    salesmanRole: gw.salesmanRole || undefined,
+    deviceId: gw.deviceId || undefined,
+    items: (order.items || []).map((it: any) => ({
+      id: it.id,
+      productId: it.productId,
+      name: it.productName || it.product?.name || "Product",
+      sku: it.productSku || it.product?.sku || "",
+      quantity: it.quantity,
+      unitPrice: it.price,
+      price: it.price,
+      gstRate: it.product?.gstRate ?? 18,
+      total: Number(it.price || 0) * Number(it.quantity || 0),
+    })),
+    createdAt: order.createdAt instanceof Date ? order.createdAt.toISOString() : order.createdAt,
+    updatedAt: order.updatedAt instanceof Date ? order.updatedAt.toISOString() : order.updatedAt,
+  };
+}
+
+/**
+ * GET /api/store/orders
+ * Returns walk-in POS & counter orders scoped strictly to an authorized physical store.
+ */
+export async function GET(req: NextRequest) {
+  try {
+    const staff = await getStaffOrAdminSession();
+    if (!staff) {
       return NextResponse.json(
-        {
-          success: false,
-          message: `Forbidden: As the ${managerStore} Store Manager, you are only authorized to access ${managerStore} branch records.`,
-        },
-        { status: 403, headers },
+        { success: false, error: "Authentication required" },
+        { status: 401 },
       );
     }
-  }
 
-  // Active store resolution:
-  // For STORE_MANAGER: Always their assigned staff.storeCode.
-  // For SUPER_ADMIN: requestedStore (defaulting to "RANCHI" or whichever store they selected).
-  const activeStoreCode = (
-    staff.role === "STORE_MANAGER"
-      ? staff.storeCode || "PATNA"
-      : requestedStore || staff.storeCode || "RANCHI"
-  ).toUpperCase();
+    const { searchParams } = new URL(req.url);
+    const requestedStore = (
+      searchParams.get("storeId") ||
+      staff.storeCode ||
+      ""
+    ).trim();
 
-  // Filter in-memory walk-in orders matching this specific branch
-  const dynamicOrders = STORE_ORDERS_LOG.filter(
-    (o) => o.storeCode?.toUpperCase() === activeStoreCode,
-  );
+    if (!requestedStore) {
+      return NextResponse.json(
+        { success: false, error: "storeId is required" },
+        { status: 400 },
+      );
+    }
 
-  // If DB is available, also search for any recorded in-store orders
-  let dbOrders: any[] = [];
-  if (isDatabaseAvailable()) {
-    try {
-      const records = await db.order.findMany({
-        where: {
-          OR: [
-            { customerType: "WALK_IN" },
-            { orderNumber: { contains: activeStoreCode } },
-            { shippingAddress: { contains: activeStoreCode } },
-          ],
-        },
-        include: {
-          items: true,
-          user: {
-            select: { id: true, name: true, email: true, phone: true },
+    const storeRecord = await resolveStoreRecord(requestedStore);
+    if (!storeRecord) {
+      return NextResponse.json(
+        { success: false, error: `Store '${requestedStore}' not found` },
+        { status: 404 },
+      );
+    }
+
+    if (!hasStoreAccess(staff, storeRecord.code)) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: cross-store order access denied" },
+        { status: 403 },
+      );
+    }
+
+    const statusFilter = (searchParams.get("status") || "ALL").toUpperCase();
+    const search = (searchParams.get("search") || "").trim().toLowerCase();
+    const salesmanId = (searchParams.get("salesmanId") || "").trim();
+    const limit = Math.min(250, Math.max(1, Number(searchParams.get("limit")) || 100));
+
+    const dbOrders = await db.order.findMany({
+      where: {
+        OR: [
+          { customerType: "WALK_IN" },
+          { orderNumber: { startsWith: "POS-" } },
+          { orderNumber: { startsWith: "PRG-POS-" } },
+        ],
+      },
+      include: {
+        user: { select: { id: true, name: true, phone: true, email: true, gstin: true, companyName: true } },
+        items: {
+          include: {
+            product: { select: { id: true, name: true, sku: true, gstRate: true } },
           },
         },
-        orderBy: { createdAt: "desc" },
-        take: 50,
-      });
-
-      dbOrders = records.map((ord: any) => ({
-        id: ord.id,
-        invoiceNo: ord.orderNumber || `POS-${activeStoreCode}-${ord.id.slice(-4)}`,
-        orderNumber: ord.orderNumber,
-        storeId: activeStoreCode.toLowerCase(),
-        storeCode: activeStoreCode,
-        storeLocation: `${activeStoreCode} Branch`,
-        customerName: ord.user?.name || "Walk-in Customer",
-        customerPhone: ord.user?.phone || "",
-        customerEmail: ord.user?.email || "",
-        customerType: "WALK_IN",
-        orderSource: "WALK_IN",
-        channelName: "Store Walk-in POS",
-        paymentMethod: ord.paymentMethod || "CASH",
-        paymentStatus: ord.status === "DELIVERED" ? "PAID" : "PENDING",
-        isPaid: ord.status === "DELIVERED",
-        orderStatus: ord.status,
-        status: ord.status === "DELIVERED" ? "PAID & BILLED" : ord.status,
-        subtotal: ord.subtotal || ord.totalAmount,
-        discount: ord.discountAmount || 0,
-        gstAmount: ord.gstAmount || 0,
-        totalAmount: ord.totalAmount,
-        grandTotal: ord.totalAmount,
-        items: ord.items.map((i: any) => ({
-          name: i.productName || i.name,
-          quantity: i.quantity,
-          unitPrice: i.price,
-          total: (i.price || 0) * (i.quantity || 1),
-        })),
-        createdAt: ord.createdAt.toISOString(),
-      }));
-    } catch {}
-  }
-
-  // Merge and deduplicate by id / orderNumber
-  const combined = [...dynamicOrders, ...dbOrders];
-  const seenIds = new Set<string>();
-  const uniqueOrders = combined.filter((ord) => {
-    const key = ord.id || ord.orderNumber;
-    if (!key || seenIds.has(key)) return false;
-    seenIds.add(key);
-    return true;
-  });
-
-  // Sort newest first
-  uniqueOrders.sort(
-    (a, b) =>
-      new Date(b.createdAt || 0).getTime() -
-      new Date(a.createdAt || 0).getTime(),
-  );
-
-  return NextResponse.json(
-    {
-      success: true,
-      store: activeStoreCode,
-      data: {
-        items: uniqueOrders,
-        total: uniqueOrders.length,
+        payment: true,
+        invoice: true,
       },
-    },
-    { headers },
-  );
-}
-
-// POST /api/store/orders - Authoritative Walk-in POS Order Creation
-export async function POST(request: Request) {
-  const headers = getSecurityHeaders();
-  const staff = await getAuthenticatedStaff();
-
-  if (!staff) {
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Unauthorized. Active POS/Staff session required.",
-      },
-      { status: 401, headers },
-    );
-  }
-
-  try {
-    const body = await request.json();
-    const {
-      storeId: rawStoreId,
-      items,
-      customerName = "Walk-in Customer",
-      customerPhone = "",
-      customerEmail = "",
-      paymentMethod = "CASH",
-      discount = 0,
-      notes = "",
-    } = body;
-
-    // Backend derives and validates store authorization
-    const targetStore = (
-      staff.role === "SUPER_ADMIN"
-        ? rawStoreId || staff.storeCode || "ranchi"
-        : staff.storeCode || staff.storeId || "patna"
-    ).toLowerCase() as StoreId;
-
-    if (!hasStoreAccess(staff, targetStore)) {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            "Forbidden. You do not have authority to place orders for this store.",
-        },
-        { status: 403, headers },
-      );
-    }
-
-    if (!items || !Array.isArray(items) || items.length === 0) {
-      return NextResponse.json(
-        { success: false, message: "Cart items cannot be empty." },
-        { status: 400, headers },
-      );
-    }
-
-    // 1. Authoritative Backend Cart Stock Validation
-    const validation = await validateCartForStore({
-      storeId: targetStore,
-      items: items.map((i: any) => ({
-        productId: i.productId || i.id,
-        quantity: i.quantity,
-      })),
+      orderBy: { createdAt: "desc" },
+      take: 400,
     });
 
-    if (!validation.valid) {
-      return NextResponse.json(
-        {
-          success: false,
-          message:
-            "Order validation failed: One or more products have insufficient stock.",
-          errors: validation.errors,
-        },
-        { status: 400, headers },
+    const storeCodeUpper = storeRecord.code.toUpperCase();
+    let scoped = dbOrders
+      .filter((o) => {
+        const gw = (o.payment?.gatewayResponse as Record<string, any> | null) || null;
+        if (gw?.storeId && gw.storeId === storeRecord.id) return true;
+        return extractOrderStoreCode(o) === storeCodeUpper;
+      })
+      .map((o) => formatDbOrderForUi(o, storeRecord));
+
+    if (statusFilter === "PAID") {
+      scoped = scoped.filter((o) => o.isPaid);
+    } else if (statusFilter === "PENDING") {
+      scoped = scoped.filter((o) => !o.isPaid && o.orderStatus !== "CANCELLED");
+    } else if (statusFilter === "CANCELLED") {
+      scoped = scoped.filter((o) => o.orderStatus === "CANCELLED" || o.orderStatus === "RETURNED");
+    }
+
+    if (salesmanId) {
+      scoped = scoped.filter((o) => o.salesmanId === salesmanId);
+    }
+
+    if (search) {
+      scoped = scoped.filter(
+        (o) =>
+          o.orderNumber.toLowerCase().includes(search) ||
+          (o.invoiceNo || "").toLowerCase().includes(search) ||
+          o.customerName.toLowerCase().includes(search) ||
+          o.customerPhone.toLowerCase().includes(search) ||
+          (o.salesmanName || "").toLowerCase().includes(search) ||
+          o.items.some(
+            (i: any) =>
+              i.name.toLowerCase().includes(search) ||
+              i.sku.toLowerCase().includes(search),
+          ),
       );
     }
 
-    const orderId = `ORD-${targetStore.toUpperCase()}-${Date.now().toString().slice(-6)}`;
-    const invoiceNo = `POS-${targetStore.slice(0, 3).toUpperCase()}-${Date.now().toString().slice(-6)}`;
+    const totalRevenue = scoped
+      .filter((o) => o.isPaid && o.orderStatus !== "CANCELLED" && o.orderStatus !== "REFUNDED")
+      .reduce((acc, o) => acc + Number(o.totalAmount || 0), 0);
 
-    let subtotal = 0;
-    const processedItems = [];
-
-    // 2. Atomic Stock Deduction per Item with Audit Logging
-    for (const item of items) {
-      const pid = item.productId || item.id;
-      const qty = item.quantity || 1;
-      const unitPrice = await getProductPriceForStore(pid, targetStore);
-
-      const deductionResult = await deductStoreInventory({
-        productId: pid,
-        quantity: qty,
-        orderSource: "WALK_IN",
-        storeId: targetStore,
-        orderId,
-        userId: staff.id,
-        deviceId: staff.deviceId || "POS-DEFAULT",
-      });
-
-      if (!deductionResult.success) {
-        return NextResponse.json(
-          { success: false, message: deductionResult.message },
-          { status: 400, headers },
-        );
-      }
-
-      const itemTotal = unitPrice * qty;
-      subtotal += itemTotal;
-
-      processedItems.push({
-        productId: pid,
-        name: item.name,
-        sku: item.sku,
-        quantity: qty,
-        unitPrice,
-        total: itemTotal,
-      });
-    }
-
-    const gstAmount = Math.round(subtotal * 0.18 * 100) / 100;
-    const grandTotal = Math.max(0, subtotal + gstAmount - discount);
-
-    const orderRecord = {
-      id: orderId,
-      invoiceNo,
-      orderNumber: orderId,
-      storeId: targetStore,
-      storeCode: targetStore.toUpperCase(),
-      storeLocation: STORES[targetStore]?.name || `${targetStore} Store`,
-      deviceId: staff.deviceId || "POS-01",
-      cashierId: staff.id,
-      cashierName: staff.name,
-      customerName,
-      customerPhone,
-      customerEmail,
-      customerType: "WALK_IN",
-      orderSource: "WALK_IN",
-      channelName: "Store Walk-in POS",
-      items: processedItems,
-      subtotal,
-      discount,
-      gstAmount,
-      totalAmount: grandTotal,
-      grandTotal,
-      paymentMethod,
-      paymentStatus: "PAID",
-      orderStatus: "DELIVERED",
-      status: "PAID & BILLED",
-      isPaid: true,
-      notes,
-      createdAt: new Date().toISOString(),
-    };
-
-    STORE_ORDERS_LOG.unshift(orderRecord);
-
-    return NextResponse.json(
-      {
-        success: true,
-        message: `Walk-in order ${orderId} placed and inventory successfully deducted from ${STORES[targetStore]?.name}.`,
-        order: orderRecord,
+    return NextResponse.json({
+      success: true,
+      data: {
+        store: {
+          id: storeRecord.id,
+          code: storeRecord.code,
+          name: storeRecord.name,
+          status: storeRecord.status,
+        },
+        items: scoped.slice(0, limit),
+        totalCount: scoped.length,
+        paidCount: scoped.filter((o) => o.isPaid).length,
+        pendingCount: scoped.filter((o) => !o.isPaid && o.orderStatus !== "CANCELLED").length,
+        totalRevenue,
       },
-      { headers },
-    );
-  } catch (error: any) {
+    });
+  } catch (error) {
+    console.error("GET /api/store/orders failed:", error);
     return NextResponse.json(
-      {
-        success: false,
-        message: error.message || "Failed to process POS walk-in order",
-      },
-      { status: 500, headers },
+      { success: false, error: "Failed to load store orders" },
+      { status: 500 },
     );
   }
 }
 
-// PATCH /api/store/orders - Confirm and update order payment status
-export async function PATCH(request: Request) {
-  const headers = getSecurityHeaders();
-  const staff = await getAuthenticatedStaff();
-
-  if (!staff) {
-    return NextResponse.json(
-      { success: false, message: "Unauthorized. Staff session required." },
-      { status: 401, headers },
-    );
-  }
-
+/**
+ * POST /api/store/orders
+ * Atomic offline POS checkout:
+ * - Verifies authenticated staff & store-level isolation (ignores/rejects unauthorized storeId)
+ * - Prevents duplicate checkouts via idempotencyKey
+ * - Rejects failed or unpaid completed-sale attempts
+ * - Reads authoritative product pricing and validates store-specific inventory inside db.$transaction
+ * - Deducts stock ONLY from the assigned physical store
+ * - Records Order, OrderItem, Payment, Invoice, InventoryTransaction, and AuditLog
+ */
+export async function POST(req: NextRequest) {
   try {
-    const body = await request.json();
-    const { orderId, paymentMethod = "CASH", status = "PAID" } = body;
-
-    if (!orderId) {
+    const staff = await getStaffOrAdminSession();
+    if (!staff) {
       return NextResponse.json(
-        { success: false, message: "orderId is required." },
-        { status: 400, headers },
+        { success: false, error: "Authentication required" },
+        { status: 401 },
       );
     }
 
-    // Find in STORE_ORDERS_LOG
-    const order = STORE_ORDERS_LOG.find(
-      (o) => o.id === orderId || o.orderNumber === orderId,
-    );
+    if (
+      !hasRequiredRole(
+        staff,
+        "SUPER_ADMIN",
+        "REGIONAL_MANAGER",
+        "STORE_MANAGER",
+        "POS_CASHIER",
+        "KIOSK_USER",
+      )
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: role cannot create POS orders" },
+        { status: 403 },
+      );
+    }
 
-    if (order) {
-      // Store authorization: Store Manager can only update orders of their store
-      if (staff.role === "STORE_MANAGER") {
-        const mgrStore = (staff.storeCode || "").toUpperCase();
-        if (order.storeCode && order.storeCode.toUpperCase() !== mgrStore) {
-          return NextResponse.json(
-            {
-              success: false,
-              message: "Forbidden: Cannot update orders from another branch.",
+    const body = await req.json();
+    const {
+      storeId: requestedStoreId,
+      items: rawItems,
+      customer,
+      customerName: flatCustomerName,
+      customerPhone: flatCustomerPhone,
+      customerEmail: flatCustomerEmail,
+      customerGstin: flatCustomerGstin,
+      companyName: flatCompanyName,
+      paymentMethod: rawPaymentMethod,
+      paymentStatus: rawPaymentStatus,
+      isFailed,
+      markAsPending,
+      splitPayments: rawSplitPayments,
+      splitBreakdown: rawSplitBreakdown,
+      discountAmount: rawDiscountAmount,
+      couponCode: rawCouponCode,
+      paymentReference,
+      deviceId,
+      notes,
+      idempotencyKey: bodyIdempotencyKey,
+    } = body || {};
+
+    const resolvedStoreInput = String(
+      requestedStoreId || staff.storeCode || "",
+    ).trim();
+
+    if (!resolvedStoreInput) {
+      return NextResponse.json(
+        { success: false, error: "No store assigned to this account" },
+        { status: 400 },
+      );
+    }
+
+    const storeRecord = await resolveStoreRecord(resolvedStoreInput);
+    if (!storeRecord) {
+      return NextResponse.json(
+        { success: false, error: `Store '${resolvedStoreInput}' not found` },
+        { status: 404 },
+      );
+    }
+
+    if (!hasStoreAccess(staff, storeRecord.code)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Forbidden: you cannot process POS orders for store ${storeRecord.code}`,
+        },
+        { status: 403 },
+      );
+    }
+
+    if (storeRecord.status !== "Operational") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Store '${storeRecord.name}' is currently '${storeRecord.status}' and cannot process walk-in sales.`,
+        },
+        { status: 400 },
+      );
+    }
+
+    // Validate items payload
+    if (!Array.isArray(rawItems) || rawItems.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "Order must include at least one item" },
+        { status: 400 },
+      );
+    }
+
+    const normalizedItems: Array<{ productId?: string; sku?: string; quantity: number }> = [];
+    for (const row of rawItems) {
+      const qty = Number(row?.quantity);
+      if (!Number.isInteger(qty) || qty <= 0) {
+        return NextResponse.json(
+          { success: false, error: "Item quantities must be positive whole numbers" },
+          { status: 400 },
+        );
+      }
+      if (!row?.productId && !row?.sku) {
+        return NextResponse.json(
+          { success: false, error: "Each item must specify productId or sku" },
+          { status: 400 },
+        );
+      }
+      normalizedItems.push({
+        productId: row.productId ? String(row.productId).trim() : undefined,
+        sku: row.sku ? String(row.sku).trim() : undefined,
+        quantity: qty,
+      });
+    }
+
+    // Reject failed or unpaid completed sales
+    const upperPayStatus = String(rawPaymentStatus || "").toUpperCase();
+    if (
+      isFailed === true ||
+      upperPayStatus === "FAILED" ||
+      upperPayStatus === "REJECTED" ||
+      upperPayStatus === "UNPAID"
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Failed or unpaid transactions cannot be marked as completed sales.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const paymentMethod = normalizePaymentMethod(rawPaymentMethod || "CASH");
+    if (!paymentMethod) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Invalid payment method. Supported: Cash, UPI, Card, Bank Transfer, Split Payment.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const isPendingKioskTicket = markAsPending === true && upperPayStatus === "PENDING";
+    const idempotencyKey = String(
+      bodyIdempotencyKey || req.headers.get("x-idempotency-key") || "",
+    ).trim();
+
+    if (idempotencyKey) {
+      const existingPayment = await db.payment.findFirst({
+        where: { gatewayOrderId: idempotencyKey },
+        include: {
+          order: {
+            include: {
+              user: true,
+              items: { include: { product: { select: { id: true, name: true, sku: true, gstRate: true } } } },
+              payment: true,
+              invoice: true,
             },
-            { status: 403, headers },
+          },
+        },
+      });
+      if (existingPayment?.order) {
+        return NextResponse.json({
+          success: true,
+          duplicatePrevented: true,
+          data: formatDbOrderForUi(existingPayment.order, storeRecord),
+        });
+      }
+    }
+
+    const custName = String(customer?.name || flatCustomerName || "Walk-in Customer").trim() || "Walk-in Customer";
+    const custPhoneRaw = String(customer?.phone || flatCustomerPhone || "").trim();
+    const custPhone = custPhoneRaw || "0000000000";
+    const custEmailRaw = String(customer?.email || flatCustomerEmail || "").trim().toLowerCase();
+    const custGstin = String(customer?.gstin || flatCustomerGstin || "").trim() || null;
+    const custCompany = String(customer?.companyName || flatCompanyName || "").trim() || null;
+    const billingAddr = String(
+      customer?.billingAddress ||
+        `[POS:${storeRecord.code}] ${storeRecord.address}, ${storeRecord.city}, ${storeRecord.state} - ${storeRecord.pincode}`,
+    ).trim();
+
+    const result = await db.$transaction(async (tx) => {
+      // Double-check idempotency inside transaction boundary
+      if (idempotencyKey) {
+        const duplicate = await tx.payment.findFirst({
+          where: { gatewayOrderId: idempotencyKey },
+          include: {
+            order: {
+              include: {
+                user: true,
+                items: { include: { product: { select: { id: true, name: true, sku: true, gstRate: true } } } },
+                payment: true,
+                invoice: true,
+              },
+            },
+          },
+        });
+        if (duplicate?.order) {
+          return { duplicatePrevented: true, order: duplicate.order };
+        }
+      }
+
+      // Resolve products and aggregate duplicate cart lines safely
+      const consolidatedByProduct = new Map<
+        string,
+        {
+          product: { id: string; name: string; sku: string; price: number; gstRate: number };
+          unitPrice: number;
+          quantity: number;
+          availableStock: number;
+        }
+      >();
+
+      for (const line of normalizedItems) {
+        const product = await tx.product.findFirst({
+          where: line.productId
+            ? { id: line.productId }
+            : { sku: line.sku },
+          include: {
+            storeInventory: { where: { storeId: storeRecord.id } },
+            storeSettings: { where: { storeId: storeRecord.id } },
+          },
+        });
+
+        if (!product) {
+          throw new OrderCheckoutError(
+            `Product not found (${line.productId || line.sku})`,
+            404,
+            "PRODUCT_NOT_FOUND",
+          );
+        }
+
+        const setting = product.storeSettings?.[0];
+        if (setting && setting.isEnabled === false) {
+          throw new OrderCheckoutError(
+            `'${product.name}' is disabled for sale at ${storeRecord.name}`,
+            400,
+            "PRODUCT_DISABLED_FOR_STORE",
+          );
+        }
+
+        const inv = product.storeInventory?.[0];
+        const availableStock = Math.max(0, (inv?.quantity ?? 0) - (inv?.reservedQuantity ?? 0));
+        // Authoritative price from DB (store local price override or base catalog price)
+        const unitPrice = Number(setting?.priceOverride ?? product.price);
+
+        const existing = consolidatedByProduct.get(product.id);
+        const cumulativeQty = (existing?.quantity ?? 0) + line.quantity;
+
+        if (availableStock < cumulativeQty) {
+          throw new OrderCheckoutError(
+            `Insufficient stock for '${product.name}' at ${storeRecord.name}. Available: ${availableStock}, Requested: ${cumulativeQty}.`,
+            409,
+            "INSUFFICIENT_STOCK",
+          );
+        }
+
+        consolidatedByProduct.set(product.id, {
+          product: {
+            id: product.id,
+            name: product.name,
+            sku: product.sku,
+            price: product.price,
+            gstRate: product.gstRate ?? 18,
+          },
+          unitPrice,
+          quantity: cumulativeQty,
+          availableStock,
+        });
+      }
+
+      // Calculate authoritative subtotal, discounts, GST, and grand total
+      const lineItems = Array.from(consolidatedByProduct.values());
+      const subtotal = lineItems.reduce(
+        (sum, item) => sum + item.unitPrice * item.quantity,
+        0,
+      );
+
+      let couponDiscount = 0;
+      let appliedCouponCode: string | null = null;
+      const cleanCoupon = String(rawCouponCode || "").trim().toUpperCase();
+      if (cleanCoupon) {
+        const dbOffer = await tx.offer.findFirst({
+          where: { couponCode: cleanCoupon },
+        });
+        if (dbOffer && dbOffer.status !== "Active") {
+          throw new OrderCheckoutError(
+            `Coupon '${cleanCoupon}' is not active`,
+            400,
+            "INACTIVE_COUPON",
+          );
+        }
+
+        if (cleanCoupon === "PRAYOG10") {
+          couponDiscount = Math.round(subtotal * 0.1);
+          appliedCouponCode = cleanCoupon;
+        } else if (cleanCoupon === "STORE50") {
+          couponDiscount = Math.min(subtotal, 50);
+          appliedCouponCode = cleanCoupon;
+        } else if (cleanCoupon === "STOREPOS500") {
+          if (subtotal < 3000) {
+            throw new OrderCheckoutError(
+              "Minimum order ₹3,000 required for STOREPOS500",
+              400,
+              "COUPON_MIN_NOT_MET",
+            );
+          }
+          couponDiscount = Math.min(subtotal, 500);
+          appliedCouponCode = cleanCoupon;
+        } else if (cleanCoupon === "MAKERB2C10") {
+          if (subtotal < 1500) {
+            throw new OrderCheckoutError(
+              "Minimum order ₹1,500 required for MAKERB2C10",
+              400,
+              "COUPON_MIN_NOT_MET",
+            );
+          }
+          couponDiscount = Math.min(500, Math.round(subtotal * 0.1));
+          appliedCouponCode = cleanCoupon;
+        } else if (dbOffer) {
+          couponDiscount = Math.round(subtotal * 0.1);
+          appliedCouponCode = cleanCoupon;
+        } else {
+          throw new OrderCheckoutError(
+            `Coupon '${cleanCoupon}' is invalid or expired`,
+            400,
+            "INVALID_COUPON",
           );
         }
       }
 
-      order.paymentStatus = status === "PAID" ? "PAID" : status;
-      order.orderStatus = "DELIVERED";
-      order.status = "PAID & BILLED";
-      order.isPaid = true;
-      order.paymentMethod = paymentMethod;
-      order.updatedAt = new Date().toISOString();
-    }
+      let manualDiscount = Number(rawDiscountAmount || 0);
+      if (Number.isNaN(manualDiscount) || manualDiscount < 0) {
+        throw new OrderCheckoutError("Discount amount cannot be negative", 400, "INVALID_DISCOUNT");
+      }
+      // Salesmen cannot apply arbitrary manual discounts beyond 10% without Manager/Admin authority
+      const isManagerOrAdmin = hasRequiredRole(
+        staff,
+        "SUPER_ADMIN",
+        "REGIONAL_MANAGER",
+        "STORE_MANAGER",
+      );
+      if (!isManagerOrAdmin && manualDiscount > Math.round(subtotal * 0.1)) {
+        throw new OrderCheckoutError(
+          "Salesmen cannot apply manual discounts above 10% without Store Manager approval.",
+          403,
+          "DISCOUNT_LIMIT_EXCEEDED",
+        );
+      }
 
-    // If database is available, update db.order as well
-    if (isDatabaseAvailable()) {
-      try {
-        await db.order.updateMany({
-          where: {
-            OR: [{ id: orderId }, { orderNumber: orderId }],
-          },
+      const totalDiscount = Math.min(subtotal, Math.round(manualDiscount + couponDiscount));
+      manualDiscount = Math.max(0, totalDiscount - couponDiscount);
+      const totalAmount = Math.max(0, Math.round(subtotal - totalDiscount));
+
+      // Compute GST included inside retail POS price using weighted product GST rate
+      const gstAmount = lineItems.reduce((sum, item) => {
+        const lineShare =
+          subtotal > 0 ? ((item.unitPrice * item.quantity) / subtotal) * totalAmount : 0;
+        const rate = item.product.gstRate || 18;
+        return sum + Math.round((lineShare * rate) / (100 + rate));
+      }, 0);
+
+      // Validate Split Payment breakdown when paymentMethod === "SPLIT"
+      let splitBreakdown: Record<string, number> | null = null;
+      if (paymentMethod === "SPLIT" && !isPendingKioskTicket) {
+        const rawSplit = rawSplitBreakdown || rawSplitPayments;
+        const normalizedSplit: Record<string, number> = {
+          CASH: 0,
+          UPI: 0,
+          CARD: 0,
+          BANK_TRANSFER: 0,
+        };
+        if (Array.isArray(rawSplit)) {
+          for (const leg of rawSplit) {
+            const m = normalizePaymentMethod(leg?.method);
+            const amt = Number(leg?.amount || 0);
+            if (!m || m === "SPLIT" || amt < 0 || Number.isNaN(amt)) {
+              throw new OrderCheckoutError("Invalid split payment leg", 400, "INVALID_SPLIT_PAYMENT");
+            }
+            normalizedSplit[m] += amt;
+          }
+        } else if (rawSplit && typeof rawSplit === "object") {
+          normalizedSplit.CASH = Number(rawSplit.cash ?? rawSplit.CASH ?? 0);
+          normalizedSplit.UPI = Number(rawSplit.upi ?? rawSplit.UPI ?? 0);
+          normalizedSplit.CARD = Number(rawSplit.card ?? rawSplit.CARD ?? 0);
+          normalizedSplit.BANK_TRANSFER = Number(
+            rawSplit.bankTransfer ?? rawSplit.bank_transfer ?? rawSplit.BANK_TRANSFER ?? 0,
+          );
+        }
+
+        const values = Object.values(normalizedSplit);
+        if (values.some((v) => Number.isNaN(v) || v < 0)) {
+          throw new OrderCheckoutError("Split payment amounts cannot be negative", 400, "INVALID_SPLIT_PAYMENT");
+        }
+        const splitSum = values.reduce((a, b) => a + b, 0);
+        if (Math.abs(splitSum - totalAmount) > 1) {
+          throw new OrderCheckoutError(
+            `Split payment total (₹${splitSum}) must match grand total (₹${totalAmount}).`,
+            400,
+            "SPLIT_TOTAL_MISMATCH",
+          );
+        }
+        splitBreakdown = Object.fromEntries(
+          Object.entries(normalizedSplit).filter(([, amt]) => amt > 0),
+        );
+        if (Object.keys(splitBreakdown).length === 0) {
+          throw new OrderCheckoutError("Split payment breakdown is empty", 400, "INVALID_SPLIT_PAYMENT");
+        }
+      }
+
+      // Resolve or create Customer User record for walk-in history
+      const cleanPhoneDigits = custPhone.replace(/\D/g, "").slice(-10) || "0000000000";
+      const syntheticEmail = custEmailRaw || `walkin.${cleanPhoneDigits}@pos.prayogindia.local`;
+
+      let customerUser = await tx.user.findFirst({
+        where: custEmailRaw
+          ? { email: custEmailRaw }
+          : { phone: { contains: cleanPhoneDigits } },
+      });
+
+      if (!customerUser) {
+        customerUser = await tx.user.create({
           data: {
-            status: "DELIVERED",
-            paymentMethod: paymentMethod,
+            name: custName,
+            email: syntheticEmail,
+            phone: custPhone,
+            passwordHash: `!WALKIN!${crypto.randomBytes(16).toString("hex")}`,
+            role: "CUSTOMER",
+            customerType: "WALK_IN",
+            gstin: custGstin,
+            companyName: custCompany,
           },
         });
-      } catch {}
+      }
+
+      // Validate device if passed
+      let validDeviceId: string | null = null;
+      if (deviceId) {
+        const dev = await tx.device.findFirst({
+          where: { id: String(deviceId), storeId: storeRecord.id },
+          select: { id: true },
+        });
+        if (dev) validDeviceId = dev.id;
+      }
+
+      const orderNumber = generatePosOrderNumber(storeRecord.code);
+      const invoiceNumber = isPendingKioskTicket
+        ? null
+        : generatePosInvoiceNumber(storeRecord.code);
+      const shippingTag = `[POS:${storeRecord.code}] ${storeRecord.address}, ${storeRecord.city}, ${storeRecord.state} - ${storeRecord.pincode}`;
+
+      const createdOrder = await tx.order.create({
+        data: {
+          orderNumber,
+          userId: customerUser.id,
+          customerType: "WALK_IN",
+          status: isPendingKioskTicket ? "ORDER_PLACED" : "DELIVERED",
+          paymentStatus: isPendingKioskTicket ? "PENDING" : "PAID",
+          paymentMethod,
+          paymentId: paymentReference ? String(paymentReference).trim() : invoiceNumber,
+          subtotal,
+          discountAmount: manualDiscount,
+          couponCode: appliedCouponCode,
+          couponDiscount,
+          gstAmount,
+          shippingCost: 0,
+          totalAmount,
+          shippingAddress: shippingTag,
+          items: {
+            create: lineItems.map((li) => ({
+              productId: li.product.id,
+              productName: li.product.name,
+              productSku: li.product.sku,
+              price: li.unitPrice,
+              quantity: li.quantity,
+            })),
+          },
+        },
+      });
+
+      // Deduct stock atomically ONLY when sale is completed & paid
+      if (!isPendingKioskTicket) {
+        for (const li of lineItems) {
+          const dec = await tx.storeInventory.updateMany({
+            where: {
+              storeId: storeRecord.id,
+              productId: li.product.id,
+              quantity: { gte: li.quantity },
+            },
+            data: { quantity: { decrement: li.quantity } },
+          });
+
+          if (dec.count === 0) {
+            throw new OrderCheckoutError(
+              `Stock changed concurrently for '${li.product.name}' at ${storeRecord.name}. Please retry.`,
+              409,
+              "CONCURRENT_STOCK_CONFLICT",
+            );
+          }
+
+          await tx.inventoryTransaction.create({
+            data: {
+              storeId: storeRecord.id,
+              productId: li.product.id,
+              orderId: createdOrder.id,
+              transactionType: "SALE",
+              quantityBefore: li.availableStock,
+              quantityChange: -li.quantity,
+              quantityAfter: li.availableStock - li.quantity,
+              userId: staff.id,
+              deviceId: validDeviceId,
+              referenceId: orderNumber,
+              notes: notes
+                ? `${String(notes).slice(0, 120)} • Walk-in POS Sale ${orderNumber}`
+                : `Walk-in POS Sale ${orderNumber} by ${staff.name}`,
+            },
+          });
+        }
+      }
+
+      const gatewayMetadata = {
+        storeId: storeRecord.id,
+        storeCode: storeRecord.code,
+        storeName: storeRecord.name,
+        salesmanId: staff.id,
+        salesmanName: staff.name,
+        salesmanRole: staff.role,
+        deviceId: validDeviceId,
+        splitBreakdown,
+        paymentReference: paymentReference ? String(paymentReference).trim() : null,
+        invoiceNumber,
+        idempotencyKey: idempotencyKey || null,
+      };
+
+      await tx.payment.create({
+        data: {
+          orderId: createdOrder.id,
+          gatewayOrderId: idempotencyKey || orderNumber,
+          gatewayPaymentId: paymentReference
+            ? String(paymentReference).trim()
+            : invoiceNumber || undefined,
+          amount: totalAmount,
+          currency: "INR",
+          method: paymentMethod,
+          status: isPendingKioskTicket ? "PENDING" : "PAID",
+          verifiedByStaffId: staff.id,
+          verifiedByStaffName: staff.name,
+          verifiedAt: isPendingKioskTicket ? null : new Date(),
+          gatewayResponse: gatewayMetadata as any,
+        },
+      });
+
+      if (!isPendingKioskTicket && invoiceNumber) {
+        const halfGst = Math.round(gstAmount / 2);
+        await tx.invoice.create({
+          data: {
+            invoiceNumber,
+            orderId: createdOrder.id,
+            userId: customerUser.id,
+            customerName: custName,
+            customerEmail: custEmailRaw || null,
+            customerPhone: custPhone,
+            customerGstin: custGstin,
+            companyName: custCompany,
+            billingAddress: billingAddr,
+            shippingAddress: shippingTag,
+            items: lineItems.map((li) => ({
+              productId: li.product.id,
+              name: li.product.name,
+              sku: li.product.sku,
+              quantity: li.quantity,
+              unitPrice: li.unitPrice,
+              gstRate: li.product.gstRate,
+              total: li.unitPrice * li.quantity,
+            })) as any,
+            subtotal,
+            discountAmount: manualDiscount,
+            couponCode: appliedCouponCode,
+            couponDiscount,
+            gstBreakup: {
+              cgst: halfGst,
+              sgst: gstAmount - halfGst,
+              igst: 0,
+            } as any,
+            gstAmount,
+            shippingCost: 0,
+            totalAmount,
+            paymentMethod,
+            paymentRef: paymentReference
+              ? String(paymentReference).trim()
+              : invoiceNumber,
+          },
+        });
+      }
+
+      const fullOrder = await tx.order.findUnique({
+        where: { id: createdOrder.id },
+        include: {
+          user: true,
+          items: { include: { product: { select: { id: true, name: true, sku: true, gstRate: true } } } },
+          payment: true,
+          invoice: true,
+        },
+      });
+
+      return { duplicatePrevented: false, order: fullOrder };
+    });
+
+    if (!result.duplicatePrevented && result.order) {
+      await recordAuditLog({
+        actionCategory: "ORDER_FULFILLMENT",
+        action: isPendingKioskTicket ? "POS_KIOSK_ORDER_QUEUED" : "POS_WALKIN_SALE_COMPLETED",
+        entityType: "Order",
+        entityId: result.order.id,
+        description: `${isPendingKioskTicket ? "Queued pending kiosk order" : "Completed walk-in POS sale"} ${result.order.orderNumber} (₹${result.order.totalAmount}) at ${storeRecord.code} by ${staff.name}`,
+        actor: {
+          id: staff.id,
+          name: staff.name,
+          email: staff.email,
+          role: staff.role,
+        },
+        storeId: storeRecord.id,
+        newValue: {
+          orderNumber: result.order.orderNumber,
+          invoiceNo: result.order.invoice?.invoiceNumber || null,
+          totalAmount: result.order.totalAmount,
+          paymentMethod,
+          paymentStatus: result.order.paymentStatus,
+        },
+        req,
+      });
     }
 
     return NextResponse.json(
       {
         success: true,
-        message: `Order ${orderId} payment confirmed successfully.`,
-        order: order || { id: orderId, status: "PAID & BILLED", isPaid: true },
+        duplicatePrevented: result.duplicatePrevented,
+        data: formatDbOrderForUi(result.order, storeRecord),
       },
-      { headers },
+      { status: result.duplicatePrevented ? 200 : 201 },
     );
-  } catch (error: any) {
+  } catch (error) {
+    if (error instanceof OrderCheckoutError) {
+      return NextResponse.json(
+        { success: false, code: error.code, error: error.message },
+        { status: error.statusCode },
+      );
+    }
+    console.error("POST /api/store/orders failed:", error);
     return NextResponse.json(
-      {
-        success: false,
-        message: error.message || "Failed to update payment status.",
-      },
-      { status: 500, headers },
+      { success: false, error: "Failed to process store checkout" },
+      { status: 500 },
     );
   }
 }
 
+/**
+ * PATCH /api/store/orders
+ * Updates a store walk-in order:
+ * - Complete payment on a PENDING kiosk ticket (atomically validates & deducts store inventory + issues invoice)
+ * - Cancel or refund a completed order (Manager/Admin only; atomically restores store inventory)
+ */
+export async function PATCH(req: NextRequest) {
+  try {
+    const staff = await getStaffOrAdminSession();
+    if (!staff) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" },
+        { status: 401 },
+      );
+    }
+
+    if (
+      !hasRequiredRole(
+        staff,
+        "SUPER_ADMIN",
+        "REGIONAL_MANAGER",
+        "STORE_MANAGER",
+        "POS_CASHIER",
+        "KIOSK_USER",
+      )
+    ) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden" },
+        { status: 403 },
+      );
+    }
+
+    const body = await req.json();
+    const {
+      orderId,
+      paymentMethod: rawMethod,
+      status: requestedStatus,
+      paymentReference,
+      cancelReason,
+    } = body || {};
+
+    if (!orderId) {
+      return NextResponse.json(
+        { success: false, error: "orderId is required" },
+        { status: 400 },
+      );
+    }
+
+    const existingOrder = await db.order.findFirst({
+      where: {
+        OR: [
+          { id: String(orderId) },
+          { orderNumber: String(orderId) },
+        ],
+      },
+      include: {
+        user: true,
+        items: { include: { product: { select: { id: true, name: true, sku: true, gstRate: true } } } },
+        payment: true,
+        invoice: true,
+      },
+    });
+
+    if (!existingOrder) {
+      return NextResponse.json(
+        { success: false, error: `Order '${orderId}' not found` },
+        { status: 404 },
+      );
+    }
+
+    const orderStoreCode = extractOrderStoreCode(existingOrder);
+    if (!orderStoreCode) {
+      return NextResponse.json(
+        { success: false, error: "Order is not scoped to a physical store" },
+        { status: 400 },
+      );
+    }
+
+    const storeRecord = await resolveStoreRecord(orderStoreCode);
+    if (!storeRecord || !hasStoreAccess(staff, storeRecord.code)) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: cannot modify another store's order" },
+        { status: 403 },
+      );
+    }
+
+    const targetAction = String(requestedStatus || "PAID").toUpperCase();
+
+    if (targetAction === "CANCELLED" || targetAction === "RETURNED" || targetAction === "REFUNDED") {
+      if (
+        !hasRequiredRole(staff, "SUPER_ADMIN", "REGIONAL_MANAGER", "STORE_MANAGER")
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Only Store Manager or Super Admin can cancel or refund POS orders.",
+          },
+          { status: 403 },
+        );
+      }
+
+      const cancelledOrder = await db.$transaction(async (tx) => {
+        if (existingOrder.status === "CANCELLED" || existingOrder.status === "RETURNED") {
+          return existingOrder;
+        }
+
+        const wasPaid = existingOrder.paymentStatus === "PAID";
+
+        if (wasPaid) {
+          for (const item of existingOrder.items) {
+            const inv = await tx.storeInventory.findUnique({
+              where: {
+                storeId_productId: {
+                  storeId: storeRecord.id,
+                  productId: item.productId,
+                },
+              },
+            });
+            const beforeQty = inv?.quantity ?? 0;
+            const afterQty = beforeQty + item.quantity;
+
+            if (inv) {
+              await tx.storeInventory.update({
+                where: { id: inv.id },
+                data: { quantity: { increment: item.quantity } },
+              });
+            } else {
+              await tx.storeInventory.create({
+                data: {
+                  storeId: storeRecord.id,
+                  productId: item.productId,
+                  quantity: item.quantity,
+                },
+              });
+            }
+
+            await tx.inventoryTransaction.create({
+              data: {
+                storeId: storeRecord.id,
+                productId: item.productId,
+                orderId: existingOrder.id,
+                transactionType: "RETURN",
+                quantityBefore: beforeQty,
+                quantityChange: item.quantity,
+                quantityAfter: afterQty,
+                userId: staff.id,
+                referenceId: existingOrder.orderNumber,
+                notes: `${targetAction} POS Order ${existingOrder.orderNumber}: ${cancelReason || "Manager action"}`,
+              },
+            });
+          }
+        }
+
+        await tx.order.update({
+          where: { id: existingOrder.id },
+          data: {
+            status: targetAction === "RETURNED" ? "RETURNED" : "CANCELLED",
+            paymentStatus: wasPaid ? "REFUNDED" : "FAILED",
+            cancelledAt: new Date(),
+            cancelReason: cancelReason ? String(cancelReason) : "Cancelled at store counter",
+            refundStatus: wasPaid ? "PROCESSED" : null,
+            refundAmount: wasPaid ? existingOrder.totalAmount : 0,
+            refundedAt: wasPaid ? new Date() : null,
+          },
+        });
+
+        if (existingOrder.payment) {
+          await tx.payment.update({
+            where: { id: existingOrder.payment.id },
+            data: {
+              status: wasPaid ? "REFUNDED" : "FAILED",
+              refundAmount: wasPaid ? existingOrder.totalAmount : 0,
+              refundedAt: wasPaid ? new Date() : null,
+            },
+          });
+        }
+
+        return tx.order.findUnique({
+          where: { id: existingOrder.id },
+          include: {
+            user: true,
+            items: { include: { product: { select: { id: true, name: true, sku: true, gstRate: true } } } },
+            payment: true,
+            invoice: true,
+          },
+        });
+      });
+
+      await recordAuditLog({
+        actionCategory: "ORDER_FULFILLMENT",
+        action: `POS_ORDER_${targetAction}`,
+        entityType: "Order",
+        entityId: existingOrder.id,
+        description: `${targetAction} POS order ${existingOrder.orderNumber} at ${storeRecord.code}`,
+        actor: { id: staff.id, name: staff.name, email: staff.email, role: staff.role },
+        storeId: storeRecord.id,
+        req,
+      });
+
+      return NextResponse.json({
+        success: true,
+        data: formatDbOrderForUi(cancelledOrder, storeRecord),
+      });
+    }
+
+    // Completing payment on a pending kiosk ticket
+    const method = normalizePaymentMethod(rawMethod || existingOrder.paymentMethod || "CASH");
+    if (!method) {
+      return NextResponse.json(
+        { success: false, error: "Invalid payment method" },
+        { status: 400 },
+      );
+    }
+
+    const updatedPaidOrder = await db.$transaction(async (tx) => {
+      if (existingOrder.paymentStatus === "PAID") {
+        return existingOrder;
+      }
+
+      if (existingOrder.status === "CANCELLED" || existingOrder.status === "RETURNED") {
+        throw new OrderCheckoutError("Cannot mark a cancelled order as paid", 400, "ORDER_CANCELLED");
+      }
+
+      // Deduct inventory atomically now that payment is collected
+      for (const item of existingOrder.items) {
+        const inv = await tx.storeInventory.findUnique({
+          where: {
+            storeId_productId: {
+              storeId: storeRecord.id,
+              productId: item.productId,
+            },
+          },
+        });
+        const available = Math.max(0, (inv?.quantity ?? 0) - (inv?.reservedQuantity ?? 0));
+        if (available < item.quantity) {
+          throw new OrderCheckoutError(
+            `Insufficient stock for '${item.productName}' at ${storeRecord.name}. Available: ${available}`,
+            409,
+            "INSUFFICIENT_STOCK",
+          );
+        }
+
+        const dec = await tx.storeInventory.updateMany({
+          where: {
+            storeId: storeRecord.id,
+            productId: item.productId,
+            quantity: { gte: item.quantity },
+          },
+          data: { quantity: { decrement: item.quantity } },
+        });
+        if (dec.count === 0) {
+          throw new OrderCheckoutError(
+            `Stock changed concurrently for '${item.productName}'`,
+            409,
+            "CONCURRENT_STOCK_CONFLICT",
+          );
+        }
+
+        await tx.inventoryTransaction.create({
+          data: {
+            storeId: storeRecord.id,
+            productId: item.productId,
+            orderId: existingOrder.id,
+            transactionType: "SALE",
+            quantityBefore: available,
+            quantityChange: -item.quantity,
+            quantityAfter: available - item.quantity,
+            userId: staff.id,
+            referenceId: existingOrder.orderNumber,
+            notes: `Counter payment confirmed (${method}) for ${existingOrder.orderNumber}`,
+          },
+        });
+      }
+
+      const invoiceNumber =
+        existingOrder.invoice?.invoiceNumber || generatePosInvoiceNumber(storeRecord.code);
+
+      await tx.order.update({
+        where: { id: existingOrder.id },
+        data: {
+          status: "DELIVERED",
+          paymentStatus: "PAID",
+          paymentMethod: method,
+          paymentId: paymentReference ? String(paymentReference) : invoiceNumber,
+        },
+      });
+
+      const existingGw =
+        (existingOrder.payment?.gatewayResponse as Record<string, any> | null) || {};
+      const nextGw = {
+        ...existingGw,
+        storeId: storeRecord.id,
+        storeCode: storeRecord.code,
+        storeName: storeRecord.name,
+        salesmanId: existingGw.salesmanId || staff.id,
+        salesmanName: existingGw.salesmanName || staff.name,
+        invoiceNumber,
+      };
+
+      if (existingOrder.payment) {
+        await tx.payment.update({
+          where: { id: existingOrder.payment.id },
+          data: {
+            method,
+            status: "PAID",
+            gatewayPaymentId: paymentReference ? String(paymentReference) : invoiceNumber,
+            verifiedByStaffId: staff.id,
+            verifiedByStaffName: staff.name,
+            verifiedAt: new Date(),
+            gatewayResponse: nextGw as any,
+          },
+        });
+      } else {
+        await tx.payment.create({
+          data: {
+            orderId: existingOrder.id,
+            gatewayOrderId: existingOrder.orderNumber,
+            gatewayPaymentId: paymentReference ? String(paymentReference) : invoiceNumber,
+            amount: existingOrder.totalAmount,
+            method,
+            status: "PAID",
+            verifiedByStaffId: staff.id,
+            verifiedByStaffName: staff.name,
+            verifiedAt: new Date(),
+            gatewayResponse: nextGw as any,
+          },
+        });
+      }
+
+      if (!existingOrder.invoice) {
+        const halfGst = Math.round(existingOrder.gstAmount / 2);
+        await tx.invoice.create({
+          data: {
+            invoiceNumber,
+            orderId: existingOrder.id,
+            userId: existingOrder.userId,
+            customerName: existingOrder.user?.name || "Walk-in Customer",
+            customerEmail: existingOrder.user?.email || null,
+            customerPhone: existingOrder.user?.phone || "0000000000",
+            customerGstin: existingOrder.user?.gstin || null,
+            companyName: existingOrder.user?.companyName || null,
+            billingAddress: existingOrder.shippingAddress,
+            shippingAddress: existingOrder.shippingAddress,
+            items: existingOrder.items.map((it) => ({
+              productId: it.productId,
+              name: it.productName,
+              sku: it.productSku,
+              quantity: it.quantity,
+              unitPrice: it.price,
+              total: it.price * it.quantity,
+            })) as any,
+            subtotal: existingOrder.subtotal,
+            discountAmount: existingOrder.discountAmount,
+            couponCode: existingOrder.couponCode,
+            couponDiscount: existingOrder.couponDiscount,
+            gstBreakup: {
+              cgst: halfGst,
+              sgst: existingOrder.gstAmount - halfGst,
+              igst: 0,
+            } as any,
+            gstAmount: existingOrder.gstAmount,
+            shippingCost: 0,
+            totalAmount: existingOrder.totalAmount,
+            paymentMethod: method,
+            paymentRef: paymentReference ? String(paymentReference) : invoiceNumber,
+          },
+        });
+      }
+
+      return tx.order.findUnique({
+        where: { id: existingOrder.id },
+        include: {
+          user: true,
+          items: { include: { product: { select: { id: true, name: true, sku: true, gstRate: true } } } },
+          payment: true,
+          invoice: true,
+        },
+      });
+    });
+
+    await recordAuditLog({
+      actionCategory: "PAYMENT_FINANCE",
+      action: "POS_ORDER_PAYMENT_CONFIRMED",
+      entityType: "Order",
+      entityId: existingOrder.id,
+      description: `Confirmed ${method} payment for ${existingOrder.orderNumber} at ${storeRecord.code}`,
+      actor: { id: staff.id, name: staff.name, email: staff.email, role: staff.role },
+      storeId: storeRecord.id,
+      req,
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: formatDbOrderForUi(updatedPaidOrder, storeRecord),
+    });
+  } catch (error) {
+    if (error instanceof OrderCheckoutError) {
+      return NextResponse.json(
+        { success: false, code: error.code, error: error.message },
+        { status: error.statusCode },
+      );
+    }
+    console.error("PATCH /api/store/orders failed:", error);
+    return NextResponse.json(
+      { success: false, error: "Failed to update store order" },
+      { status: 500 },
+    );
+  }
+}

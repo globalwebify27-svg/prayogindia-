@@ -1,188 +1,171 @@
-import { NextResponse } from "next/server";
-import { getAuthenticatedStaff } from "@/lib/staffAuth";
-import { getAuthenticatedAdmin } from "@/lib/adminAuth";
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/lib/db";
 import {
   getStockTransfers,
-  transferStockBetweenStores,
+  createStockTransferRequest,
   updateStockTransferStatus,
+  resolveStoreRecord,
   TransferStatus,
 } from "@/lib/inventoryEngine";
-import { StoreId, STORES } from "@/data/storeConfig";
-import { getSecurityHeaders } from "@/lib/security";
+import { getStaffOrAdminSession } from "@/lib/adminAuth";
+import { hasRequiredRole, hasStoreAccess } from "@/lib/staffAuth";
+import { recordAuditLog } from "@/lib/auditLogger";
 
-// GET /api/admin/transfers - List all inter-store stock transfers
-export async function GET(request: Request) {
-  const headers = getSecurityHeaders();
-  const staff =
-    (await getAuthenticatedStaff()) || (await getAuthenticatedAdmin());
+export const dynamic = "force-dynamic";
 
-  if (
-    !staff ||
-    (staff.role !== "ADMIN" &&
-      staff.role !== "SUPER_ADMIN" &&
-      staff.role !== "REGIONAL_MANAGER" &&
-      staff.role !== "STORE_MANAGER")
-  ) {
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Forbidden. Admin or Manager access required.",
-      },
-      { status: 403, headers },
-    );
-  }
-
-  let engineTransfers: any[] = [];
+export async function GET() {
   try {
-    engineTransfers = await getStockTransfers();
-  } catch {}
-
-  const globalForTransfers = globalThis as unknown as {
-    _PRAYOG_STORE_TRANSFERS: any[] | undefined;
-  };
-  const memTransfers = globalForTransfers._PRAYOG_STORE_TRANSFERS || [];
-
-  // Map memory transfer records to Admin InterStoreTransfer format
-  const formattedMem = memTransfers.map((t) => {
-    const firstItem = t.items?.[0];
-    const totalQty = (t.items || []).reduce(
-      (acc: number, curr: any) => acc + (curr.quantity || 1),
-      0,
-    );
-    const prodNames = (t.items || [])
-      .map((i: any) => `${i.name || i.productName || "Component"} (x${i.quantity || 1})`)
-      .join(", ");
-    const skus = (t.items || [])
-      .map((i: any) => i.sku)
-      .filter(Boolean)
-      .join(", ");
-
-    let adminStatus = "Draft / Requested";
-    const st = (t.status || "").toUpperCase();
-    if (st === "DISPATCHED" || st === "IN_TRANSIT" || st === "DISPATCHED (IN TRANSIT)") {
-      adminStatus = "Dispatched & In Transit";
-    } else if (st === "RECEIVED" || st === "COMPLETED") {
-      adminStatus = "Received & Stock Updated";
-    } else if (st === "APPROVED") {
-      adminStatus = "Approved";
-    } else if (st === "CANCELLED" || st === "REJECTED") {
-      adminStatus = "Cancelled";
+    const staff = await getStaffOrAdminSession();
+    if (!staff) {
+      return NextResponse.json(
+        { success: false, message: "Authentication required" },
+        { status: 401 },
+      );
     }
-
-    return {
-      id: t.id,
-      transferNumber: t.transferNumber || t.id,
-      sourceStoreCode: (t.sourceStoreId || "ranchi").toUpperCase(),
-      sourceStoreName: t.sourceStoreName || "Central Warehouse (Ranchi)",
-      destinationStoreCode: (t.destinationStoreId || "patna").toUpperCase(),
-      destinationStoreName: t.destinationStoreName || "Branch Store",
-      productId: firstItem?.productId || "prod-multi",
-      productName: prodNames || firstItem?.name || "Robotics Hardware Kit",
-      sku: skus || firstItem?.sku || "PRG-MULTI-SKU",
-      quantity: totalQty || 1,
-      initiatedBy: t.requestedBy || "Store Manager",
-      approvedBy: t.approvedBy,
-      dispatchedAt: t.createdAt
-        ? new Date(t.createdAt).toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          })
-        : undefined,
-      receivedAt: t.receivedAt
-        ? new Date(t.receivedAt).toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          })
-        : undefined,
-      status: adminStatus,
-      rawStatus: t.status,
-      items: t.items || [],
-      notes: t.notes || "",
-    };
-  });
-
-  const combined = [...formattedMem, ...engineTransfers];
-  const seenIds = new Set<string>();
-  const unique = combined.filter((t) => {
-    if (!t.id || seenIds.has(t.id)) return false;
-    seenIds.add(t.id);
-    return true;
-  });
-
-  return NextResponse.json(
-    {
-      success: true,
-      total: unique.length,
-      data: unique,
-    },
-    { headers },
-  );
-}
-
-// POST /api/admin/transfers - Create and execute atomic dual-sided stock transfer
-export async function POST(request: Request) {
-  const headers = getSecurityHeaders();
-  const staff =
-    (await getAuthenticatedStaff()) || (await getAuthenticatedAdmin());
-
-  if (
-    !staff ||
-    (staff.role !== "ADMIN" &&
-      staff.role !== "SUPER_ADMIN" &&
-      staff.role !== "REGIONAL_MANAGER")
-  ) {
-    return NextResponse.json(
-      {
-        success: false,
-        message:
-          "Forbidden. Only Super Admin or Regional Manager can initiate stock transfers.",
-      },
-      { status: 403, headers },
-    );
-  }
-
-  try {
-    const body = await request.json();
-    const { sourceStoreId, destinationStoreId, items, notes } = body;
 
     if (
-      !sourceStoreId ||
-      !destinationStoreId ||
-      !items ||
-      !Array.isArray(items) ||
-      items.length === 0
+      !hasRequiredRole(
+        staff,
+        "SUPER_ADMIN",
+        "REGIONAL_MANAGER",
+        "STORE_MANAGER",
+      )
     ) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "Missing source, destination, or items array.",
-        },
-        { status: 400, headers },
+        { success: false, message: "Forbidden: insufficient privileges" },
+        { status: 403 },
       );
     }
 
-    const src = sourceStoreId.toLowerCase() as StoreId;
-    const dest = destinationStoreId.toLowerCase() as StoreId;
+    const [transfers, stores] = await Promise.all([
+      getStockTransfers(),
+      db.store.findMany({
+        select: { id: true, code: true, name: true, city: true, status: true },
+        orderBy: { createdAt: "asc" },
+      }),
+    ]);
 
-    if (!STORES[src] || !STORES[dest]) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Invalid source or destination store identifier.",
-        },
-        { status: 400, headers },
-      );
-    }
+    const scopedTransfers =
+      staff.role === "STORE_MANAGER"
+        ? transfers.filter(
+            (t) =>
+              hasStoreAccess(staff, t.sourceStoreId) ||
+              hasStoreAccess(staff, t.destinationStoreId),
+          )
+        : transfers;
 
-    const result = await transferStockBetweenStores({
-      sourceStoreId: src,
-      destinationStoreId: dest,
-      items: items.map((i: any) => ({
-        productId: i.productId || i.id,
-        quantity: parseInt(i.quantity, 10) || 1,
+    return NextResponse.json({
+      success: true,
+      data: scopedTransfers,
+      stores: stores.map((s) => ({
+        id: s.code.toLowerCase(),
+        dbId: s.id,
+        code: s.code,
+        name: s.name,
+        city: s.city,
+        status: s.status,
       })),
+    });
+  } catch (error) {
+    console.error("GET /api/admin/transfers failed:", error);
+    return NextResponse.json(
+      { success: false, message: "Failed to fetch stock transfers" },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const staff = await getStaffOrAdminSession();
+    if (!staff) {
+      return NextResponse.json(
+        { success: false, message: "Authentication required" },
+        { status: 401 },
+      );
+    }
+
+    if (
+      !hasRequiredRole(
+        staff,
+        "SUPER_ADMIN",
+        "REGIONAL_MANAGER",
+        "STORE_MANAGER",
+      )
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Forbidden: insufficient role" },
+        { status: 403 },
+      );
+    }
+
+    const body = await request.json();
+    const { sourceStoreId, destinationStoreId, items, notes } = body || {};
+
+    if (!sourceStoreId || !destinationStoreId) {
+      return NextResponse.json(
+        { success: false, message: "Source and destination store IDs are required" },
+        { status: 400 },
+      );
+    }
+
+    const [srcStore, destStore] = await Promise.all([
+      resolveStoreRecord(String(sourceStoreId)),
+      resolveStoreRecord(String(destinationStoreId)),
+    ]);
+
+    if (!srcStore || !destStore) {
+      return NextResponse.json(
+        { success: false, message: "Invalid source or destination store specified" },
+        { status: 404 },
+      );
+    }
+
+    if (srcStore.id === destStore.id) {
+      return NextResponse.json(
+        { success: false, message: "Source and destination store must be different" },
+        { status: 400 },
+      );
+    }
+
+    if (
+      staff.role === "STORE_MANAGER" &&
+      !hasStoreAccess(staff, destStore.code) &&
+      !hasStoreAccess(staff, srcStore.code)
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Forbidden: cannot create transfer for another store" },
+        { status: 403 },
+      );
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return NextResponse.json(
+        { success: false, message: "Transfer must contain at least one item" },
+        { status: 400 },
+      );
+    }
+
+    const sanitizedItems = items.map((i: any) => ({
+      productId: String(i.productId || ""),
+      quantity: Number(i.quantity),
+    }));
+
+    if (
+      sanitizedItems.some(
+        (i) => !i.productId || !Number.isInteger(i.quantity) || i.quantity <= 0,
+      )
+    ) {
+      return NextResponse.json(
+        { success: false, message: "All transfer items require a valid productId and positive integer quantity" },
+        { status: 400 },
+      );
+    }
+
+    const result = await createStockTransferRequest({
+      sourceStoreId: srcStore.code,
+      destinationStoreId: destStore.code,
+      items: sanitizedItems,
       userId: staff.id,
       notes,
     });
@@ -190,130 +173,171 @@ export async function POST(request: Request) {
     if (!result.success) {
       return NextResponse.json(
         { success: false, message: result.message },
-        { status: 400, headers },
+        { status: 400 },
       );
     }
 
+    if (result.transfer) {
+      await recordAuditLog({
+        actionCategory: "INVENTORY",
+        action: "ADMIN_STOCK_TRANSFER_CREATED",
+        entityType: "StockTransfer",
+        entityId: result.transfer.id,
+        description: `Transfer ${result.transfer.transferNumber} (${srcStore.code} -> ${destStore.code}) created by ${staff.name}`,
+        actor: { id: staff.id, name: staff.name, email: staff.email, role: staff.role },
+        storeId: srcStore.id,
+        req: request,
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: result.message,
+      transfer: result.transfer,
+    });
+  } catch (error) {
+    console.error("POST /api/admin/transfers failed:", error);
     return NextResponse.json(
-      {
-        success: true,
-        message: result.message,
-        transfer: result.transfer,
-      },
-      { headers },
-    );
-  } catch (error: any) {
-    return NextResponse.json(
-      {
-        success: false,
-        message: error.message || "Failed to process stock transfer",
-      },
-      { status: 500, headers },
+      { success: false, message: "Failed to create stock transfer" },
+      { status: 500 },
     );
   }
 }
 
-// PATCH /api/admin/transfers - Update transfer status (APPROVE, DISPATCH, RECEIVE, CANCEL)
-export async function PATCH(request: Request) {
-  const headers = getSecurityHeaders();
-  const staff =
-    (await getAuthenticatedStaff()) || (await getAuthenticatedAdmin());
-
-  if (
-    !staff ||
-    (staff.role !== "ADMIN" &&
-      staff.role !== "SUPER_ADMIN" &&
-      staff.role !== "REGIONAL_MANAGER" &&
-      staff.role !== "STORE_MANAGER")
-  ) {
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Forbidden. Admin or Store Manager access required.",
-      },
-      { status: 403, headers },
-    );
-  }
-
+export async function PATCH(request: NextRequest) {
   try {
+    const staff = await getStaffOrAdminSession();
+    if (!staff) {
+      return NextResponse.json(
+        { success: false, message: "Authentication required" },
+        { status: 401 },
+      );
+    }
+
+    if (
+      !hasRequiredRole(
+        staff,
+        "SUPER_ADMIN",
+        "REGIONAL_MANAGER",
+        "STORE_MANAGER",
+      )
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Forbidden: insufficient privileges" },
+        { status: 403 },
+      );
+    }
+
     const body = await request.json();
-    const { transferId, status, notes } = body;
+    const { transferId, status, notes } = body || {};
 
     if (!transferId || !status) {
       return NextResponse.json(
-        { success: false, message: "Missing transferId or status." },
-        { status: 400, headers },
+        { success: false, message: "transferId and status are required" },
+        { status: 400 },
       );
     }
 
-    const targetStatus = status.toUpperCase();
-    const normalizedRawStatus =
-      targetStatus === "IN_TRANSIT" || targetStatus === "DISPATCHED"
-        ? "DISPATCHED"
-        : targetStatus === "RECEIVED" || targetStatus === "COMPLETED"
-          ? "RECEIVED"
-          : targetStatus === "APPROVED"
-            ? "APPROVED"
-            : targetStatus === "CANCELLED" || targetStatus === "REJECTED"
-              ? "CANCELLED"
-              : targetStatus;
+    const validStatuses: TransferStatus[] = [
+      "APPROVED",
+      "DISPATCHED",
+      "IN_TRANSIT",
+      "RECEIVED",
+      "CANCELLED",
+    ];
+    const targetStatus = String(status).toUpperCase() as TransferStatus;
 
-    // 1. Check & update in-memory transfer in globalThis
-    const globalForTransfers = globalThis as unknown as {
-      _PRAYOG_STORE_TRANSFERS: any[] | undefined;
-    };
-    let updatedInMem = false;
-    if (globalForTransfers._PRAYOG_STORE_TRANSFERS) {
-      const idx = globalForTransfers._PRAYOG_STORE_TRANSFERS.findIndex(
-        (t) => t.id === transferId || t.transferNumber === transferId,
+    if (!validStatuses.includes(targetStatus)) {
+      return NextResponse.json(
+        { success: false, message: `Invalid status '${status}'` },
+        { status: 400 },
       );
-      if (idx >= 0) {
-        const tr = globalForTransfers._PRAYOG_STORE_TRANSFERS[idx];
-        globalForTransfers._PRAYOG_STORE_TRANSFERS[idx] = {
-          ...tr,
-          status: normalizedRawStatus,
-          approvedBy: staff.name,
-          updatedAt: new Date().toISOString(),
-          ...(normalizedRawStatus === "RECEIVED" ? { receivedAt: new Date().toISOString(), receivedBy: staff.name } : {}),
-          notes: notes ? `${tr.notes || ""} | Admin note: ${notes}` : tr.notes,
-        };
-        updatedInMem = true;
+    }
+
+    const dbTransfer = await db.stockTransfer.findUnique({
+      where: { id: String(transferId) },
+      include: {
+        sourceStore: { select: { id: true, code: true } },
+        destinationStore: { select: { id: true, code: true } },
+      },
+    });
+
+    if (!dbTransfer) {
+      return NextResponse.json(
+        { success: false, message: `Transfer '${transferId}' not found` },
+        { status: 404 },
+      );
+    }
+
+    const isCentralAdmin = hasRequiredRole(
+      staff,
+      "SUPER_ADMIN",
+      "REGIONAL_MANAGER",
+    );
+
+    if (!isCentralAdmin) {
+      const canSrc = hasStoreAccess(staff, dbTransfer.sourceStore.code);
+      const canDest = hasStoreAccess(staff, dbTransfer.destinationStore.code);
+      if (targetStatus === "RECEIVED" && !canDest) {
+        return NextResponse.json(
+          { success: false, message: "Forbidden: only destination store can mark RECEIVED" },
+          { status: 403 },
+        );
+      }
+      if (
+        (targetStatus === "APPROVED" ||
+          targetStatus === "DISPATCHED" ||
+          targetStatus === "IN_TRANSIT") &&
+        !canSrc
+      ) {
+        return NextResponse.json(
+          { success: false, message: "Forbidden: only source store or central admin can approve/dispatch" },
+          { status: 403 },
+        );
+      }
+      if (targetStatus === "CANCELLED" && !canSrc && !canDest) {
+        return NextResponse.json(
+          { success: false, message: "Forbidden" },
+          { status: 403 },
+        );
       }
     }
 
-    // 2. Also try updating in persistent DB engine if transfer exists in DB
-    let engineSuccess = false;
-    try {
-      const result = await updateStockTransferStatus({
-        transferId,
-        status: normalizedRawStatus as TransferStatus,
-        userId: staff.id,
-        notes,
-      });
-      engineSuccess = result.success;
-    } catch {}
+    const result = await updateStockTransferStatus({
+      transferId: dbTransfer.id,
+      status: targetStatus,
+      userId: staff.id,
+      notes,
+    });
 
-    if (!updatedInMem && !engineSuccess) {
+    if (!result.success) {
       return NextResponse.json(
-        { success: false, message: "Transfer record not found or update failed." },
-        { status: 404, headers },
+        { success: false, message: result.message },
+        { status: 400 },
       );
     }
 
+    await recordAuditLog({
+      actionCategory: "INVENTORY",
+      action: `ADMIN_STOCK_TRANSFER_${targetStatus}`,
+      entityType: "StockTransfer",
+      entityId: dbTransfer.id,
+      description: `Transfer ${dbTransfer.transferNumber} updated to ${targetStatus} by ${staff.name}`,
+      actor: { id: staff.id, name: staff.name, email: staff.email, role: staff.role },
+      storeId: dbTransfer.sourceStore.id,
+      req: request,
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: result.message,
+      transfer: result.transfer,
+    });
+  } catch (error) {
+    console.error("PATCH /api/admin/transfers failed:", error);
     return NextResponse.json(
-      {
-        success: true,
-        message: `Transfer ${transferId} updated to ${normalizedRawStatus} successfully.`,
-      },
-      { headers },
-    );
-  } catch (error: any) {
-    return NextResponse.json(
-      {
-        success: false,
-        message: error.message || "Failed to update transfer status",
-      },
-      { status: 500, headers },
+      { success: false, message: "Failed to update transfer status" },
+      { status: 500 },
     );
   }
 }

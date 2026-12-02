@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, Suspense } from "react";
+import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import { AlertCircle, Store, Eye, EyeOff } from "lucide-react";
 import { PrayogLogo } from "@/components/PrayogLogo";
@@ -164,13 +165,12 @@ function BranchStoreManagerLoginForm() {
               </div>
 
               <div className="text-center pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowForgotModal(true)}
-                  className="text-[10px] sm:text-[11px] font-bold tracking-[0.16em] text-slate-300 hover:text-white uppercase transition-colors cursor-pointer"
+                <Link
+                  href="/staff/forgot-password"
+                  className="text-[10px] sm:text-[11px] font-bold tracking-[0.16em] text-slate-300 hover:text-white uppercase transition-colors"
                 >
                   FORGOTTEN YOUR PASSWORD?
-                </button>
+                </Link>
               </div>
             </form>
           </div>

@@ -117,21 +117,41 @@ export interface MultiStoreProductStock {
 // ─────────────────────────────────────────────
 // Helper: Resolve store DB id from store code or UUID
 // ─────────────────────────────────────────────
-async function resolveStoreDbId(
+export async function resolveStoreDbId(
   storeId: StoreId | string,
 ): Promise<string | null> {
+  if (!storeId) return null;
   try {
-    const store = await db.store.findFirst({
+    const clean = storeId.trim();
+    const upper = clean.toUpperCase();
+    const exactMatch = await db.store.findFirst({
       where: {
-        OR: [
-          { id: storeId },
-          { code: { equals: storeId.toUpperCase(), mode: "insensitive" } },
-          { name: { contains: storeId, mode: "insensitive" } },
-        ],
+        OR: [{ id: clean }, { code: upper }],
       },
       select: { id: true },
     });
-    return store?.id ?? null;
+    if (exactMatch) return exactMatch.id;
+
+    const byName = await db.store.findFirst({
+      where: { name: { contains: clean, mode: "insensitive" } },
+      select: { id: true },
+    });
+    return byName?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function resolveStoreRecord(storeId: StoreId | string) {
+  if (!storeId) return null;
+  try {
+    const clean = storeId.trim();
+    const upper = clean.toUpperCase();
+    return await db.store.findFirst({
+      where: {
+        OR: [{ id: clean }, { code: upper }],
+      },
+    });
   } catch {
     return null;
   }
@@ -183,13 +203,14 @@ function computeStatus(qty: number, lowThreshold = 5): StockStatus {
  */
 export async function getProductStockForStore(
   productId: string,
-  storeId: StoreId = "ranchi",
+  storeId: StoreId | string = "ranchi",
 ): Promise<number> {
   try {
     const storeDbId = await resolveStoreDbId(storeId);
     if (!storeDbId) return 0;
+    const productDbId = (await resolveProductDbId(productId)) ?? productId;
     const inv = await db.storeInventory.findUnique({
-      where: { storeId_productId: { storeId: storeDbId, productId } },
+      where: { storeId_productId: { storeId: storeDbId, productId: productDbId } },
       select: { availableQuantity: true },
     });
     return inv?.availableQuantity ?? 0;
@@ -203,19 +224,20 @@ export async function getProductStockForStore(
  */
 export async function getProductPriceForStore(
   productId: string,
-  storeId: StoreId = "ranchi",
+  storeId: StoreId | string = "ranchi",
 ): Promise<number> {
   try {
+    const productDbId = (await resolveProductDbId(productId)) ?? productId;
     const storeDbId = await resolveStoreDbId(storeId);
     if (storeDbId) {
       const settings = await db.storeProductSettings.findUnique({
-        where: { storeId_productId: { storeId: storeDbId, productId } },
+        where: { storeId_productId: { storeId: storeDbId, productId: productDbId } },
         select: { priceOverride: true },
       });
       if (settings?.priceOverride != null) return settings.priceOverride;
     }
     const product = await db.product.findUnique({
-      where: { id: productId },
+      where: { id: productDbId },
       select: { price: true },
     });
     return product?.price ?? 0;
@@ -227,12 +249,14 @@ export async function getProductPriceForStore(
 /**
  * Get entire store inventory joined with product master from the database.
  */
-export async function getStoreInventory(storeId: StoreId) {
+export async function getStoreInventory(storeId: StoreId | string) {
   try {
-    const storeDbId = await resolveStoreDbId(storeId);
+    const storeRecord = await resolveStoreRecord(storeId);
+    const storeDbId = storeRecord?.id ?? (await resolveStoreDbId(storeId));
     if (!storeDbId) return [];
 
-    const isCentral = storeId === "ranchi";
+    const normalizedCode = (storeRecord?.code || String(storeId)).toLowerCase() as StoreId;
+    const isCentral = Boolean(storeRecord?.isCentralHub ?? normalizedCode === "ranchi");
     const inventoryRows = await db.storeInventory.findMany({
       where: { storeId: storeDbId },
       include: {
@@ -249,33 +273,46 @@ export async function getStoreInventory(storeId: StoreId) {
       },
     });
 
-    return inventoryRows.map((inv) => {
-      const p = inv.product;
-      return {
-        id: p.id,
-        name: p.name,
-        sku: p.sku,
-        category: p.category?.name ?? "",
-        brand: p.brand ?? "Prayog India",
-        price: p.price,
-        basePrice: p.price,
-        mrp: p.mrp,
-        image: (p.images as Array<{ imageUrl: string }>)?.[0]?.imageUrl ?? "",
-        images:
-          (p.images as Array<{ imageUrl: string }>)?.map((i) => i.imageUrl) ??
-          [],
-        storeId,
-        storeName: STORES[storeId]?.name || storeId,
-        isCentralInventory: isCentral,
-        quantity: inv.quantity,
-        reservedQuantity: inv.reservedQuantity,
-        availableQuantity: inv.availableQuantity,
-        reorderLevel: inv.reorderLevel,
-        lowStockThreshold: inv.lowStockThreshold,
-        status: inv.status as StockStatus,
-        updatedAt: inv.updatedAt.toISOString(),
-      };
+    const settingsRows = await db.storeProductSettings.findMany({
+      where: { storeId: storeDbId },
     });
+    const settingsByProd = new Map(settingsRows.map((s) => [s.productId, s]));
+
+    return inventoryRows
+      .filter((inv) => {
+        const setting = settingsByProd.get(inv.productId);
+        return setting ? setting.isEnabled && setting.isVisible : true;
+      })
+      .map((inv) => {
+        const p = inv.product;
+        const setting = settingsByProd.get(inv.productId);
+        const effectivePrice = setting?.priceOverride ?? p.price;
+        return {
+          id: p.id,
+          name: p.name,
+          sku: p.sku,
+          category: p.category?.name ?? "",
+          brand: p.brand ?? "Prayog India",
+          price: effectivePrice,
+          basePrice: p.price,
+          mrp: p.mrp,
+          gstRate: p.gstRate ?? 18,
+          image: (p.images as Array<{ imageUrl: string }>)?.[0]?.imageUrl ?? "",
+          images:
+            (p.images as Array<{ imageUrl: string }>)?.map((i) => i.imageUrl) ??
+            [],
+          storeId: normalizedCode,
+          storeName: storeRecord?.name || STORES[normalizedCode]?.name || normalizedCode.toUpperCase(),
+          isCentralInventory: isCentral,
+          quantity: inv.quantity,
+          reservedQuantity: inv.reservedQuantity,
+          availableQuantity: inv.availableQuantity,
+          reorderLevel: setting?.reorderLevel ?? inv.reorderLevel,
+          lowStockThreshold: inv.lowStockThreshold,
+          status: inv.status as StockStatus,
+          updatedAt: inv.updatedAt.toISOString(),
+        };
+      });
   } catch (err) {
     console.error("[inventoryEngine] getStoreInventory error:", err);
     return [];
@@ -286,7 +323,7 @@ export async function getStoreInventory(storeId: StoreId) {
  * Search products within a store's inventory.
  */
 export async function searchStoreProducts(params: {
-  storeId: StoreId;
+  storeId: StoreId | string;
   query?: string;
   category?: string;
   inStockOnly?: boolean;
@@ -577,40 +614,36 @@ export async function getProductMultiStoreBreakdown(
     });
     if (!product) return null;
 
-    const storeIds: StoreId[] = ["ranchi", "patna", "delhi", "mumbai"];
-    const storeStocks = {} as Record<StoreId, StoreStockEntry>;
+    const dbStores = await db.store.findMany({
+      orderBy: { code: "asc" },
+      select: { id: true, code: true, name: true, isCentralHub: true },
+    });
+
+    const storeStocks = {} as Record<string, StoreStockEntry>;
     let totalNetworkStock = 0;
 
-    for (const sid of storeIds) {
-      const storeDbId = await resolveStoreDbId(sid);
-      let stock = 0,
-        available = 0,
-        allocated = 0,
-        status: StockStatus = "OUT_OF_STOCK";
-      let price = product.price;
-
-      if (storeDbId) {
-        const [inv, settings] = await Promise.all([
-          db.storeInventory.findUnique({
-            where: { storeId_productId: { storeId: storeDbId, productId } },
-          }),
-          db.storeProductSettings.findUnique({
-            where: { storeId_productId: { storeId: storeDbId, productId } },
-            select: { priceOverride: true },
-          }),
-        ]);
-        stock = inv?.quantity ?? 0;
-        available = inv?.availableQuantity ?? 0;
-        allocated = inv?.reservedQuantity ?? 0;
-        status = (inv?.status as StockStatus) ?? computeStatus(stock);
-        if (settings?.priceOverride != null) price = settings.priceOverride;
-      }
+    for (const st of dbStores) {
+      const sid = st.code.toLowerCase();
+      const [inv, settings] = await Promise.all([
+        db.storeInventory.findUnique({
+          where: { storeId_productId: { storeId: st.id, productId } },
+        }),
+        db.storeProductSettings.findUnique({
+          where: { storeId_productId: { storeId: st.id, productId } },
+          select: { priceOverride: true },
+        }),
+      ]);
+      const stock = inv?.quantity ?? 0;
+      const available = inv?.availableQuantity ?? 0;
+      const allocated = inv?.reservedQuantity ?? 0;
+      const status = (inv?.status as StockStatus) ?? computeStatus(stock);
+      const price = settings?.priceOverride ?? product.price;
 
       totalNetworkStock += stock;
       storeStocks[sid] = {
-        storeId: sid,
-        storeName: STORES[sid]?.name ?? sid,
-        isCentral: sid === "ranchi",
+        storeId: sid as StoreId,
+        storeName: st.name,
+        isCentral: st.isCentralHub || sid === "ranchi",
         stock,
         allocated,
         available,
@@ -624,8 +657,8 @@ export async function getProductMultiStoreBreakdown(
       sku: product.sku,
       name: product.name,
       basePrice: product.price,
-      centralStock: storeStocks.ranchi.stock,
-      storeStocks,
+      centralStock: storeStocks.ranchi?.stock ?? 0,
+      storeStocks: storeStocks as Record<StoreId, StoreStockEntry>,
       totalNetworkStock,
     };
   } catch (err) {
@@ -741,8 +774,8 @@ export async function validateCartForStore(params: {
  * Inter-Store Stock Transfer Workflow — persisted to DB in an atomic transaction.
  */
 export async function transferStockBetweenStores(params: {
-  sourceStoreId: StoreId;
-  destinationStoreId: StoreId;
+  sourceStoreId: StoreId | string;
+  destinationStoreId: StoreId | string;
   items: Array<{ productId: string; quantity: number }>;
   userId?: string;
   notes?: string;
@@ -753,7 +786,7 @@ export async function transferStockBetweenStores(params: {
 }> {
   const { sourceStoreId, destinationStoreId, items, userId, notes } = params;
 
-  if (sourceStoreId === destinationStoreId) {
+  if (String(sourceStoreId).toUpperCase() === String(destinationStoreId).toUpperCase()) {
     return {
       success: false,
       message: "Source and destination stores cannot be identical.",
@@ -761,19 +794,22 @@ export async function transferStockBetweenStores(params: {
   }
 
   try {
+    const resolvedItems: Array<{ productId: string; quantity: number }> = [];
     for (const item of items) {
+      const prodId = (await resolveProductDbId(item.productId)) ?? item.productId;
+      resolvedItems.push({ productId: prodId, quantity: item.quantity });
       const available = await getProductStockForStore(
-        item.productId,
+        prodId,
         sourceStoreId,
       );
       if (available < item.quantity) {
         const p = await db.product.findUnique({
-          where: { id: item.productId },
+          where: { id: prodId },
           select: { name: true },
         });
         return {
           success: false,
-          message: `Insufficient stock in ${STORES[sourceStoreId]?.name} for ${p?.name ?? item.productId}. Available: ${available}, Required: ${item.quantity}.`,
+          message: `Insufficient stock in ${STORES[sourceStoreId as StoreId]?.name || sourceStoreId} for ${p?.name ?? prodId}. Available: ${available}, Required: ${item.quantity}.`,
         };
       }
     }
@@ -798,7 +834,7 @@ export async function transferStockBetweenStores(params: {
           approvedByUserId: userId ?? null,
           notes: notes ?? null,
           items: {
-            create: items.map((i) => ({
+            create: resolvedItems.map((i) => ({
               productId: i.productId,
               quantity: i.quantity,
               receivedQuantity: i.quantity,
@@ -812,7 +848,7 @@ export async function transferStockBetweenStores(params: {
         },
       });
 
-      for (const item of items) {
+      for (const item of resolvedItems) {
         const srcInv = await tx.storeInventory.findUnique({
           where: {
             storeId_productId: {
@@ -906,8 +942,8 @@ export async function transferStockBetweenStores(params: {
     const transferRecord: StockTransferRecord = {
       id: transfer.id,
       transferNumber: transfer.transferNumber,
-      sourceStoreId,
-      destinationStoreId,
+      sourceStoreId: sourceStoreId as StoreId,
+      destinationStoreId: destinationStoreId as StoreId,
       status: "COMPLETED",
       items: transfer.items.map((i) => {
         const item = i as typeof i & {
@@ -931,11 +967,106 @@ export async function transferStockBetweenStores(params: {
     return {
       success: true,
       transfer: transferRecord,
-      message: `Transferred ${items.reduce((s, i) => s + i.quantity, 0)} units from ${STORES[sourceStoreId]?.name} to ${STORES[destinationStoreId]?.name}.`,
+      message: `Transferred ${items.reduce((s, i) => s + i.quantity, 0)} units from ${STORES[sourceStoreId as StoreId]?.name || sourceStoreId} to ${STORES[destinationStoreId as StoreId]?.name || destinationStoreId}.`,
     };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Transfer failed";
     console.error("[inventoryEngine] transferStockBetweenStores error:", err);
+    return { success: false, message: msg };
+  }
+}
+
+/**
+ * Create a new Stock Transfer Request in DB with status REQUESTED (no stock moved until APPROVED/DISPATCHED).
+ */
+export async function createStockTransferRequest(params: {
+  sourceStoreId: string;
+  destinationStoreId: string;
+  items: Array<{ productId: string; quantity: number }>;
+  userId?: string;
+  notes?: string;
+}): Promise<{
+  success: boolean;
+  transfer?: StockTransferRecord;
+  message: string;
+}> {
+  const { sourceStoreId, destinationStoreId, items, userId, notes } = params;
+
+  if (sourceStoreId.toUpperCase() === destinationStoreId.toUpperCase()) {
+    return {
+      success: false,
+      message: "Source and destination stores cannot be identical.",
+    };
+  }
+
+  try {
+    const sourceDbId = await resolveStoreDbId(sourceStoreId);
+    const destDbId = await resolveStoreDbId(destinationStoreId);
+    if (!sourceDbId || !destDbId) {
+      return { success: false, message: "Source or destination store not found in database." };
+    }
+
+    const resolvedItems: Array<{ productId: string; quantity: number }> = [];
+    for (const item of items) {
+      const prodId = (await resolveProductDbId(item.productId)) ?? item.productId;
+      resolvedItems.push({
+        productId: prodId,
+        quantity: Math.max(1, Number(item.quantity) || 1),
+      });
+    }
+
+    const transferNumber = `TR-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}`;
+    const created = await db.stockTransfer.create({
+      data: {
+        transferNumber,
+        sourceStoreId: sourceDbId,
+        destinationStoreId: destDbId,
+        status: "REQUESTED",
+        requestedByUserId: userId ?? null,
+        notes: notes ?? null,
+        items: {
+          create: resolvedItems.map((i) => ({
+            productId: i.productId,
+            quantity: i.quantity,
+            receivedQuantity: 0,
+          })),
+        },
+      },
+      include: {
+        items: {
+          include: { product: { select: { name: true, sku: true } } },
+        },
+        sourceStore: { select: { code: true, name: true } },
+        destinationStore: { select: { code: true, name: true } },
+      },
+    });
+
+    const transferRecord: StockTransferRecord = {
+      id: created.id,
+      transferNumber: created.transferNumber,
+      sourceStoreId: (created.sourceStore.code.toLowerCase()) as StoreId,
+      destinationStoreId: (created.destinationStore.code.toLowerCase()) as StoreId,
+      status: "REQUESTED",
+      items: created.items.map((i) => ({
+        productId: i.productId,
+        productName: i.product?.name ?? i.productId,
+        sku: i.product?.sku ?? "",
+        quantity: i.quantity,
+        receivedQuantity: i.receivedQuantity,
+      })),
+      requestedByUserId: created.requestedByUserId ?? undefined,
+      notes: created.notes ?? undefined,
+      createdAt: created.createdAt.toISOString(),
+      updatedAt: created.updatedAt.toISOString(),
+    };
+
+    return {
+      success: true,
+      transfer: transferRecord,
+      message: `Transfer request ${created.transferNumber} created.`,
+    };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : "Failed to create transfer request.";
     return { success: false, message: msg };
   }
 }
@@ -1369,27 +1500,31 @@ export async function getStockTransfers(): Promise<StockTransferRecord[]> {
 export async function registerProductInEngine(
   productId: string,
   initialStock = 0,
-  targetStoreId: StoreId = "ranchi",
+  targetStoreId: StoreId | string = "ranchi",
 ): Promise<void> {
-  const storeIds: StoreId[] = ["ranchi", "patna", "delhi", "mumbai"];
-  for (const sid of storeIds) {
-    const storeDbId = await resolveStoreDbId(sid);
-    if (!storeDbId) continue;
-    const qty = sid === targetStoreId ? initialStock : 0;
-    await db.storeInventory.upsert({
-      where: { storeId_productId: { storeId: storeDbId, productId } },
-      update: {},
-      create: {
-        storeId: storeDbId,
-        productId,
-        quantity: qty,
-        availableQuantity: qty,
-        reservedQuantity: 0,
-        reorderLevel: 10,
-        lowStockThreshold: 5,
-        status: computeStatus(qty),
-      },
-    });
+  try {
+    const dbStores = await db.store.findMany({ select: { id: true, code: true } });
+    const targetUpper = String(targetStoreId).toUpperCase();
+    for (const st of dbStores) {
+      const isTarget = st.code.toUpperCase() === targetUpper || st.id === targetStoreId;
+      const qty = isTarget ? initialStock : 0;
+      await db.storeInventory.upsert({
+        where: { storeId_productId: { storeId: st.id, productId } },
+        update: {},
+        create: {
+          storeId: st.id,
+          productId,
+          quantity: qty,
+          availableQuantity: qty,
+          reservedQuantity: 0,
+          reorderLevel: 10,
+          lowStockThreshold: 5,
+          status: computeStatus(qty),
+        },
+      });
+    }
+  } catch {
+    // ignore if stores not seeded
   }
 }
 

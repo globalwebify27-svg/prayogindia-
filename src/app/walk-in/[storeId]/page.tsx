@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   Search,
@@ -15,6 +16,9 @@ import {
   CheckCircle2,
   Banknote,
   QrCode,
+  CreditCard,
+  Building2,
+  FileText,
   User,
   ArrowLeft,
   ArrowRight,
@@ -46,10 +50,11 @@ import {
   generateSessionId,
   POS_BROADCAST_CHANNEL,
 } from "@/data/storeConfig";
-import { PRODUCTS, Product, getStoreProductStock } from "@/data/mockData";
+import { PRODUCTS, Product } from "@/data/mockData";
 import { QuickViewModal } from "@/components/products/QuickViewModal";
 import { RoboticOrderSuccess } from "@/components/walk-in/RoboticOrderSuccess";
 import { OrderTruckButton } from "@/components/walk-in/OrderTruckButton";
+import { ProfessionalBillModal } from "@/components/invoice/ProfessionalBillModal";
 import { CATEGORIES_DATA, matchCategory } from "@/data/categories";
 import { CATEGORIES_HIERARCHY } from "@/data/categoriesHierarchy";
 import { KioskGridSkeleton } from "@/components/ui/Skeleton";
@@ -712,17 +717,41 @@ function ProductCard({
 // ─────────────────────────────────────────────────────
 export default function StoreKioskPage() {
   const params = useParams();
-  const storeId = (params?.storeId as StoreId) || "ranchi";
-  const store = STORES[storeId] || STORES.ranchi;
+  const rawStoreId = String(params?.storeId || "ranchi");
+  const storeId = rawStoreId.toLowerCase() as StoreId;
+  const [dbStoreMeta, setDbStoreMeta] = useState<any | null>(null);
+  const baseStore = STORES[storeId] || {
+    id: storeId,
+    name: `Prayog India ${rawStoreId.toUpperCase()} Store`,
+    shortName: `${rawStoreId.toUpperCase()} Store`,
+    city: rawStoreId.toUpperCase(),
+    address: "",
+    phone: "",
+    accentColor: "#2563EB",
+    tagline: "Offline Robotics Store & POS Counter",
+  };
+  const store = useMemo(
+    () =>
+      dbStoreMeta
+        ? {
+            ...baseStore,
+            id: (dbStoreMeta.code || rawStoreId).toLowerCase(),
+            name: dbStoreMeta.name || baseStore.name,
+            shortName: dbStoreMeta.name || baseStore.shortName,
+            city: dbStoreMeta.city || baseStore.city,
+            address: dbStoreMeta.address || baseStore.address,
+            phone: dbStoreMeta.phone || baseStore.phone,
+          }
+        : baseStore,
+    [dbStoreMeta, baseStore, rawStoreId],
+  );
 
-  // ── Kiosk Device Unlock / Manager Authentication State ──
+  // ── Kiosk Device Unlock / Salesman Authentication State ──
   const [isDeviceUnlocked, setIsDeviceUnlocked] = useState<boolean>(false);
   const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
   const [staffSession, setStaffSession] = useState<any>(null);
-  const [kioskUsername, setKioskUsername] = useState<string>(
-    `${storeId}_kiosk`,
-  );
-  const [kioskPassword, setKioskPassword] = useState<string>("kiosk123");
+  const [kioskUsername, setKioskUsername] = useState<string>("");
+  const [kioskPassword, setKioskPassword] = useState<string>("");
   const [loginError, setLoginError] = useState<string>("");
   const [loginLoading, setLoginLoading] = useState<boolean>(false);
 
@@ -735,7 +764,23 @@ export default function StoreKioskPage() {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
+  const [customerGstin, setCustomerGstin] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<
+    PaymentMethod | "CARD" | "BANK_TRANSFER" | "SPLIT"
+  >("CASH");
+  const [splitBreakdown, setSplitBreakdown] = useState({
+    cash: 0,
+    upi: 0,
+    card: 0,
+    bankTransfer: 0,
+  });
+  const [paymentReference, setPaymentReference] = useState("");
+  const [checkoutError, setCheckoutError] = useState("");
+  const [completedBillOrder, setCompletedBillOrder] = useState<any | null>(null);
+  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
+  const idempotencyKeyRef = useRef<string>(
+    `KIOSK-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  );
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [completedSession, setCompletedSession] =
@@ -759,18 +804,31 @@ export default function StoreKioskPage() {
 
   const broadcastRef = useRef<BroadcastChannel | null>(null);
 
+  const isAuthorizedForStore = useCallback(
+    (user: any) => {
+      if (!user) return false;
+      const role = String(user.role || "").toUpperCase();
+      if (role === "SUPER_ADMIN" || role === "REGIONAL_MANAGER") return true;
+      return String(user.storeCode || "").toUpperCase() === rawStoreId.toUpperCase();
+    },
+    [rawStoreId],
+  );
+
   useEffect(() => {
-    // Check if tablet was previously unlocked by the Store Manager via server session
+    // Check if terminal was already unlocked by an authorized salesman or manager
     async function verifyAuth() {
       try {
         const res = await fetch("/api/staff/auth/me");
         const data = await res.json();
         if (data?.success && data?.user) {
-          setIsDeviceUnlocked(true);
-      if (data.user) {
-        setStaffSession(data.user);
-      }
-          setStaffSession(data.user);
+          if (isAuthorizedForStore(data.user)) {
+            setIsDeviceUnlocked(true);
+            setStaffSession(data.user);
+          } else {
+            setLoginError(
+              `Signed-in account belongs to ${data.user.storeCode || "another"} store, not ${rawStoreId.toUpperCase()}.`,
+            );
+          }
         }
       } catch {
         // Leave locked if server check fails
@@ -784,9 +842,9 @@ export default function StoreKioskPage() {
       broadcastRef.current = new BroadcastChannel(POS_BROADCAST_CHANNEL);
     }
     return () => broadcastRef.current?.close();
-  }, [storeId]);
+  }, [rawStoreId, isAuthorizedForStore]);
 
-  // Handle Store Manager / Kiosk Staff device login
+  // Handle Salesman / Store Manager device login
   const handleUnlockKiosk = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError("");
@@ -807,17 +865,22 @@ export default function StoreKioskPage() {
       if (!res.ok || !data.success) {
         setLoginError(
           data.message ||
-            "Invalid manager-assigned credentials for this kiosk.",
+            "Invalid store salesman or manager credentials.",
         );
         setLoginLoading(false);
         return;
       }
 
-      // Unlocked on server session
-      setIsDeviceUnlocked(true);
-      if (data.user) {
-        setStaffSession(data.user);
+      if (!isAuthorizedForStore(data.user)) {
+        setLoginError(
+          `Access denied: your account is assigned to ${data.user?.storeCode || "another store"}, not ${rawStoreId.toUpperCase()}.`,
+        );
+        setLoginLoading(false);
+        return;
       }
+
+      setIsDeviceUnlocked(true);
+      setStaffSession(data.user);
       setLoginLoading(false);
     } catch {
       setLoginError("Authentication failed. Please check network connection.");
@@ -838,139 +901,96 @@ export default function StoreKioskPage() {
     }
   };
 
-  // ── Load Real Products from Database API (Synchronizes newly added Admin products) ──
-  useEffect(() => {
-    let isMounted = true;
+  // ── Load Real Store-Scoped Products & Live Stock from /api/pos/products ──
+  const fetchStoreCatalog = useCallback(async () => {
+    if (!isDeviceUnlocked) return;
     setLoadingProducts(true);
-    fetch("/api/products?limit=250")
-      .then((res) => res.json())
-      .then((json) => {
-        if (!isMounted) return;
-        if (json?.success && Array.isArray(json.data) && json.data.length > 0) {
-          const apiProducts: Product[] = json.data.map((item: any) => {
-            const rawPrimary =
-              item.images?.[0]?.imageUrl ||
-              (Array.isArray(item.images) && typeof item.images[0] === "string"
-                ? item.images[0]
-                : item.image || "");
-            const primaryImg =
-              rawPrimary && typeof rawPrimary === "string" && !rawPrimary.includes("photo-1553406830-ef2513450d76")
-                ? rawPrimary
-                : "";
-            const allImages = Array.isArray(item.images)
-              ? item.images
-                  .map((im: any) => (typeof im === "string" ? im : im.imageUrl))
-                  .filter((url: any) => typeof url === "string" && url.trim().length > 0 && !url.includes("photo-1553406830-ef2513450d76"))
-              : primaryImg ? [primaryImg] : [];
-
-            const rawCat = item.category;
-            const categoryName =
-              typeof rawCat === "object" && rawCat !== null
-                ? String(rawCat.name || "Robotics & Components")
-                : typeof rawCat === "string" && rawCat.trim()
-                  ? rawCat.trim()
-                  : "Robotics & Components";
-
-            const rawSub = item.subcategory;
-            const subcategoryName =
-              typeof rawSub === "object" && rawSub !== null
-                ? String(rawSub.name || "")
-                : typeof rawSub === "string" && rawSub.trim()
-                  ? rawSub.trim()
-                  : "";
-
-            const price = Number(item.price) || 0;
-            const mrp = Number(item.mrp) || Math.round(price * 1.25);
-            const discountPct =
-              mrp > price
-                ? `${Math.round(((mrp - price) / mrp) * 100)}% OFF`
-                : "";
-
-            const rawSpecs =
-              typeof item.specifications === "object" && item.specifications !== null
-                ? item.specifications
-                : typeof item.specs === "object" && item.specs !== null
-                  ? item.specs
-                  : {};
-            const cleanSpecs: Record<string, string> = {};
-            for (const [k, v] of Object.entries(rawSpecs)) {
-              if (!k.startsWith("_") && v !== null && v !== undefined && typeof v !== "object") {
-                cleanSpecs[k] = String(v);
-              }
-            }
-
-            return {
-              id: item.id,
-              slug: item.slug || item.id,
-              name: item.name,
-              sku: item.sku || `SKU-${item.id.slice(0, 6)}`,
-              brand:
-                item.brand && item.brand.trim().toLowerCase() !== "prayog india"
-                  ? item.brand
-                  : undefined,
-              category: categoryName,
-              subcategory: subcategoryName,
-              price,
-              mrp,
-              discount: discountPct,
-              rating: Number(item.rating) || 4.8,
-              reviews: Number(item.reviewCount || item.reviews) || 12,
-              inStock: item.inStock ?? item.stock > 0,
-              stock: typeof item.stock === "number" ? item.stock : 25,
-              image: primaryImg,
-              images: allImages.filter(Boolean),
-              description: item.description || "",
-              features: Array.isArray(item.features) ? item.features : [],
-              applications: Array.isArray(item.applications)
-                ? item.applications
-                : [],
-              whatsIncluded: Array.isArray(item.whatsIncluded)
-                ? item.whatsIncluded
-                : [],
-              specs: cleanSpecs,
-              variants: Array.isArray(item.variants)
-                ? item.variants.map((v: any) => ({
-                    id: v.id || v.sku,
-                    name: v.name,
-                    sku: v.sku,
-                    price: Number(v.price) || price,
-                    mrp: Number(v.mrp) || mrp,
-                    inStock: v.inStock ?? true,
-                    stock: v.stock,
-                  }))
-                : undefined,
-              documents: Array.isArray(item.documents) ? item.documents : [],
-            };
-          });
-
-          // Combine with mock products, prioritizing newly created API products first
-          const existingIds = new Set(apiProducts.map((p) => p.id));
-          const existingSkus = new Set(
-            apiProducts.map((p) => (p.sku || "").toUpperCase()),
-          );
-          const combined = [
-            ...apiProducts,
-            ...PRODUCTS.filter(
-              (mp) =>
-                !existingIds.has(mp.id) &&
-                !existingSkus.has((mp.sku || "").toUpperCase()),
-            ),
-          ];
-
-          setProductsList(combined);
+    try {
+      const res = await fetch(
+        `/api/pos/products?storeId=${encodeURIComponent(rawStoreId)}`,
+      );
+      const json = await res.json();
+      if (json?.success) {
+        if (json.store) {
+          setDbStoreMeta(json.store);
         }
-      })
-      .catch((err) => {
-        console.error("Failed to load products for walk-in store:", err);
-      })
-      .finally(() => {
-        if (isMounted) setLoadingProducts(false);
-      });
+        const rawProducts = Array.isArray(json.products) ? json.products : [];
+        const apiProducts: Product[] = rawProducts.map((item: any) => {
+          const rawPrimary =
+            item.images?.[0]?.url ||
+            item.images?.[0]?.imageUrl ||
+            (Array.isArray(item.images) && typeof item.images[0] === "string"
+              ? item.images[0]
+              : item.image || "");
+          const primaryImg =
+            rawPrimary && typeof rawPrimary === "string" ? rawPrimary : "";
+          const allImages = Array.isArray(item.images)
+            ? item.images
+                .map((im: any) =>
+                  typeof im === "string" ? im : im.url || im.imageUrl,
+                )
+                .filter(
+                  (url: any) => typeof url === "string" && url.trim().length > 0,
+                )
+            : primaryImg
+              ? [primaryImg]
+              : [];
 
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+          const rawCat = item.category;
+          const categoryName =
+            typeof rawCat === "object" && rawCat !== null
+              ? String(rawCat.name || "Robotics & Components")
+              : String(item.categoryName || rawCat || "Robotics & Components");
+
+          const price = Number(item.price) || 0;
+          const mrp = Number(item.mrp) || price;
+          const discountPct =
+            mrp > price
+              ? `${Math.round(((mrp - price) / mrp) * 100)}% OFF`
+              : "";
+
+          return {
+            id: item.id,
+            slug: item.slug || item.id,
+            name: item.name,
+            sku: item.sku || `SKU-${item.id.slice(0, 6)}`,
+            brand:
+              item.brand && item.brand.trim().toLowerCase() !== "prayog india"
+                ? item.brand
+                : undefined,
+            category: categoryName,
+            subcategory: "",
+            price,
+            mrp,
+            discount: discountPct,
+            rating: 4.9,
+            reviews: 12,
+            inStock: Number(item.stock ?? 0) > 0,
+            stock: Number(item.stock ?? 0),
+            image: primaryImg,
+            images: allImages.filter(Boolean),
+            description: item.description || "",
+            features: [],
+            applications: [],
+            whatsIncluded: [],
+            specs: {},
+            documents: [],
+          };
+        });
+        setProductsList(apiProducts);
+      }
+    } catch (err) {
+      console.error("Failed to load store POS products:", err);
+    } finally {
+      setLoadingProducts(false);
+    }
+  }, [isDeviceUnlocked, rawStoreId]);
+
+  useEffect(() => {
+    if (isDeviceUnlocked) {
+      fetchStoreCatalog();
+    }
+  }, [isDeviceUnlocked, fetchStoreCatalog]);
 
   // Group products into category sections
   const categorizedSections = useMemo(() => {
@@ -1177,7 +1197,7 @@ export default function StoreKioskPage() {
 
   const addToCart = useCallback(
     (product: Product, variantId?: string, qty: number = 1) => {
-      const storeStock = getStoreProductStock(product, storeId);
+      const storeStock = typeof product.stock === "number" ? product.stock : 0;
       if (storeStock <= 0) {
         triggerStockLimitPopup(0);
         return;
@@ -1197,7 +1217,7 @@ export default function StoreKioskPage() {
         return [...prev, { product, quantity: qty }];
       });
     },
-    [storeId],
+    [],
   );
 
   const removeFromCart = useCallback((product: Product) => {
@@ -1217,140 +1237,90 @@ export default function StoreKioskPage() {
   }, []);
 
   const handleSubmitOrder = async () => {
-    if (cart.length === 0) return;
-    if (!customerName.trim() || !customerPhone.trim()) return;
+    if (cart.length === 0 || submitting) return;
+    if (!customerName.trim() || !customerPhone.trim()) {
+      setCheckoutError("Customer Name and Mobile Number are required.");
+      return;
+    }
+    setCheckoutError("");
     setSubmitting(true);
 
     try {
-      const sessionItems: WalkInCartItem[] = cart.map((i) => ({
-        productId: i.product.id,
-        name: i.product.name,
-        sku: i.product.sku,
-        image: i.product.image,
-        price: i.product.price,
-        mrp: i.product.mrp,
-        quantity: i.quantity,
+      const res = await fetch("/api/store/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storeId: rawStoreId,
+          items: cart.map((i) => ({
+            productId: i.product.id,
+            sku: i.product.sku,
+            quantity: i.quantity,
+          })),
+          customerName: customerName.trim(),
+          customerPhone: customerPhone.trim(),
+          customerEmail: customerEmail.trim() || undefined,
+          customerGstin: customerGstin.trim() || undefined,
+          paymentMethod,
+          splitBreakdown: paymentMethod === "SPLIT" ? splitBreakdown : undefined,
+          paymentReference: paymentReference.trim() || undefined,
+          couponCode: appliedCoupon || undefined,
+          notes: notes.trim() || undefined,
+          idempotencyKey: idempotencyKeyRef.current,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.data) {
+        setCheckoutError(
+          data.error ||
+            data.message ||
+            "Order rejected. Please verify store stock and payment details.",
+        );
+        return;
+      }
+
+      const serverOrder = data.data;
+      const sessionItems: WalkInCartItem[] = (serverOrder.items || cart).map((si: any) => ({
+        productId: si.productId || si.product?.id,
+        name: si.name || si.product?.name,
+        sku: si.sku || si.product?.sku,
+        image: si.product?.image || "/images/placeholder-product.png",
+        price: si.unitPrice ?? si.price ?? si.product?.price ?? 0,
+        mrp: si.unitPrice ?? si.price ?? si.product?.price ?? 0,
+        quantity: si.quantity,
       }));
 
-      // Calculate total accounting for any in-store coupon applied
-      const payableAmount =
-        typeof finalTotal === "number" ? finalTotal : grandTotal;
-
       const session: WalkInSession = {
-        id: generateSessionId(storeId),
+        id: serverOrder.orderNumber || serverOrder.id,
         storeId,
-        status: "PENDING",
-        customerName: customerName.trim(),
-        customerPhone: customerPhone.trim(),
-        customerEmail: customerEmail.trim(),
-        paymentMethod,
+        status: "PAID",
+        invoiceNo: serverOrder.invoiceNo || undefined,
+        customerName: serverOrder.customerName,
+        customerPhone: serverOrder.customerPhone,
+        customerEmail: serverOrder.customerEmail || "",
+        paymentMethod: (serverOrder.paymentMethod === "CASH" ? "CASH" : "UPI") as PaymentMethod,
         items: sessionItems,
-        subtotal,
-        gstAmount,
-        total: payableAmount,
+        subtotal: serverOrder.subtotal,
+        gstAmount: serverOrder.gstAmount,
+        total: serverOrder.totalAmount,
         notes: notes.trim(),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        createdAt: serverOrder.createdAt || new Date().toISOString(),
+        updatedAt: serverOrder.createdAt || new Date().toISOString(),
       };
 
-      // Set completed session immediately to avoid any null-state delays
       setCompletedSession(session);
+      setCompletedBillOrder(serverOrder);
 
-      // Save in-memory and broadcast to open POS terminals
       try {
         saveSession(session);
-      } catch (e) {
-        console.warn("Kiosk session save warning:", e);
-      }
-
-      // Persist walk-in order to localStorage for Super Admin & Store portals
-      try {
-        if (typeof window !== "undefined") {
-          const activeExecutive =
-            staffSession?.salesExecutive ||
-            staffSession?.name ||
-            "Abhishek Kumar";
-
-          const walkInOrderRecord = {
-            id: `walk-${Date.now()}`,
-            orderNumber: session.id,
-            user: {
-              name: customerName.trim(),
-              phone: customerPhone.trim(),
-              email: customerEmail.trim() || "walkin.guest@prayogindia.com",
-            },
-            customerName: customerName.trim(),
-            customerPhone: customerPhone.trim(),
-            totalAmount: payableAmount,
-            shippingAddress: `In-Store Walk-in (${store.shortName})`,
-            status: "DELIVERED",
-            orderSource: "WALK_IN",
-            channelName: "Store Walk-in POS",
-            salesExecutive: activeExecutive,
-            storeCode: (storeId || "patna").toUpperCase(),
-            storeName: store.name,
-            paymentMethod: paymentMethod === "CASH" ? "Cash Counter" : "Store Counter UPI",
-            paymentStatus: "PAID",
-            isPaid: true,
-            items: sessionItems.map((si) => ({
-              productName: si.name,
-              name: si.name,
-              quantity: si.quantity,
-              price: si.price,
-              sku: si.sku,
-            })),
-            weightGm: 500,
-            freightMode: "Store Counter Handover",
-            courierProvider: "In-Store Fulfillment",
-            awbNumber: "Counter Handover",
-            createdAt: new Date().toISOString(),
-          };
-
-          const existingOrders = JSON.parse(
-            localStorage.getItem("prayog_placed_orders") || "[]",
-          );
-          existingOrders.unshift(walkInOrderRecord);
-          localStorage.setItem(
-            "prayog_placed_orders",
-            JSON.stringify(existingOrders),
-          );
-
-          const existingWalkIns = JSON.parse(
-            localStorage.getItem("prayog_walkin_orders") || "[]",
-          );
-          existingWalkIns.unshift(walkInOrderRecord);
-          localStorage.setItem(
-            "prayog_walkin_orders",
-            JSON.stringify(existingWalkIns),
-          );
-        }
-      } catch (e) {
-        console.warn("Local storage walk-in save notice:", e);
-      }
-
-      // Broadcast to manager POS (same-browser tabs)
-      try {
         broadcastRef.current?.postMessage({ type: "NEW_SESSION", session });
-      } catch (e) {
-        console.warn("Kiosk broadcast warning:", e);
-      }
+      } catch {}
 
-      // Push to server-side API for persistent multi-device sync
-      try {
-        await fetch("/api/pos/sessions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ storeId, session }),
-        });
-      } catch (e) {
-        console.warn("Server session sync notice:", e);
-      }
-
+      idempotencyKeyRef.current = `KIOSK-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      await fetchStoreCatalog();
       setView("success");
-    } catch (err) {
-      console.error("Order submission exception:", err);
-      // Ensure the kiosk still proceeds to success view with active session
-      setView("success");
+    } catch {
+      setCheckoutError("Network error communicating with POS billing server. Sale was NOT recorded.");
     } finally {
       setSubmitting(false);
     }
@@ -1647,7 +1617,7 @@ export default function StoreKioskPage() {
             ) : (
               <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
                 {filteredProducts.map((p) => {
-                  const storeStock = getStoreProductStock(p, storeId);
+                  const storeStock = typeof p.stock === "number" ? p.stock : 0;
                   return (
                     <ProductCard
                       key={p.id}
@@ -1996,6 +1966,20 @@ export default function StoreKioskPage() {
 
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                Customer GSTIN{" "}
+                <span className="text-slate-400 font-normal">(optional for B2B)</span>
+              </label>
+              <input
+                type="text"
+                value={customerGstin}
+                onChange={(e) => setCustomerGstin(e.target.value.toUpperCase())}
+                placeholder="e.g. 20ABCDE1234F1Z5"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#00AEEF] transition-all"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">
                 Notes / Requirements{" "}
                 <span className="text-slate-400 font-normal">(optional)</span>
               </label>
@@ -2019,22 +2003,43 @@ export default function StoreKioskPage() {
             </h3>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {(
               [
                 {
                   value: "CASH",
-                  label: "Pay with Cash",
-                  sub: "Pay at store counter",
+                  label: "Cash",
+                  sub: "Counter tender",
                   icon: Banknote,
                   color: "#059669",
                 },
                 {
                   value: "UPI",
-                  label: "Pay via UPI",
-                  sub: "Scan QR at counter",
+                  label: "UPI / QR",
+                  sub: "Instant UPI",
                   icon: QrCode,
                   color: "#7C3AED",
+                },
+                {
+                  value: "CARD",
+                  label: "Card",
+                  sub: "POS swipe / tap",
+                  icon: CreditCard,
+                  color: "#2563EB",
+                },
+                {
+                  value: "BANK_TRANSFER",
+                  label: "Bank Transfer",
+                  sub: "NEFT / IMPS / RTGS",
+                  icon: Building2,
+                  color: "#0F766E",
+                },
+                {
+                  value: "SPLIT",
+                  label: "Split Payment",
+                  sub: "Combine modes",
+                  icon: FileText,
+                  color: "#D97706",
                 },
               ] as const
             ).map((opt) => {
@@ -2045,7 +2050,7 @@ export default function StoreKioskPage() {
                   key={opt.value}
                   type="button"
                   onClick={() => setPaymentMethod(opt.value)}
-                  className={`p-3.5 rounded-xl border-2 transition-all flex items-start gap-3 text-left cursor-pointer active:scale-95 ${
+                  className={`p-3 rounded-xl border-2 transition-all flex items-start gap-2.5 text-left cursor-pointer active:scale-95 ${
                     isSelected
                       ? "border-current bg-emerald-50/40 shadow-xs"
                       : "border-slate-200 hover:border-slate-300 bg-slate-50/50"
@@ -2057,11 +2062,11 @@ export default function StoreKioskPage() {
                   }
                 >
                   <div
-                    className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                     style={{ background: isSelected ? opt.color : "#E2E8F0" }}
                   >
                     <Icon
-                      className={`w-4 h-4 ${isSelected ? "text-white" : "text-slate-600"}`}
+                      className={`w-3.5 h-3.5 ${isSelected ? "text-white" : "text-slate-600"}`}
                     />
                   </div>
                   <div className="min-w-0">
@@ -2084,6 +2089,40 @@ export default function StoreKioskPage() {
               );
             })}
           </div>
+
+          {paymentMethod === "SPLIT" ? (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100">
+              {(["cash", "upi", "card", "bankTransfer"] as const).map((leg) => (
+                <div key={leg}>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                    {leg === "bankTransfer" ? "Bank" : leg.toUpperCase()} (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={splitBreakdown[leg]}
+                    onChange={(e) =>
+                      setSplitBreakdown((prev) => ({
+                        ...prev,
+                        [leg]: Math.max(0, Number(e.target.value) || 0),
+                      }))
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-mono font-bold"
+                  />
+                </div>
+              ))}
+            </div>
+          ) : paymentMethod !== "CASH" ? (
+            <div className="pt-2">
+              <input
+                type="text"
+                value={paymentReference}
+                onChange={(e) => setPaymentReference(e.target.value)}
+                placeholder={`${paymentMethod} Transaction ID / UTR (optional)`}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono"
+              />
+            </div>
+          ) : null}
         </div>
 
         {/* Order Summary & Price Box */}
@@ -2136,6 +2175,13 @@ export default function StoreKioskPage() {
           </div>
         </div>
 
+        {checkoutError && (
+          <div className="bg-red-50 border border-red-200 rounded-xl p-3 text-xs font-bold text-red-700 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+            <span>{checkoutError}</span>
+          </div>
+        )}
+
         {/* Validation Error Message */}
         {(!customerName.trim() || !customerPhone.trim()) && (
           <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs font-bold text-amber-800 flex items-center gap-2">
@@ -2150,20 +2196,17 @@ export default function StoreKioskPage() {
         {/* Submission Button */}
         <div className="pt-3 pb-12 flex flex-col items-center justify-center">
           <OrderTruckButton
-            defaultText="Complete Order"
+            defaultText={submitting ? "Processing..." : "Complete Order"}
             successText="Order Placed"
             disabled={
               submitting || !customerName.trim() || !customerPhone.trim()
             }
             onClick={() => {
-              // Trigger truck driving animation, then commit order to counter
-              setTimeout(() => {
-                handleSubmitOrder();
-              }, 3200);
+              handleSubmitOrder();
             }}
           />
           <span className="text-[11px] text-slate-400 mt-2.5 font-medium">
-            Click to confirm &amp; dispatch order to counter
+            Commits atomic inventory deduction &amp; generates official GST invoice
           </span>
         </div>
       </div>
@@ -2175,20 +2218,47 @@ export default function StoreKioskPage() {
     setCustomerName("");
     setCustomerPhone("");
     setCustomerEmail("");
+    setCustomerGstin("");
+    setPaymentReference("");
+    setSplitBreakdown({ cash: 0, upi: 0, card: 0, bankTransfer: 0 });
+    setCheckoutError("");
     setNotes("");
     setCouponCode("");
     setCouponDiscount(0);
     setAppliedCoupon(null);
     setCompletedSession(null);
+    setCompletedBillOrder(null);
+    setShowInvoiceModal(false);
     setView("browse");
   };
 
   const renderSuccessView = () => (
-    <RoboticOrderSuccess
-      session={completedSession}
-      store={store}
-      onReset={handleStartNewSession}
-    />
+    <div className="h-full w-full relative">
+      <RoboticOrderSuccess
+        session={completedSession}
+        store={store}
+        onReset={handleStartNewSession}
+      />
+      {completedBillOrder && (
+        <div className="fixed bottom-5 right-5 z-40">
+          <button
+            type="button"
+            onClick={() => setShowInvoiceModal(true)}
+            className="px-4 py-2.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs shadow-xl flex items-center gap-2 cursor-pointer"
+          >
+            <FileText className="w-4 h-4" />
+            <span>View / Print GST Invoice ({completedBillOrder.invoiceNo || completedBillOrder.orderNumber})</span>
+          </button>
+        </div>
+      )}
+      {showInvoiceModal && completedBillOrder && (
+        <ProfessionalBillModal
+          order={completedBillOrder}
+          onClose={() => setShowInvoiceModal(false)}
+          showThermalFormats={true}
+        />
+      )}
+    </div>
   );
 
   if (checkingAuth) {
@@ -2296,10 +2366,17 @@ export default function StoreKioskPage() {
               </button>
             </form>
 
-            <div className="text-center pt-2 border-t border-slate-800/80 text-[10px] text-slate-500">
-              Assigned Store:{" "}
-              <span className="font-bold text-slate-300">{store.city}</span> ·
-              Managed by Branch Store Manager
+            <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[10px] text-slate-500">
+              <span>
+                Assigned Store:{" "}
+                <span className="font-bold text-slate-300">{store.city}</span>
+              </span>
+              <Link
+                href="/staff/forgot-password"
+                className="font-bold text-[#00AEEF] hover:underline"
+              >
+                Forgot Password?
+              </Link>
             </div>
           </div>
         </div>

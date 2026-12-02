@@ -20,10 +20,11 @@ import {
   Minus,
   Trash2,
 } from "lucide-react";
-import { PRODUCTS } from "@/data/mockData";
 
 export default function StoreTransfersPage() {
   const [transfers, setTransfers] = useState<any[]>([]);
+  const [availableStores, setAvailableStores] = useState<any[]>([]);
+  const [catalogProducts, setCatalogProducts] = useState<any[]>([]);
   const [storeCode, setStoreCode] = useState("PATNA");
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"all" | "incoming" | "outgoing">("all");
@@ -34,24 +35,50 @@ export default function StoreTransfersPage() {
   const [selectedTransfer, setSelectedTransfer] = useState<any | null>(null);
 
   // New Request Form State
-  const [targetSourceStore, setTargetSourceStore] = useState("ranchi");
-  const [requestItems, setRequestItems] = useState<{ productId: string; name: string; sku: string; quantity: number }[]>([
-    { productId: PRODUCTS[0].id, name: PRODUCTS[0].name, sku: PRODUCTS[0].sku, quantity: 10 },
-  ]);
+  const [targetSourceStore, setTargetSourceStore] = useState("RANCHI");
+  const [requestItems, setRequestItems] = useState<{ productId: string; name: string; sku: string; quantity: number }[]>([]);
   const [requestNotes, setRequestNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [actionSuccess, setActionSuccess] = useState("");
+  const [actionError, setActionError] = useState("");
 
   const fetchTransfers = async (overrideStore?: string) => {
     setLoading(true);
     try {
       const active = (overrideStore || storeCode || "PATNA").toLowerCase();
-      const res = await fetch(`/api/store/transfers?storeId=${active}`);
+      const [res, invRes] = await Promise.all([
+        fetch(`/api/store/transfers?storeId=${active}`),
+        fetch(`/api/store/inventory?storeId=${active}`),
+      ]);
       const data = await res.json();
+      const invData = await invRes.json();
+
       if (data.success) {
         setTransfers(data.data || []);
+        if (Array.isArray(data.availableStores)) {
+          setAvailableStores(data.availableStores);
+          const currentUpper = (data.store || active).toUpperCase();
+          const defaultSource =
+            data.availableStores.find((s: any) => s.code !== currentUpper)?.code || "RANCHI";
+          setTargetSourceStore(defaultSource);
+        }
         if (data.store) {
           setStoreCode(data.store.toUpperCase());
+        }
+      }
+
+      if (invData?.success && Array.isArray(invData.data?.items)) {
+        const items = invData.data.items;
+        setCatalogProducts(items);
+        if (items.length > 0 && requestItems.length === 0) {
+          setRequestItems([
+            {
+              productId: items[0].productId || items[0].id,
+              name: items[0].name,
+              sku: items[0].sku,
+              quantity: 10,
+            },
+          ]);
         }
       }
     } catch {
@@ -118,6 +145,8 @@ export default function StoreTransfersPage() {
   const handleCreateRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setActionError("");
+    setActionSuccess("");
 
     try {
       const res = await fetch("/api/store/transfers", {
@@ -125,6 +154,7 @@ export default function StoreTransfersPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sourceStoreId: targetSourceStore,
+          destinationStoreId: storeCode,
           items: requestItems,
           notes: requestNotes,
         }),
@@ -132,13 +162,17 @@ export default function StoreTransfersPage() {
 
       const data = await res.json();
       if (data.success) {
-        setActionSuccess("Transfer request submitted to Central Operations.");
+        setActionSuccess("Transfer request submitted to PostgreSQL transfer ledger.");
         setTimeout(() => {
           setShowRequestModal(false);
           setActionSuccess("");
           fetchTransfers();
-        }, 1200);
+        }, 1000);
+      } else {
+        setActionError(data.error || data.message || "Failed to create transfer request.");
       }
+    } catch {
+      setActionError("Network error creating transfer request.");
     } finally {
       setSubmitting(false);
     }
@@ -566,9 +600,18 @@ export default function StoreTransfersPage() {
                     onChange={(e) => setTargetSourceStore(e.target.value)}
                     className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#2563EB] shadow-2xs"
                   >
-                    <option value="ranchi">Ranchi Main Branch &amp; Central Hub (Primary)</option>
-                    <option value="patna">Patna STEM Branch</option>
-                    <option value="delhi">Delhi NCR Center</option>
+                    {(availableStores.length > 0
+                      ? availableStores.filter((s) => s.code !== storeCode)
+                      : [
+                          { code: "RANCHI", name: "Ranchi Main Branch & Central Hub" },
+                          { code: "PATNA", name: "Patna STEM Branch" },
+                          { code: "DELHI", name: "Delhi NCR Center" },
+                        ].filter((s) => s.code !== storeCode)
+                    ).map((s) => (
+                      <option key={s.code} value={s.code}>
+                        {s.name} ({s.code})
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -607,11 +650,13 @@ export default function StoreTransfersPage() {
                         <select
                           value={item.productId}
                           onChange={(e) => {
-                            const sel = PRODUCTS.find((p) => p.id === e.target.value);
+                            const sel = catalogProducts.find(
+                              (p) => (p.productId || p.id) === e.target.value,
+                            );
                             if (sel) {
                               const updated = [...requestItems];
                               updated[idx] = {
-                                productId: sel.id,
+                                productId: sel.productId || sel.id,
                                 name: sel.name,
                                 sku: sel.sku,
                                 quantity: item.quantity,
@@ -621,8 +666,8 @@ export default function StoreTransfersPage() {
                           }}
                           className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#2563EB] truncate shadow-2xs"
                         >
-                          {PRODUCTS.map((p) => (
-                            <option key={p.id} value={p.id}>
+                          {catalogProducts.map((p) => (
+                            <option key={p.productId || p.id} value={p.productId || p.id}>
                               {p.name} ({p.sku})
                             </option>
                           ))}
@@ -695,19 +740,28 @@ export default function StoreTransfersPage() {
                   ))}
                 </div>
 
+                {actionError && (
+                  <div className="bg-red-50 border border-red-200 p-2.5 rounded-xl text-red-700 text-xs font-bold">
+                    {actionError}
+                  </div>
+                )}
+
                 <button
                   type="button"
-                  onClick={() =>
+                  disabled={catalogProducts.length === 0}
+                  onClick={() => {
+                    const p = catalogProducts[1] || catalogProducts[0];
+                    if (!p) return;
                     setRequestItems([
                       ...requestItems,
                       {
-                        productId: PRODUCTS[1]?.id || PRODUCTS[0].id,
-                        name: PRODUCTS[1]?.name || PRODUCTS[0].name,
-                        sku: PRODUCTS[1]?.sku || PRODUCTS[0].sku,
+                        productId: p.productId || p.id,
+                        name: p.name,
+                        sku: p.sku,
                         quantity: 10,
                       },
-                    ])
-                  }
+                    ]);
+                  }}
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2563EB] hover:text-blue-700 bg-blue-50/60 hover:bg-blue-50 px-3.5 py-1.5 rounded-xl border border-blue-200 transition-all cursor-pointer shadow-2xs"
                 >
                   <Plus className="w-3.5 h-3.5" />

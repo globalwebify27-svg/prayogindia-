@@ -56,28 +56,45 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // 2. Guard /store/* and /storemanager/* routes (Only STORE_MANAGER & SUPER_ADMIN)
-  if (pathname.startsWith("/store") || pathname.startsWith("/storemanager")) {
+  // 2. Guard /store, /store/* and /storemanager/* routes
+  //    - /store/pos is accessible to POS_CASHIER, KIOSK_USER, STORE_MANAGER, REGIONAL_MANAGER, SUPER_ADMIN
+  //    - Management routes (/store/dashboard, /store/staff, /store/reports, /store/inventory, etc.) allow ONLY STORE_MANAGER, REGIONAL_MANAGER, SUPER_ADMIN
+  if (
+    pathname === "/store" ||
+    pathname.startsWith("/store/") ||
+    pathname === "/storemanager" ||
+    pathname.startsWith("/storemanager/")
+  ) {
+    if (!staffUser) {
+      return redirectWithNoCache("/login-staff");
+    }
+
+    const isPosRoute = pathname === "/store/pos" || pathname.startsWith("/store/pos/");
+    const managerRoles = ["STORE_MANAGER", "REGIONAL_MANAGER", "SUPER_ADMIN"];
+    const posRoles = [...managerRoles, "POS_CASHIER", "KIOSK_USER"];
+
+    if (isPosRoute) {
+      if (!posRoles.includes(staffUser.role)) {
+        return redirectWithNoCache("/login-staff");
+      }
+    } else if (!managerRoles.includes(staffUser.role)) {
+      const storeSlug = staffUser.storeCode?.toLowerCase() || "ranchi";
+      return NextResponse.redirect(new URL(`/walk-in/${storeSlug}`, request.url));
+    }
+  }
+
+  // 3. Guard /kiosk/* routes (Only KIOSK_USER, POS_CASHIER, STORE_MANAGER, SUPER_ADMIN)
+  if (pathname === "/kiosk" || pathname.startsWith("/kiosk/")) {
     if (
       !staffUser ||
-      (staffUser.role !== "STORE_MANAGER" && staffUser.role !== "SUPER_ADMIN")
+      !["KIOSK_USER", "POS_CASHIER", "STORE_MANAGER", "SUPER_ADMIN"].includes(staffUser.role)
     ) {
       return redirectWithNoCache("/login-staff");
     }
   }
 
-  // 3. Guard /kiosk/* routes (Only KIOSK_USER, STORE_MANAGER, SUPER_ADMIN)
-  if (pathname.startsWith("/kiosk")) {
-    if (
-      !staffUser ||
-      !["KIOSK_USER", "STORE_MANAGER", "SUPER_ADMIN"].includes(staffUser.role)
-    ) {
-      return redirectWithNoCache("/login-staff");
-    }
-  }
-
-  // 4. Guard /admin/* routes (except /admin/login)
-  if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
+  // 4. Guard /admin and /admin/* routes (except /admin/login)
+  if ((pathname === "/admin" || pathname.startsWith("/admin/")) && pathname !== "/admin/login") {
     const isSuperAdmin = staffUser?.role === "SUPER_ADMIN";
     const isAdmin = adminUser?.role === "ADMIN";
 
@@ -92,10 +109,14 @@ export async function middleware(request: NextRequest) {
   if (
     pathname === "/account" ||
     pathname.startsWith("/account/") ||
-    pathname.startsWith("/admin") ||
-    pathname.startsWith("/store") ||
-    pathname.startsWith("/storemanager") ||
-    pathname.startsWith("/kiosk")
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/store" ||
+    pathname.startsWith("/store/") ||
+    pathname === "/storemanager" ||
+    pathname.startsWith("/storemanager/") ||
+    pathname === "/kiosk" ||
+    pathname.startsWith("/kiosk/")
   ) {
     response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     response.headers.set("Pragma", "no-cache");
@@ -109,9 +130,13 @@ export const config = {
   matcher: [
     "/account",
     "/account/:path*",
+    "/admin",
     "/admin/:path*",
+    "/store",
     "/store/:path*",
+    "/storemanager",
     "/storemanager/:path*",
+    "/kiosk",
     "/kiosk/:path*",
   ],
 };

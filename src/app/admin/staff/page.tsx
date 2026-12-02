@@ -52,13 +52,15 @@ export default function AdminStaffManagementPage() {
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [inviteOnly, setInviteOnly] = useState(true);
   const [role, setRole] = useState<
-    "STORE_MANAGER" | "KIOSK_USER" | "SUPER_ADMIN"
+    "STORE_MANAGER" | "POS_CASHIER" | "KIOSK_USER" | "REGIONAL_MANAGER" | "SUPER_ADMIN"
   >("STORE_MANAGER");
   const [storeId, setStoreId] = useState("");
   const [phone, setPhone] = useState("");
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [inviteBanner, setInviteBanner] = useState<{ message: string; url: string } | null>(null);
 
   const [isSuperAdmin, setIsSuperAdmin] = useState(true);
 
@@ -123,7 +125,7 @@ export default function AdminStaffManagementPage() {
           name: name.trim(),
           email: email.trim() || null,
           username: username.trim().toLowerCase(),
-          password,
+          ...(inviteOnly ? { inviteOnly: true } : { password, inviteOnly: false }),
           role,
           storeId: role === "SUPER_ADMIN" ? null : storeId,
           phone: phone.trim() || null,
@@ -135,6 +137,13 @@ export default function AdminStaffManagementPage() {
         setFormError(data.message || "Failed to create staff account.");
         setSubmitting(false);
         return;
+      }
+
+      if (data.setupUrl) {
+        setInviteBanner({
+          message: `Setup invitation generated for @${data.data?.username || username}:`,
+          url: data.setupUrl,
+        });
       }
 
       // Reset form & reload
@@ -149,6 +158,31 @@ export default function AdminStaffManagementPage() {
       setFormError("Network error while provisioning staff user.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSendResetOrInvite = async (user: any) => {
+    try {
+      const endpoint = user.setupPending
+        ? "/api/staff/auth/resend-invite"
+        : `/api/admin/staff/${user.id}`;
+      const res = await fetch(endpoint, {
+        method: user.setupPending ? "POST" : "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          user.setupPending ? { staffId: user.id } : { sendPasswordReset: true },
+        ),
+      });
+      const data = await res.json();
+      const link = data.setupUrl || data.resetUrl;
+      if (data.success && link) {
+        setInviteBanner({
+          message: `${user.setupPending ? "Invite" : "Password reset"} link for @${user.username}:`,
+          url: link,
+        });
+      }
+    } catch {
+      // ignore
     }
   };
 
@@ -392,6 +426,34 @@ export default function AdminStaffManagementPage() {
         </div>
       </div>
 
+      {/* Invite / Reset Link Banner */}
+      {inviteBanner && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="min-w-0">
+            <div className="font-bold text-emerald-900">{inviteBanner.message}</div>
+            <div className="font-mono text-[11px] text-emerald-700 truncate mt-0.5">
+              {inviteBanner.url}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => copyUsername(inviteBanner.url)}
+              className="px-3 py-1.5 bg-slate-900 text-white rounded-lg font-bold text-[11px] cursor-pointer"
+            >
+              {copiedUsername === inviteBanner.url ? "Copied!" : "Copy Link"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setInviteBanner(null)}
+              className="text-slate-500 hover:text-slate-800 p-1 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 3. Filters & Search Bar */}
       <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
         {/* Role Tabs */}
@@ -399,7 +461,9 @@ export default function AdminStaffManagementPage() {
           {[
             { id: "ALL", label: "All Roles" },
             { id: "STORE_MANAGER", label: "Store Managers" },
-            { id: "KIOSK_USER", label: "Kiosk Tablets" },
+            { id: "POS_CASHIER", label: "Salesmen (POS)" },
+            { id: "KIOSK_USER", label: "Store Tablets" },
+            { id: "REGIONAL_MANAGER", label: "Regional Managers" },
             { id: "SUPER_ADMIN", label: "Super Admins" },
           ].map((tab) => {
             const active = roleFilter === tab.id;
@@ -1008,16 +1072,26 @@ export default function AdminStaffManagementPage() {
                         </button>
                       </td>
 
-                      <td className="pl-2 pr-4 py-2.5 text-right">
+                      <td className="pl-2 pr-4 py-2.5 text-right whitespace-nowrap">
                         {user.role !== "SUPER_ADMIN" ? (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteStaff(user.id)}
-                            className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
-                            title="Delete Account"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleSendResetOrInvite(user)}
+                              className="p-1 text-slate-400 hover:text-[#2563EB] hover:bg-blue-50 rounded-lg transition-all cursor-pointer"
+                              title={user.setupPending ? "Resend Invite Link" : "Generate Password Reset Link"}
+                            >
+                              <KeyRound className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteStaff(user.id)}
+                              className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
+                              title="Delete Account"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         ) : (
                           <span className="text-[9px] font-bold text-slate-300 uppercase tracking-wider">
                             Admin
@@ -1099,17 +1173,34 @@ export default function AdminStaffManagementPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1">
-                    Password <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Min. 6 characters"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white transition-all"
-                  />
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-black uppercase tracking-wider text-slate-700">
+                      Onboarding Mode
+                    </label>
+                    <label className="inline-flex items-center gap-1 text-[10px] font-bold text-[#005CA9] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={inviteOnly}
+                        onChange={(e) => setInviteOnly(e.target.checked)}
+                      />
+                      <span>Send Invite Link</span>
+                    </label>
+                  </div>
+                  {inviteOnly ? (
+                    <div className="bg-blue-50 border border-blue-200 text-blue-800 rounded-xl px-3 py-2.5 text-[11px] font-medium">
+                      User sets their own password via single-use link.
+                    </div>
+                  ) : (
+                    <input
+                      type="password"
+                      required={!inviteOnly}
+                      minLength={8}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Min. 8 characters"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white transition-all"
+                    />
+                  )}
                 </div>
               </div>
 
@@ -1128,8 +1219,14 @@ export default function AdminStaffManagementPage() {
                         <option value="STORE_MANAGER">
                           Store Manager (Branch Portal)
                         </option>
+                        <option value="POS_CASHIER">
+                          Salesman / POS Counter
+                        </option>
                         <option value="KIOSK_USER">
-                          Kiosk User (Store Tablet)
+                          Salesman / Store Tablet
+                        </option>
+                        <option value="REGIONAL_MANAGER">
+                          Regional Manager (Multi-Store)
                         </option>
                         <option value="SUPER_ADMIN">
                           Super Admin (Global Access)
@@ -1137,8 +1234,11 @@ export default function AdminStaffManagementPage() {
                       </>
                     ) : (
                       <>
+                        <option value="POS_CASHIER">
+                          Salesman / POS Counter
+                        </option>
                         <option value="KIOSK_USER">
-                          Kiosk User (Store Tablet)
+                          Salesman / Store Tablet
                         </option>
                       </>
                     )}

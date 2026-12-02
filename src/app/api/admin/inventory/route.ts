@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getAuthenticatedStaff } from "@/lib/staffAuth";
-import { getAuthenticatedAdmin } from "@/lib/adminAuth";
+import { hasStoreAccess } from "@/lib/staffAuth";
+import { getStaffOrAdminSession } from "@/lib/adminAuth";
 import {
   getMultiStoreInventoryMatrix,
   getStoreInventory,
@@ -9,15 +9,14 @@ import {
   getInventoryTransactions,
   TransactionType,
 } from "@/lib/inventoryEngine";
-import { StoreId, ALL_STORE_IDS } from "@/data/storeConfig";
+import { StoreId } from "@/data/storeConfig";
 import { getSecurityHeaders } from "@/lib/security";
 import { recordAuditLog } from "@/lib/auditLogger";
 
-// GET /api/admin/inventory - Multi-Store Matrix & Audit Trail
+// GET /api/admin/inventory - Multi-Store Matrix & Audit Trail (strictly store-scoped for Managers)
 export async function GET(request: Request) {
   const headers = getSecurityHeaders();
-  const staff =
-    (await getAuthenticatedStaff()) || (await getAuthenticatedAdmin());
+  const staff = await getStaffOrAdminSession();
 
   if (
     !staff ||
@@ -37,17 +36,33 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const mode = searchParams.get("mode"); // 'matrix' | 'store' | 'transactions'
   const storeIdParam = searchParams.get("storeId");
-  const storeId = (storeIdParam?.toLowerCase() ||
-    staff.storeCode?.toLowerCase() ||
-    "ranchi") as StoreId;
+  const effectiveStore =
+    staff.role === "STORE_MANAGER"
+      ? staff.storeCode || staff.storeId || "ranchi"
+      : storeIdParam || staff.storeCode || "ranchi";
+  const storeId = effectiveStore.toLowerCase() as StoreId;
   const q = searchParams.get("q")?.toLowerCase().trim() || "";
+
+  // Enforce strict cross-store isolation for Store Managers & Regional Managers
+  if (storeIdParam && !hasStoreAccess(staff, storeIdParam)) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Forbidden. You cannot view inventory for another store.",
+      },
+      { status: 403, headers },
+    );
+  }
 
   // 1. Audit Trail Transactions Log
   if (mode === "transactions") {
+    const filterStore =
+      staff.role === "STORE_MANAGER"
+        ? (staff.storeCode || staff.storeId || "ranchi").toLowerCase()
+        : storeIdParam?.toLowerCase();
+
     const transactions = await getInventoryTransactions({
-      storeId: storeIdParam
-        ? (storeIdParam.toLowerCase() as StoreId)
-        : undefined,
+      storeId: filterStore as StoreId | undefined,
       transactionType:
         (searchParams.get("type") as TransactionType) || undefined,
       limit: parseInt(searchParams.get("limit") || "100", 10),
@@ -63,8 +78,8 @@ export async function GET(request: Request) {
     );
   }
 
-  // 2. Single Store View
-  if (mode === "store") {
+  // 2. Single Store View (Default for STORE_MANAGER)
+  if (mode === "store" || staff.role === "STORE_MANAGER") {
     let items = await getStoreInventory(storeId);
     if (q) {
       items = items.filter(
@@ -91,7 +106,7 @@ export async function GET(request: Request) {
     );
   }
 
-  // 3. Multi-Store Matrix View (Default for Super Admin)
+  // 3. Multi-Store Matrix View (SUPER_ADMIN & REGIONAL_MANAGER)
   let matrix = await getMultiStoreInventoryMatrix();
   if (q) {
     matrix = matrix.filter(
@@ -101,10 +116,17 @@ export async function GET(request: Request) {
     );
   }
 
+  const dbStores = await db.store
+    .findMany({ select: { code: true }, orderBy: { code: "asc" } })
+    .catch(() => []);
+
   return NextResponse.json(
     {
       success: true,
-      availableStores: ALL_STORE_IDS,
+      availableStores:
+        dbStores.length > 0
+          ? dbStores.map((s) => s.code.toLowerCase())
+          : ["ranchi", "patna", "delhi", "mumbai"],
       totalProducts: matrix.length,
       data: matrix,
     },
@@ -115,8 +137,7 @@ export async function GET(request: Request) {
 // PATCH /api/admin/inventory - Store-Specific Stock Adjustment with Audit Trail
 export async function PATCH(request: Request) {
   const headers = getSecurityHeaders();
-  const staff =
-    (await getAuthenticatedStaff()) || (await getAuthenticatedAdmin());
+  const staff = await getStaffOrAdminSession();
 
   if (
     !staff ||
@@ -143,13 +164,23 @@ export async function PATCH(request: Request) {
       reason = "Manual Inventory Adjustment",
     } = body;
 
+    if (rawStoreId && !hasStoreAccess(staff, String(rawStoreId))) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden. You cannot modify inventory for another store.",
+        },
+        { status: 403, headers },
+      );
+    }
+
     const storeId = (
-      rawStoreId ||
-      staff.storeCode ||
-      "ranchi"
+      staff.role === "STORE_MANAGER"
+        ? staff.storeCode || staff.storeId || "ranchi"
+        : rawStoreId || staff.storeCode || "ranchi"
     ).toLowerCase() as StoreId;
 
-    if (!productId || typeof quantityChange !== "number") {
+    if (!productId || typeof quantityChange !== "number" || quantityChange === 0) {
       return NextResponse.json(
         { success: false, message: "Invalid productId or quantityChange." },
         { status: 400, headers },
@@ -166,7 +197,6 @@ export async function PATCH(request: Request) {
       deviceId: staff.deviceId || "ADMIN-CONSOLE",
     });
 
-    // Audit log (inventory engine already persists to DB; log to unified audit trail)
     if (result.success) {
       try {
         const dbStore = await db.store.findFirst({
@@ -199,11 +229,11 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json(
       {
-        success: true,
+        success: result.success,
         message: result.message,
         data: result,
       },
-      { headers },
+      { status: result.success ? 200 : 400, headers },
     );
   } catch (error: unknown) {
     const message =
@@ -218,7 +248,6 @@ export async function PATCH(request: Request) {
   }
 }
 
-// POST alias for clients submitting adjustments via POST
 export async function POST(request: Request) {
   return PATCH(request);
 }

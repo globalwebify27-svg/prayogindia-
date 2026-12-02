@@ -49,7 +49,20 @@ export default function StorePOSPage() {
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [discountPercent, setDiscountPercent] = useState<number>(0);
-  const [paymentMode, setPaymentMode] = useState<"CASH" | "UPI" | "CARD">("UPI");
+  const [paymentMode, setPaymentMode] = useState<
+    "CASH" | "UPI" | "CARD" | "BANK_TRANSFER" | "SPLIT"
+  >("UPI");
+  const [splitBreakdown, setSplitBreakdown] = useState({
+    cash: 0,
+    upi: 0,
+    card: 0,
+    bankTransfer: 0,
+  });
+  const [paymentReference, setPaymentReference] = useState("");
+  const [checkoutError, setCheckoutError] = useState("");
+  const idempotencyKeyRef = useRef<string>(
+    `POS-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  );
   const [notes, setNotes] = useState("");
 
   // Completed Invoice Modal State
@@ -168,25 +181,26 @@ export default function StorePOSPage() {
 
   // Complete Order
   const handleCheckout = async () => {
-    if (cart.length === 0) return;
+    if (cart.length === 0 || submitting) return;
+    setCheckoutError("");
     setSubmitting(true);
 
-    // Always use backend-derived store (never trust client storeCode alone)
     const orderData = {
       storeId: storeCode.toLowerCase(),
       items: cart.map((i) => ({
         productId: i.product.id,
-        name: i.product.name,
         sku: i.product.sku,
         quantity: i.quantity,
-        price: i.unitPrice,
       })),
-      customerName: customerName.trim() || "Walk-in Guest",
-      customerPhone: customerPhone.trim() || "+91 90000 00000",
-      customerEmail: customerEmail.trim() || "counter@prayogindia.com",
+      customerName: customerName.trim() || "Walk-in Customer",
+      customerPhone: customerPhone.trim() || "0000000000",
+      customerEmail: customerEmail.trim() || undefined,
       paymentMethod: paymentMode,
-      discount: discountAmount,
+      splitBreakdown: paymentMode === "SPLIT" ? splitBreakdown : undefined,
+      paymentReference: paymentReference.trim() || undefined,
+      discountAmount,
       notes: notes.trim(),
+      idempotencyKey: idempotencyKeyRef.current,
     };
 
     try {
@@ -198,77 +212,44 @@ export default function StorePOSPage() {
 
       const data = await res.json();
 
-      // Backend returns `order` on success (not `data`)
-      const serverOrder = data.order || data.data;
-      const fallbackInvoiceNo = `INV-${storeCode}-${Date.now().toString().slice(-6)}`;
-      const fallbackOrderId = `ORD-${storeCode}-${Date.now().toString().slice(-6)}`;
+      if (!res.ok || !data.success || !data.data) {
+        setCheckoutError(
+          data.error ||
+            data.message ||
+            "Checkout rejected by server. Please verify stock and payment details.",
+        );
+        return;
+      }
 
-      const displayOrder = serverOrder
-        ? {
-            id: serverOrder.id || fallbackOrderId,
-            invoiceNo: serverOrder.invoiceNo || fallbackInvoiceNo,
-            orderNumber: serverOrder.orderNumber || serverOrder.id || fallbackOrderId,
-            customerName: serverOrder.customerName,
-            customerPhone: serverOrder.customerPhone,
-            customerEmail: serverOrder.customerEmail,
-            storeCode: serverOrder.storeCode || storeCode,
-            storeName,
-            paymentMethod: serverOrder.paymentMethod || paymentMode,
-            totalAmount: serverOrder.totalAmount || grandTotal,
-            rawSubtotal,
-            discountAmount,
-            gstAmount,
-            grandTotal,
-            createdAt: serverOrder.createdAt || new Date().toISOString(),
-            cartItems: [...cart],
-            items: serverOrder.items || cart,
-          }
-        : {
-            id: fallbackOrderId,
-            invoiceNo: fallbackInvoiceNo,
-            orderNumber: fallbackInvoiceNo,
-            customerName: customerName.trim() || "Walk-in Guest",
-            customerPhone: customerPhone.trim() || "+91 90000 00000",
-            storeCode,
-            storeName,
-            paymentMethod: paymentMode,
-            totalAmount: grandTotal,
-            rawSubtotal,
-            discountAmount,
-            gstAmount,
-            grandTotal,
-            createdAt: new Date().toISOString(),
-            cartItems: [...cart],
-          };
+      const serverOrder = data.data;
+      setCompletedOrder({
+        id: serverOrder.id,
+        invoiceNo: serverOrder.invoiceNo || serverOrder.orderNumber,
+        orderNumber: serverOrder.orderNumber,
+        customerName: serverOrder.customerName,
+        customerPhone: serverOrder.customerPhone,
+        customerEmail: serverOrder.customerEmail,
+        storeCode: serverOrder.storeCode || storeCode,
+        storeName: serverOrder.storeLocation || storeName,
+        paymentMethod: serverOrder.paymentMethod || paymentMode,
+        splitBreakdown: serverOrder.splitBreakdown,
+        totalAmount: serverOrder.totalAmount,
+        rawSubtotal: serverOrder.subtotal,
+        discountAmount: serverOrder.discount,
+        gstAmount: serverOrder.gstAmount,
+        grandTotal: serverOrder.totalAmount,
+        createdAt: serverOrder.createdAt || new Date().toISOString(),
+        cartItems: [...cart],
+        items: serverOrder.items || cart,
+      });
 
-      setCompletedOrder(displayOrder);
-
-      // Refresh inventory after deduction
+      idempotencyKeyRef.current = `POS-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      setPaymentReference("");
+      setSplitBreakdown({ cash: 0, upi: 0, card: 0, bankTransfer: 0 });
       loadStoreData();
       clearCart();
     } catch {
-      // Local fallback in case network hiccup
-      const fallbackInvoiceNo = `INV-${storeCode}-${Date.now().toString().slice(-6)}`;
-      const fallbackOrderId = `ORD-${storeCode}-${Date.now().toString().slice(-6)}`;
-      const localInvoice = {
-        id: fallbackOrderId,
-        invoiceNo: fallbackInvoiceNo,
-        orderNumber: fallbackInvoiceNo,
-        storeName,
-        storeCode,
-        totalAmount: grandTotal,
-        rawSubtotal,
-        discountAmount,
-        gstAmount,
-        grandTotal,
-        paymentMethod: paymentMode,
-        createdAt: new Date().toISOString(),
-        cartItems: [...cart],
-        customerName: customerName.trim() || "Walk-in Guest",
-        customerPhone: customerPhone.trim() || "+91 90000 00000",
-      };
-      setCompletedOrder(localInvoice);
-      clearCart();
+      setCheckoutError("Network failure during checkout. No sale was recorded.");
     } finally {
       setSubmitting(false);
     }
@@ -511,11 +492,13 @@ export default function StorePOSPage() {
             <div className="text-[10px] font-black uppercase tracking-wider text-slate-400">
               Payment Method
             </div>
-            <div className="grid grid-cols-3 gap-2 text-xs">
+            <div className="grid grid-cols-5 gap-1.5 text-xs">
               {[
-                { id: "UPI", label: "UPI QR", icon: QrCode },
                 { id: "CASH", label: "Cash", icon: Banknote },
-                { id: "CARD", label: "Card Swipe", icon: CreditCard },
+                { id: "UPI", label: "UPI", icon: QrCode },
+                { id: "CARD", label: "Card", icon: CreditCard },
+                { id: "BANK_TRANSFER", label: "Bank", icon: ShieldCheck },
+                { id: "SPLIT", label: "Split", icon: FileText },
               ].map((m) => {
                 const Icon = m.icon;
                 const active = paymentMode === m.id;
@@ -524,19 +507,58 @@ export default function StorePOSPage() {
                     key={m.id}
                     type="button"
                     onClick={() => setPaymentMode(m.id as any)}
-                    className={`py-2 px-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
+                    className={`py-2 px-1 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
                       active
                         ? "border-[#2563EB] bg-blue-50 text-[#2563EB] font-black shadow-xs"
                         : "border-slate-200 hover:border-slate-300 bg-white text-slate-700 font-bold"
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
-                    <span className="text-[11px]">{m.label}</span>
+                    <Icon className="w-3.5 h-3.5" />
+                    <span className="text-[10px]">{m.label}</span>
                   </button>
                 );
               })}
             </div>
+
+            {paymentMode === "SPLIT" ? (
+              <div className="grid grid-cols-2 gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-[11px]">
+                {(["cash", "upi", "card", "bankTransfer"] as const).map((field) => (
+                  <div key={field}>
+                    <label className="block text-[9px] font-bold uppercase text-slate-500 mb-0.5">
+                      {field === "bankTransfer" ? "Bank Transfer" : field.toUpperCase()} (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={splitBreakdown[field]}
+                      onChange={(e) =>
+                        setSplitBreakdown((prev) => ({
+                          ...prev,
+                          [field]: Math.max(0, Number(e.target.value) || 0),
+                        }))
+                      }
+                      className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-mono font-bold"
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : paymentMode !== "CASH" ? (
+              <input
+                type="text"
+                placeholder={`${paymentMode} Transaction Ref / UTR (optional)`}
+                value={paymentReference}
+                onChange={(e) => setPaymentReference(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:bg-white focus:outline-none focus:border-[#2563EB]"
+              />
+            ) : null}
           </div>
+
+          {checkoutError && (
+            <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-bold p-2.5 rounded-xl flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{checkoutError}</span>
+            </div>
+          )}
 
           {/* Manager Authorized Discount */}
           <div className="flex items-center justify-between gap-3 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200">

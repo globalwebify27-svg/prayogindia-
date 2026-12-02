@@ -632,23 +632,25 @@ export default function WalkInPOSPage() {
           `/api/pos/products?storeId=${encodeURIComponent(selectedStore)}`,
         );
         const data = await res.json();
-        if (data?.success && Array.isArray(data.data)) {
+        const items = Array.isArray(data.products) ? data.products : Array.isArray(data.data) ? data.data : [];
+        if (data?.success && items.length > 0) {
           const stockMap: Record<string, { availableQuantity: number }> = {};
-          data.data.forEach(
+          items.forEach(
             (p: {
               id: string;
+              stock?: number;
               availableQuantity?: number;
               localStock?: number;
             }) => {
               stockMap[p.id] = {
-                availableQuantity: p.availableQuantity ?? p.localStock ?? 0,
+                availableQuantity: p.stock ?? p.availableQuantity ?? p.localStock ?? 0,
               };
             },
           );
           setApiProducts(stockMap);
         }
       } catch {
-        // Fallback: stock remains at 0, add-to-cart will use conservative defaults
+        // Fallback: stock remains at 0 until connected
       }
     }
     fetchStoreStock();
@@ -799,7 +801,7 @@ export default function WalkInPOSPage() {
     setPosCart((prev) => prev.filter((item) => item.product.id !== productId));
   };
 
-  const handleCompleteSale = () => {
+  const handleCompleteSale = async () => {
     if (remainingBalance > 0) {
       alert(
         `Cannot complete checkout. Remaining balance unpaid: ₹${remainingBalance.toLocaleString()}`,
@@ -807,44 +809,85 @@ export default function WalkInPOSPage() {
       return;
     }
 
-    const storeNames: Record<StoreId, string> = {
-      RANCHI: "Ranchi Main Hub (Central Stock)",
-      PATNA: "Patna Physical Branch",
-      DELHI: "Delhi Physical Branch",
-    };
+    if (posCart.length === 0) return;
 
     const currentStoreId = selectedStore.toUpperCase() as StoreId;
-    const ruleCode = getCustomerTypeCode(customerType);
-    const typeRule = CUSTOMER_TYPE_RULES[ruleCode];
-    const { coinsEarned } = calculateEarnedRewards(grandTotal, customerType);
+    const cashVal = Number(cashAmount) || 0;
+    const upiVal = Number(upiAmount) || 0;
+    const cardVal = Number(cardAmount) || 0;
 
-    // Inventory deduction happens server-side via /api/store/orders
-    // when handleCompleteSale submits to the store orders API.
+    const nonZeroModes = [
+      cashVal > 0 ? "CASH" : null,
+      upiVal > 0 ? "UPI" : null,
+      cardVal > 0 ? "CARD" : null,
+    ].filter(Boolean);
 
-    setCompletedTransaction({
-      invoiceNo: `POS-${currentStoreId}-${Date.now().toString().slice(-6)}`,
-      orderSource: "WALK-IN",
-      storeId: currentStoreId,
-      deviceId: deviceId,
-      customerType,
-      invoiceTypeLabel: typeRule.invoice.label,
-      rewardsEarned: coinsEarned,
-      total: grandTotal,
-      cash: Number(cashAmount) || 0,
-      upi: Number(upiAmount) || 0,
-      card: Number(cardAmount) || 0,
-      date: new Date().toLocaleString("en-IN"),
-      store: storeNames[currentStoreId] || "Ranchi Main Hub",
-      customerName: customerName || `${customerType}`,
-      customerPhone: customerPhone || "9876543210",
-      customerEmail: customerEmail || "customer@prayogindia.in",
-      isB2B: isB2B || customerType === "B2B Customer",
-      companyName,
-      gstin,
-      companyAddress,
-      communityOptIn,
-      items: [...posCart],
-    });
+    const paymentMethod =
+      nonZeroModes.length > 1 ? "SPLIT" : (nonZeroModes[0] || "CASH");
+
+    try {
+      const res = await fetch("/api/store/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storeId: currentStoreId,
+          items: posCart.map((i) => ({
+            productId: i.product.id,
+            sku: i.product.sku,
+            quantity: i.quantity,
+          })),
+          customerName: customerName || `${customerType}`,
+          customerPhone: customerPhone || "0000000000",
+          customerEmail: customerEmail || undefined,
+          customerGstin: gstin || undefined,
+          companyName: companyName || undefined,
+          paymentMethod,
+          splitBreakdown:
+            paymentMethod === "SPLIT"
+              ? { cash: cashVal, upi: upiVal, card: cardVal, bankTransfer: 0 }
+              : undefined,
+          idempotencyKey: `ADMINPOS-${currentStoreId}-${Date.now()}`,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.data) {
+        alert(data.error || data.message || "POS sale failed backend validation.");
+        return;
+      }
+
+      const srv = data.data;
+      const ruleCode = getCustomerTypeCode(customerType);
+      const typeRule = CUSTOMER_TYPE_RULES[ruleCode];
+      const { coinsEarned } = calculateEarnedRewards(grandTotal, customerType);
+
+      setCompletedTransaction({
+        invoiceNo: srv.invoiceNo || srv.orderNumber,
+        orderSource: "WALK-IN",
+        storeId: currentStoreId,
+        deviceId: deviceId,
+        customerType,
+        invoiceTypeLabel: typeRule.invoice.label,
+        rewardsEarned: coinsEarned,
+        total: srv.totalAmount,
+        cash: cashVal,
+        upi: upiVal,
+        card: cardVal,
+        date: new Date(srv.createdAt || Date.now()).toLocaleString("en-IN"),
+        store: srv.storeLocation || `${currentStoreId} Branch`,
+        customerName: srv.customerName,
+        customerPhone: srv.customerPhone,
+        customerEmail: srv.customerEmail || "",
+        isB2B: isB2B || customerType === "B2B Customer",
+        companyName,
+        gstin,
+        companyAddress,
+        communityOptIn,
+        items: [...posCart],
+      });
+    } catch {
+      alert("Network error recording POS sale. No transaction saved.");
+    }
   };
 
   const handleSendEmailInvoice = () => {

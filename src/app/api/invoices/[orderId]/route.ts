@@ -3,6 +3,9 @@ import fs from "fs";
 import path from "path";
 import { db } from "@/lib/db";
 import { getAuthenticatedCustomer } from "@/lib/authUtils";
+import { getStaffOrAdminSession } from "@/lib/adminAuth";
+import { hasRequiredRole, hasStoreAccess } from "@/lib/staffAuth";
+import { resolveOrderStoreCode } from "@/lib/storeAnalytics";
 import { getSecurityHeaders } from "@/lib/security";
 import { MOCK_CUSTOMER_ORDERS } from "@/data/accountData";
 
@@ -47,38 +50,64 @@ export async function GET(
   const { searchParams } = new URL(request.url);
   const format = searchParams.get("format");
 
-  const user = await getAuthenticatedCustomer();
+  const [user, staff] = await Promise.all([
+    getAuthenticatedCustomer(),
+    getStaffOrAdminSession(),
+  ]);
+
+  if (!user && !staff) {
+    return NextResponse.json(
+      { success: false, message: "Authentication required to view invoice." },
+      { status: 401, headers },
+    );
+  }
 
   let invoiceData: any = null;
 
   // 1. Try fetching from Prisma Database if configured & available
   if (process.env.DATABASE_URL) {
     try {
-      const invoice = await db.invoice.findFirst({
+      const orderWithRelations = await db.order.findFirst({
         where: {
-          OR: [{ orderId }, { order: { orderNumber: orderId } }],
-          ...(user ? { userId: user.id } : {}),
+          OR: [{ id: orderId }, { orderNumber: orderId }],
+        },
+        include: {
+          items: {
+            include: { product: { include: { images: true } }, variant: true },
+          },
+          user: true,
+          payment: true,
+          invoice: true,
         },
       });
 
-      if (invoice) {
-        invoiceData = invoice;
-      } else {
-        const order = await db.order.findFirst({
-          where: {
-            OR: [{ id: orderId }, { orderNumber: orderId }],
-            ...(user ? { userId: user.id } : {}),
-          },
-          include: {
-            items: {
-              include: { product: { include: { images: true } }, variant: true },
-            },
-            user: true,
-            payment: true,
-          },
-        });
+      if (orderWithRelations) {
+        if (staff) {
+          const isCentralAdmin = hasRequiredRole(
+            staff,
+            "SUPER_ADMIN",
+            "REGIONAL_MANAGER",
+          );
+          if (!isCentralAdmin) {
+            const orderStoreCode = resolveOrderStoreCode(orderWithRelations);
+            if (!orderStoreCode || !hasStoreAccess(staff, orderStoreCode)) {
+              return NextResponse.json(
+                { success: false, message: "Forbidden: cross-store invoice access denied." },
+                { status: 403, headers },
+              );
+            }
+          }
+        } else if (user && orderWithRelations.userId !== user.id) {
+          return NextResponse.json(
+            { success: false, message: "Forbidden: invoice belongs to another customer." },
+            { status: 403, headers },
+          );
+        }
 
-        if (order) {
+        if (orderWithRelations.invoice) {
+          invoiceData = orderWithRelations.invoice;
+        } else {
+          const order = orderWithRelations;
           const year = new Date().getFullYear();
           let count = 0;
           try {

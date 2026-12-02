@@ -131,6 +131,41 @@ export function renderEmailTemplate(
         text: `Service Enquiry Received for "${data.serviceName}". Our engineering team will contact you shortly.`,
       };
 
+    case "STAFF_INVITE":
+      return {
+        subject: `Activate Your ${data.storeName || "Prayog India"} ${data.roleLabel || "Staff"} Account`,
+        html: `
+          <div style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 24px; color: #1e293b;">
+            <h2 style="color: #2563EB;">Welcome to Prayog India Operations</h2>
+            <p>Hello <strong>${data.name}</strong>,</p>
+            <p>You have been invited as <strong>${data.roleLabel || "Store Staff"}</strong> for <strong>${data.storeName || "Assigned Store"}</strong> (Username: <code>${data.username}</code>).</p>
+            <p>Please set your own password using the secure single-use activation link below (valid for 48 hours):</p>
+            <p style="margin: 20px 0;">
+              <a href="${data.setupUrl}" style="background:#2563EB;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">Set Password &amp; Activate Account</a>
+            </p>
+            <p style="font-size: 12px; color: #64748b;">Or copy this link: ${data.setupUrl}</p>
+          </div>
+        `,
+        text: `Hello ${data.name}, activate your ${data.storeName} account (${data.username}) by setting your password here: ${data.setupUrl}`,
+      };
+
+    case "STAFF_PASSWORD_RESET":
+      return {
+        subject: `Password Reset Request - Prayog India Staff Portal`,
+        html: `
+          <div style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 24px; color: #1e293b;">
+            <h2 style="color: #2563EB;">Staff Password Reset</h2>
+            <p>Hello <strong>${data.name}</strong>,</p>
+            <p>Use this secure single-use link to reset your password (expires in 1 hour):</p>
+            <p style="margin: 20px 0;">
+              <a href="${data.resetUrl}" style="background:#2563EB;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">Reset Password</a>
+            </p>
+            <p style="font-size: 12px; color: #64748b;">If you did not request this, you can safely ignore this message.</p>
+          </div>
+        `,
+        text: `Hello ${data.name}, reset your Prayog India staff password using this link: ${data.resetUrl}`,
+      };
+
     default:
       return {
         subject: `Notification from Prayog India`,

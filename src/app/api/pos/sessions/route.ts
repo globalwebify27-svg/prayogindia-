@@ -1,192 +1,241 @@
-// src/app/api/pos/sessions/route.ts
-// Walk-in POS session persistence API
-// Used by manager POS to poll for sessions from other devices
+import { NextRequest, NextResponse } from "next/server";
+import { hasRequiredRole, hasStoreAccess } from "@/lib/staffAuth";
+import { getStaffOrAdminSession } from "@/lib/adminAuth";
+import { resolveStoreRecord } from "@/lib/inventoryEngine";
+import { WalkInSession } from "@/data/storeConfig";
 
-import { NextResponse } from "next/server";
-import { getSecurityHeaders } from "@/lib/security";
+export const dynamic = "force-dynamic";
 
-// In-memory session store (resets on server restart, but that's acceptable for in-store use)
-// In production this could be replaced with Redis or a DB table
-const memoryStore: Record<string, object[]> = {};
+declare global {
+  var _PRAYOG_SERVER_SESSIONS: Record<string, WalkInSession[]> | undefined;
+}
 
-export async function GET(request: Request) {
-  const headers = getSecurityHeaders();
-  const { searchParams } = new URL(request.url);
-  const storeId = searchParams.get("storeId");
+function getSessionsStore(): Record<string, WalkInSession[]> {
+  if (!globalThis._PRAYOG_SERVER_SESSIONS) {
+    globalThis._PRAYOG_SERVER_SESSIONS = {};
+  }
+  return globalThis._PRAYOG_SERVER_SESSIONS;
+}
 
-  if (!storeId) {
+/**
+ * GET /api/pos/sessions
+ * Returns active kiosk checkout queue tickets scoped to an authorized store.
+ */
+export async function GET(req: NextRequest) {
+  const staff = await getStaffOrAdminSession();
+  if (!staff) {
     return NextResponse.json(
-      { success: false, message: "Missing storeId param" },
-      { status: 400, headers },
+      { success: false, error: "Authentication required" },
+      { status: 401 },
     );
   }
 
-  const sessions = memoryStore[storeId] || [];
-  return NextResponse.json({ success: true, sessions }, { headers });
-}
+  const { searchParams } = new URL(req.url);
+  const requestedStore = (
+    searchParams.get("storeId") ||
+    staff.storeCode ||
+    ""
+  ).trim();
 
-export async function POST(request: Request) {
-  const headers = getSecurityHeaders();
-  try {
-    const body = await request.json();
-    const { storeId, session } = body;
-
-    if (!storeId || !session) {
-      return NextResponse.json(
-        { success: false, message: "Missing storeId or session" },
-        { status: 400, headers },
-      );
-    }
-
-    if (!memoryStore[storeId]) {
-      memoryStore[storeId] = [];
-    }
-
-    // Upsert: replace existing session with same ID
-    const existing = memoryStore[storeId].findIndex(
-      (s: any) => s.id === session.id,
-    );
-    if (existing >= 0) {
-      memoryStore[storeId][existing] = session;
-    } else {
-      memoryStore[storeId].unshift(session);
-    }
-
-    // Keep at most 100 sessions per store
-    if (memoryStore[storeId].length > 100) {
-      memoryStore[storeId] = memoryStore[storeId].slice(0, 100);
-    }
-
-    // Sync to persistent store orders log so it immediately shows in the store's Branch Orders page
-    try {
-      const globalForOrders = globalThis as unknown as {
-        _PRAYOG_STORE_ORDERS_LOG: any[] | undefined;
-      };
-      if (!globalForOrders._PRAYOG_STORE_ORDERS_LOG) {
-        globalForOrders._PRAYOG_STORE_ORDERS_LOG = [];
-      }
-      if (globalForOrders._PRAYOG_STORE_ORDERS_LOG) {
-        const orderRecord = {
-          id: session.id,
-          orderNumber: session.id,
-          invoiceNo: session.invoiceNo || session.id,
-          storeId: storeId.toLowerCase(),
-          storeCode: storeId.toUpperCase(),
-          storeLocation: `${storeId.toUpperCase()} Branch`,
-          customerName: session.customerName || "Walk-in Guest",
-          customerPhone: session.customerPhone || "",
-          customerEmail: session.customerEmail || "",
-          customerType: "WALK_IN",
-          orderSource: "WALK_IN",
-          channelName: "Store Walk-in POS",
-          paymentMethod: session.paymentMethod || "CASH",
-          paymentStatus: session.status === "PAID" ? "PAID" : "PENDING",
-          isPaid: session.status === "PAID",
-          orderStatus: session.status === "PAID" ? "DELIVERED" : "PENDING",
-          status:
-            session.status === "PAID" ? "PAID & BILLED" : "NEW KIOSK ORDER",
-          subtotal: session.subtotal || session.total,
-          discount: 0,
-          gstAmount: session.gstAmount || 0,
-          totalAmount: session.total,
-          grandTotal: session.total,
-          items:
-            session.items?.map((it: any) => ({
-              name: it.name || it.productName,
-              quantity: it.quantity,
-              unitPrice: it.price || it.unitPrice,
-              total: (it.price || it.unitPrice || 0) * (it.quantity || 1),
-            })) || [],
-          createdAt: session.createdAt || new Date().toISOString(),
-        };
-
-        const existingIdx = globalForOrders._PRAYOG_STORE_ORDERS_LOG.findIndex(
-          (o: any) => o.id === session.id || o.orderNumber === session.id,
-        );
-        if (existingIdx >= 0) {
-          globalForOrders._PRAYOG_STORE_ORDERS_LOG[existingIdx] = orderRecord;
-        } else {
-          globalForOrders._PRAYOG_STORE_ORDERS_LOG.unshift(orderRecord);
-        }
-      }
-    } catch (syncErr) {
-      console.warn("Notice: Order log sync warning in pos/sessions:", syncErr);
-    }
-
-    return NextResponse.json({ success: true, session }, { headers });
-  } catch (error: any) {
+  if (!requestedStore) {
     return NextResponse.json(
-      { success: false, message: error.message },
-      { status: 500, headers },
+      { success: false, error: "storeId query parameter required" },
+      { status: 400 },
     );
   }
+
+  const storeRecord = await resolveStoreRecord(requestedStore);
+  if (!storeRecord) {
+    return NextResponse.json(
+      { success: false, error: `Store '${requestedStore}' not found` },
+      { status: 404 },
+    );
+  }
+
+  if (!hasStoreAccess(staff, storeRecord.code)) {
+    return NextResponse.json(
+      { success: false, error: "Forbidden: cross-store session access denied" },
+      { status: 403 },
+    );
+  }
+
+  const storeKey = storeRecord.code.toLowerCase();
+  const db = getSessionsStore();
+  const sessions = [...(db[storeKey] || [])].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  );
+
+  return NextResponse.json({
+    success: true,
+    store: storeRecord.code,
+    sessions,
+    total: sessions.length,
+  });
 }
 
-export async function PATCH(request: Request) {
-  const headers = getSecurityHeaders();
+/**
+ * POST /api/pos/sessions
+ * Registers a walk-in kiosk session ticket for the authenticated staff member's store.
+ */
+export async function POST(req: NextRequest) {
   try {
-    const body = await request.json();
-    const { storeId, sessionId, updates } = body;
-
-    if (!storeId || !sessionId || !updates) {
+    const staff = await getStaffOrAdminSession();
+    if (!staff) {
       return NextResponse.json(
-        { success: false, message: "Missing required fields" },
-        { status: 400, headers },
+        { success: false, error: "Authentication required" },
+        { status: 401 },
       );
     }
 
-    if (!memoryStore[storeId]) {
+    if (
+      !hasRequiredRole(
+        staff,
+        "SUPER_ADMIN",
+        "REGIONAL_MANAGER",
+        "STORE_MANAGER",
+        "POS_CASHIER",
+        "KIOSK_USER",
+      )
+    ) {
       return NextResponse.json(
-        { success: false, message: "No sessions for store" },
-        { status: 404, headers },
+        { success: false, error: "Forbidden" },
+        { status: 403 },
       );
     }
 
-    const idx = memoryStore[storeId].findIndex((s: any) => s.id === sessionId);
-    if (idx < 0) {
+    const body = await req.json();
+    const { session } = body || {};
+
+    if (!session || !session.id) {
       return NextResponse.json(
-        { success: false, message: "Session not found" },
-        { status: 404, headers },
+        { success: false, error: "Invalid session payload" },
+        { status: 400 },
       );
     }
 
-    memoryStore[storeId][idx] = {
-      ...(memoryStore[storeId][idx] as object),
-      ...updates,
+    const requestedStore = String(
+      session.storeCode || session.storeId || staff.storeCode || "",
+    ).trim();
+
+    const storeRecord = await resolveStoreRecord(requestedStore);
+    if (!storeRecord) {
+      return NextResponse.json(
+        { success: false, error: "Store not found" },
+        { status: 404 },
+      );
+    }
+
+    if (!hasStoreAccess(staff, storeRecord.code)) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: cannot post session to another store" },
+        { status: 403 },
+      );
+    }
+
+    const storeKey = storeRecord.code.toLowerCase();
+    const db = getSessionsStore();
+    if (!db[storeKey]) {
+      db[storeKey] = [];
+    }
+
+    const normalizedSession: WalkInSession = {
+      ...session,
+      storeId: storeKey as any,
       updatedAt: new Date().toISOString(),
     };
 
-    // Also update persistent store orders log
-    try {
-      const globalForOrders = globalThis as unknown as {
-        _PRAYOG_STORE_ORDERS_LOG: any[] | undefined;
-      };
-      if (globalForOrders._PRAYOG_STORE_ORDERS_LOG) {
-        const order = globalForOrders._PRAYOG_STORE_ORDERS_LOG.find(
-          (o: any) => o.id === sessionId || o.orderNumber === sessionId,
-        );
-        if (order) {
-          if (updates.status === "PAID") {
-            order.status = "PAID & BILLED";
-            order.isPaid = true;
-            order.paymentStatus = "PAID";
-            order.orderStatus = "DELIVERED";
-          }
-          if (updates.invoiceNo) {
-            order.invoiceNo = updates.invoiceNo;
-          }
-        }
-      }
-    } catch {}
+    const existingIdx = db[storeKey].findIndex((s) => s.id === session.id);
+    if (existingIdx >= 0) {
+      db[storeKey][existingIdx] = normalizedSession;
+    } else {
+      db[storeKey].unshift(normalizedSession);
+    }
 
-    return NextResponse.json(
-      { success: true, session: memoryStore[storeId][idx] },
-      { headers },
-    );
+    if (db[storeKey].length > 50) {
+      db[storeKey] = db[storeKey].slice(0, 50);
+    }
+
+    return NextResponse.json({
+      success: true,
+      session: normalizedSession,
+      message: `Session ${normalizedSession.id} saved for ${storeRecord.code}`,
+    });
   } catch (error: any) {
     return NextResponse.json(
-      { success: false, message: error.message },
-      { status: 500, headers },
+      { success: false, error: error.message || "Failed to save session" },
+      { status: 500 },
+    );
+  }
+}
+
+/**
+ * PATCH /api/pos/sessions
+ * Updates a walk-in kiosk session ticket strictly inside an authorized store.
+ */
+export async function PATCH(req: NextRequest) {
+  try {
+    const staff = await getStaffOrAdminSession();
+    if (!staff) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" },
+        { status: 401 },
+      );
+    }
+
+    const body = await req.json();
+    const { storeId, sessionId, updates } = body || {};
+
+    if (!sessionId) {
+      return NextResponse.json(
+        { success: false, error: "sessionId is required" },
+        { status: 400 },
+      );
+    }
+
+    const storeRecord = await resolveStoreRecord(
+      String(storeId || staff.storeCode || ""),
+    );
+    if (!storeRecord) {
+      return NextResponse.json(
+        { success: false, error: "Store not found" },
+        { status: 404 },
+      );
+    }
+
+    if (!hasStoreAccess(staff, storeRecord.code)) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: cross-store session update denied" },
+        { status: 403 },
+      );
+    }
+
+    const storeKey = storeRecord.code.toLowerCase();
+    const db = getSessionsStore();
+    const list = db[storeKey] || [];
+    const idx = list.findIndex((s) => s.id === sessionId);
+
+    if (idx === -1) {
+      return NextResponse.json(
+        { success: false, error: "Session not found" },
+        { status: 404 },
+      );
+    }
+
+    list[idx] = {
+      ...list[idx],
+      ...(updates || {}),
+      updatedAt: new Date().toISOString(),
+    };
+
+    return NextResponse.json({
+      success: true,
+      session: list[idx],
+      message: `Session ${sessionId} updated`,
+    });
+  } catch (error: any) {
+    return NextResponse.json(
+      { success: false, error: error.message || "Failed to update session" },
+      { status: 500 },
     );
   }
 }

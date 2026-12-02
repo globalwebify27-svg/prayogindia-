@@ -1,132 +1,38 @@
 import { NextResponse } from "next/server";
-import { getAuthenticatedStaff } from "@/lib/staffAuth";
+import { db, isDatabaseAvailable } from "@/lib/db";
+import { getAuthenticatedStaff, hasStoreAccess } from "@/lib/staffAuth";
 import { getSecurityHeaders } from "@/lib/security";
+import { hashPassword, normalizeEmail } from "@/lib/authUtils";
+import { StaffRole, StaffStatus } from "@prisma/client";
+import {
+  createStaffActionToken,
+  generateInvitedPasswordPlaceholder,
+  getAppBaseUrl,
+  isStaffInvitedPending,
+} from "@/lib/staffInvites";
+import { getEmailService } from "@/lib/email";
+import { recordAuditLog } from "@/lib/auditLogger";
 
-const STORE_STAFF_DIRECTORY: Record<string, any[]> = {
-  RANCHI: [
-    {
-      id: "staff-rnc-mgr",
-      name: "Abhishek Kumar",
-      username: "ranchi_manager",
-      email: "ranchi.manager@prayogindia.com",
-      role: "STORE_MANAGER",
-      storeCode: "RANCHI",
-      status: "ACTIVE",
-      assignedDevice: "Ranchi Manager Terminal",
-      lastActive: "Active Now",
-      permissions: ["MANAGE_LOCAL_STORE", "POS_BILLING", "REQUEST_TRANSFERS"],
+async function resolveManagerStore(staff: { storeId: string | null; storeCode?: string | null }, requestedStore?: string | null) {
+  const target = requestedStore || staff.storeId || staff.storeCode || "";
+  if (!target) return null;
+  return db.store.findFirst({
+    where: {
+      OR: [{ id: target }, { code: target.toUpperCase() }],
     },
-    {
-      id: "staff-rnc-pos",
-      name: "Suresh Mahto",
-      username: "ranchi_pos",
-      email: "ranchi.pos@prayogindia.com",
-      role: "POS_CASHIER",
-      storeCode: "RANCHI",
-      status: "ACTIVE",
-      assignedDevice: "Ranchi POS Terminal 1",
-      lastActive: "15 mins ago",
-      permissions: ["POS_BILLING", "ISSUE_INVOICES"],
-    },
-    {
-      id: "staff-rnc-kiosk-1",
-      name: "Ranchi Shopping Tablet #1",
-      username: "ranchi_kiosk",
-      email: null,
-      role: "KIOSK_USER",
-      storeCode: "RANCHI",
-      status: "ACTIVE",
-      assignedDevice: "Samsung Galaxy Tab S9 - Table 1",
-      lastActive: "Live in store",
-      permissions: ["WALK_IN_BROWSING", "KIOSK_CHECKOUT"],
-    },
-    {
-      id: "staff-rnc-kiosk-2",
-      name: "Ranchi Shopping Tablet #2",
-      username: "ranchi_kiosk_2",
-      email: null,
-      role: "KIOSK_USER",
-      storeCode: "RANCHI",
-      status: "ACTIVE",
-      assignedDevice: "Samsung Galaxy Tab S9 - Table 2",
-      lastActive: "Live in store",
-      permissions: ["WALK_IN_BROWSING", "KIOSK_CHECKOUT"],
-    },
-  ],
-  PATNA: [
-    {
-      id: "staff-pat-mgr",
-      name: "Jay Prakash",
-      username: "patna_manager",
-      email: "patna.manager@prayogindia.com",
-      role: "STORE_MANAGER",
-      storeCode: "PATNA",
-      status: "ACTIVE",
-      assignedDevice: "Patna Manager Terminal",
-      lastActive: "Active Now",
-      permissions: ["MANAGE_LOCAL_STORE", "POS_BILLING", "REQUEST_TRANSFERS"],
-    },
-    {
-      id: "staff-pat-pos",
-      name: "Manish Sinha",
-      username: "patna_pos",
-      email: "patna.pos@prayogindia.com",
-      role: "POS_CASHIER",
-      storeCode: "PATNA",
-      status: "ACTIVE",
-      assignedDevice: "Patna POS Terminal 1",
-      lastActive: "35 mins ago",
-      permissions: ["POS_BILLING", "ISSUE_INVOICES"],
-    },
-    {
-      id: "staff-pat-kiosk",
-      name: "Patna Shopping Tablet",
-      username: "patna_kiosk",
-      email: null,
-      role: "KIOSK_USER",
-      storeCode: "PATNA",
-      status: "ACTIVE",
-      assignedDevice: "Lenovo Tab M10 - Table 1",
-      lastActive: "Live in store",
-      permissions: ["WALK_IN_BROWSING", "KIOSK_CHECKOUT"],
-    },
-  ],
-  DELHI: [
-    {
-      id: "staff-del-mgr",
-      name: "Vikramaditya Sahay",
-      username: "delhi_manager",
-      email: "delhi.manager@prayogindia.com",
-      role: "STORE_MANAGER",
-      storeCode: "DELHI",
-      status: "ACTIVE",
-      assignedDevice: "Delhi Manager Terminal",
-      lastActive: "Active Now",
-      permissions: ["MANAGE_LOCAL_STORE", "POS_BILLING", "REQUEST_TRANSFERS"],
-    },
-    {
-      id: "staff-del-kiosk",
-      name: "Delhi Shopping Tablet",
-      username: "delhi_kiosk",
-      email: null,
-      role: "KIOSK_USER",
-      storeCode: "DELHI",
-      status: "ACTIVE",
-      assignedDevice: "iPad 10th Gen - Display Station",
-      lastActive: "Live in store",
-      permissions: ["WALK_IN_BROWSING", "KIOSK_CHECKOUT"],
-    },
-  ],
-};
+  });
+}
 
-// GET /api/store/staff - List staff assigned to this specific branch
+// GET /api/store/staff - List staff strictly scoped to authenticated manager's store
 export async function GET(request: Request) {
   const headers = getSecurityHeaders();
   const staff = await getAuthenticatedStaff();
 
   if (
     !staff ||
-    (staff.role !== "STORE_MANAGER" && staff.role !== "SUPER_ADMIN")
+    (staff.role !== "STORE_MANAGER" &&
+      staff.role !== "SUPER_ADMIN" &&
+      staff.role !== "REGIONAL_MANAGER")
   ) {
     return NextResponse.json(
       { success: false, message: "Forbidden. Store Manager access required." },
@@ -134,31 +40,127 @@ export async function GET(request: Request) {
     );
   }
 
-  const targetStore = (
-    staff.role === "STORE_MANAGER" ? staff.storeCode || "RANCHI" : "RANCHI"
-  ).toUpperCase();
+  const { searchParams } = new URL(request.url);
+  const requestedStore = searchParams.get("storeId");
 
-  const storeStaff = STORE_STAFF_DIRECTORY[targetStore] || STORE_STAFF_DIRECTORY.RANCHI;
+  if (
+    staff.role === "STORE_MANAGER" &&
+    requestedStore &&
+    !hasStoreAccess(staff, requestedStore)
+  ) {
+    return NextResponse.json(
+      { success: false, message: "Forbidden. Cannot view staff from another store." },
+      { status: 403, headers },
+    );
+  }
+
+  const effectiveTarget =
+    staff.role === "STORE_MANAGER"
+      ? staff.storeId || staff.storeCode
+      : requestedStore || staff.storeId || staff.storeCode || "RANCHI";
+
+  if (isDatabaseAvailable() && effectiveTarget) {
+    try {
+      const storeObj = await resolveManagerStore(staff, effectiveTarget);
+      if (!storeObj) {
+        return NextResponse.json(
+          { success: false, message: "Store not found." },
+          { status: 404, headers },
+        );
+      }
+
+      const [staffUsers, devices] = await Promise.all([
+        db.staffUser.findMany({
+          where: { storeId: storeObj.id },
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            email: true,
+            phone: true,
+            role: true,
+            status: true,
+            passwordHash: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+          orderBy: { createdAt: "desc" },
+        }),
+        db.device.findMany({
+          where: { storeId: storeObj.id },
+          select: { deviceCode: true, deviceName: true, lastLogin: true },
+        }),
+      ]);
+
+      const deviceByCode = new Map(devices.map((d) => [d.deviceCode, d]));
+
+      const list = staffUsers.map((u) => {
+        const expectedCode = `TAB-${storeObj.code}-${u.username.toUpperCase()}`;
+        const dev = deviceByCode.get(expectedCode);
+        const setupPending = isStaffInvitedPending(u.passwordHash);
+        return {
+          id: u.id,
+          name: u.name,
+          username: u.username,
+          email: u.email,
+          phone: u.phone,
+          role: u.role,
+          storeId: storeObj.id,
+          storeCode: storeObj.code,
+          status: u.status,
+          setupPending,
+          assignedDevice: dev?.deviceName || `${storeObj.code} Counter`,
+          deviceCode: dev?.deviceCode || expectedCode,
+          lastActive: dev?.lastLogin
+            ? new Date(dev.lastLogin).toLocaleString("en-IN")
+            : setupPending
+              ? "Pending Password Setup"
+              : u.status === "ACTIVE"
+                ? "Active"
+                : "Inactive",
+          permissions:
+            u.role === "STORE_MANAGER"
+              ? ["MANAGE_LOCAL_STORE", "POS_BILLING", "REQUEST_TRANSFERS", "REPORTS"]
+              : ["POS_BILLING", "WALK_IN_CHECKOUT", "ISSUE_INVOICES"],
+          createdAt: u.createdAt,
+        };
+      });
+
+      return NextResponse.json(
+        {
+          success: true,
+          store: storeObj.code,
+          storeId: storeObj.id,
+          total: list.length,
+          data: list,
+        },
+        { headers },
+      );
+    } catch (err) {
+      console.error("Error loading store staff:", err);
+      return NextResponse.json(
+        { success: false, message: "Failed to load store staff." },
+        { status: 500, headers },
+      );
+    }
+  }
 
   return NextResponse.json(
-    {
-      success: true,
-      store: targetStore,
-      total: storeStaff.length,
-      data: storeStaff,
-    },
+    { success: true, store: staff.storeCode || "RANCHI", total: 0, data: [] },
     { headers },
   );
 }
 
-// POST /api/store/staff - Create new cashier or kiosk login for this branch
+// POST /api/store/staff - Invite or Create Salesman / Cashier / Tablet Login for manager's store
 export async function POST(request: Request) {
   const headers = getSecurityHeaders();
   const staff = await getAuthenticatedStaff();
 
   if (
     !staff ||
-    (staff.role !== "STORE_MANAGER" && staff.role !== "SUPER_ADMIN")
+    (staff.role !== "STORE_MANAGER" &&
+      staff.role !== "SUPER_ADMIN" &&
+      staff.role !== "REGIONAL_MANAGER")
   ) {
     return NextResponse.json(
       { success: false, message: "Forbidden. Store Manager access required." },
@@ -168,59 +170,196 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { name, username, email = null, role = "POS_CASHIER", assignedDevice = "" } = body;
+    const {
+      name,
+      username,
+      employeeId,
+      email = null,
+      phone = null,
+      password,
+      inviteOnly = !password,
+      role = "POS_CASHIER",
+      assignedDevice = "",
+      storeId: requestedStoreId,
+    } = body;
 
-    // Store manager cannot create Super Admin or Manager accounts!
+    if (!name || (!username && !employeeId)) {
+      return NextResponse.json(
+        { success: false, message: "Full name and employee ID / username are required." },
+        { status: 400, headers },
+      );
+    }
+
+    // Store Managers can ONLY create POS_CASHIER or KIOSK_USER (Salesman) accounts
     if (role !== "POS_CASHIER" && role !== "KIOSK_USER") {
       return NextResponse.json(
         {
           success: false,
           message:
-            "Forbidden: Store Managers can only create 'POS_CASHIER' or 'KIOSK_USER' accounts for their branch.",
+            "Forbidden: Store Managers can only create Salesman ('POS_CASHIER' or 'KIOSK_USER') accounts.",
         },
         { status: 403, headers },
       );
     }
 
-    const targetStore = (
-      staff.role === "STORE_MANAGER" ? staff.storeCode || "RANCHI" : "RANCHI"
-    ).toUpperCase();
-
-    if (!STORE_STAFF_DIRECTORY[targetStore]) {
-      STORE_STAFF_DIRECTORY[targetStore] = [];
+    if (
+      staff.role === "STORE_MANAGER" &&
+      requestedStoreId &&
+      !hasStoreAccess(staff, String(requestedStoreId))
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Forbidden: Cannot create staff for another store.",
+        },
+        { status: 403, headers },
+      );
     }
 
-    const newStaff = {
-      id: `staff-${Date.now()}`,
-      name: name.trim(),
-      username: username.toLowerCase().trim(),
-      email: email ? email.trim() : null,
-      role,
-      storeCode: targetStore,
-      status: "ACTIVE",
-      assignedDevice: assignedDevice.trim() || `${targetStore} Terminal`,
-      lastActive: "Just created",
-      permissions:
-        role === "POS_CASHIER"
-          ? ["POS_BILLING", "ISSUE_INVOICES"]
-          : ["WALK_IN_BROWSING", "KIOSK_CHECKOUT"],
-    };
+    const effectiveTarget =
+      staff.role === "STORE_MANAGER"
+        ? staff.storeId || staff.storeCode
+        : requestedStoreId || staff.storeId || staff.storeCode;
 
-    STORE_STAFF_DIRECTORY[targetStore].push(newStaff);
+    const storeObj = await resolveManagerStore(staff, effectiveTarget);
+    if (!storeObj) {
+      return NextResponse.json(
+        { success: false, message: "Assigned store not found." },
+        { status: 404, headers },
+      );
+    }
+
+    const cleanUsername = String(username || employeeId)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_.-]/g, "_");
+    const cleanEmail = email ? normalizeEmail(String(email)) : null;
+
+    if (!inviteOnly && (!password || String(password).length < 8)) {
+      return NextResponse.json(
+        { success: false, message: "Password must be at least 8 characters." },
+        { status: 400, headers },
+      );
+    }
+
+    const dupUsername = await db.staffUser.findUnique({
+      where: { username: cleanUsername },
+    });
+    if (dupUsername) {
+      return NextResponse.json(
+        { success: false, message: `Username "@${cleanUsername}" is already taken.` },
+        { status: 409, headers },
+      );
+    }
+
+    if (cleanEmail) {
+      const dupEmail = await db.staffUser.findUnique({
+        where: { email: cleanEmail },
+      });
+      if (dupEmail) {
+        return NextResponse.json(
+          { success: false, message: `Email "${cleanEmail}" is already registered.` },
+          { status: 409, headers },
+        );
+      }
+    }
+
+    const passwordHash = inviteOnly
+      ? generateInvitedPasswordPlaceholder()
+      : await hashPassword(String(password));
+    const initialStatus: StaffStatus = inviteOnly ? "SUSPENDED" : "ACTIVE";
+    const staffRole = role as StaffRole;
+
+    const created = await db.staffUser.create({
+      data: {
+        name: String(name).trim(),
+        username: cleanUsername,
+        email: cleanEmail,
+        phone: phone ? String(phone).trim() : null,
+        passwordHash,
+        role: staffRole,
+        storeId: storeObj.id,
+        status: initialStatus,
+      },
+    });
+
+    const deviceCode = `TAB-${storeObj.code}-${cleanUsername.toUpperCase()}`;
+    await db.device
+      .upsert({
+        where: { deviceCode },
+        update: {
+          deviceName: String(assignedDevice || created.name).trim(),
+          status: initialStatus === "ACTIVE" ? "ACTIVE" : "INACTIVE",
+          deviceType: staffRole === "KIOSK_USER" ? "KIOSK_TABLET" : "POS_TERMINAL",
+        },
+        create: {
+          deviceCode,
+          storeId: storeObj.id,
+          deviceName: String(assignedDevice || created.name).trim(),
+          deviceType: staffRole === "KIOSK_USER" ? "KIOSK_TABLET" : "POS_TERMINAL",
+          status: initialStatus === "ACTIVE" ? "ACTIVE" : "INACTIVE",
+        },
+      })
+      .catch(() => {});
+
+    let setupUrl: string | undefined;
+    if (inviteOnly) {
+      const token = await createStaffActionToken({
+        staffId: created.id,
+        purpose: "INVITE",
+        passwordHash: created.passwordHash,
+        storeCode: storeObj.code,
+        role: created.role,
+      });
+      setupUrl = `${getAppBaseUrl(request)}/staff/setup-password?token=${encodeURIComponent(token)}`;
+      if (created.email) {
+        await getEmailService().sendTemplate(created.email, "STAFF_INVITE", {
+          name: created.name,
+          username: created.username,
+          roleLabel: "Store Salesman",
+          storeName: storeObj.name,
+          setupUrl,
+        });
+      }
+    }
+
+    await recordAuditLog({
+      actionCategory: "USER_MANAGEMENT",
+      action: inviteOnly ? "SALESMAN_INVITED" : "SALESMAN_CREATED",
+      entityType: "StaffUser",
+      entityId: created.id,
+      description: `${created.name} (@${created.username}) assigned to ${storeObj.code} as ${created.role}`,
+      actor: staff,
+      storeId: storeObj.id,
+      req: request,
+    });
 
     return NextResponse.json(
       {
         success: true,
-        message: `${name} has been assigned to ${targetStore} branch as ${role}.`,
-        data: newStaff,
+        message: inviteOnly
+          ? `Invitation generated for ${created.name} (@${created.username}).`
+          : `${created.name} has been assigned to ${storeObj.code} as ${created.role}.`,
+        setupUrl,
+        data: {
+          id: created.id,
+          name: created.name,
+          username: created.username,
+          email: created.email,
+          phone: created.phone,
+          role: created.role,
+          storeCode: storeObj.code,
+          status: created.status,
+          setupPending: inviteOnly,
+        },
       },
-      { headers },
+      { status: 201, headers },
     );
-  } catch (error: any) {
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : "Failed to create salesman account.";
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to create staff account" },
+      { success: false, message: msg },
       { status: 500, headers },
     );
   }
 }
-

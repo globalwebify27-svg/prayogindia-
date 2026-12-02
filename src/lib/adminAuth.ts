@@ -8,7 +8,11 @@ export interface AdminSessionUser {
   role: Role; // 'ADMIN' | 'SUPER_ADMIN'
 }
 
-import { AUTH_STAFF_COOKIE_NAME, StaffSessionUser } from "@/lib/staffAuth";
+import {
+  AUTH_STAFF_COOKIE_NAME,
+  StaffSessionUser,
+  getAuthenticatedStaff,
+} from "@/lib/staffAuth";
 import { verifySessionToken } from "@/lib/jwt";
 
 export const AUTH_ADMIN_COOKIE_NAME = "prayog_admin_session";
@@ -69,5 +73,29 @@ export function sanitizeAdminUser(user: {
     email: user.email,
     phone: user.phone,
     role: user.role,
+  };
+}
+
+/**
+ * Resolves either an active Staff session (SUPER_ADMIN / STORE_MANAGER / POS_CASHIER / KIOSK_USER)
+ * or a Customer-table Admin session (mapped as SUPER_ADMIN).
+ */
+export async function getStaffOrAdminSession(): Promise<StaffSessionUser | null> {
+  const staff = await getAuthenticatedStaff();
+  if (staff) return staff;
+
+  const admin = await getAuthenticatedAdmin();
+  if (!admin) return null;
+
+  return {
+    id: admin.id,
+    name: admin.name,
+    email: admin.email,
+    username: admin.email,
+    role: "SUPER_ADMIN",
+    storeId: null,
+    storeCode: null,
+    storeName: null,
+    status: "ACTIVE",
   };
 }

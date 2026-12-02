@@ -45,6 +45,7 @@ export default function StoreReportsPage() {
   const summary = reportData?.summary;
   const paymentBreakdown = reportData?.paymentBreakdown || [];
   const topProducts = reportData?.topProducts || [];
+  const salesmanStats = reportData?.salesmanStats || [];
   const inventoryAlerts = reportData?.inventoryAlerts || [];
   const performance = reportData?.performanceMetric;
 
@@ -208,20 +209,65 @@ export default function StoreReportsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
-                {topProducts.map((p: any) => (
-                  <tr key={p.sku} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="py-3 px-3 font-bold text-slate-900">{p.name}</td>
-                    <td className="py-3 px-3 font-mono text-[11px] text-slate-500">{p.sku}</td>
-                    <td className="py-3 px-3 text-center font-mono font-bold text-slate-900">{p.unitsSold}</td>
-                    <td className="py-3 px-3 text-right font-mono font-black text-slate-900">
-                      ₹{p.revenue.toLocaleString("en-IN")}
+                {topProducts.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-8 text-center text-slate-400">
+                      No verified product sales recorded yet for {storeCode}.
+                    </td>
+                  </tr>
+                ) : (
+                  topProducts.map((p: any) => (
+                    <tr key={p.sku} className="hover:bg-slate-50/60 transition-colors">
+                      <td className="py-3 px-3 font-bold text-slate-900">{p.name}</td>
+                      <td className="py-3 px-3 font-mono text-[11px] text-slate-500">{p.sku}</td>
+                      <td className="py-3 px-3 text-center font-mono font-bold text-slate-900">{p.unitsSold}</td>
+                      <td className="py-3 px-3 text-right font-mono font-black text-slate-900">
+                        ₹{p.revenue.toLocaleString("en-IN")}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* ── 3.5. Salesman-Wise Revenue Breakdown ── */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xs">
+        <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-[#2563EB]" /> Salesman-wise Performance ({storeCode})
+        </h2>
+        {salesmanStats.length === 0 ? (
+          <div className="p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-slate-100">
+            No salesman checkout data recorded yet.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-[10px] uppercase font-black text-slate-400 border-b border-slate-100">
+                <tr>
+                  <th className="py-2.5 px-3">Salesman</th>
+                  <th className="py-2.5 px-3">Role</th>
+                  <th className="py-2.5 px-3 text-center">Invoices Billed</th>
+                  <th className="py-2.5 px-3 text-right">Revenue Collected</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 font-medium">
+                {salesmanStats.map((s: any) => (
+                  <tr key={s.staffId || s.name} className="hover:bg-slate-50/60">
+                    <td className="py-3 px-3 font-bold text-slate-900">{s.name}</td>
+                    <td className="py-3 px-3 text-[11px] text-slate-500">{String(s.role || "").replace(/_/g, " ")}</td>
+                    <td className="py-3 px-3 text-center font-mono font-bold text-slate-900">{s.ordersCount}</td>
+                    <td className="py-3 px-3 text-right font-mono font-black text-emerald-700">
+                      ₹{Number(s.revenue || 0).toLocaleString("en-IN")}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        )}
       </div>
 
       {/* ── 4. Low Stock Reports & Store Health ── */}
@@ -234,20 +280,26 @@ export default function StoreReportsPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {inventoryAlerts.map((al: any) => (
-            <div key={al.sku} className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs">
-              <div className="flex justify-between items-start">
-                <span className="font-bold text-slate-900 truncate max-w-[180px]">{al.name}</span>
-                <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${al.status === "OUT_OF_STOCK" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>
-                  {al.status.replace(/_/g, " ")}
-                </span>
-              </div>
-              <div className="flex justify-between items-center text-[11px] text-slate-500 pt-1 border-t border-slate-200/60 font-mono">
-                <span>Current: {al.currentStock} units</span>
-                <span>Threshold: {al.threshold}</span>
-              </div>
+          {inventoryAlerts.length === 0 ? (
+            <div className="col-span-full p-5 text-center text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl font-semibold">
+              All SKUs at {storeCode} are currently above their low-stock thresholds.
             </div>
-          ))}
+          ) : (
+            inventoryAlerts.map((al: any) => (
+              <div key={al.sku} className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs">
+                <div className="flex justify-between items-start">
+                  <span className="font-bold text-slate-900 truncate max-w-[180px]">{al.name}</span>
+                  <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${al.status === "OUT_OF_STOCK" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>
+                    {al.status.replace(/_/g, " ")}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-[11px] text-slate-500 pt-1 border-t border-slate-200/60 font-mono">
+                  <span>Current: {al.currentStock} units</span>
+                  <span>Threshold: {al.threshold}</span>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>

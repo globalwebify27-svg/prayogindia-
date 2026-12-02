@@ -209,9 +209,13 @@ export const MOCK_STAFF_USERS: Record<string, StaffSessionUser> = {
 };
 
 import { verifySessionToken } from "@/lib/jwt";
+import { db, isDatabaseAvailable } from "@/lib/db";
+import { isStaffInvitedPending } from "@/lib/staffInvites";
 
 /**
  * Server-side Helper: Extract & Verify Authenticated Staff Session
+ * Revalidates status and store assignment against the database when available
+ * so suspended/deleted staff lose access immediately.
  */
 export async function getAuthenticatedStaff(): Promise<StaffSessionUser | null> {
   const { cookies } = await import("next/headers");
@@ -227,6 +231,46 @@ export async function getAuthenticatedStaff(): Promise<StaffSessionUser | null> 
 
   if (user.status && user.status !== "ACTIVE") {
     return null;
+  }
+
+  if (isDatabaseAvailable() && user.id && !user.id.startsWith("staff-")) {
+    try {
+      const dbUser = await db.staffUser.findUnique({
+        where: { id: user.id },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          username: true,
+          role: true,
+          storeId: true,
+          status: true,
+          passwordHash: true,
+          store: {
+            select: { id: true, code: true, name: true, status: true },
+          },
+        },
+      });
+
+      if (!dbUser || dbUser.status !== "ACTIVE" || isStaffInvitedPending(dbUser.passwordHash)) {
+        return null;
+      }
+
+      return {
+        ...user,
+        id: dbUser.id,
+        name: dbUser.name,
+        email: dbUser.email,
+        username: dbUser.username,
+        role: dbUser.role,
+        storeId: dbUser.storeId,
+        storeCode: dbUser.store?.code || user.storeCode || null,
+        storeName: dbUser.store?.name || user.storeName || null,
+        status: dbUser.status,
+      };
+    } catch {
+      // Fallback to verified JWT claims if transient DB error occurs
+    }
   }
 
   return user;
@@ -257,10 +301,11 @@ export function hasStoreAccess(
   }
 
   if (!targetStoreId) {
-    return !!user.storeId;
+    return Boolean(user.storeId || user.storeCode);
   }
 
-  const targetUpper = targetStoreId.toUpperCase();
+  const targetTrimmed = targetStoreId.trim();
+  const targetUpper = targetTrimmed.toUpperCase();
 
   // Regional Manager Multi-Store Check
   if (user.role === "REGIONAL_MANAGER") {
@@ -271,20 +316,24 @@ export function hasStoreAccess(
     }
     return (
       user.storeCode?.toUpperCase() === targetUpper ||
-      user.storeId === targetStoreId
+      user.storeId === targetTrimmed
     );
   }
 
-  // Single Store Staff Check
-  if (!user.storeId) {
+  // Single Store Staff Check (exact storeId or exact case-insensitive storeCode match)
+  if (!user.storeId && !user.storeCode) {
     return false;
   }
 
-  return (
-    user.storeId === targetStoreId ||
-    user.storeCode?.toUpperCase() === targetUpper ||
-    targetStoreId.toLowerCase().includes(user.storeCode?.toLowerCase() || "___")
-  );
+  if (user.storeId && user.storeId === targetTrimmed) {
+    return true;
+  }
+
+  if (user.storeCode && user.storeCode.toUpperCase() === targetUpper) {
+    return true;
+  }
+
+  return false;
 }
 
 /**

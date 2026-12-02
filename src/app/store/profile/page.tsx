@@ -82,10 +82,10 @@ export default function StoreProfilePage() {
     e.preventDefault();
     setPasswordStatus({ type: null, message: "" });
 
-    if (newPassword.length < 6) {
+    if (newPassword.length < 8) {
       setPasswordStatus({
         type: "error",
-        message: "New password must be at least 6 characters.",
+        message: "New password must be at least 8 characters.",
       });
       return;
     }
@@ -103,7 +103,7 @@ export default function StoreProfilePage() {
       const res = await fetch("/api/store/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentPassword, newPassword }),
+        body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
       });
       const data = await res.json();
       if (data.success) {

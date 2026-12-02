@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, Suspense } from "react";
+import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import { AlertCircle, Tablet, Eye, EyeOff } from "lucide-react";
 import { PrayogLogo } from "@/components/PrayogLogo";
@@ -129,7 +130,7 @@ function BranchDeviceLoginForm() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="DEVICE PASSWORD / PIN (e.g. kiosk123)"
+                  placeholder="SALESMAN / TERMINAL PASSWORD"
                   className="w-full bg-white text-slate-900 pl-4 pr-11 py-3.5 rounded-lg text-xs font-semibold placeholder:text-slate-400 placeholder:font-bold placeholder:tracking-wider placeholder:uppercase normal-case focus:outline-none focus:ring-2 focus:ring-[#F26522] shadow-sm transition-all"
                 />
                 <button
@@ -147,13 +148,6 @@ function BranchDeviceLoginForm() {
                 </button>
               </div>
 
-              <div className="bg-slate-900/60 border border-slate-700/60 rounded-lg p-2.5 text-[11px] text-slate-300 flex items-center justify-between">
-                <span>Quick Login:</span>
-                <span className="font-mono text-emerald-400 font-bold">
-                  Code: <code className="text-white">TAB-PATNA-ABHISHEK_TAB</code> | PIN: <code className="text-white">kiosk123</code>
-                </span>
-              </div>
-
               <div className="pt-2">
                 <button
                   type="submit"
@@ -163,14 +157,23 @@ function BranchDeviceLoginForm() {
                   {loading ? (
                     <div className="flex items-center gap-2">
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>INITIALIZING KIOSK MODE...</span>
+                      <span>SIGNING IN...</span>
                     </div>
                   ) : (
                     <span>
-                      LAUNCH {branchParam.toUpperCase()} SHOPPING KIOSK
+                      OPEN {branchParam.toUpperCase()} STORE POS
                     </span>
                   )}
                 </button>
+              </div>
+
+              <div className="text-center pt-1">
+                <Link
+                  href="/staff/forgot-password"
+                  className="text-[10px] sm:text-[11px] font-bold tracking-[0.16em] text-slate-300 hover:text-white uppercase transition-colors"
+                >
+                  FORGOT YOUR PASSWORD?
+                </Link>
               </div>
 
               <div className="text-center pt-2 text-[10px] text-slate-400">

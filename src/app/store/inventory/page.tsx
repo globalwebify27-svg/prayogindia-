@@ -33,9 +33,12 @@ export default function StoreInventoryPage() {
   const [adjQuantity, setAdjQuantity] = useState(1);
   const [adjReason, setAdjReason] = useState("");
   const [adjSuccess, setAdjSuccess] = useState("");
+  const [adjError, setAdjError] = useState("");
+  const [adjSubmitting, setAdjSubmitting] = useState(false);
 
   // Movement History Modal
   const [showHistory, setShowHistory] = useState(false);
+  const [transactions, setTransactions] = useState<any[]>([]);
 
   const fetchInventory = async () => {
     setLoading(true);
@@ -43,7 +46,8 @@ export default function StoreInventoryPage() {
       const res = await fetch("/api/store/inventory");
       const data = await res.json();
       if (data.success) {
-        setInventory(data.data.items || []);
+        setInventory(data.data?.items || []);
+        setTransactions(data.data?.transactions || []);
         setStoreCode(data.store || "STORE");
         setIsCentralInventory(data.isCentralInventory || false);
       }
@@ -83,15 +87,46 @@ export default function StoreInventoryPage() {
     return q <= 0;
   }).length;
 
-  const handleCreateAdjustment = (e: React.FormEvent) => {
+  const handleCreateAdjustment = async (e: React.FormEvent) => {
     e.preventDefault();
-    setAdjSuccess("Stock adjustment request submitted to Central Operations.");
-    setTimeout(() => {
-      setAdjustmentItem(null);
-      setAdjSuccess("");
-      setAdjReason("");
-      setAdjQuantity(1);
-    }, 1200);
+    if (!adjustmentItem) return;
+    setAdjError("");
+    setAdjSuccess("");
+    setAdjSubmitting(true);
+
+    const delta = adjType === "FOUND" ? adjQuantity : -adjQuantity;
+    try {
+      const res = await fetch("/api/store/inventory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: adjustmentItem.productId || adjustmentItem.id,
+          quantityChange: delta,
+          adjustmentType: adjType,
+          reason: adjReason,
+        }),
+      });
+      const data = await res.json();
+      if (!data.success) {
+        setAdjError(data.error || data.message || "Adjustment failed.");
+        return;
+      }
+      setAdjSuccess(
+        data.message || `Stock updated (${delta > 0 ? `+${delta}` : delta} units).`,
+      );
+      await fetchInventory();
+      setTimeout(() => {
+        setAdjustmentItem(null);
+        setAdjSuccess("");
+        setAdjError("");
+        setAdjReason("");
+        setAdjQuantity(1);
+      }, 900);
+    } catch {
+      setAdjError("Network error applying stock adjustment.");
+    } finally {
+      setAdjSubmitting(false);
+    }
   };
 
   return (
@@ -397,6 +432,12 @@ export default function StoreInventoryPage() {
                 />
               </div>
 
+              {adjError && (
+                <div className="bg-red-50 border border-red-200 p-2.5 rounded-xl text-red-700 text-xs font-bold">
+                  {adjError}
+                </div>
+              )}
+
               {adjSuccess && (
                 <div className="bg-emerald-50 border border-emerald-200 p-2.5 rounded-xl text-emerald-800 text-xs font-bold flex items-center gap-1.5">
                   <Check className="w-4 h-4 text-emerald-600 stroke-[3]" />
@@ -407,9 +448,10 @@ export default function StoreInventoryPage() {
               <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="submit"
-                  className="flex-1 py-2.5 bg-[#2563EB] hover:bg-blue-700 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+                  disabled={adjSubmitting}
+                  className="flex-1 py-2.5 bg-[#2563EB] hover:bg-blue-700 disabled:opacity-60 text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
                 >
-                  <span>Submit to Central Admin</span>
+                  <span>{adjSubmitting ? "Updating Stock..." : "Apply Stock Adjustment"}</span>
                 </button>
                 <button
                   type="button"
@@ -451,23 +493,31 @@ export default function StoreInventoryPage() {
             </div>
 
             <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-              {[
-                { desc: "Walk-in Counter Sale (Invoice #994)", time: "25 mins ago", delta: -2, sku: "PRG-ARD-001" },
-                { desc: "Walk-in Counter Sale (Invoice #993)", time: "1 hour ago", delta: -4, sku: "PRG-MOT-808" },
-                { desc: "Inter-Store Stock Received from Ranchi Central Hub", time: "Yesterday", delta: +25, sku: "ESP32-001" },
-                { desc: "Store Manager Shelf Count Audit", time: "3 days ago", delta: 0, sku: "RPI4-4GB" },
-                { desc: "Damaged Unit Discard Logged", time: "5 days ago", delta: -1, sku: "BAT-LIPO-03" },
-              ].map((m, idx) => (
-                <div key={idx} className="p-3 bg-slate-50 border border-slate-100 rounded-xl flex items-center justify-between">
-                  <div>
-                    <div className="font-bold text-slate-900">{m.desc}</div>
-                    <div className="text-[10px] text-slate-400 font-mono">SKU: {m.sku} · {m.time}</div>
-                  </div>
-                  <span className={`font-mono font-black text-sm ${m.delta < 0 ? "text-red-600" : m.delta > 0 ? "text-emerald-600" : "text-slate-600"}`}>
-                    {m.delta > 0 ? `+${m.delta}` : m.delta}
-                  </span>
+              {transactions.length === 0 ? (
+                <div className="p-6 text-center text-slate-400 bg-slate-50 rounded-xl border border-slate-100">
+                  No stock movement transactions logged for {storeCode} yet.
                 </div>
-              ))}
+              ) : (
+                transactions.map((m: any) => (
+                  <div key={m.id} className="p-3 bg-slate-50 border border-slate-100 rounded-xl flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 truncate">
+                        {m.transactionType}: {m.productName || m.notes || "Stock Adjustment"}
+                      </div>
+                      <div className="text-[10px] text-slate-500 font-mono truncate">
+                        SKU: {m.sku || "-"} · {m.quantityBefore} → {m.quantityAfter} ·{" "}
+                        {m.createdAt ? new Date(m.createdAt).toLocaleString("en-IN") : ""}
+                      </div>
+                      {m.notes && (
+                        <div className="text-[10px] text-slate-400 truncate">{m.notes}</div>
+                      )}
+                    </div>
+                    <span className={`font-mono font-black text-sm shrink-0 ${m.quantityChange < 0 ? "text-red-600" : m.quantityChange > 0 ? "text-emerald-600" : "text-slate-600"}`}>
+                      {m.quantityChange > 0 ? `+${m.quantityChange}` : m.quantityChange}
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
 
             <div className="pt-2 text-right">

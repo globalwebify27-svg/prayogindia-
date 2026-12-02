@@ -10,7 +10,6 @@ import {
   X,
   KeyRound,
   User,
-  Lock,
   Smartphone,
   UserCheck,
   Award,
@@ -37,13 +36,14 @@ export default function StoreDevicesPage() {
   const [salesExecutive, setSalesExecutive] = useState(KNOWN_EXECUTIVES[0]);
   const [deviceName, setDeviceName] = useState(`${KNOWN_EXECUTIVES[0]}'s Store Tablet`);
   const [username, setUsername] = useState("abhishek_tab");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("");
   const [deviceType, setDeviceType] = useState<"KIOSK_TABLET" | "POS_TERMINAL">(
     "KIOSK_TABLET",
   );
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const [inviteUrl, setInviteUrl] = useState("");
 
   const fetchDevices = async () => {
     setLoading(true);
@@ -74,6 +74,7 @@ export default function StoreDevicesPage() {
     e.preventDefault();
     setFormError("");
     setSuccessMsg("");
+    setInviteUrl("");
     setSubmitting(true);
 
     try {
@@ -83,7 +84,7 @@ export default function StoreDevicesPage() {
         body: JSON.stringify({
           deviceName,
           username,
-          password,
+          email: email || undefined,
           deviceType,
           salesExecutive,
         }),
@@ -96,15 +97,20 @@ export default function StoreDevicesPage() {
         return;
       }
 
-      setSuccessMsg(data.message || "Kiosk tablet registered and attributed to sales executive successfully!");
-      setTimeout(() => {
-        setShowModal(false);
-        setDeviceName(`${KNOWN_EXECUTIVES[0]}'s Store Tablet`);
-        setUsername("abhishek_tab");
-        setPassword("");
-        setSuccessMsg("");
-        fetchDevices();
-      }, 1200);
+      setSuccessMsg(data.message || "Kiosk tablet registered successfully!");
+      if (data.inviteUrl) {
+        setInviteUrl(data.inviteUrl);
+      }
+      fetchDevices();
+      if (!data.inviteUrl) {
+        setTimeout(() => {
+          setShowModal(false);
+          setDeviceName(`${KNOWN_EXECUTIVES[0]}'s Store Tablet`);
+          setUsername("abhishek_tab");
+          setEmail("");
+          setSuccessMsg("");
+        }, 1200);
+      }
     } catch (err: any) {
       setFormError(err.message || "Network error creating kiosk.");
     } finally {
@@ -300,9 +306,16 @@ export default function StoreDevicesPage() {
             )}
 
             {successMsg && (
-              <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs p-3 rounded-xl font-medium flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />{" "}
-                {successMsg}
+              <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs p-3 rounded-xl font-medium space-y-2">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{successMsg}</span>
+                </div>
+                {inviteUrl && (
+                  <div className="bg-white border border-emerald-200 rounded-lg p-2 font-mono text-[10px] break-all text-slate-700">
+                    Setup Link: {inviteUrl}
+                  </div>
+                )}
               </div>
             )}
 
@@ -384,17 +397,15 @@ export default function StoreDevicesPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Terminal PIN / Password
+                    Operator Email (for Invite)
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
-                      type="password"
-                      required
-                      minLength={6}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Min 6 chars"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="operator@prayogindia.com"
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>

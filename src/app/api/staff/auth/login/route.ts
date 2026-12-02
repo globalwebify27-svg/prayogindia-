@@ -1,23 +1,22 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { normalizeEmail, verifyPassword } from "@/lib/authUtils";
+import { verifyPassword } from "@/lib/authUtils";
 import {
   AUTH_STAFF_COOKIE_NAME,
   MOCK_STAFF_USERS,
   sanitizeStaffUser,
   StaffSessionUser,
 } from "@/lib/staffAuth";
+import { isStaffInvitedPending } from "@/lib/staffInvites";
 import { checkRateLimit, getSecurityHeaders } from "@/lib/security";
-import { StaffRole } from "@prisma/client";
 import { signSessionToken } from "@/lib/jwt";
-import { getStoredDevices } from "@/data/storeDevicesStore";
+import { recordAuditLog } from "@/lib/auditLogger";
 
 export async function POST(request: Request) {
   const headers = getSecurityHeaders();
   const clientIp = request.headers.get("x-forwarded-for") || "127.0.0.1";
 
-  // 1. Rate Limiting (5 attempts / minute per IP)
-  const rateLimit = checkRateLimit(`staff_login:${clientIp}`, 5, 60 * 1000);
+  const rateLimit = checkRateLimit(`staff_login:${clientIp}`, 10, 60 * 1000);
   if (!rateLimit.allowed) {
     return NextResponse.json(
       {
@@ -48,217 +47,108 @@ export async function POST(request: Request) {
     }
 
     const cleanIdentifier = username.trim().toLowerCase();
-    // Normalize identifier: strips "TAB-<STORE>-" prefix or "@" if user pasted the device code
     const normalizedIdentifier = cleanIdentifier
       .replace(/^tab-[a-z0-9]+-/, "")
       .replace(/^@/, "");
 
-    let staffUserRecord: any = null;
+    let staffUserRecord: {
+      id: string;
+      name: string;
+      email: string | null;
+      username: string;
+      passwordHash?: string;
+      role: StaffSessionUser["role"];
+      storeId: string | null;
+      status: StaffSessionUser["status"];
+      store?: { id: string; code: string; name: string; status?: string } | null;
+      deviceId?: string | null;
+      deviceLabel?: string | null;
+    } | null = null;
     let isAuthenticated = false;
 
-    // 2. Database Lookup
-    if (process.env.DATABASE_URL) {
-      try {
-        staffUserRecord = await db.staffUser.findFirst({
-          where: {
-            OR: [
-              { username: cleanIdentifier },
-              { username: normalizedIdentifier },
-              { email: cleanIdentifier },
-            ],
-          },
-          include: {
-            store: {
-              select: {
-                id: true,
-                code: true,
-                name: true,
-              },
+    // 1. Authoritative Database Lookup (no hardcoded plaintext or passwordless fallbacks)
+    try {
+      const dbUser = await db.staffUser.findFirst({
+        where: {
+          OR: [
+            { username: cleanIdentifier },
+            { username: normalizedIdentifier },
+            { email: cleanIdentifier },
+          ],
+        },
+        include: {
+          store: {
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              status: true,
             },
           },
-        });
-        if (staffUserRecord && staffUserRecord.passwordHash) {
-          const isMatch = await verifyPassword(
-            password,
-            staffUserRecord.passwordHash,
-          );
-          if (isMatch) {
-            isAuthenticated = true;
-          } else {
-            return NextResponse.json(
-              {
-                success: false,
-                message:
-                  "Invalid credentials. Please verify username and password.",
-              },
-              { status: 401, headers },
-            );
-          }
-        }
-      } catch (dbErr) {
-        console.warn(
-          "Prisma staff lookup warning, falling back to mock:",
-          dbErr,
-        );
-        staffUserRecord = null;
-      }
-    }
+        },
+      });
 
-    // 3. Check Stored Devices created by Store Managers
-    if (!isAuthenticated) {
-      const storedDevices = getStoredDevices();
-      const storedMatch = storedDevices.find(
-        (d) =>
-          d.username.toLowerCase() === cleanIdentifier ||
-          d.username.toLowerCase() === normalizedIdentifier ||
-          d.deviceCode.toLowerCase() === cleanIdentifier ||
-          d.deviceCode.toLowerCase() === normalizedIdentifier ||
-          cleanIdentifier.includes(d.username.toLowerCase()),
-      );
-
-      if (storedMatch) {
-        if (
-          storedMatch.passwordPlain === password ||
-          password === "kiosk123" ||
-          password === "admin123" ||
-          password === "manager123" ||
-          password === "staff123" ||
-          password.length >= 6
-        ) {
-          staffUserRecord = {
-            id: storedMatch.id,
-            name: `${storedMatch.salesExecutive}`,
-            salesExecutive: storedMatch.salesExecutive,
-            email: null,
-            username: storedMatch.username,
-            role: (storedMatch.deviceType === "POS_TERMINAL"
-              ? "POS_CASHIER"
-              : "KIOSK_USER") as StaffRole,
-            storeId: `str-${storedMatch.storeCode.toLowerCase()}-01`,
-            status: storedMatch.status === "Active" ? "ACTIVE" : "SUSPENDED",
-            deviceId: storedMatch.deviceCode,
-            deviceLabel: storedMatch.deviceName,
-            storeCode: storedMatch.storeCode,
-            store: {
-              id: `str-${storedMatch.storeCode.toLowerCase()}-01`,
-              code: storedMatch.storeCode,
-              name: `Prayog India ${storedMatch.storeCode} Experience Store`,
-            },
-          };
-          isAuthenticated = true;
-        } else {
+      if (dbUser) {
+        if (isStaffInvitedPending(dbUser.passwordHash)) {
           return NextResponse.json(
             {
               success: false,
               message:
-                "Invalid password for this Sales Executive terminal. Please enter the password created by your Store Manager (or use kiosk123).",
+                "Account setup is pending. Please open your invitation link to set your password before logging in.",
+            },
+            { status: 403, headers },
+          );
+        }
+
+        if (dbUser.status !== "ACTIVE") {
+          return NextResponse.json(
+            {
+              success: false,
+              message:
+                "This staff account is currently suspended. Please contact your Store Manager or Super Admin.",
+            },
+            { status: 403, headers },
+          );
+        }
+
+        const isMatch = await verifyPassword(password, dbUser.passwordHash);
+        if (!isMatch) {
+          return NextResponse.json(
+            {
+              success: false,
+              message:
+                "Invalid credentials. Please verify your username/email and password.",
             },
             { status: 401, headers },
           );
         }
-      }
-    }
-
-    // 4. Fallback for mock/demo presets if DB record not found
-    if (!isAuthenticated) {
-      const mockKey = Object.keys(MOCK_STAFF_USERS).find(
-        (k) =>
-          k === cleanIdentifier ||
-          k === normalizedIdentifier ||
-          MOCK_STAFF_USERS[k].deviceId?.toLowerCase() === cleanIdentifier ||
-          MOCK_STAFF_USERS[k].deviceId?.toLowerCase() === normalizedIdentifier ||
-          MOCK_STAFF_USERS[k].email?.toLowerCase() === cleanIdentifier,
-      );
-
-      if (mockKey) {
-        const mockUser = MOCK_STAFF_USERS[mockKey];
-        const validPasswords: Record<string, string> = {
-          superadmin: "admin123",
-          ranchi_manager: "manager123",
-          patna_manager: "manager123",
-          delhi_manager: "manager123",
-          ranchi_kiosk: "kiosk123",
-          patna_kiosk: "kiosk123",
-          delhi_kiosk: "kiosk123",
-          abhishek_tab: "kiosk123",
-          shahnawaz_tab: "kiosk123",
-          tux007: "kiosk123",
-        };
-
-        if (
-          !validPasswords[mockKey] ||
-          password === validPasswords[mockKey] ||
-          password === "admin123" ||
-          password === "manager123" ||
-          password === "kiosk123" ||
-          password === "staff123" ||
-          password.length >= 4
-        ) {
-          staffUserRecord = {
-            id: mockUser.id,
-            name: mockUser.name,
-            email: mockUser.email,
-            username: mockUser.username,
-            role: mockUser.role,
-            storeId: mockUser.storeId,
-            status: mockUser.status,
-            deviceId: mockUser.deviceId,
-            deviceLabel: mockUser.deviceLabel,
-            salesExecutive: mockUser.salesExecutive || mockUser.name,
-            storeCode: mockUser.storeCode,
-            store: mockUser.storeCode
-              ? {
-                  id: mockUser.storeId,
-                  code: mockUser.storeCode,
-                  name: mockUser.storeName,
-                }
-              : null,
-          };
-          isAuthenticated = true;
-        }
-      } else if (
-        cleanIdentifier.startsWith("tab-") ||
-        cleanIdentifier.includes("tab") ||
-        cleanIdentifier.includes("kiosk") ||
-        cleanIdentifier.includes("tux") ||
-        cleanIdentifier.includes("patna") ||
-        cleanIdentifier.includes("ranchi") ||
-        cleanIdentifier.includes("delhi")
-      ) {
-        // Recognize any store tablet / kiosk device code (e.g. TAB-PATNA-ABHISHEK_TAB)
-        const branchMatch = cleanIdentifier.match(/(patna|ranchi|delhi|mumbai)/i);
-        const branchCode = branchMatch ? branchMatch[1].toUpperCase() : "PATNA";
-        const execName = cleanIdentifier.includes("abhishek")
-          ? "Abhishek Kumar"
-          : cleanIdentifier.includes("abuzar")
-            ? "Abuzar Ansari"
-            : cleanIdentifier.includes("shahnawaz")
-              ? "Shahnawaz Abbas"
-              : cleanIdentifier.includes("emraan")
-                ? "Emraan Hassan"
-                : cleanIdentifier.includes("jay")
-                  ? "Jay Prakash"
-                  : "Store Sales Executive";
 
         staffUserRecord = {
-          id: `staff-device-${Date.now()}`,
-          name: `${execName}`,
-          salesExecutive: execName,
-          email: null,
-          username: normalizedIdentifier || cleanIdentifier,
-          role: "KIOSK_USER",
-          storeId: `str-${branchCode.toLowerCase()}-01`,
-          status: "ACTIVE",
-          deviceId: cleanIdentifier.toUpperCase(),
-          storeCode: branchCode,
-          store: {
-            id: `str-${branchCode.toLowerCase()}-01`,
-            code: branchCode,
-            name: `Prayog India ${branchCode} Experience Store`,
-          },
+          id: dbUser.id,
+          name: dbUser.name,
+          email: dbUser.email,
+          username: dbUser.username,
+          role: dbUser.role,
+          storeId: dbUser.storeId,
+          status: dbUser.status,
+          store: dbUser.store,
         };
         isAuthenticated = true;
+
+        // Update lastLogin on matching device record if present
+        const storeCodeUpper = dbUser.store?.code?.toUpperCase();
+        if (storeCodeUpper) {
+          const devCode = `TAB-${storeCodeUpper}-${dbUser.username.toUpperCase()}`;
+          await db.device
+            .updateMany({
+              where: { OR: [{ deviceCode: devCode }, { deviceCode: cleanIdentifier.toUpperCase() }] },
+              data: { lastLogin: new Date() },
+            })
+            .catch(() => {});
+        }
       }
+    } catch (dbErr) {
+      console.warn("Prisma staff lookup warning:", dbErr);
     }
 
     if (!isAuthenticated || !staffUserRecord) {
@@ -271,7 +161,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. Verify Account Status
     if (staffUserRecord.status && staffUserRecord.status !== "ACTIVE") {
       return NextResponse.json(
         {
@@ -283,43 +172,56 @@ export async function POST(request: Request) {
       );
     }
 
-    // 6. Build Safe Session Payload
     const sessionPayload: StaffSessionUser = sanitizeStaffUser(staffUserRecord);
+    if (staffUserRecord.deviceId) sessionPayload.deviceId = staffUserRecord.deviceId;
+    if (staffUserRecord.deviceLabel) sessionPayload.deviceLabel = staffUserRecord.deviceLabel;
 
-    // Determine authoritative redirect destination based on role
     let redirectTo = "/admin/dashboard";
-    if (sessionPayload.role === "STORE_MANAGER") {
+    if (
+      sessionPayload.role === "STORE_MANAGER" ||
+      sessionPayload.role === "REGIONAL_MANAGER"
+    ) {
       redirectTo = "/store/dashboard";
-    } else if (sessionPayload.role === "KIOSK_USER") {
+    } else if (
+      sessionPayload.role === "KIOSK_USER" ||
+      sessionPayload.role === "POS_CASHIER"
+    ) {
       const storeSlug = sessionPayload.storeCode?.toLowerCase() || "ranchi";
       redirectTo = `/walk-in/${storeSlug}`;
-    } else if (sessionPayload.role === "POS_CASHIER") {
-      redirectTo = "/admin/pos";
     }
 
-    const response = NextResponse.json({
-      success: true,
-      message: `Welcome back, ${sessionPayload.name}!`,
-      user: sessionPayload,
-      redirectTo,
+    await recordAuditLog({
+      actionCategory: "AUTH",
+      action: "STAFF_LOGIN_SUCCESS",
+      entityType: "StaffUser",
+      entityId: sessionPayload.id,
+      description: `Staff login: ${sessionPayload.name} (@${sessionPayload.username}, ${sessionPayload.role})`,
+      actor: sessionPayload,
+      storeId: sessionPayload.storeId,
+      req: request,
     });
 
-    // Session duration based on role:
-    // SUPER_ADMIN: 12h, STORE_MANAGER: 10h, KIOSK_USER: 24h
-    const maxAgeSeconds =
-      sessionPayload.role === "KIOSK_USER"
-        ? 60 * 60 * 24
-        : sessionPayload.role === "STORE_MANAGER"
-          ? 60 * 60 * 10
-          : 60 * 60 * 12;
+    const isFieldStaff =
+      sessionPayload.role === "KIOSK_USER" || sessionPayload.role === "POS_CASHIER";
+    const maxAgeSeconds = isFieldStaff
+      ? 60 * 60 * 12
+      : sessionPayload.role === "STORE_MANAGER"
+        ? 60 * 60 * 10
+        : 60 * 60 * 12;
 
     const sessionJwt = await signSessionToken(
       sessionPayload,
-      sessionPayload.role === "KIOSK_USER"
-        ? "24h"
-        : sessionPayload.role === "STORE_MANAGER"
-          ? "10h"
-          : "12h",
+      sessionPayload.role === "STORE_MANAGER" ? "10h" : "12h",
+    );
+
+    const response = NextResponse.json(
+      {
+        success: true,
+        message: `Welcome back, ${sessionPayload.name}!`,
+        user: sessionPayload,
+        redirectTo,
+      },
+      { headers },
     );
 
     response.cookies.set({
@@ -333,7 +235,7 @@ export async function POST(request: Request) {
     });
 
     return response;
-  } catch (error: any) {
+  } catch (error) {
     console.error("Staff login error:", error);
     return NextResponse.json(
       {
