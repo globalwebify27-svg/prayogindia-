@@ -3,6 +3,10 @@ import { db } from "@/lib/db";
 import { getStaffOrAdminSession } from "@/lib/adminAuth";
 import { hasStoreAccess } from "@/lib/staffAuth";
 import { resolveStoreRecord } from "@/lib/inventoryEngine";
+import {
+  buildCanonicalCategoryTree,
+  resolveCanonicalCategoryPair,
+} from "@/lib/categoryResolver";
 
 export const dynamic = "force-dynamic";
 
@@ -56,12 +60,21 @@ export async function GET(req: NextRequest) {
 
     const search = (searchParams.get("search") || "").trim().toLowerCase();
     const categoryFilter = (searchParams.get("category") || "").trim();
+    const subcategoryFilter = (searchParams.get("subcategory") || "").trim();
 
     const [dbProducts, dbCategories] = await Promise.all([
       db.product.findMany({
         include: {
           category: {
-            select: { id: true, name: true, slug: true, description: true, image: true },
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              description: true,
+              image: true,
+              parentId: true,
+              parent: { select: { id: true, name: true, slug: true, image: true } },
+            },
           },
           images: { orderBy: { sortOrder: "asc" }, take: 5 },
           variants: { orderBy: { price: "asc" } },
@@ -88,11 +101,21 @@ export async function GET(req: NextRequest) {
       typeof (db as { category?: { findMany?: unknown } }).category?.findMany ===
       "function"
         ? db.category.findMany({
-            select: { id: true, name: true, slug: true, description: true, image: true },
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              description: true,
+              image: true,
+              parentId: true,
+              parent: { select: { id: true, name: true, slug: true, image: true } },
+            },
             orderBy: { name: "asc" },
           })
         : Promise.resolve([]),
     ]);
+
+    const extraSubsByParent: Record<string, string[]> = {};
 
     const mapped = dbProducts
       .filter((p) => {
@@ -108,7 +131,38 @@ export async function GET(req: NextRequest) {
         );
         // Canonical catalog pricing synced across Website, Mobile App, and Offline Store
         const unitPrice = Number(p.price);
-        const categoryName = p.category?.name || "General";
+
+        const rawSpecs =
+          p.specifications && typeof p.specifications === "object"
+            ? (p.specifications as Record<string, unknown>)
+            : {};
+        const pCat = p.category as
+          | {
+              id?: string;
+              name?: string;
+              slug?: string;
+              image?: string | null;
+              parent?: { id: string; name: string; slug: string; image?: string | null } | null;
+            }
+          | null
+          | undefined;
+
+        const resolvedCat = resolveCanonicalCategoryPair(
+          pCat?.name,
+          typeof rawSpecs._subcategory === "string" ? rawSpecs._subcategory : "",
+          pCat?.parent || null,
+        );
+        const parentCat = pCat?.parent || pCat;
+
+        if (!extraSubsByParent[resolvedCat.categoryName]) {
+          extraSubsByParent[resolvedCat.categoryName] = [];
+        }
+        if (
+          resolvedCat.subcategory &&
+          !extraSubsByParent[resolvedCat.categoryName].includes(resolvedCat.subcategory)
+        ) {
+          extraSubsByParent[resolvedCat.categoryName].push(resolvedCat.subcategory);
+        }
 
         return {
           id: p.id,
@@ -129,12 +183,13 @@ export async function GET(req: NextRequest) {
           tags: Array.isArray(p.tags) ? p.tags : [],
           variants: Array.isArray(p.variants) ? p.variants : [],
           category: {
-            id: p.category?.id || "",
-            name: categoryName,
-            slug: p.category?.slug || "",
-            image: p.category?.image || null,
+            id: parentCat?.id || "",
+            name: resolvedCat.categoryName,
+            slug: resolvedCat.categorySlug,
+            image: parentCat?.image || null,
           },
-          categoryName,
+          categoryName: resolvedCat.categoryName,
+          subcategory: resolvedCat.subcategory,
           images: (p.images || []).map((img, idx) => ({
             url: img.imageUrl,
             imageUrl: img.imageUrl,
@@ -152,18 +207,9 @@ export async function GET(req: NextRequest) {
         };
       });
 
-    const canonicalCategoryNames =
-      dbCategories.length > 0
-        ? Array.from(
-            new Set([
-              ...dbCategories.map((c) => c.name).filter(Boolean),
-              ...mapped.map((p) => p.categoryName).filter((n) => n && n !== "General"),
-            ]),
-          ).sort((a, b) => a.localeCompare(b))
-        : Array.from(
-            new Set(mapped.map((p) => p.categoryName).filter(Boolean)),
-          ).sort((a, b) => a.localeCompare(b));
-    const categories = canonicalCategoryNames;
+    const categoryTree = buildCanonicalCategoryTree(dbCategories, extraSubsByParent);
+    // Top-level parent categories only (no flat child subcategories mixed in)
+    const categories = categoryTree.map((c) => c.name);
 
     let filtered = mapped;
     if (categoryFilter && categoryFilter !== "ALL") {
@@ -174,13 +220,21 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    if (subcategoryFilter && subcategoryFilter !== "ALL") {
+      filtered = filtered.filter(
+        (p) =>
+          p.subcategory.toLowerCase() === subcategoryFilter.toLowerCase(),
+      );
+    }
+
     if (search) {
       filtered = filtered.filter(
         (p) =>
           p.name.toLowerCase().includes(search) ||
           p.sku.toLowerCase().includes(search) ||
           p.brand.toLowerCase().includes(search) ||
-          p.categoryName.toLowerCase().includes(search),
+          p.categoryName.toLowerCase().includes(search) ||
+          p.subcategory.toLowerCase().includes(search),
       );
     }
 
@@ -199,6 +253,7 @@ export async function GET(req: NextRequest) {
         status: storeRecord.status,
       },
       categories,
+      categoryTree,
       products: filtered,
       meta: {
         storeId: storeRecord.code,

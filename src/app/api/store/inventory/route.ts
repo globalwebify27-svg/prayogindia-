@@ -6,6 +6,7 @@ import { getSecurityHeaders } from "@/lib/security";
 import { adjustStoreInventory, getInventoryTransactions, TransactionType } from "@/lib/inventoryEngine";
 import { StoreId } from "@/data/storeConfig";
 import { recordAuditLog } from "@/lib/auditLogger";
+import { resolveCanonicalCategoryPair } from "@/lib/categoryResolver";
 
 // GET /api/store/inventory - Store-scoped Inventory + Movement History
 export async function GET(request: Request) {
@@ -59,7 +60,13 @@ export async function GET(request: Request) {
       include: {
         product: {
           include: {
-            category: { select: { name: true } },
+            category: {
+              select: {
+                name: true,
+                slug: true,
+                parent: { select: { name: true, slug: true } },
+              },
+            },
             images: {
               select: { imageUrl: true },
               orderBy: { sortOrder: "asc" },
@@ -88,12 +95,26 @@ export async function GET(request: Request) {
     })
     .map((inv) => {
       const s = settingsMap.get(inv.productId);
+      const rawSpecs =
+        inv.product.specifications && typeof inv.product.specifications === "object"
+          ? (inv.product.specifications as Record<string, unknown>)
+          : {};
+      const prodCat = inv.product.category as
+        | { name?: string; slug?: string; parent?: { name: string; slug: string } | null }
+        | null
+        | undefined;
+      const resolvedCat = resolveCanonicalCategoryPair(
+        prodCat?.name,
+        typeof rawSpecs._subcategory === "string" ? rawSpecs._subcategory : "",
+        prodCat?.parent || null,
+      );
       return {
         id: inv.product.id,
         name: inv.product.name,
         sku: inv.product.sku,
         description: inv.product.description,
-        category: inv.product.category?.name ?? "",
+        category: resolvedCat.categoryName,
+        subcategory: resolvedCat.subcategory,
         price: inv.product.price,
         mrp: inv.product.mrp ?? inv.product.price,
         brand: inv.product.brand,

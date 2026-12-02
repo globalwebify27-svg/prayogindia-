@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
+import {
+  resolveCanonicalCategoryPair,
+  buildCanonicalCategoryTree,
+} from "@/lib/categoryResolver";
 
 // ─── Hoisted shared mock state ───────────────────────────────────────────
 const mocks = vi.hoisted(() => {
@@ -1289,5 +1293,89 @@ describe("Offline Physical Store Management & POS Suite", () => {
     expect(ranchiJson.products[0].categoryName).toBe(patnaJson.products[0].categoryName);
     // Stock remains strictly store-specific (100 in Ranchi vs 20 in Patna)
     expect(ranchiJson.products[0].stock).toBe(100);
+  });
+
+  it("11. Resolves parent categories vs subcategories consistently across Website, App, Admin, and POS without flat duplicates", async () => {
+    // Child subcategory or legacy category string automatically normalizes to Parent + Subcategory
+    expect(resolveCanonicalCategoryPair("Arduino")).toEqual({
+      categoryName: "Development Boards",
+      categorySlug: "development-boards",
+      subcategory: "Arduino",
+    });
+    expect(
+      resolveCanonicalCategoryPair("Resistors", "", {
+        name: "Electronic Components",
+        slug: "electronic-components",
+      }),
+    ).toEqual({
+      categoryName: "Electronic Components",
+      categorySlug: "electronic-components",
+      subcategory: "Resistors",
+    });
+
+    // Tree builder never exposes child subcategories as top-level categories
+    const tree = buildCanonicalCategoryTree([
+      { id: "c1", name: "Development Boards", slug: "development-boards", parentId: null },
+      { id: "c2", name: "Arduino", slug: "arduino", parentId: "c1" },
+      { id: "c3", name: "ESC", slug: "esc", parentId: null },
+    ]);
+    const topNames = tree.map((c) => c.name);
+    expect(topNames).toContain("Development Boards");
+    expect(topNames).toContain("Drone Technology");
+    expect(topNames).not.toContain("Arduino");
+    expect(topNames).not.toContain("ESC");
+
+    // Simulate a legacy product whose DB category pointed directly to child "Arduino"
+    mocks.products.push({
+      id: "prd-uno-legacy-child",
+      name: "Arduino Nano Legacy Child Link",
+      slug: "arduino-nano-legacy",
+      sku: "PRG-NANO-01",
+      description: "ATmega328P Compact Board",
+      price: 390,
+      mrp: 499,
+      gstRate: 18,
+      brand: "Arduino",
+      specifications: {},
+      features: ["Mini-USB"],
+      applications: ["STEM"],
+      tags: [],
+      variants: [],
+      category: {
+        id: "c2",
+        name: "Arduino",
+        slug: "arduino",
+        parentId: "c1",
+        parent: { id: "c1", name: "Development Boards", slug: "development-boards" },
+      },
+      images: [{ id: "img-nano", imageUrl: "/images/nano.png", altText: "Nano", sortOrder: 0 }],
+    });
+
+    mocks.staffSession = {
+      id: "staff-patna",
+      name: "Patna Cashier",
+      username: "patna_pos",
+      role: "POS_CASHIER",
+      storeCode: "PATNA",
+      status: "ACTIVE",
+    };
+
+    const res = await posProductsGet(
+      new NextRequest("http://localhost:3000/api/pos/products?storeId=PATNA"),
+    );
+    const json = await res.json();
+    expect(res.status).toBe(200);
+    expect(json.categories).not.toContain("Arduino");
+    expect(json.categories).toContain("Development Boards");
+
+    const normalizedProd = json.products.find((p: { id: string }) => p.id === "prd-uno-legacy-child");
+    expect(normalizedProd).toBeTruthy();
+    expect(normalizedProd.categoryName).toBe("Development Boards");
+    expect(normalizedProd.subcategory).toBe("Arduino");
+
+    const devBoardsNode = json.categoryTree.find(
+      (c: { name: string }) => c.name === "Development Boards",
+    );
+    expect(devBoardsNode.subcategories.some((s: { name: string }) => s.name === "Arduino")).toBe(true);
   });
 });

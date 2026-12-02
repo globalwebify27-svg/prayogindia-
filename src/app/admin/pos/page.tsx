@@ -48,6 +48,10 @@ ShoppingBag,
 } from "lucide-react";
 import { PRODUCTS, Product } from "@/data/mockData";
 import { QuickViewModal } from "@/components/Modals";
+import {
+  resolveCanonicalCategoryPair,
+  type CategoryTreeItem,
+} from "@/lib/categoryResolver";
 // NOTE: inventoryEngine functions (getProductStockForStore, deductStoreInventory)
 // are now server-only (DB-backed via Prisma). Stock is retrieved via /api/pos/products API.
 // Deduction happens server-side via /api/store/orders.
@@ -539,6 +543,7 @@ export default function WalkInPOSPage() {
   >({});
   const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
   const [catalogCategories, setCatalogCategories] = useState<string[]>([]);
+  const [catalogCategoryTree, setCatalogCategoryTree] = useState<CategoryTreeItem[]>([]);
 
   // Helper: get live stock for a product from API-fetched data
   const getLocalStock = (productId: string): number => {
@@ -548,6 +553,7 @@ export default function WalkInPOSPage() {
   // Search & Cart State
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string>("All");
   const [posCart, setPosCart] = useState<POSCartItem[]>([]);
 
   // Recalculate cart prices when customerType changes
@@ -669,6 +675,7 @@ export default function WalkInPOSPage() {
             brand?: string;
             category?: { name?: string } | string | null;
             categoryName?: string;
+            subcategory?: string;
             price?: number;
             mrp?: number;
             description?: string;
@@ -708,10 +715,10 @@ export default function WalkInPOSPage() {
                   )
               : [primaryImg];
             const rawCat = item.category;
-            const categoryName =
+            const rawCategoryName =
               typeof rawCat === "object" && rawCat !== null
-                ? String(rawCat.name || "General")
-                : String(item.categoryName || rawCat || "General");
+                ? String(rawCat.name || "Electronic Components")
+                : String(item.categoryName || rawCat || "Electronic Components");
             const price = Number(item.price) || 0;
             const mrp = Number(item.mrp) || price;
             const discountPct =
@@ -726,6 +733,10 @@ export default function WalkInPOSPage() {
                 : item.specs && typeof item.specs === "object"
                   ? (item.specs as Record<string, string>)
                   : {};
+            const resolvedCat = resolveCanonicalCategoryPair(
+              rawCategoryName,
+              item.subcategory || (specs as Record<string, string>)._subcategory || "",
+            );
 
             return {
               id: item.id,
@@ -733,8 +744,8 @@ export default function WalkInPOSPage() {
               name: item.name,
               sku: item.sku || `SKU-${item.id.slice(0, 6)}`,
               brand: item.brand || "Prayog India",
-              category: categoryName,
-              subcategory: "",
+              category: resolvedCat.categoryName,
+              subcategory: resolvedCat.subcategory,
               price,
               mrp,
               discount: discountPct,
@@ -758,6 +769,9 @@ export default function WalkInPOSPage() {
             ? data.categories.filter((c: unknown): c is string => typeof c === "string" && c.trim().length > 0)
             : Array.from(new Set(syncedProducts.map((p) => p.category).filter(Boolean))).sort();
           setCatalogCategories(apiCats);
+          if (Array.isArray(data.categoryTree)) {
+            setCatalogCategoryTree(data.categoryTree);
+          }
         }
       } catch {
         // Fallback: stock remains at 0 until connected
@@ -831,16 +845,27 @@ export default function WalkInPOSPage() {
   const remainingBalance = grandTotal - totalPaid;
 
   const activeCatalog = catalogProducts.length > 0 ? catalogProducts : PRODUCTS;
+  const activeParentSubcategories =
+    selectedCategory === "All"
+      ? []
+      : catalogCategoryTree.find(
+          (c) => c.name.toLowerCase() === selectedCategory.toLowerCase(),
+        )?.subcategories || [];
+
   const filteredProducts = activeCatalog.filter((p) => {
     const q = searchQuery.toLowerCase();
     const matchesSearch =
       p.name.toLowerCase().includes(q) ||
       p.sku.toLowerCase().includes(q) ||
-      p.category.toLowerCase().includes(q);
+      p.category.toLowerCase().includes(q) ||
+      (p.subcategory || "").toLowerCase().includes(q);
     const matchesCategory =
       selectedCategory === "All" ||
       p.category.toLowerCase() === selectedCategory.toLowerCase();
-    return matchesSearch && matchesCategory;
+    const matchesSubcategory =
+      selectedSubcategory === "All" ||
+      (p.subcategory || "").toLowerCase() === selectedSubcategory.toLowerCase();
+    return matchesSearch && matchesCategory && matchesSubcategory;
   });
 
   const handleAddToCart = (product: Product) => {
@@ -1671,7 +1696,7 @@ export default function WalkInPOSPage() {
                     />
                   </div>
 
-                  {/* Category Pills (Synchronized with canonical Website/App DB categories) */}
+                  {/* Category Pills (Synchronized with canonical Website/App DB parent categories) */}
                   <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
                     {[
                       "All",
@@ -1683,7 +1708,10 @@ export default function WalkInPOSPage() {
                     ].map((cat) => (
                       <button
                         key={cat}
-                        onClick={() => setSelectedCategory(cat)}
+                        onClick={() => {
+                          setSelectedCategory(cat);
+                          setSelectedSubcategory("All");
+                        }}
                         className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-colors cursor-pointer ${
                           selectedCategory === cat
                             ? "bg-[#00AEEF] text-white shadow-xs"
@@ -1694,6 +1722,40 @@ export default function WalkInPOSPage() {
                       </button>
                     ))}
                   </div>
+
+                  {activeParentSubcategories.length > 0 && (
+                    <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none text-[11px] pt-1 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSubcategory("All")}
+                        className={`px-2.5 py-1 rounded-lg font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                          selectedSubcategory === "All"
+                            ? "bg-slate-900 text-white"
+                            : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        All Subcategories
+                      </button>
+                      {activeParentSubcategories.map((sub) => (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          onClick={() =>
+                            setSelectedSubcategory(
+                              selectedSubcategory === sub.name ? "All" : sub.name,
+                            )
+                          }
+                          className={`px-2.5 py-1 rounded-lg font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                            selectedSubcategory === sub.name
+                              ? "bg-slate-900 text-white"
+                              : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                          }`}
+                        >
+                          {sub.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Product Quick-Click Grid */}

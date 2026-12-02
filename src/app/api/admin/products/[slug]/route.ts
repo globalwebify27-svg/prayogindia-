@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
+import { resolveDbProductCategoryForWrite } from "@/lib/categoryDbResolver";
 
 // PATCH /api/admin/products/[slug] - Full Product Detail Update
 export async function PATCH(
@@ -191,31 +192,29 @@ export async function PATCH(
 
         updateData.specifications = mergedSpecs;
 
-        // Handle category association if categoryName provided
-        if (categoryName) {
-          const cat = await db.category.findFirst({
-            where: {
-              OR: [
-                { name: { equals: categoryName, mode: "insensitive" } },
-                {
-                  slug: {
-                    equals: categoryName
-                      .toLowerCase()
-                      .replace(/[^a-z0-9]+/g, "-"),
-                  },
-                },
-              ],
-            },
+        // Handle canonical Parent Category & Subcategory association cleanly without conflict
+        if (categoryName || typeof subcategory === "string") {
+          const resolvedCategory = await resolveDbProductCategoryForWrite({
+            categoryId: existing.categoryId,
+            categoryName: categoryName || undefined,
+            subcategory:
+              typeof subcategory === "string"
+                ? subcategory
+                : (mergedSpecs._subcategory as string | undefined),
           });
-          if (cat) {
-            updateData.categoryId = cat.id;
-          }
+          updateData.categoryId = resolvedCategory.categoryId;
+          mergedSpecs._subcategory = resolvedCategory.subcategory;
+          updateData.specifications = mergedSpecs;
         }
 
         const updated = await db.product.update({
           where: { id: existing.id },
           data: updateData,
-          include: { category: true, images: true, variants: true },
+          include: {
+            category: { include: { parent: true } },
+            images: true,
+            variants: true,
+          },
         });
 
         // Sync Ranchi (Central Hub) StoreInventory when stock is edited from Admin Products

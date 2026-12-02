@@ -57,6 +57,11 @@ import { OrderTruckButton } from "@/components/walk-in/OrderTruckButton";
 import { ProfessionalBillModal } from "@/components/invoice/ProfessionalBillModal";
 import { CATEGORIES_DATA, matchCategory } from "@/data/categories";
 import { CATEGORIES_HIERARCHY } from "@/data/categoriesHierarchy";
+import {
+  buildCanonicalCategoryTree,
+  resolveCanonicalCategoryPair,
+  type CategoryTreeItem,
+} from "@/lib/categoryResolver";
 import { KioskGridSkeleton } from "@/components/ui/Skeleton";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -759,9 +764,11 @@ export default function StoreKioskPage() {
   const [cart, setCart] = useState<KioskCartItem[]>([]);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(null);
   const [stockFilterMode, setStockFilterMode] = useState<"IN_STOCK" | "ALL">("IN_STOCK");
   const [productsList, setProductsList] = useState<Product[]>([]);
   const [apiCategories, setApiCategories] = useState<string[]>([]);
+  const [apiCategoryTree, setApiCategoryTree] = useState<CategoryTreeItem[]>([]);
   const [loadingProducts, setLoadingProducts] = useState<boolean>(false);
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -923,6 +930,9 @@ export default function StoreKioskPage() {
             ),
           );
         }
+        if (Array.isArray(json.categoryTree)) {
+          setApiCategoryTree(json.categoryTree);
+        }
         const rawProducts = Array.isArray(json.products) ? json.products : [];
         const apiProducts: Product[] = rawProducts.map((item: any) => {
           const rawPrimary =
@@ -946,10 +956,10 @@ export default function StoreKioskPage() {
               : [];
 
           const rawCat = item.category;
-          const categoryName =
+          const rawCategoryName =
             typeof rawCat === "object" && rawCat !== null
-              ? String(rawCat.name || "General")
-              : String(item.categoryName || rawCat || "General");
+              ? String(rawCat.name || "Electronic Components")
+              : String(item.categoryName || rawCat || "Electronic Components");
 
           const price = Number(item.price) || 0;
           const mrp = Number(item.mrp) || price;
@@ -967,14 +977,21 @@ export default function StoreKioskPage() {
                 ? item.specs
                 : {};
 
+          const rawSub =
+            (typeof item.subcategory === "string" && item.subcategory) ||
+            (typeof normalizedSpecs._subcategory === "string"
+              ? normalizedSpecs._subcategory
+              : "");
+          const resolvedCat = resolveCanonicalCategoryPair(rawCategoryName, rawSub);
+
           return {
             id: item.id,
             slug: item.slug || item.id,
             name: item.name,
             sku: item.sku || `SKU-${item.id.slice(0, 6)}`,
             brand: item.brand || "Prayog India",
-            category: categoryName,
-            subcategory: "",
+            category: resolvedCat.categoryName,
+            subcategory: resolvedCat.subcategory,
             price,
             mrp,
             discount: discountPct,
@@ -1139,7 +1156,23 @@ export default function StoreKioskPage() {
     [productsList, stockFilterMode],
   );
 
-  // Canonical sidebar categories (synchronized identically with Website & Mobile App DB categories)
+  // Canonical hierarchical Parent Categories + Subcategories (matches Website & Mobile App identically)
+  const effectiveCategoryTree = useMemo(() => {
+    if (apiCategoryTree.length > 0) return apiCategoryTree;
+    const baseTree = buildCanonicalCategoryTree([]);
+    if (apiCategories.length === 0) return baseTree;
+    const knownNames = new Set(baseTree.map((c) => c.name.toLowerCase()));
+    const extraRoots: CategoryTreeItem[] = apiCategories
+      .filter((name) => !knownNames.has(name.toLowerCase()))
+      .map((name) => ({
+        id: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        name,
+        slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        subcategories: [],
+      }));
+    return [...baseTree, ...extraRoots];
+  }, [apiCategoryTree, apiCategories]);
+
   const sidebarCategoriesWithCounts = useMemo(() => {
     const getCategoryIcon = (name: string) => {
       const n = name.toLowerCase();
@@ -1148,34 +1181,34 @@ export default function StoreKioskPage() {
       if (n.includes("sensor") || n.includes("iot") || n.includes("wireless")) return Radio;
       if (n.includes("motor") || n.includes("driver") || n.includes("servo")) return Cog;
       if (n.includes("drone") || n.includes("uav")) return Navigation;
-      if (n.includes("3d")) return Box;
+      if (n.includes("3d") || n.includes("mechanical")) return Box;
       if (n.includes("stem") || n.includes("edu")) return GraduationCap;
       if (n.includes("tool")) return Wrench;
       if (n.includes("battery") || n.includes("power") || n.includes("electronic") || n.includes("component")) return Zap;
       return Package;
     };
 
-    const productCatNames = stockScopedProducts
-      .map((p) => {
+    const parentList = effectiveCategoryTree.map((parent) => {
+      const matchingProds = stockScopedProducts.filter((p) => {
         const rawCat = typeof p.category === "object" ? (p.category as any)?.name : p.category;
-        return String(rawCat || "").trim();
-      })
-      .filter(Boolean);
+        return String(rawCat || "").trim().toLowerCase() === parent.name.toLowerCase();
+      });
+      const subcategories = parent.subcategories.map((sub) => {
+        const subCount = matchingProds.filter(
+          (p) => (p.subcategory || "").trim().toLowerCase() === sub.name.toLowerCase(),
+        ).length;
+        return {
+          ...sub,
+          count: subCount,
+        };
+      });
 
-    const allCategoryNames = Array.from(
-      new Set([...apiCategories, ...productCatNames]),
-    ).sort((a, b) => a.localeCompare(b));
-
-    const dynamicList = allCategoryNames.map((catName) => {
-      const count = stockScopedProducts.filter((p) => {
-        const rawCat = typeof p.category === "object" ? (p.category as any)?.name : p.category;
-        return String(rawCat || "").trim().toLowerCase() === catName.toLowerCase();
-      }).length;
       return {
-        id: catName.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-        name: catName,
-        icon: getCategoryIcon(catName),
-        count,
+        id: parent.id || parent.slug,
+        name: parent.name,
+        icon: getCategoryIcon(parent.name),
+        count: matchingProds.length,
+        subcategories,
       };
     });
 
@@ -1185,12 +1218,22 @@ export default function StoreKioskPage() {
         name: "All Products",
         icon: LayoutGrid,
         count: stockScopedProducts.length,
+        subcategories: [] as { id: string; name: string; slug: string; count: number }[],
       },
-      ...dynamicList,
+      ...parentList,
     ];
-  }, [apiCategories, stockScopedProducts]);
+  }, [effectiveCategoryTree, stockScopedProducts]);
 
-  // All canonical categories are listed directly above; no duplicate overflow bucket needed
+  const activeCategorySubcategories = useMemo(() => {
+    if (selectedCategory === "All" || selectedCategory === "All Products") return [];
+    return (
+      sidebarCategoriesWithCounts.find(
+        (c) => c.name.toLowerCase() === selectedCategory.trim().toLowerCase(),
+      )?.subcategories || []
+    );
+  }, [selectedCategory, sidebarCategoriesWithCounts]);
+
+  // All canonical categories are listed strictly hierarchically above; no flat leak
   const extraCategories = useMemo(
     () => [] as { id: string; name: string; count: number }[],
     [],
@@ -1205,7 +1248,7 @@ export default function StoreKioskPage() {
     [productsList],
   );
 
-  // Derived filtered products (respects per-store availability filter, exact category, and search)
+  // Derived filtered products (respects per-store availability filter, parent category, subcategory, and search)
   const filteredProducts = useMemo(() => {
     const term = search.trim().toLowerCase();
     return productsList.filter((p) => {
@@ -1214,6 +1257,7 @@ export default function StoreKioskPage() {
       }
       const rawCat = typeof p.category === "object" ? (p.category as any)?.name : p.category;
       const pCat = String(rawCat || "").toLowerCase();
+      const pSub = String(p.subcategory || "").toLowerCase();
       const pName = String(p.name || "").toLowerCase();
       const pSku = String(p.sku || "").toLowerCase();
       const pBrand = String(p.brand || "").toLowerCase();
@@ -1223,14 +1267,20 @@ export default function StoreKioskPage() {
         pName.includes(term) ||
         pSku.includes(term) ||
         pCat.includes(term) ||
+        pSub.includes(term) ||
         pBrand.includes(term);
 
       if (!matchesSearch) return false;
       if (selectedCategory === "All" || selectedCategory === "All Products") return true;
 
-      return pCat === selectedCategory.trim().toLowerCase();
+      if (pCat !== selectedCategory.trim().toLowerCase()) return false;
+
+      if (selectedSubcategory) {
+        return pSub === selectedSubcategory.trim().toLowerCase();
+      }
+      return true;
     });
-  }, [productsList, search, selectedCategory, stockFilterMode]);
+  }, [productsList, search, selectedCategory, selectedSubcategory, stockFilterMode]);
 
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
   const subtotal = cart.reduce((s, i) => s + i.product.price * i.quantity, 0);
@@ -1414,36 +1464,75 @@ export default function StoreKioskPage() {
                 selectedCategory === cat.name;
               const IconComp = cat.icon;
               return (
-                <button
-                  key={cat.id}
-                  onClick={() => {
-                    setSelectedCategory(cat.name);
-                    setSearch("");
-                  }}
-                  className={`w-full py-2.5 px-3 rounded-xl font-semibold text-xs flex items-center justify-between transition cursor-pointer text-left ${
-                    isActive
-                      ? "bg-[#0070F3] text-white shadow-sm"
-                      : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <IconComp
-                      className={`w-4 h-4 shrink-0 ${
-                        isActive ? "text-white" : "text-slate-500"
-                      }`}
-                    />
-                    <span className="truncate">{cat.name}</span>
-                  </div>
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ml-1.5 ${
+                <div key={cat.id} className="space-y-1">
+                  <button
+                    onClick={() => {
+                      setSelectedCategory(cat.name);
+                      setSelectedSubcategory(null);
+                      setSearch("");
+                    }}
+                    className={`w-full py-2.5 px-3 rounded-xl font-semibold text-xs flex items-center justify-between transition cursor-pointer text-left ${
                       isActive
-                        ? "bg-white/20 text-white"
-                        : "bg-slate-100 text-slate-500"
+                        ? "bg-[#0070F3] text-white shadow-sm"
+                        : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
                     }`}
                   >
-                    {cat.count}
-                  </span>
-                </button>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <IconComp
+                        className={`w-4 h-4 shrink-0 ${
+                          isActive ? "text-white" : "text-slate-500"
+                        }`}
+                      />
+                      <span className="truncate">{cat.name}</span>
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ml-1.5 ${
+                        isActive
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-100 text-slate-500"
+                      }`}
+                    >
+                      {cat.count}
+                    </span>
+                  </button>
+
+                  {isActive && cat.subcategories && cat.subcategories.length > 0 && (
+                    <div className="ml-4 pl-2.5 border-l border-slate-200 space-y-0.5 py-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSubcategory(null)}
+                        className={`w-full py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-between text-left cursor-pointer transition ${
+                          selectedSubcategory === null
+                            ? "bg-blue-50 text-[#0070F3] font-bold"
+                            : "text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        <span className="truncate">All {cat.name}</span>
+                        <span className="text-[10px] text-slate-400">{cat.count}</span>
+                      </button>
+                      {cat.subcategories.map((sub) => {
+                        const isSubActive = selectedSubcategory === sub.name;
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            onClick={() =>
+                              setSelectedSubcategory(isSubActive ? null : sub.name)
+                            }
+                            className={`w-full py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-between text-left cursor-pointer transition ${
+                              isSubActive
+                                ? "bg-blue-50 text-[#0070F3] font-bold"
+                                : "text-slate-600 hover:bg-slate-100"
+                            }`}
+                          >
+                            <span className="truncate">{sub.name}</span>
+                            <span className="text-[10px] text-slate-400">{sub.count}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               );
             })}
 
@@ -1698,6 +1787,7 @@ export default function StoreKioskPage() {
                 <button
                   onClick={() => {
                     setSelectedCategory("All Products");
+                    setSelectedSubcategory(null);
                     setSearch("");
                   }}
                   className="text-xs font-bold text-[#0070F3] hover:underline flex items-center gap-1 cursor-pointer"
@@ -1707,6 +1797,39 @@ export default function StoreKioskPage() {
                 </button>
               )}
             </div>
+
+            {activeCategorySubcategories.length > 0 && (
+              <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-2 scrollbar-none">
+                <button
+                  type="button"
+                  onClick={() => setSelectedSubcategory(null)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition cursor-pointer ${
+                    selectedSubcategory === null
+                      ? "bg-[#0070F3] text-white border-[#0070F3] shadow-2xs"
+                      : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  All {selectedCategory}
+                </button>
+                {activeCategorySubcategories.map((sub) => {
+                  const active = selectedSubcategory === sub.name;
+                  return (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() => setSelectedSubcategory(active ? null : sub.name)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition cursor-pointer ${
+                        active
+                          ? "bg-[#0070F3] text-white border-[#0070F3] shadow-2xs"
+                          : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
+                      }`}
+                    >
+                      {sub.name} ({sub.count})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Product Cards Grid */}
             {loadingProducts && productsList.length === 0 ? (

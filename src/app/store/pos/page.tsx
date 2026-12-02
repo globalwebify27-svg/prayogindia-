@@ -43,6 +43,7 @@ export default function StorePOSPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedSubcategory, setSelectedSubcategory] = useState("All");
 
   // Customer & Bill Details
   const [customerName, setCustomerName] = useState("");
@@ -108,18 +109,22 @@ export default function StorePOSPage() {
       .finally(() => loadStoreData());
   }, []);
 
-  // Filter products by search and category
+  // Filter products by search, canonical parent category, and subcategory
   const filteredProducts = inventoryList.filter((p) => {
     const q = search.toLowerCase().trim();
     const matchesSearch =
       !q ||
       p.name?.toLowerCase().includes(q) ||
       p.sku?.toLowerCase().includes(q) ||
-      p.category?.toLowerCase().includes(q);
+      p.category?.toLowerCase().includes(q) ||
+      p.subcategory?.toLowerCase().includes(q);
     const matchesCat =
       selectedCategory === "All" ||
       p.category?.toLowerCase() === selectedCategory.toLowerCase();
-    return matchesSearch && matchesCat;
+    const matchesSub =
+      selectedSubcategory === "All" ||
+      (p.subcategory || "").toLowerCase() === selectedSubcategory.toLowerCase();
+    return matchesSearch && matchesCat && matchesSub;
   });
 
   const categories = [
@@ -128,6 +133,21 @@ export default function StorePOSPage() {
       new Set(inventoryList.map((p) => p.category).filter((c): c is string => Boolean(c))),
     ).sort((a, b) => a.localeCompare(b)),
   ];
+
+  const subcategories =
+    selectedCategory === "All"
+      ? []
+      : Array.from(
+          new Set(
+            inventoryList
+              .filter(
+                (p) =>
+                  p.category?.toLowerCase() === selectedCategory.toLowerCase() &&
+                  p.subcategory,
+              )
+              .map((p) => String(p.subcategory)),
+          ),
+        ).sort((a, b) => a.localeCompare(b));
 
   // Cart operations
   const addToCart = (product: Product, stockLimit: number = 999) => {
@@ -316,12 +336,15 @@ export default function StorePOSPage() {
               />
             </div>
 
-            {/* Category Pills */}
+            {/* Category & Subcategory Pills */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
               {categories.map((c) => (
                 <button
                   key={c}
-                  onClick={() => setSelectedCategory(c)}
+                  onClick={() => {
+                    setSelectedCategory(c);
+                    setSelectedSubcategory("All");
+                  }}
                   className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer ${
                     selectedCategory === c
                       ? "bg-[#2563EB] text-white shadow-xs"
@@ -332,6 +355,38 @@ export default function StorePOSPage() {
                 </button>
               ))}
             </div>
+
+            {subcategories.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 pt-1 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setSelectedSubcategory("All")}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+                    selectedSubcategory === "All"
+                      ? "bg-slate-900 text-white"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  All {selectedCategory}
+                </button>
+                {subcategories.map((sub) => (
+                  <button
+                    key={sub}
+                    type="button"
+                    onClick={() =>
+                      setSelectedSubcategory(selectedSubcategory === sub ? "All" : sub)
+                    }
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+                      selectedSubcategory === sub
+                        ? "bg-slate-900 text-white"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    {sub}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Product Grid */}

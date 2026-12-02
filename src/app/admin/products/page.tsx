@@ -50,12 +50,15 @@ import {
 } from "lucide-react";
 import { PRODUCTS } from "@/data/mockData";
 import { ShippingTagType } from "@/data/productShippingConfig";
-import {
-  CATEGORIES_HIERARCHY,
-  flattenCategories,
-} from "@/data/categoriesHierarchy";
+import { CATEGORIES_HIERARCHY } from "@/data/categoriesHierarchy";
 import { CATEGORIES_DATA } from "@/data/categories";
 import { compressImageOnClient } from "@/lib/clientImageCompressor";
+import {
+  buildCanonicalCategoryTree,
+  resolveCanonicalCategoryPair,
+  type CategoryTreeItem,
+  type DbCategoryRecord,
+} from "@/lib/categoryResolver";
 
 interface UploadedMediaItem {
   name: string;
@@ -581,10 +584,23 @@ export default function AdminProductsPage() {
     }
   };
 
-  // Categories list from Hierarchy
-  const flatCategories = React.useMemo(() => {
-    return flattenCategories(CATEGORIES_HIERARCHY);
+  // Canonical Parent Categories + Subcategories (live DB synced with Website & App)
+  const [dbCategoryRows, setDbCategoryRows] = useState<DbCategoryRecord[]>([]);
+  useEffect(() => {
+    fetch("/api/admin/categories")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.success && Array.isArray(json.data)) {
+          setDbCategoryRows(json.data);
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const canonicalCategoryTree: CategoryTreeItem[] = React.useMemo(
+    () => buildCanonicalCategoryTree(dbCategoryRows),
+    [dbCategoryRows],
+  );
 
   // Form Fields - Basic
   const [newName, setNewName] = useState("");
@@ -593,57 +609,38 @@ export default function AdminProductsPage() {
   const [newCategory, setNewCategory] = useState("Electronic Components");
   const [newSubcategory, setNewSubcategory] = useState("Resistors");
 
-  // Dynamic available subcategories derived from selected category
+  // Dynamic available subcategories strictly belonging to the selected Parent Category
   const availableSubcategories = React.useMemo(() => {
-    // 1. Try finding in CATEGORIES_HIERARCHY
-    const cleanCat = newCategory.trim().toLowerCase();
+    const resolved = resolveCanonicalCategoryPair(newCategory);
+    const parentNode = canonicalCategoryTree.find(
+      (c) =>
+        c.slug === resolved.categorySlug ||
+        c.name.toLowerCase() === resolved.categoryName.toLowerCase(),
+    );
+    if (parentNode && parentNode.subcategories.length > 0) {
+      return parentNode.subcategories.map((sub) => sub.name);
+    }
+
     const hierarchyMatch = CATEGORIES_HIERARCHY.find(
       (c) =>
-        c.name.toLowerCase() === cleanCat ||
-        c.slug.toLowerCase() === cleanCat ||
-        cleanCat.includes(c.name.toLowerCase()),
+        c.slug === resolved.categorySlug ||
+        c.name.toLowerCase() === resolved.categoryName.toLowerCase(),
     );
-    if (hierarchyMatch && hierarchyMatch.children && hierarchyMatch.children.length > 0) {
+    if (hierarchyMatch?.children && hierarchyMatch.children.length > 0) {
       return hierarchyMatch.children.map((child) => child.name);
     }
 
-    // 2. Try finding in CATEGORIES_DATA
     const dataMatch = CATEGORIES_DATA.find(
       (c) =>
-        c.name.toLowerCase() === cleanCat ||
-        c.slug.toLowerCase() === cleanCat ||
-        cleanCat.includes(c.name.toLowerCase()) ||
-        c.name.toLowerCase().includes(cleanCat),
+        c.slug === resolved.categorySlug ||
+        c.name.toLowerCase() === resolved.categoryName.toLowerCase(),
     );
-    if (dataMatch && dataMatch.subcategories && dataMatch.subcategories.length > 0) {
+    if (dataMatch?.subcategories && dataMatch.subcategories.length > 0) {
       return dataMatch.subcategories.map((sub) => sub.name);
     }
 
-    // 3. Fallback standard list for generic categories
-    if (cleanCat.includes("electronic") || cleanCat.includes("component")) {
-      return ["Resistors", "Capacitors", "ICs", "LEDs", "Relays", "Connectors", "Diodes", "Switches"];
-    }
-    if (cleanCat.includes("robot")) {
-      return ["Robot Kits", "Motors & Drivers", "Wheels & Chassis", "Robotics Accessories", "Controllers"];
-    }
-    if (cleanCat.includes("dev") || cleanCat.includes("arduino") || cleanCat.includes("board")) {
-      return ["Arduino", "Raspberry Pi", "ESP32 / ESP8266", "ARM Cortex", "Other Development Boards"];
-    }
-    if (cleanCat.includes("drone") || cleanCat.includes("uav")) {
-      return ["Flight Controllers", "Motors", "ESC", "GPS Modules", "Propellers", "Batteries", "Cameras", "Frames"];
-    }
-    if (cleanCat.includes("sensor") || cleanCat.includes("iot")) {
-      return ["Sensors & Modules", "IoT Products", "Wireless Transceivers", "Environmental Sensors", "Motion Sensors"];
-    }
-    if (cleanCat.includes("power") || cleanCat.includes("battery")) {
-      return ["LiPo Batteries", "18650 Cells", "Power Supplies", "Chargers & BMS", "Solar Modules"];
-    }
-    if (cleanCat.includes("stem") || cleanCat.includes("edu")) {
-      return ["STEM Kits", "Educational Kits", "Educational Toys", "Project Kits", "ATL Packages"];
-    }
-
-    return ["General", "Accessories", "Components", "Modules"];
-  }, [newCategory]);
+    return ["General"];
+  }, [canonicalCategoryTree, newCategory]);
   const [newPrice, setNewPrice] = useState("");
   const [newMrp, setNewMrp] = useState("");
   const [newGstPercent, setNewGstPercent] = useState("18");
@@ -1082,8 +1079,8 @@ export default function AdminProductsPage() {
     setNewName("");
     setNewSku("");
     setNewBrand("Prayog India");
-    setNewCategory("Arduino & Microcontrollers");
-    setNewSubcategory("Development Boards");
+    setNewCategory("Development Boards");
+    setNewSubcategory("Arduino");
     setNewPrice("");
     setNewMrp("");
     setNewGstPercent("18");
@@ -1143,12 +1140,20 @@ export default function AdminProductsPage() {
     setNewSku(p.sku || "");
     setNewBrand(p.brand || "Prayog India");
 
-    const catName =
+    const rawCatName =
       typeof p.category === "object" && p.category !== null
         ? p.category.name
-        : p.category || p.categoryName || "Arduino & Microcontrollers";
-    setNewCategory(catName);
-    setNewSubcategory(p.subcategory || "");
+        : p.category || p.categoryName || "Development Boards";
+    const resolvedCat = resolveCanonicalCategoryPair(rawCatName, p.subcategory || "");
+    setNewCategory(resolvedCat.categoryName);
+    const parentNode = canonicalCategoryTree.find(
+      (c) =>
+        c.slug === resolvedCat.categorySlug ||
+        c.name.toLowerCase() === resolvedCat.categoryName.toLowerCase(),
+    );
+    setNewSubcategory(
+      resolvedCat.subcategory || parentNode?.subcategories?.[0]?.name || "General",
+    );
     setNewPrice(String(p.price ?? ""));
     setNewMrp(String(p.mrp ?? (p.price ? Math.round(p.price * 1.3) : "")));
     setNewGstPercent(String(p.gstPercent ?? "18"));
@@ -2307,35 +2312,19 @@ export default function AdminProductsPage() {
                           onChange={(e) => {
                             const selectedCat = e.target.value;
                             setNewCategory(selectedCat);
-                            // Auto select first available subcategory when category changes
-                            const cleanCat = selectedCat.trim().toLowerCase();
-                            const hierarchyMatch = CATEGORIES_HIERARCHY.find(
-                              (c) =>
-                                c.name.toLowerCase() === cleanCat ||
-                                c.slug.toLowerCase() === cleanCat ||
-                                cleanCat.includes(c.name.toLowerCase()),
+                            const matchedParent = canonicalCategoryTree.find(
+                              (c) => c.name === selectedCat,
                             );
-                            if (hierarchyMatch && hierarchyMatch.children && hierarchyMatch.children.length > 0) {
-                              setNewSubcategory(hierarchyMatch.children[0].name);
+                            if (matchedParent && matchedParent.subcategories.length > 0) {
+                              setNewSubcategory(matchedParent.subcategories[0].name);
                             } else {
-                              const dataMatch = CATEGORIES_DATA.find(
-                                (c) =>
-                                  c.name.toLowerCase() === cleanCat ||
-                                  c.slug.toLowerCase() === cleanCat ||
-                                  cleanCat.includes(c.name.toLowerCase()) ||
-                                  c.name.toLowerCase().includes(cleanCat),
-                              );
-                              if (dataMatch && dataMatch.subcategories && dataMatch.subcategories.length > 0) {
-                                setNewSubcategory(dataMatch.subcategories[0].name);
-                              }
+                              setNewSubcategory("General");
                             }
                           }}
                           className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-blue-500 focus:ring-3 focus:ring-blue-500/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 transition-all shadow-2xs cursor-pointer"
                         >
-                          {flatCategories.map((cat) => (
+                          {canonicalCategoryTree.map((cat) => (
                             <option key={cat.id} value={cat.name}>
-                              {"\u00A0\u00A0".repeat(cat.level)}
-                              {cat.level > 0 ? "↳ " : ""}
                               {cat.name}
                             </option>
                           ))}
@@ -2344,10 +2333,14 @@ export default function AdminProductsPage() {
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                          Subcategory / Tag
+                          Subcategory
                         </label>
                         <select
-                          value={newSubcategory}
+                          value={
+                            availableSubcategories.includes(newSubcategory)
+                              ? newSubcategory
+                              : availableSubcategories[0] || "General"
+                          }
                           onChange={(e) => setNewSubcategory(e.target.value)}
                           className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-blue-500 focus:ring-3 focus:ring-blue-500/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 transition-all shadow-2xs cursor-pointer"
                         >

@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 import { PRODUCTS } from "@/data/mockData";
 import { registerProductInEngine } from "@/lib/inventoryEngine";
+import { resolveCanonicalCategoryPair } from "@/lib/categoryResolver";
+import { resolveDbProductCategoryForWrite } from "@/lib/categoryDbResolver";
 
 // GET /api/admin/products - List All Products for Admin Management
 export async function GET(request: Request) {
@@ -38,7 +40,11 @@ export async function GET(request: Request) {
         db.product.findMany({
           where,
           include: {
-            category: true,
+            category: {
+              include: {
+                parent: { select: { id: true, name: true, slug: true, image: true } },
+              },
+            },
             images: true,
             variants: true,
             storeInventory: {
@@ -88,11 +94,24 @@ export async function GET(request: Request) {
               )
             : p.stock;
 
+        const resolvedCat = resolveCanonicalCategoryPair(
+          p.category?.name,
+          typeof rawSpecs._subcategory === "string" ? rawSpecs._subcategory : "",
+          p.category?.parent || null,
+        );
+        const parentCat = p.category?.parent || p.category;
+
         return {
           ...p,
+          category: {
+            id: parentCat?.id || p.categoryId || "",
+            name: resolvedCat.categoryName,
+            slug: resolvedCat.categorySlug,
+          },
+          categoryName: resolvedCat.categoryName,
           stock: liveStock,
           inStock: liveStock > 0,
-          subcategory: rawSpecs._subcategory || "",
+          subcategory: resolvedCat.subcategory,
           videoUrl: rawSpecs._videoUrl || "",
           gstPercent: p.gstRate ?? 18,
           whatsIncluded: Array.isArray(rawSpecs._whatsIncluded)
@@ -368,44 +387,14 @@ export async function POST(request: Request) {
     };
 
     if (process.env.DATABASE_URL) {
-      // Find or match category
-      let targetCatId = categoryId;
-      if (!targetCatId && categoryName) {
-        const matched = await db.category.findFirst({
-          where: {
-            OR: [
-              { name: { equals: categoryName, mode: "insensitive" } },
-              {
-                slug: {
-                  equals: categoryName
-                    .toLowerCase()
-                    .replace(/[^a-z0-9]+/g, "-"),
-                },
-              },
-            ],
-          },
-        });
-        if (matched) targetCatId = matched.id;
-      }
-
-      if (!targetCatId) {
-        const defaultCat = await db.category.findFirst();
-        targetCatId = defaultCat?.id;
-      }
-
-      if (!targetCatId) {
-        // Auto-create category if needed
-        const newCat = await db.category.create({
-          data: {
-            name: categoryName || "Hardware & Electronics",
-            slug: (categoryName || "hardware-electronics")
-              .toLowerCase()
-              .replace(/[^a-z0-9]+/g, "-"),
-            description: "Robotics and STEM Components",
-          },
-        });
-        targetCatId = newCat.id;
-      }
+      // Normalize & guarantee canonical Parent Category (`parentId: null`) + Subcategory so no cross-channel conflict occurs
+      const resolvedCategory = await resolveDbProductCategoryForWrite({
+        categoryId,
+        categoryName,
+        subcategory,
+      });
+      const targetCatId = resolvedCategory.categoryId;
+      finalSpecs._subcategory = resolvedCategory.subcategory;
 
       // Check if SKU already exists in DB
       const existing = await db.product.findUnique({

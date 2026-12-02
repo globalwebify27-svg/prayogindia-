@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 import { PRODUCTS } from "@/data/mockData";
 import { registerProductInEngine } from "@/lib/inventoryEngine";
+import { resolveCanonicalCategoryPair } from "@/lib/categoryResolver";
+import { resolveDbProductCategoryForWrite } from "@/lib/categoryDbResolver";
 
 export async function POST(request: Request) {
   const admin = await getAuthenticatedAdmin();
@@ -133,14 +135,15 @@ export async function POST(request: Request) {
         const weightGrams = parseInt(String(p.weightGrams || p["Weight (grams)"] || 250), 10) || 250;
         const shippingTag = String(p.shippingTag || p["Shipping Tag"] || "Standard").trim();
 
+        const resolvedPair = resolveCanonicalCategoryPair(category, subcategory);
         const productPayload = {
           id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           slug: autoSlug,
           name,
           sku: cleanSku,
           brand,
-          category,
-          subcategory,
+          category: resolvedPair.categoryName,
+          subcategory: resolvedPair.subcategory,
           price,
           mrp,
           discount: `${Math.round(((mrp - price) / mrp) * 100)}% OFF`,
@@ -190,6 +193,11 @@ export async function POST(request: Request) {
 
             if (existingInDb) {
               if (updateExisting) {
+                const resolvedCategory = await resolveDbProductCategoryForWrite({
+                  categoryId: existingInDb.categoryId,
+                  categoryName: category,
+                  subcategory,
+                });
                 const updated = await db.product.update({
                   where: { sku: cleanSku },
                   data: {
@@ -199,8 +207,12 @@ export async function POST(request: Request) {
                     description,
                     stock,
                     inStock,
+                    categoryId: resolvedCategory.categoryId,
                     weight: weightGrams,
-                    specifications: productPayload.specs,
+                    specifications: {
+                      ...productPayload.specs,
+                      _subcategory: resolvedCategory.subcategory,
+                    },
                     features,
                     applications,
                     tags: shippingTag ? [shippingTag] : [],
@@ -219,25 +231,15 @@ export async function POST(request: Request) {
               }
             }
 
-            // Create in database
-            let categoryRecord = await db.category.findFirst({
-              where: {
-                OR: [
-                  { name: { equals: category, mode: "insensitive" } },
-                  { slug: { equals: category.toLowerCase().replace(/[^a-z0-9]+/g, "-") } },
-                ],
-              },
+            // Resolve canonical Parent Category & Subcategory to prevent channel conflicts
+            const resolvedCategory = await resolveDbProductCategoryForWrite({
+              categoryName: category,
+              subcategory,
             });
-
-            if (!categoryRecord) {
-              categoryRecord = await db.category.create({
-                data: {
-                  name: category,
-                  slug: category.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-                  description: `${category} hardware & STEM kits`,
-                },
-              });
-            }
+            const normalizedSpecs = {
+              ...productPayload.specs,
+              _subcategory: resolvedCategory.subcategory,
+            };
 
             const created = await db.product.create({
               data: {
@@ -249,9 +251,9 @@ export async function POST(request: Request) {
                 stock,
                 inStock,
                 description,
-                categoryId: categoryRecord.id,
+                categoryId: resolvedCategory.categoryId,
                 weight: weightGrams,
-                specifications: productPayload.specs,
+                specifications: normalizedSpecs,
                 features,
                 applications,
                 tags: shippingTag ? [shippingTag] : [],

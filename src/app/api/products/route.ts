@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { PRODUCTS, Product } from "@/data/mockData";
+import { resolveCanonicalCategoryPair } from "@/lib/categoryResolver";
 
 // Allowed Predefined Sorting Whitelist
 const ALLOWED_SORT_OPTIONS = ["newest", "price-asc", "price-desc", "name"];
@@ -67,6 +68,8 @@ export async function GET(request: Request) {
           { categoryId: category },
           { category: { slug: { equals: category, mode: "insensitive" } } },
           { category: { name: { contains: category, mode: "insensitive" } } },
+          { category: { parent: { slug: { equals: category, mode: "insensitive" } } } },
+          { category: { parent: { name: { contains: category, mode: "insensitive" } } } },
         ];
       }
 
@@ -103,7 +106,11 @@ export async function GET(request: Request) {
         db.product.findMany({
           where,
           include: {
-            category: true,
+            category: {
+              include: {
+                parent: { select: { id: true, name: true, slug: true, image: true } },
+              },
+            },
             images: true,
             variants: true,
             storeInventory: {
@@ -145,8 +152,27 @@ export async function GET(request: Request) {
           ranchiInv !== undefined ? ranchiInv.availableQuantity : p.stock;
         const isAvailable = effectiveAvailable > 0;
 
+        const rawSpecs =
+          p.specifications && typeof p.specifications === "object"
+            ? (p.specifications as Record<string, unknown>)
+            : {};
+        const resolvedCat = resolveCanonicalCategoryPair(
+          p.category?.name,
+          typeof rawSpecs._subcategory === "string" ? rawSpecs._subcategory : "",
+          p.category?.parent || null,
+        );
+        const parentCat = p.category?.parent || p.category;
+
         return {
           ...p,
+          category: {
+            id: parentCat?.id || p.categoryId || "",
+            name: resolvedCat.categoryName,
+            slug: resolvedCat.categorySlug,
+            image: parentCat?.image || null,
+          },
+          categoryName: resolvedCat.categoryName,
+          subcategory: resolvedCat.subcategory,
           stock: effectiveAvailable,
           availableQuantity: effectiveAvailable,
           inStock: isAvailable,
