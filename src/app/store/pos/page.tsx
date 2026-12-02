@@ -61,9 +61,12 @@ export default function StorePOSPage() {
   });
   const [paymentReference, setPaymentReference] = useState("");
   const [checkoutError, setCheckoutError] = useState("");
-  const idempotencyKeyRef = useRef<string>(
-    `POS-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-  );
+  const idempotencyKeyRef = useRef<string>("");
+  useEffect(() => {
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = `POS-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+  }, []);
   const [notes, setNotes] = useState("");
 
   // Completed Invoice Modal State

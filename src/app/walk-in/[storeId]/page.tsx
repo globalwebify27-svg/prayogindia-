@@ -787,9 +787,12 @@ export default function StoreKioskPage() {
   const [checkoutError, setCheckoutError] = useState("");
   const [completedBillOrder, setCompletedBillOrder] = useState<any | null>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
-  const idempotencyKeyRef = useRef<string>(
-    `KIOSK-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-  );
+  const idempotencyKeyRef = useRef<string>("");
+  useEffect(() => {
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = `KIOSK-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+  }, []);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [completedSession, setCompletedSession] =

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
-import { PRODUCTS } from "@/data/mockData";
 import { registerProductInEngine } from "@/lib/inventoryEngine";
 import { resolveCanonicalCategoryPair } from "@/lib/categoryResolver";
 import { resolveDbProductCategoryForWrite } from "@/lib/categoryDbResolver";
@@ -27,7 +26,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const importedItems: any[] = [];
+    const importedItems: Array<Record<string, unknown>> = [];
     let createdCount = 0;
     let updatedCount = 0;
     const errors: Array<{ row: number; name: string; error: string }> = [];
@@ -120,7 +119,7 @@ export async function POST(request: Request) {
         }
 
         // Features & applications
-        const parseList = (val: any): string[] => {
+        const parseList = (val: unknown): string[] => {
           if (Array.isArray(val)) return val.map(String);
           if (typeof val === "string" && val.trim()) {
             return val.split(/[|;]/).map((s) => s.trim()).filter(Boolean);
@@ -268,23 +267,23 @@ export async function POST(request: Request) {
             });
             createdCount++;
             importedItems.push(created);
-          } catch (dbErr: any) {
+          } catch {
             // DB fallback
-            registerProductInEngine(productPayload as any);
+            registerProductInEngine(productPayload as unknown as Parameters<typeof registerProductInEngine>[0]);
             createdCount++;
             importedItems.push(productPayload);
           }
         } else {
           // In-memory fallback
-          registerProductInEngine(productPayload as any);
+          registerProductInEngine(productPayload as unknown as Parameters<typeof registerProductInEngine>[0]);
           createdCount++;
           importedItems.push(productPayload);
         }
-      } catch (rowErr: any) {
+      } catch (rowErr: unknown) {
         errors.push({
           row: rowNum,
           name: p.name || `Row ${rowNum}`,
-          error: rowErr?.message || "Failed to process row",
+          error: rowErr instanceof Error ? rowErr.message : "Failed to process row",
         });
       }
     }
@@ -304,11 +303,14 @@ export async function POST(request: Request) {
         items: importedItems,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error?.message || "An error occurred during bulk CSV import.",
+        message:
+          error instanceof Error
+            ? error.message
+            : "An error occurred during bulk CSV import.",
       },
       { status: 500 }
     );

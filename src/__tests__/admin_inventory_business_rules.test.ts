@@ -1,4 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+
+const reportAuthMock = vi.hoisted(() => ({
+  session: null as Record<string, unknown> | null,
+}));
+
+vi.mock("@/lib/adminAuth", () => ({
+  getStaffOrAdminSession: vi.fn(async () => reportAuthMock.session),
+  getAuthenticatedAdmin: vi.fn(async () => null),
+}));
 import {
   deductStoreInventory,
   transferStockBetweenStores,
@@ -137,8 +146,25 @@ describe("Admin & Enterprise Inventory Business Rules", () => {
   });
 
   describe("5. Reports API Verification", () => {
-    it("provides store-wise sales and inventory deduction structure", async () => {
+    it("rejects unauthenticated requests and returns store-wise breakdown for authenticated SUPER_ADMIN", async () => {
       const { GET } = await import("@/app/api/admin/reports/route");
+
+      reportAuthMock.session = null;
+      const unauthRes = await GET(
+        new Request("http://localhost:3000/api/admin/reports?dateRange=THIS_MONTH"),
+      );
+      expect(unauthRes.status).toBe(401);
+
+      reportAuthMock.session = {
+        id: "admin-1",
+        name: "Super Admin",
+        username: "super_admin",
+        role: "SUPER_ADMIN",
+        storeId: null,
+        storeCode: null,
+        status: "ACTIVE",
+      };
+
       const req = new Request("http://localhost:3000/api/admin/reports?dateRange=THIS_MONTH");
       const res = await GET(req);
       const json = await res.json();

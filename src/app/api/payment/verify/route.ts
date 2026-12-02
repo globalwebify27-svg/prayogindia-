@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createHmac } from "crypto";
+import { createHmac, timingSafeEqual } from "crypto";
 import { db } from "@/lib/db";
 import { AuthSessionUser, getAuthenticatedCustomer } from "@/lib/authUtils";
 import { NotificationService } from "@/lib/notifications";
@@ -67,12 +67,13 @@ export async function POST(request: Request) {
     }
 
     if (!process.env.DATABASE_URL) {
-      // Mock mode — accept as success
-      return NextResponse.json({
-        success: true,
-        message: "Payment verified (Mock Mode).",
-        data: { orderId, paymentId: razorpay_payment_id },
-      });
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Database not configured; payment verification unavailable.",
+        },
+        { status: 503, headers },
+      );
     }
 
     // 2. Fetch order with customer isolation
@@ -101,21 +102,40 @@ export async function POST(request: Request) {
       );
     }
 
-    // 3. Razorpay Signature Verification (HMAC-SHA256)
+    // 3. Razorpay Signature Verification (HMAC-SHA256) — Fail Closed
     const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
 
-    if (RAZORPAY_KEY_SECRET) {
+    if (!RAZORPAY_KEY_SECRET) {
+      const allowExplicitDevMock =
+        process.env.NODE_ENV !== "production" &&
+        process.env.ALLOW_DEV_MOCK_PAYMENT === "true" &&
+        razorpay_signature === "mock_verified_signature";
+
+      if (!allowExplicitDevMock) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Payment verification is not configured on the server (missing RAZORPAY_KEY_SECRET).",
+          },
+          { status: 503, headers },
+        );
+      }
+    } else {
       const expectedSignature = createHmac("sha256", RAZORPAY_KEY_SECRET)
         .update(`${razorpay_order_id}|${razorpay_payment_id}`)
         .digest("hex");
 
-      if (expectedSignature !== razorpay_signature) {
+      const expectedBuf = Buffer.from(expectedSignature, "utf8");
+      const receivedBuf = Buffer.from(String(razorpay_signature), "utf8");
+      const isSignatureValid =
+        expectedBuf.length === receivedBuf.length &&
+        timingSafeEqual(expectedBuf, receivedBuf);
+
+      if (!isSignatureValid) {
         console.error("[Payment Verify] Signature mismatch", {
-          expected: expectedSignature,
-          received: razorpay_signature,
           orderId,
         });
-        // Update order as payment failed
         await db.order.update({
           where: { id: order.id },
           data: { status: "PAYMENT_FAILED", paymentStatus: "FAILED" },
@@ -309,12 +329,13 @@ export async function POST(request: Request) {
         status: result.status,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[Payment Verify Error]", error);
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Payment verification failed.",
+        message:
+          error instanceof Error ? error.message : "Payment verification failed.",
       },
       { status: 500, headers },
     );

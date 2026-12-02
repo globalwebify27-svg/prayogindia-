@@ -652,14 +652,18 @@ export default function StoreOrdersPage() {
 
                       <td className="px-6 py-4 text-[11px] text-slate-500">
                         <div className="font-medium text-slate-700">
-                          {new Date(order.createdAt || Date.now()).toLocaleDateString("en-IN", {
-                            day: "2-digit", month: "short", year: "numeric",
-                          })}
+                          {order.createdAt
+                            ? new Date(order.createdAt).toLocaleDateString("en-IN", {
+                                day: "2-digit", month: "short", year: "numeric",
+                              })
+                            : "—"}
                         </div>
                         <div className="text-[10px] text-slate-400">
-                          {new Date(order.createdAt || Date.now()).toLocaleTimeString("en-IN", {
-                            hour: "2-digit", minute: "2-digit",
-                          })}
+                          {order.createdAt
+                            ? new Date(order.createdAt).toLocaleTimeString("en-IN", {
+                                hour: "2-digit", minute: "2-digit",
+                              })
+                            : "Recent"}
                         </div>
                       </td>
 

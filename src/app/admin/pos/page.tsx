@@ -141,8 +141,19 @@ function LiveSessionCard({
     CANCELLED: "Cancelled",
   };
 
-  const elapsed = Math.floor(
-    (Date.now() - new Date(session.createdAt).getTime()) / 1000,
+  const [nowTs, setNowTs] = useState<number>(() =>
+    new Date(session.createdAt).getTime(),
+  );
+  useEffect(() => {
+    const update = () => setNowTs(Date.now());
+    update();
+    const t = setInterval(update, 30000);
+    return () => clearInterval(t);
+  }, []);
+
+  const elapsed = Math.max(
+    0,
+    Math.floor((nowTs - new Date(session.createdAt).getTime()) / 1000),
   );
   const elapsedLabel =
     elapsed < 60

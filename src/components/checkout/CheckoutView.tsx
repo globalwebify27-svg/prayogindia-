@@ -1433,29 +1433,101 @@ export const CheckoutView: React.FC = () => {
         confirmedOrderNumber = res.data.orderNumber;
         const createdOrderId = res.data.id;
 
-        // If online payment (Razorpay flow) — trigger non-blockingly so customer is not held waiting
+        // If online payment (Razorpay flow) — launch real Razorpay Checkout when live keyId is configured
         if (paymentMethod !== "cod") {
-          fetch("/api/payment/create-order", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ orderId: createdOrderId }),
-          })
-            .then((r) => r.json())
-            .then((payData) => {
-              if (payData?.success && payData?.data) {
-                return fetch("/api/payment/verify", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    orderId: createdOrderId,
-                    razorpay_order_id: payData.data.razorpayOrderId,
-                    razorpay_payment_id: `pay_${Date.now()}`,
-                    razorpay_signature: "mock_verified_signature",
-                  }),
+          try {
+            const payRes = await fetch("/api/payment/create-order", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ orderId: createdOrderId }),
+            });
+            const payData = await payRes.json();
+            const keyId = String(payData?.data?.keyId || "");
+            const hasLiveKey =
+              Boolean(keyId) &&
+              !keyId.includes("PLACEHOLDER") &&
+              keyId !== "rzp_test_placeholder";
+
+            if (payData?.success && payData?.data && hasLiveKey && typeof window !== "undefined") {
+              const loadRazorpay = (): Promise<boolean> =>
+                new Promise((resolve) => {
+                  if ((window as unknown as { Razorpay?: unknown }).Razorpay) {
+                    resolve(true);
+                    return;
+                  }
+                  const script = document.createElement("script");
+                  script.src = "https://checkout.razorpay.com/v1/checkout.js";
+                  script.async = true;
+                  script.onload = () => resolve(true);
+                  script.onerror = () => resolve(false);
+                  document.body.appendChild(script);
+                });
+
+              const loaded = await loadRazorpay();
+              const RazorpayCtor = (
+                window as unknown as {
+                  Razorpay?: new (opts: Record<string, unknown>) => { open: () => void };
+                }
+              ).Razorpay;
+
+              if (loaded && RazorpayCtor) {
+                await new Promise<void>((resolve, reject) => {
+                  const rzp = new RazorpayCtor({
+                    key: keyId,
+                    amount: payData.data.amount,
+                    currency: payData.data.currency || "INR",
+                    name: "Prayog India",
+                    description: `Order #${confirmedOrderNumber}`,
+                    order_id: payData.data.razorpayOrderId,
+                    prefill: {
+                      name: customerName || selectedAddr.name,
+                      email: customerEmail,
+                      contact: customerMobile || selectedAddr.phone,
+                    },
+                    handler: async (response: {
+                      razorpay_order_id: string;
+                      razorpay_payment_id: string;
+                      razorpay_signature: string;
+                    }) => {
+                      try {
+                        const verRes = await fetch("/api/payment/verify", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            orderId: createdOrderId,
+                            razorpay_order_id: response.razorpay_order_id,
+                            razorpay_payment_id: response.razorpay_payment_id,
+                            razorpay_signature: response.razorpay_signature,
+                          }),
+                        });
+                        const verJson = await verRes.json();
+                        if (!verRes.ok || !verJson?.success) {
+                          reject(new Error(verJson?.message || "Payment verification failed."));
+                          return;
+                        }
+                        resolve();
+                      } catch (verErr) {
+                        reject(verErr);
+                      }
+                    },
+                    modal: {
+                      ondismiss: () =>
+                        reject(new Error("Payment popup closed before completion.")),
+                    },
+                  });
+                  rzp.open();
                 });
               }
-            })
-            .catch((payErr) => console.warn("Payment flow note:", payErr));
+            }
+          } catch (payErr: unknown) {
+            setIsSubmitting(false);
+            setValidationError(
+              payErr instanceof Error
+                ? payErr.message
+                : "Online payment could not be verified. Please retry payment from My Orders.",
+            );
+            return;
+          }
         }
       } else {
         setIsSubmitting(false);

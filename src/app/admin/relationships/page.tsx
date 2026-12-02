@@ -261,7 +261,7 @@ export default function AdminRelationshipsPage() {
 
   // Create Company Modal
   const [isCreatingCompany, setIsCreatingCompany] = useState(false);
-  const [companyForm, setCompanyForm] = useState({
+  const [companyForm, setCompanyForm] = useState(() => ({
     name: "",
     companyType: "Corporate",
     industry: "Education & Research",
@@ -285,7 +285,7 @@ export default function AdminRelationshipsPage() {
       dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
       reason: "Initial introductory call & equipment requirements review",
     },
-  });
+  }));
 
   // Drawer Action Modals
   const [activeDrawerTab, setActiveDrawerTab] = useState<
@@ -309,11 +309,11 @@ export default function AdminRelationshipsPage() {
   });
 
   const [newFollowUpModal, setNewFollowUpModal] = useState(false);
-  const [followUpForm, setFollowUpForm] = useState({
+  const [followUpForm, setFollowUpForm] = useState(() => ({
     dueDate: new Date(Date.now() + 3 * 86400000).toISOString().split("T")[0],
     reason: "",
     notes: "",
-  });
+  }));
 
   // Product Intelligence State (Preserved)
   const [relationshipMap, setRelationshipMap] =

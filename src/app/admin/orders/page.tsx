@@ -768,7 +768,6 @@ export default function AdminOrdersPage() {
       fetchOrders(searchQuery, statusFilter);
     }, delay);
     return () => clearTimeout(timer);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery, statusFilter]);
 
   const handleStatusChange = async (orderId: string, newStatus: string) => {

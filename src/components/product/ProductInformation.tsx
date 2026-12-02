@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Star,
@@ -117,6 +118,7 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
   onQuantityChange,
   onOpenB2BModal,
 }) => {
+  const router = useRouter();
   const [internalQuantity, setInternalQuantity] = useState(1);
   const currentQuantity = quantity ?? internalQuantity;
   const updateQuantity = (newQty: number) => {
@@ -253,11 +255,16 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
     ? "surface"
     : "pickup";
 
-  const [selectedDeliveryMode, setSelectedDeliveryMode] = useState<"air" | "surface" | "pickup">(defaultDeliveryMode);
-
-  useEffect(() => {
-    setSelectedDeliveryMode(isAirAllowed ? "air" : isSurfaceAllowed ? "surface" : "pickup");
-  }, [product.id, isAirAllowed, isSurfaceAllowed]);
+  const [deliveryChoice, setDeliveryChoice] = useState<{
+    productId: string;
+    mode: "air" | "surface" | "pickup";
+  } | null>(null);
+  const selectedDeliveryMode =
+    deliveryChoice?.productId === product.id
+      ? deliveryChoice.mode
+      : defaultDeliveryMode;
+  const setSelectedDeliveryMode = (mode: "air" | "surface" | "pickup") =>
+    setDeliveryChoice({ productId: product.id, mode });
 
   const handleSelectDeliveryMode = (mode: "air" | "surface" | "pickup") => {
     if (mode === "air") {
@@ -476,9 +483,7 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
       onBuyNow(product, currentQuantity);
     } else {
       onAddToCart(product, currentQuantity);
-      if (typeof window !== "undefined") {
-        window.location.href = "/checkout";
-      }
+      router.push("/checkout");
     }
   };
 

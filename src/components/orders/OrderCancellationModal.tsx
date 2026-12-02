@@ -208,13 +208,15 @@ export const OrderCancellationModal: React.FC<OrderCancellationModalProps> = ({
               <div className="flex items-center justify-between pb-2 border-b border-slate-200/70">
                 <span className="text-slate-500 font-medium">Cancellation Date:</span>
                 <span className="font-semibold text-slate-800">
-                  {new Date(successData.cancellationDate || Date.now()).toLocaleDateString("en-IN", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  {successData.cancellationDate
+                    ? new Date(successData.cancellationDate).toLocaleDateString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "Just now"}
                 </span>
               </div>
 

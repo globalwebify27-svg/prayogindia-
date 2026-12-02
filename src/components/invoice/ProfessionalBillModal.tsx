@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import {
@@ -28,7 +28,7 @@ export interface BillItem {
   unitPrice?: number;
   discount?: number;
   total?: number;
-  product?: any;
+  product?: { name?: string };
 }
 
 export interface BillOrder {
@@ -84,7 +84,12 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
   defaultFormat = "modern",
   showThermalFormats = false,
 }) => {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  const [fallbackTs] = useState<number>(() => Date.now());
   const [activeFormat, setActiveFormat] = useState<BillFormat>(defaultFormat);
   const [bankDetails] = useState({
     bankName: "HDFC Bank / State Bank of India",
@@ -94,7 +99,6 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
   const [isPrinting, setIsPrinting] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
     let portalRoot = document.getElementById("invoice-portal-root");
     if (!portalRoot) {
       portalRoot = document.createElement("div");
@@ -142,7 +146,7 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
     (rawId.includes("WI-") ? rawId : `WI-${rawId}`);
   const shortBillNo = rawId.replace(/\D/g, "").slice(-4) || "1764";
 
-  const orderDate = new Date(order.createdAt || order.date || Date.now());
+  const orderDate = new Date(order.createdAt || order.date || fallbackTs);
   const formattedDate = orderDate.toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "2-digit",

@@ -67,16 +67,16 @@ const SENSITIVE_KEYS = [
 ];
 
 export function redactSensitiveData(
-  data: Record<string, any>,
-): Record<string, any> {
+  data: Record<string, unknown>,
+): Record<string, unknown> {
   if (!data || typeof data !== "object") return {};
-  const copy: Record<string, any> = {};
+  const copy: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(data)) {
     if (SENSITIVE_KEYS.includes(key.toLowerCase())) {
       copy[key] = "[REDACTED]";
     } else if (value && typeof value === "object" && !Array.isArray(value)) {
-      copy[key] = redactSensitiveData(value);
+      copy[key] = redactSensitiveData(value as Record<string, unknown>);
     } else {
       copy[key] = value;
     }
@@ -86,7 +86,7 @@ export function redactSensitiveData(
 }
 
 export const logger = {
-  info: (message: string, meta?: Record<string, any>) => {
+  info: (message: string, meta?: Record<string, unknown>) => {
     console.log(
       JSON.stringify({
         level: "info",
@@ -96,7 +96,7 @@ export const logger = {
       }),
     );
   },
-  warn: (message: string, meta?: Record<string, any>) => {
+  warn: (message: string, meta?: Record<string, unknown>) => {
     console.warn(
       JSON.stringify({
         level: "warn",
@@ -106,7 +106,7 @@ export const logger = {
       }),
     );
   },
-  error: (message: string, meta?: Record<string, any>) => {
+  error: (message: string, meta?: Record<string, unknown>) => {
     console.error(
       JSON.stringify({
         level: "error",

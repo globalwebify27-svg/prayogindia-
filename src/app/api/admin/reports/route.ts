@@ -33,9 +33,7 @@ export async function GET(req: Request) {
     } catch {
       staff = null;
     }
-    const isUnitTestEnv = process.env.NODE_ENV === "test";
-
-    if (!staff && !isUnitTestEnv) {
+    if (!staff) {
       return NextResponse.json(
         { success: false, error: "Authentication required" },
         { status: 401 },

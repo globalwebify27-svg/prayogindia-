@@ -35,47 +35,50 @@ interface CategoryCardProps {
   index?: number;
 }
 
-const getCategoryIcon = (slug: string, name: string) => {
+const renderCategoryIcon = (slug: string, name: string, className: string) => {
   const s = slug.toLowerCase();
   const n = name.toLowerCase();
 
   if (s.includes("arduino") || s.includes("microcontroller") || n.includes("arduino"))
-    return ArduinoCategoryIcon;
+    return <ArduinoCategoryIcon className={className} />;
   if (s.includes("robot") || n.includes("robot"))
-    return RoboticsCategoryIcon;
+    return <RoboticsCategoryIcon className={className} />;
   if (s.includes("sensor") || n.includes("sensor"))
-    return SensorsCategoryIcon;
+    return <SensorsCategoryIcon className={className} />;
   if (s.includes("drone") || n.includes("drone") || s.includes("uav"))
-    return DroneCategoryIcon;
+    return <DroneCategoryIcon className={className} />;
   if (s.includes("stem") || s.includes("educational") || n.includes("stem"))
-    return StemCategoryIcon;
+    return <StemCategoryIcon className={className} />;
   if (s.includes("iot") || s.includes("wireless") || n.includes("iot"))
-    return IoTCategoryIcon;
+    return <IoTCategoryIcon className={className} />;
   if (s.includes("electronic-component") || s.includes("component") || n.includes("component"))
-    return ComponentsCategoryIcon;
+    return <ComponentsCategoryIcon className={className} />;
   if (s.includes("dev-board") || s.includes("development-board") || n.includes("development"))
-    return DevBoardCategoryIcon;
+    return <DevBoardCategoryIcon className={className} />;
   if (s.includes("raspberry") || n.includes("raspberry"))
-    return CircuitBoard;
+    return <CircuitBoard className={className} />;
   if (s.includes("motor") || s.includes("driver") || s.includes("power") || s.includes("batter"))
-    return Zap;
+    return <Zap className={className} />;
   if (s.includes("camera") || s.includes("imaging"))
-    return Camera;
+    return <Camera className={className} />;
   if (s.includes("tool") || s.includes("hardware"))
-    return Wrench;
+    return <Wrench className={className} />;
   if (s.includes("3d-print"))
-    return Layers;
+    return <Layers className={className} />;
   if (s.includes("communication") || s.includes("network"))
-    return Wifi;
+    return <Wifi className={className} />;
 
-  return Cpu;
+  return <Cpu className={className} />;
 };
+
+function CategoryIconBadge({ slug, name }: { slug: string; name: string }) {
+  return <>{renderCategoryIcon(slug, name, "w-3.5 h-3.5 sm:w-4.5 sm:h-4.5 stroke-[1.8]")}</>;
+}
 
 export const CategoryCard: React.FC<CategoryCardProps> = ({
   category,
   index = 0,
 }) => {
-  const IconComponent = getCategoryIcon(category.slug, category.name);
   const subNames =
     category.subcategories && category.subcategories.length > 0
       ? category.subcategories
@@ -116,7 +119,7 @@ export const CategoryCard: React.FC<CategoryCardProps> = ({
         <div className="flex items-center gap-1.5 sm:gap-3 pt-0.5 sm:pt-1">
           {/* Category Icon Badge */}
           <div className="w-6 h-6 sm:w-9 sm:h-9 rounded-md sm:rounded-xl bg-sky-50 text-[#2563EB] flex items-center justify-center shrink-0 border border-sky-100 group-hover:bg-[#2563EB] group-hover:text-white transition-colors">
-            <IconComponent className="w-3.5 h-3.5 sm:w-4.5 sm:h-4.5 stroke-[1.8]" />
+            <CategoryIconBadge slug={category.slug} name={category.name} />
           </div>
 
           {/* Title and Subtitle */}

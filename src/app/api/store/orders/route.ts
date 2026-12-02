@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { hasRequiredRole, hasStoreAccess } from "@/lib/staffAuth";
 import { getStaffOrAdminSession } from "@/lib/adminAuth";
@@ -19,14 +20,12 @@ class OrderCheckoutError extends Error {
   }
 }
 
-const VALID_PAYMENT_METHODS = [
-  "CASH",
-  "UPI",
-  "CARD",
-  "BANK_TRANSFER",
-  "SPLIT",
-] as const;
-type NormalizedPaymentMethod = (typeof VALID_PAYMENT_METHODS)[number];
+type NormalizedPaymentMethod =
+  | "CASH"
+  | "UPI"
+  | "CARD"
+  | "BANK_TRANSFER"
+  | "SPLIT";
 
 function normalizePaymentMethod(raw: unknown): NormalizedPaymentMethod | null {
   const val = String(raw || "")
@@ -56,8 +55,62 @@ function generatePosInvoiceNumber(storeCode: string): string {
   return `INV-${prefix}-${datePart}-${suffix}`;
 }
 
-function extractOrderStoreCode(order: any): string {
-  const gw = (order.payment?.gatewayResponse as Record<string, any> | null) || null;
+interface DbStoreOrderShape {
+  id: string;
+  orderNumber: string;
+  userId?: string;
+  status: string;
+  paymentStatus: string;
+  customerType?: string;
+  paymentMethod?: string | null;
+  subtotal: number;
+  discountAmount: number;
+  couponCode?: string | null;
+  couponDiscount?: number;
+  gstAmount: number;
+  totalAmount: number;
+  shippingAddress?: string | null;
+  createdAt: Date | string;
+  updatedAt?: Date | string;
+  user?: {
+    id?: string;
+    name?: string;
+    phone?: string;
+    email?: string | null;
+    gstin?: string | null;
+    companyName?: string | null;
+  } | null;
+  invoice?: {
+    invoiceNumber?: string | null;
+    customerGstin?: string | null;
+    companyName?: string | null;
+    customerName?: string | null;
+    customerPhone?: string | null;
+    customerEmail?: string | null;
+    paymentMethod?: string | null;
+  } | null;
+  payment?: {
+    id?: string;
+    status?: string;
+    method?: string | null;
+    gatewayPaymentId?: string | null;
+    verifiedByStaffId?: string | null;
+    verifiedByStaffName?: string | null;
+    gatewayResponse?: unknown;
+  } | null;
+  items?: Array<{
+    id?: string;
+    productId: string;
+    productName?: string;
+    productSku?: string;
+    quantity: number;
+    price: number;
+    product?: { id?: string; name?: string; sku?: string; gstRate?: number } | null;
+  }>;
+}
+
+function extractOrderStoreCode(order: DbStoreOrderShape): string {
+  const gw = (order.payment?.gatewayResponse as Record<string, unknown> | null) || null;
   if (gw?.storeCode && typeof gw.storeCode === "string") {
     return gw.storeCode.toUpperCase();
   }
@@ -74,8 +127,8 @@ function extractOrderStoreCode(order: any): string {
   return "";
 }
 
-function formatDbOrderForUi(order: any, storeRecord?: { name?: string; code?: string; address?: string; city?: string; state?: string; pincode?: string; contactPhone?: string }) {
-  const gw = (order.payment?.gatewayResponse as Record<string, any> | null) || {};
+function formatDbOrderForUi(order: DbStoreOrderShape, storeRecord?: { name?: string; code?: string; address?: string; city?: string; state?: string; pincode?: string; contactPhone?: string }) {
+  const gw = (order.payment?.gatewayResponse as Record<string, unknown> | null) || {};
   const storeCode = extractOrderStoreCode(order) || storeRecord?.code || "";
   const isPaid = order.paymentStatus === "PAID" || order.payment?.status === "PAID";
   const isCancelled = order.status === "CANCELLED" || order.status === "RETURNED" || order.status === "REFUNDED";
@@ -83,11 +136,14 @@ function formatDbOrderForUi(order: any, storeRecord?: { name?: string; code?: st
   return {
     id: order.id,
     orderNumber: order.orderNumber,
-    invoiceNo: order.invoice?.invoiceNumber || gw.invoiceNumber || null,
-    storeId: gw.storeId || storeCode.toLowerCase(),
+    invoiceNo:
+      order.invoice?.invoiceNumber ||
+      (typeof gw.invoiceNumber === "string" ? gw.invoiceNumber : null),
+    storeId:
+      typeof gw.storeId === "string" ? gw.storeId : storeCode.toLowerCase(),
     storeCode,
     storeLocation:
-      gw.storeName ||
+      (typeof gw.storeName === "string" ? gw.storeName : "") ||
       storeRecord?.name ||
       `${storeCode} Branch`,
     storeAddress: storeRecord
@@ -121,12 +177,19 @@ function formatDbOrderForUi(order: any, storeRecord?: { name?: string; code?: st
     grandTotal: Number(order.totalAmount || 0),
     splitBreakdown: gw.splitBreakdown || undefined,
     splitPayments: gw.splitBreakdown || undefined,
-    paymentReference: order.payment?.gatewayPaymentId || gw.paymentReference || undefined,
-    salesmanId: order.payment?.verifiedByStaffId || gw.salesmanId || undefined,
-    salesmanName: order.payment?.verifiedByStaffName || gw.salesmanName || undefined,
-    salesmanRole: gw.salesmanRole || undefined,
-    deviceId: gw.deviceId || undefined,
-    items: (order.items || []).map((it: any) => ({
+    paymentReference:
+      order.payment?.gatewayPaymentId ||
+      (typeof gw.paymentReference === "string" ? gw.paymentReference : undefined),
+    salesmanId:
+      order.payment?.verifiedByStaffId ||
+      (typeof gw.salesmanId === "string" ? gw.salesmanId : undefined),
+    salesmanName:
+      order.payment?.verifiedByStaffName ||
+      (typeof gw.salesmanName === "string" ? gw.salesmanName : undefined),
+    salesmanRole:
+      typeof gw.salesmanRole === "string" ? gw.salesmanRole : undefined,
+    deviceId: typeof gw.deviceId === "string" ? gw.deviceId : undefined,
+    items: (order.items || []).map((it) => ({
       id: it.id,
       productId: it.productId,
       name: it.productName || it.product?.name || "Product",
@@ -215,7 +278,7 @@ export async function GET(req: NextRequest) {
     const storeCodeUpper = storeRecord.code.toUpperCase();
     let scoped = dbOrders
       .filter((o) => {
-        const gw = (o.payment?.gatewayResponse as Record<string, any> | null) || null;
+        const gw = (o.payment?.gatewayResponse as Record<string, unknown> | null) || null;
         if (gw?.storeId && gw.storeId === storeRecord.id) return true;
         return extractOrderStoreCode(o) === storeCodeUpper;
       })
@@ -242,7 +305,7 @@ export async function GET(req: NextRequest) {
           o.customerPhone.toLowerCase().includes(search) ||
           (o.salesmanName || "").toLowerCase().includes(search) ||
           o.items.some(
-            (i: any) =>
+            (i: { name: string; sku: string }) =>
               i.name.toLowerCase().includes(search) ||
               i.sku.toLowerCase().includes(search),
           ),
@@ -841,7 +904,7 @@ export async function POST(req: NextRequest) {
           verifiedByStaffId: staff.id,
           verifiedByStaffName: staff.name,
           verifiedAt: isPendingKioskTicket ? null : new Date(),
-          gatewayResponse: gatewayMetadata as any,
+          gatewayResponse: gatewayMetadata as unknown as Prisma.InputJsonValue,
         },
       });
 
@@ -867,7 +930,7 @@ export async function POST(req: NextRequest) {
               unitPrice: li.unitPrice,
               gstRate: li.product.gstRate,
               total: li.unitPrice * li.quantity,
-            })) as any,
+            })) as unknown as Prisma.InputJsonValue,
             subtotal,
             discountAmount: manualDiscount,
             couponCode: appliedCouponCode,
@@ -876,7 +939,7 @@ export async function POST(req: NextRequest) {
               cgst: halfGst,
               sgst: gstAmount - halfGst,
               igst: 0,
-            } as any,
+            } as Prisma.InputJsonValue,
             gstAmount,
             shippingCost: 0,
             totalAmount,
@@ -930,7 +993,7 @@ export async function POST(req: NextRequest) {
       {
         success: true,
         duplicatePrevented: result.duplicatePrevented,
-        data: formatDbOrderForUi(result.order, storeRecord),
+        data: result.order ? formatDbOrderForUi(result.order, storeRecord) : null,
       },
       { status: result.duplicatePrevented ? 200 : 201 },
     );
@@ -1150,7 +1213,7 @@ export async function PATCH(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        data: formatDbOrderForUi(cancelledOrder, storeRecord),
+        data: cancelledOrder ? formatDbOrderForUi(cancelledOrder, storeRecord) : null,
       });
     }
 
@@ -1237,7 +1300,7 @@ export async function PATCH(req: NextRequest) {
       });
 
       const existingGw =
-        (existingOrder.payment?.gatewayResponse as Record<string, any> | null) || {};
+        (existingOrder.payment?.gatewayResponse as Record<string, unknown> | null) || {};
       const nextGw = {
         ...existingGw,
         storeId: storeRecord.id,
@@ -1258,7 +1321,7 @@ export async function PATCH(req: NextRequest) {
             verifiedByStaffId: staff.id,
             verifiedByStaffName: staff.name,
             verifiedAt: new Date(),
-            gatewayResponse: nextGw as any,
+            gatewayResponse: nextGw as unknown as Prisma.InputJsonValue,
           },
         });
       } else {
@@ -1273,7 +1336,7 @@ export async function PATCH(req: NextRequest) {
             verifiedByStaffId: staff.id,
             verifiedByStaffName: staff.name,
             verifiedAt: new Date(),
-            gatewayResponse: nextGw as any,
+            gatewayResponse: nextGw as unknown as Prisma.InputJsonValue,
           },
         });
       }
@@ -1299,7 +1362,7 @@ export async function PATCH(req: NextRequest) {
               quantity: it.quantity,
               unitPrice: it.price,
               total: it.price * it.quantity,
-            })) as any,
+            })) as unknown as Prisma.InputJsonValue,
             subtotal: existingOrder.subtotal,
             discountAmount: existingOrder.discountAmount,
             couponCode: existingOrder.couponCode,
@@ -1308,7 +1371,7 @@ export async function PATCH(req: NextRequest) {
               cgst: halfGst,
               sgst: existingOrder.gstAmount - halfGst,
               igst: 0,
-            } as any,
+            } as Prisma.InputJsonValue,
             gstAmount: existingOrder.gstAmount,
             shippingCost: 0,
             totalAmount: existingOrder.totalAmount,
@@ -1342,7 +1405,7 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      data: formatDbOrderForUi(updatedPaidOrder, storeRecord),
+      data: updatedPaidOrder ? formatDbOrderForUi(updatedPaidOrder, storeRecord) : null,
     });
   } catch (error) {
     if (error instanceof OrderCheckoutError) {

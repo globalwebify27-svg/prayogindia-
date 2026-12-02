@@ -91,16 +91,23 @@ export async function POST(request: Request) {
         );
       }
 
-      adminPayload = sanitizeAdminUser(dbUser as any);
+      adminPayload = sanitizeAdminUser({
+        ...dbUser,
+        email: dbUser.email || cleanEmail,
+      });
     } else {
-      // Offline fallback: ONLY allow in non-production for configured admin credentials
+      // Offline fallback: ONLY when explicitly configured in non-production env (never hardcoded secrets)
+      const devAdminEmail = process.env.DEV_ADMIN_EMAIL?.toLowerCase().trim();
+      const devAdminPassword = process.env.DEV_ADMIN_PASSWORD;
       if (
         process.env.NODE_ENV !== "production" &&
-        cleanEmail === "admin@prayogindia.com" &&
-        password === "admin123"
+        devAdminEmail &&
+        devAdminPassword &&
+        cleanEmail === devAdminEmail &&
+        password === devAdminPassword
       ) {
         adminPayload = {
-          id: "usr-admin-demo",
+          id: "usr-admin-dev",
           name: "System Administrator",
           email: cleanEmail,
           phone: "+91 99999 88888",
@@ -148,10 +155,13 @@ export async function POST(request: Request) {
     });
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Admin login error:", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Admin login error." },
+      {
+        success: false,
+        message: error instanceof Error ? error.message : "Admin login error.",
+      },
       { status: 500, headers },
     );
   }
