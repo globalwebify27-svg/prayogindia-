@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { ArrowRight } from "lucide-react";
 import { PRODUCTS, Product } from "@/data/mockData";
 import { ProductCard } from "@/components/products/ProductCard";
-import { isProductInCategory } from "@/lib/categoryMapping";
+import { isProductInCategory } from "@/lib/categoryResolver";
 import { getCachedProducts, fetchAndCacheLiveCatalog } from "@/lib/productCatalogCache";
 
 export const isProductInShelfCategory = isProductInCategory;

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Image from "next/image";
 import {
   Users,
@@ -197,6 +197,172 @@ export default function UnifiedAdminHubPage() {
   // Notifications / Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  useEffect(() => {
+    const loadHubData = async () => {
+      try {
+        const [prodRes, ordRes, custRes, supRes] = await Promise.allSettled([
+          fetch("/api/admin/products?limit=250"),
+          fetch("/api/admin/orders?limit=100"),
+          fetch("/api/admin/customers?limit=100"),
+          fetch("/api/admin/support/tickets"),
+        ]);
+
+        if (prodRes.status === "fulfilled" && prodRes.value.ok) {
+          const pj = await prodRes.value.json();
+          const items = Array.isArray(pj?.data) ? pj.data : pj?.data?.items;
+          if (Array.isArray(items) && items.length > 0) {
+            setProductsList((prev) => {
+              const map = new Map(prev.map((p) => [p.id, p]));
+              for (const row of items) {
+                map.set(row.id, {
+                  ...(map.get(row.id) || {}),
+                  ...row,
+                  category:
+                    typeof row.category === "object"
+                      ? row.category?.name || "Electronic Components"
+                      : row.category || "Electronic Components",
+                  image:
+                    row.image ||
+                    row.images?.[0]?.imageUrl ||
+                    "/images/products/arduino-uno-r3.png",
+                  inStock: row.inStock ?? Number(row.stock ?? 0) > 0,
+                });
+              }
+              return Array.from(map.values());
+            });
+          }
+        }
+
+        if (ordRes.status === "fulfilled" && ordRes.value.ok) {
+          const oj = await ordRes.value.json();
+          const items = Array.isArray(oj?.data?.items) ? oj.data.items : [];
+          if (items.length > 0) {
+            setOrdersList(
+              items.map((o: {
+                id: string;
+                orderNumber?: string;
+                createdAt?: string;
+                totalAmount?: number;
+                status?: string;
+                shippingAddress?: string;
+                items?: Array<{
+                  id?: string;
+                  productName?: string;
+                  name?: string;
+                  productSku?: string;
+                  quantity?: number;
+                  price?: number;
+                }>;
+              }) => ({
+                id: o.id,
+                orderNumber: o.orderNumber || o.id,
+                date: o.createdAt
+                  ? new Date(o.createdAt).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : "Recent",
+                totalAmount: Number(o.totalAmount || 0),
+                status: (o.status || "Order Placed") as CustomerOrder["status"],
+                itemsCount: o.items?.length || 1,
+                shippingAddress: o.shippingAddress || "India",
+                items: (o.items || []).map((it, idx) => ({
+                  id: it.id || `item-${idx}`,
+                  name: it.productName || it.name || "Component",
+                  sku: it.productSku || "",
+                  quantity: it.quantity || 1,
+                  price: Number(it.price || 0),
+                  image: "/images/products/arduino-uno-r3.png",
+                })),
+              })),
+            );
+          }
+        }
+
+        if (custRes.status === "fulfilled" && custRes.value.ok) {
+          const cj = await custRes.value.json();
+          const items = Array.isArray(cj?.data) ? cj.data : cj?.customers;
+          if (Array.isArray(items) && items.length > 0) {
+            setCustomersList(
+              items.map((c: {
+                id: string;
+                name?: string;
+                email?: string;
+                phone?: string;
+                customerType?: string;
+                companyName?: string;
+                gstin?: string;
+                rewardPoints?: number;
+                totalOrders?: number;
+                ordersCount?: number;
+                totalSpend?: number;
+                createdAt?: string;
+              }) => ({
+                id: c.id,
+                name: c.name || "Customer",
+                email: c.email || "",
+                phone: c.phone || "",
+                type:
+                  c.customerType === "B2B"
+                    ? "B2B_INSTITUTIONAL"
+                    : "RETAIL",
+                companyName: c.companyName || undefined,
+                gstin: c.gstin || undefined,
+                rewardPoints: Number(c.rewardPoints || 0),
+                totalOrders: Number(c.totalOrders ?? c.ordersCount ?? 0),
+                totalSpend: Number(c.totalSpend || 0),
+                registeredDate: c.createdAt
+                  ? new Date(c.createdAt).toISOString().slice(0, 10)
+                  : "2026-01-01",
+                status: "ACTIVE",
+              })),
+            );
+          }
+        }
+
+        if (supRes.status === "fulfilled" && supRes.value.ok) {
+          const sj = await supRes.value.json();
+          if (Array.isArray(sj?.data) && sj.data.length > 0) {
+            setSupportList(
+              sj.data.map((t: {
+                id: string;
+                ticketNumber?: string;
+                subject?: string;
+                category?: string;
+                priority?: string;
+                status?: string;
+                updatedAt?: string;
+                user?: { name?: string };
+                messages?: Array<{ message?: string }>;
+              }) => ({
+                id: t.id,
+                ticketNumber: t.ticketNumber || t.id,
+                customerName: t.user?.name || "Customer",
+                customerPhone: "",
+                subject: t.subject || "Support Ticket",
+                category: t.category || "General",
+                priority: (t.priority === "HIGH" || t.priority === "LOW"
+                  ? t.priority
+                  : "MEDIUM") as SupportInquiry["priority"],
+                status: (t.status === "RESOLVED" || t.status === "IN_PROGRESS"
+                  ? t.status
+                  : "OPEN") as SupportInquiry["status"],
+                date: t.updatedAt
+                  ? new Date(t.updatedAt).toLocaleDateString("en-IN")
+                  : "Recent",
+                message: t.messages?.[0]?.message || t.subject || "",
+              })),
+            );
+          }
+        }
+      } catch {
+        // Fallback to initial snapshot if API unreachable
+      }
+    };
+    void loadHubData();
+  }, []);
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
@@ -318,7 +484,7 @@ export default function UnifiedAdminHubPage() {
       const matchesStatus =
         orderStatusFilter === "All" ||
         o.status.toLowerCase().replace(/ /g, "_") ===
-          orderStatusFilter.toLowerCase().replace(/ /g, "_");
+        orderStatusFilter.toLowerCase().replace(/ /g, "_");
 
       return matchesSearch && matchesStatus;
     });
@@ -507,11 +673,10 @@ export default function UnifiedAdminHubPage() {
       <div className="bg-white border border-slate-200 rounded-2xl p-1.5 shadow-sm flex items-center gap-1.5 overflow-x-auto select-none">
         <button
           onClick={() => setActiveTab("edit-products")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === "edit-products"
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${activeTab === "edit-products"
               ? "bg-[#005CA9] text-white shadow-md shadow-[#005CA9]/20"
               : "text-slate-600 hover:bg-slate-100"
-          }`}
+            }`}
         >
           <Package className="w-4 h-4" />
           <span>Edit & Manage Products</span>
@@ -522,11 +687,10 @@ export default function UnifiedAdminHubPage() {
 
         <button
           onClick={() => setActiveTab("add-product")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === "add-product"
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${activeTab === "add-product"
               ? "bg-[#005CA9] text-white shadow-md shadow-[#005CA9]/20"
               : "text-slate-600 hover:bg-slate-100"
-          }`}
+            }`}
         >
           <Plus className="w-4 h-4" />
           <span>Add New Product</span>
@@ -534,11 +698,10 @@ export default function UnifiedAdminHubPage() {
 
         <button
           onClick={() => setActiveTab("orders")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === "orders"
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${activeTab === "orders"
               ? "bg-[#005CA9] text-white shadow-md shadow-[#005CA9]/20"
               : "text-slate-600 hover:bg-slate-100"
-          }`}
+            }`}
         >
           <ShoppingBag className="w-4 h-4" />
           <span>Orders Management</span>
@@ -549,11 +712,10 @@ export default function UnifiedAdminHubPage() {
 
         <button
           onClick={() => setActiveTab("users")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === "users"
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${activeTab === "users"
               ? "bg-[#005CA9] text-white shadow-md shadow-[#005CA9]/20"
               : "text-slate-600 hover:bg-slate-100"
-          }`}
+            }`}
         >
           <Users className="w-4 h-4" />
           <span>User Details & CRM</span>
@@ -564,11 +726,10 @@ export default function UnifiedAdminHubPage() {
 
         <button
           onClick={() => setActiveTab("categories")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === "categories"
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${activeTab === "categories"
               ? "bg-[#005CA9] text-white shadow-md shadow-[#005CA9]/20"
               : "text-slate-600 hover:bg-slate-100"
-          }`}
+            }`}
         >
           <Tag className="w-4 h-4" />
           <span>Categories</span>
@@ -579,11 +740,10 @@ export default function UnifiedAdminHubPage() {
 
         <button
           onClick={() => setActiveTab("support")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === "support"
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${activeTab === "support"
               ? "bg-[#005CA9] text-white shadow-md shadow-[#005CA9]/20"
               : "text-slate-600 hover:bg-slate-100"
-          }`}
+            }`}
         >
           <Headphones className="w-4 h-4" />
           <span>Support Desk</span>
@@ -764,11 +924,10 @@ export default function UnifiedAdminHubPage() {
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                              isLow
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${isLow
                                 ? "bg-amber-100 text-amber-800 border border-amber-300"
                                 : "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                            }`}
+                              }`}
                           >
                             <span className={`w-1.5 h-1.5 rounded-full ${isLow ? "bg-amber-600" : "bg-emerald-600"}`} />
                             {stockNum} Units
@@ -953,22 +1112,20 @@ export default function UnifiedAdminHubPage() {
                     <button
                       type="button"
                       onClick={() => setCompressFormat("webp")}
-                      className={`px-2.5 py-0.5 rounded-lg transition-all cursor-pointer ${
-                        compressFormat === "webp"
+                      className={`px-2.5 py-0.5 rounded-lg transition-all cursor-pointer ${compressFormat === "webp"
                           ? "bg-white text-[#00AEEF] shadow-2xs"
                           : "text-slate-600 hover:text-slate-900"
-                      }`}
+                        }`}
                     >
                       WebP (Fast)
                     </button>
                     <button
                       type="button"
                       onClick={() => setCompressFormat("avif")}
-                      className={`px-2.5 py-0.5 rounded-lg transition-all cursor-pointer ${
-                        compressFormat === "avif"
+                      className={`px-2.5 py-0.5 rounded-lg transition-all cursor-pointer ${compressFormat === "avif"
                           ? "bg-white text-indigo-600 shadow-2xs"
                           : "text-slate-600 hover:text-slate-900"
-                      }`}
+                        }`}
                     >
                       AVIF (Ultra)
                     </button>
@@ -1285,13 +1442,12 @@ export default function UnifiedAdminHubPage() {
                             e.target.value as CustomerOrder["status"],
                           )
                         }
-                        className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border focus:outline-none cursor-pointer ${
-                          o.status === "Delivered"
+                        className={`text-xs font-extrabold px-3 py-1.5 rounded-xl border focus:outline-none cursor-pointer ${o.status === "Delivered"
                             ? "bg-emerald-50 text-emerald-800 border-emerald-300"
                             : o.status === "Shipped" || o.status === "Out for Delivery"
-                            ? "bg-sky-50 text-sky-800 border-sky-300"
-                            : "bg-amber-50 text-amber-800 border-amber-300"
-                        }`}
+                              ? "bg-sky-50 text-sky-800 border-sky-300"
+                              : "bg-amber-50 text-amber-800 border-amber-300"
+                          }`}
                       >
                         <option value="Order Placed">Order Placed</option>
                         <option value="Payment Confirmed">Payment Confirmed</option>
@@ -1391,13 +1547,12 @@ export default function UnifiedAdminHubPage() {
 
                     <td className="py-3.5 px-4">
                       <span
-                        className={`inline-block px-2.5 py-1 rounded-full text-[10.5px] font-extrabold ${
-                          c.type === "B2B_INSTITUTIONAL"
+                        className={`inline-block px-2.5 py-1 rounded-full text-[10.5px] font-extrabold ${c.type === "B2B_INSTITUTIONAL"
                             ? "bg-indigo-100 text-indigo-800 border border-indigo-200"
                             : c.type === "PRO_MAKER"
-                            ? "bg-amber-100 text-amber-900 border border-amber-300"
-                            : "bg-slate-100 text-slate-800"
-                        }`}
+                              ? "bg-amber-100 text-amber-900 border border-amber-300"
+                              : "bg-slate-100 text-slate-800"
+                          }`}
                       >
                         {c.type.replace("_", " ")}
                       </span>
@@ -1531,11 +1686,10 @@ export default function UnifiedAdminHubPage() {
 
                 <div className="flex items-center gap-3">
                   <span
-                    className={`px-3 py-1 rounded-full text-xs font-extrabold ${
-                      ticket.status === "RESOLVED"
+                    className={`px-3 py-1 rounded-full text-xs font-extrabold ${ticket.status === "RESOLVED"
                         ? "bg-emerald-100 text-emerald-800"
                         : "bg-amber-100 text-amber-800"
-                    }`}
+                      }`}
                   >
                     {ticket.status}
                   </span>

@@ -17,8 +17,12 @@ import { ProductEmptyState } from "@/components/products/ProductEmptyState";
 import { FilterFunnelIcon } from "@/components/icons/FilterFunnelIcon";
 import { CATEGORIES_DATA, matchCategory, matchSubcategory } from "@/data/categories";
 import { Product } from "@/data/mockData";
-import { isProductInSubcategory } from "@/lib/categoryMapping";
-import { getCachedProducts, fetchAndCacheLiveCatalog } from "@/lib/productCatalogCache";
+import { isProductInSubcategory } from "@/lib/categoryResolver";
+import {
+  getCachedProducts,
+  hasCachedProducts,
+  fetchAndCacheLiveCatalog,
+} from "@/lib/productCatalogCache";
 import { getProductDiscount } from "@/lib/discount";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
@@ -48,6 +52,7 @@ export const SubcategoryDetailView: React.FC<SubcategoryDetailProps> = ({
     category.subcategories[0];
 
   const [productList, setProductList] = useState<Product[]>(() => getCachedProducts());
+  const [, setIsLoading] = useState(() => !hasCachedProducts());
 
   useEffect(() => {
     let isMounted = true;
@@ -55,10 +60,12 @@ export const SubcategoryDetailView: React.FC<SubcategoryDetailProps> = ({
       .then(({ products }) => {
         if (isMounted) {
           setProductList(products);
+          setIsLoading(false);
         }
       })
       .catch((err) => {
         console.warn("SubcategoryDetailView: API fetch error", err);
+        if (isMounted) setIsLoading(false);
       });
 
     return () => {
@@ -197,7 +204,7 @@ export const SubcategoryDetailView: React.FC<SubcategoryDetailProps> = ({
           minPrice={priceRange[0]}
           maxPrice={priceRange[1]}
           searchQuery={searchQuery}
-          onRemoveCategory={() => {}}
+          onRemoveCategory={() => { }}
           onRemoveBrand={() => setSelectedBrand(null)}
           onRemoveStock={() => setStockFilter("all")}
           onResetPrice={() => setPriceRange([0, 60000])}
@@ -226,11 +233,10 @@ export const SubcategoryDetailView: React.FC<SubcategoryDetailProps> = ({
       <div className="flex flex-col lg:flex-row gap-4 lg:gap-6 items-start w-full">
         {/* Left Filter Sidebar (Desktop) — Expandable / Collapsible with Smooth Easing & Zero Screen Shake */}
         <aside
-          className={`hidden lg:block shrink-0 sticky top-24 bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden transition-[width,padding,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-            isFilterOpen
+          className={`hidden lg:block shrink-0 sticky top-24 bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden transition-[width,padding,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${isFilterOpen
               ? "w-64 xl:w-72 2xl:w-80 p-5"
               : "w-12 py-5 px-1 cursor-pointer hover:border-[#2563EB] hover:shadow-md group active:scale-[0.98]"
-          }`}
+            }`}
           onClick={!isFilterOpen ? () => setIsFilterOpen(true) : undefined}
           title={!isFilterOpen ? "Maximize & Open Filters Window" : undefined}
           aria-label={isFilterOpen ? "Product Filters" : "Open Product Filters"}
@@ -238,18 +244,17 @@ export const SubcategoryDetailView: React.FC<SubcategoryDetailProps> = ({
           <div className="relative w-full">
             {/* Expanded view */}
             <div
-              className={`transition-opacity duration-200 ${
-                isFilterOpen ? "opacity-100" : "opacity-0 pointer-events-none absolute top-0 left-0"
-              }`}
+              className={`transition-opacity duration-200 ${isFilterOpen ? "opacity-100" : "opacity-0 pointer-events-none absolute top-0 left-0"
+                }`}
             >
               <div className="w-56 xl:w-64 2xl:w-72">
                 <ProductFilters
                   products={allSubcategoryProducts}
                   hideCategories={true}
                   selectedCategory={category.name}
-                  onSelectCategory={() => {}}
+                  onSelectCategory={() => { }}
                   selectedSubcategory={subcategory.name}
-                  onSelectSubcategory={() => {}}
+                  onSelectSubcategory={() => { }}
                   selectedBrand={selectedBrand}
                   onSelectBrand={setSelectedBrand}
                   stockFilter={stockFilter}
@@ -270,9 +275,8 @@ export const SubcategoryDetailView: React.FC<SubcategoryDetailProps> = ({
 
             {/* Collapsed rail */}
             <div
-              className={`flex flex-col items-center justify-center transition-opacity duration-200 select-none ${
-                !isFilterOpen ? "opacity-100 delay-150" : "opacity-0 pointer-events-none absolute top-0 left-0 w-full"
-              }`}
+              className={`flex flex-col items-center justify-center transition-opacity duration-200 select-none ${!isFilterOpen ? "opacity-100 delay-150" : "opacity-0 pointer-events-none absolute top-0 left-0 w-full"
+                }`}
             >
               <FilterFunnelIcon className="w-4 h-4 text-[#2563EB] group-hover:scale-110 transition-transform mb-3 stroke-[2.2]" />
               <span className="[writing-mode:vertical-rl] text-xs font-black uppercase tracking-wider text-slate-700 group-hover:text-[#2563EB] rotate-180 py-1 transition-colors">
@@ -441,9 +445,9 @@ export const SubcategoryDetailView: React.FC<SubcategoryDetailProps> = ({
                   products={allSubcategoryProducts}
                   hideCategories={true}
                   selectedCategory={category.name}
-                  onSelectCategory={() => {}}
+                  onSelectCategory={() => { }}
                   selectedSubcategory={subcategory.name}
-                  onSelectSubcategory={() => {}}
+                  onSelectSubcategory={() => { }}
                   selectedBrand={selectedBrand}
                   onSelectBrand={(b) => {
                     setSelectedBrand(b);

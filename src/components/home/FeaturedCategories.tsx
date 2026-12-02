@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ProductCard } from "@/components/products/ProductCard";
 import { Product } from "@/data/mockData";
-import { isProductInCategory } from "@/lib/categoryMapping";
+import { isProductInCategory } from "@/lib/categoryResolver";
 import {
   getCachedPopularProducts,
   hasCachedPopularProducts,

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   MessageSquare,
   Send,
@@ -124,18 +124,46 @@ export default function AdminWhatsAppPage() {
   >("enquiries");
 
   // WhatsApp API Settings State
-  const [whatsappPhone, setWhatsappPhone] = useState("+91 98765 43210");
-  const [businessAccountId, setBusinessAccountId] =
-    useState("WABA_PRAG_IND_2026");
-  const [apiKey, setApiKey] = useState("EAAGk18992xza8991288aa091...");
+  const [whatsappPhone, setWhatsappPhone] = useState("+91 8709789641");
+  const [businessAccountId, setBusinessAccountId] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const [apiTokenConfigured, setApiTokenConfigured] = useState(false);
 
-  const handleUpdateStatus = (
+  useEffect(() => {
+    fetch("/api/admin/whatsapp")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!json?.success || !json.data) return;
+        if (Array.isArray(json.data.enquiries) && json.data.enquiries.length > 0) {
+          setEnquiries(json.data.enquiries);
+        }
+        if (json.data.config) {
+          if (json.data.config.phone) setWhatsappPhone(json.data.config.phone);
+          if (json.data.config.businessAccountId) {
+            setBusinessAccountId(json.data.config.businessAccountId);
+          }
+          setApiTokenConfigured(Boolean(json.data.config.apiTokenConfigured));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleUpdateStatus = async (
     id: string,
     newStatus: WhatsAppEnquiry["status"],
   ) => {
     setEnquiries((prev) =>
       prev.map((e) => (e.id === id ? { ...e, status: newStatus } : e)),
     );
+    try {
+      await fetch("/api/admin/whatsapp", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: newStatus }),
+      });
+    } catch {
+      // keep optimistic UI state
+    }
   };
 
   return (
@@ -367,9 +395,22 @@ export default function AdminWhatsAppPage() {
           </h3>
 
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              alert("WhatsApp API settings saved!");
+              try {
+                const res = await fetch("/api/admin/whatsapp", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    phone: whatsappPhone,
+                    businessAccountId,
+                  }),
+                });
+                const json = await res.json();
+                alert(json.message || "WhatsApp API settings saved!");
+              } catch {
+                alert("Failed to save WhatsApp configuration.");
+              }
             }}
             className="space-y-4 text-xs"
           >
@@ -399,10 +440,14 @@ export default function AdminWhatsAppPage() {
 
             <div>
               <label className="block font-bold text-slate-700 mb-1">
-                Permanent Meta Access Token
+                Permanent Meta Access Token{" "}
+                <span className="text-[10px] font-semibold text-slate-500">
+                  ({apiTokenConfigured ? "Configured via WHATSAPP_API_TOKEN env" : "Set WHATSAPP_API_TOKEN on server"})
+                </span>
               </label>
               <input
                 type="password"
+                placeholder={apiTokenConfigured ? "••••••••••••••••••••" : "Enter token or configure env"}
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
                 className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono font-bold text-slate-900"

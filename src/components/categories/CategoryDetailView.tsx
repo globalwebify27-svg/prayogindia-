@@ -16,7 +16,7 @@ import { FilterFunnelIcon } from "@/components/icons/FilterFunnelIcon";
 import { ProductEmptyState } from "@/components/products/ProductEmptyState";
 import { CATEGORIES_DATA, matchCategory } from "@/data/categories";
 import { Product } from "@/data/mockData";
-import { isProductInCategory, isProductInSubcategory } from "@/lib/categoryMapping";
+import { isProductInCategory, isProductInSubcategory } from "@/lib/categoryResolver";
 import { getProductDiscount } from "@/lib/discount";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import {
