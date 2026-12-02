@@ -397,10 +397,11 @@ export default function AdminReportsPage() {
               className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 font-bold text-slate-900 focus:outline-none"
             >
               <option value="ALL">All Stores</option>
-              <option value="RANCHI">Ranchi Central Hub</option>
-              <option value="PATNA">Patna Branch</option>
-              <option value="DELHI">Delhi NCR Hub</option>
-              <option value="MUMBAI">Mumbai Store</option>
+              {Object.entries(stores).map(([code, s]: [string, any]) => (
+                <option key={code} value={code}>
+                  {s.storeName || s.name || code}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -462,8 +463,7 @@ export default function AdminReportsPage() {
                 </span>
                 <span className="text-base font-black text-blue-700">
                   ₹
-                  {reportsData.summary?.totalRevenue?.toLocaleString() ??
-                    "14,89,700"}
+                  {Number(reportsData.summary?.totalRevenue ?? 0).toLocaleString("en-IN")}
                 </span>
               </div>
             </div>
@@ -502,13 +502,13 @@ export default function AdminReportsPage() {
                           )}
                         </td>
                         <td className="py-4 text-right font-mono text-slate-700">
-                          {s.websiteSales > 0 ? (
+                          {Number(s.websiteSales ?? 0) > 0 ? (
                             <div>
                               <div className="font-black text-slate-900">
-                                ₹{s.websiteSales.toLocaleString()}
+                                ₹{Number(s.websiteSales ?? 0).toLocaleString()}
                               </div>
                               <span className="text-[10px] text-slate-400">
-                                {s.websiteOrders} orders
+                                {Number(s.websiteOrders ?? 0)} orders
                               </span>
                             </div>
                           ) : (
@@ -516,13 +516,13 @@ export default function AdminReportsPage() {
                           )}
                         </td>
                         <td className="py-4 text-right font-mono text-slate-700">
-                          {s.mobileSales > 0 ? (
+                          {Number(s.mobileSales ?? 0) > 0 ? (
                             <div>
                               <div className="font-black text-slate-900">
-                                ₹{s.mobileSales.toLocaleString()}
+                                ₹{Number(s.mobileSales ?? 0).toLocaleString()}
                               </div>
                               <span className="text-[10px] text-slate-400">
-                                {s.mobileOrders} orders
+                                {Number(s.mobileOrders ?? 0)} orders
                               </span>
                             </div>
                           ) : (
@@ -530,13 +530,13 @@ export default function AdminReportsPage() {
                           )}
                         </td>
                         <td className="py-4 text-right font-mono text-slate-700">
-                          {s.walkInSales > 0 ? (
+                          {Number(s.walkInSales ?? s.revenue ?? 0) > 0 ? (
                             <div>
                               <div className="font-black text-slate-900">
-                                ₹{s.walkInSales.toLocaleString()}
+                                ₹{Number(s.walkInSales ?? s.revenue ?? 0).toLocaleString()}
                               </div>
                               <span className="text-[10px] text-slate-400">
-                                {s.walkInOrders} walk-in orders
+                                {Number(s.walkInOrders ?? s.ordersCount ?? 0)} walk-in orders
                               </span>
                             </div>
                           ) : (
@@ -544,10 +544,10 @@ export default function AdminReportsPage() {
                           )}
                         </td>
                         <td className="py-4 text-right font-mono font-black text-blue-700 text-sm">
-                          ₹{s.totalSales.toLocaleString()}
+                          ₹{Number(s.totalSales ?? s.revenue ?? 0).toLocaleString()}
                         </td>
                         <td className="py-4 text-center font-bold text-slate-800">
-                          {s.totalOrders}
+                          {Number(s.totalOrders ?? s.ordersCount ?? 0)}
                         </td>
                         <td className="py-4 text-center">
                           <span
@@ -596,24 +596,24 @@ export default function AdminReportsPage() {
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                          {d.channel}
+                          {d?.channel || k}
                         </span>
                         <ArrowDownRight className="w-4 h-4 text-rose-500" />
                       </div>
                       <div className="text-xl font-black text-slate-900">
-                        {d.totalUnitsDeducted}{" "}
+                        {Number(d?.totalUnitsDeducted ?? (typeof d === "number" ? d : 0))}{" "}
                         <span className="text-xs font-medium text-slate-500">
                           units deducted
                         </span>
                       </div>
                       <div className="text-xs text-slate-600 font-bold mt-1">
-                        Est. Valuation: ₹{d.estimatedValuation.toLocaleString()}
+                        Est. Valuation: ₹{Number(d?.estimatedValuation ?? 0).toLocaleString()}
                       </div>
                     </div>
                     <div className="mt-4 pt-3 border-t border-slate-200/60 text-[11px] text-slate-500 flex items-center justify-between">
                       <span>Deduction Source:</span>
                       <span className="font-extrabold text-slate-800">
-                        {d.fulfilledFrom}
+                        {d?.fulfilledFrom || "Branch Inventory"}
                       </span>
                     </div>
                   </div>
