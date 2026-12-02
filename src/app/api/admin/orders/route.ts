@@ -3,9 +3,34 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { db, isDatabaseAvailable } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 import { MOCK_CUSTOMER_ORDERS, getOrderTimestamp } from "@/data/accountData";
+
+interface MockAdminOrderItem {
+  name?: string;
+  productName?: string;
+  sku?: string;
+  productSku?: string;
+  quantity?: number;
+  price?: number;
+  [key: string]: unknown;
+}
+
+interface MockAdminOrderRow {
+  status?: string;
+  orderSource?: string;
+  orderNumber?: string;
+  customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  awbNumber?: string;
+  createdAt?: string | number | Date;
+  user?: { name?: string | null; email?: string | null; phone?: string | null } | null;
+  items?: MockAdminOrderItem[];
+  [key: string]: unknown;
+}
 
 // GET /api/admin/orders - List All Orders for Super Admin Management
 export async function GET(request: Request) {
@@ -32,8 +57,10 @@ export async function GET(request: Request) {
 
   if (isDatabaseAvailable()) {
     try {
-      const where: any = {};
-      if (status && status !== "all") where.status = status;
+      const where: Prisma.OrderWhereInput = {};
+      if (status && status !== "all") {
+        where.status = status as Prisma.EnumOrderStatusFilter | undefined;
+      }
 
       if (channel && channel !== "all") {
         if (channel === "MOBILE_APP") {
@@ -90,7 +117,7 @@ export async function GET(request: Request) {
           /^\d{4,8}$/.test(cleanSearch)
         );
 
-      let searchConditions: any[];
+      let searchConditions: Prisma.OrderWhereInput[];
       if (isOrderNumPattern) {
         // Strict order-number-only search — prevents WI-* from appearing in PRG-* results
         searchConditions = [
@@ -99,16 +126,16 @@ export async function GET(request: Request) {
       } else {
         const isNumericQuery = /^[0-9+\s()-]+$/.test(searchParam.trim());
         searchConditions = [
-          { orderNumber: { contains: cleanSearch, mode: "insensitive" } },
-          { user: { name: { contains: searchParam, mode: "insensitive" } } },
-          { user: { email: { contains: searchParam, mode: "insensitive" } } },
-          ...(isNumericQuery ? [{ user: { phone: { contains: searchParam, mode: "insensitive" } } }] : []),
-          { shippingAddress: { contains: searchParam, mode: "insensitive" } },
-          { shipment: { trackingNumber: { contains: cleanSearch, mode: "insensitive" } } },
-          { quotation: { quoteNumber: { contains: cleanSearch, mode: "insensitive" } } },
-          { invoice: { invoiceNumber: { contains: cleanSearch, mode: "insensitive" } } },
-          { items: { some: { productName: { contains: searchParam, mode: "insensitive" } } } },
-          { items: { some: { productSku: { contains: cleanSearch, mode: "insensitive" } } } },
+          { orderNumber: { contains: cleanSearch, mode: Prisma.QueryMode.insensitive } },
+          { user: { name: { contains: searchParam, mode: Prisma.QueryMode.insensitive } } },
+          { user: { email: { contains: searchParam, mode: Prisma.QueryMode.insensitive } } },
+          ...(isNumericQuery ? [{ user: { phone: { contains: searchParam, mode: Prisma.QueryMode.insensitive } } }] : []),
+          { shippingAddress: { contains: searchParam, mode: Prisma.QueryMode.insensitive } },
+          { shipment: { trackingNumber: { contains: cleanSearch, mode: Prisma.QueryMode.insensitive } } },
+          { quotation: { quoteNumber: { contains: cleanSearch, mode: Prisma.QueryMode.insensitive } } },
+          { invoice: { invoiceNumber: { contains: cleanSearch, mode: Prisma.QueryMode.insensitive } } },
+          { items: { some: { productName: { contains: searchParam, mode: Prisma.QueryMode.insensitive } } } },
+          { items: { some: { productSku: { contains: cleanSearch, mode: Prisma.QueryMode.insensitive } } } },
         ];
       }
         if (where.OR) {
@@ -144,7 +171,7 @@ export async function GET(request: Request) {
             gte: new Date(now.getFullYear(), now.getMonth(), 1),
           };
         } else if (dateFilter === "custom") {
-          const dateRange: any = {};
+          const dateRange: Prisma.DateTimeFilter = {};
           if (startDate) {
             const s = new Date(startDate + "T00:00:00");
             if (!isNaN(s.getTime())) dateRange.gte = s;
@@ -194,18 +221,22 @@ export async function GET(request: Request) {
         db.order.count({ where }),
       ]);
 
-      const enrichedItems = items.map((ord: any) => {
+      const enrichedItems = items.map((ord) => {
+        const ordMeta = ord as typeof ord & {
+          orderSource?: string;
+          channel?: string;
+        };
         const isMobileApp =
           ord.orderNumber?.includes("APP") ||
           ord.paymentMethod?.toLowerCase().includes("mobile") ||
-          (ord as any).orderSource === "MOBILE_APP" ||
-          (ord as any).channel === "MOBILE_APP";
+          ordMeta.orderSource === "MOBILE_APP" ||
+          ordMeta.channel === "MOBILE_APP";
 
         const isB2B = Boolean(ord.quotationId || ord.customerType === "B2B");
         const isWalkIn =
           ord.customerType === "WALK_IN" ||
-          ord.orderSource === "WALK_IN" ||
-          (ord as any).channel === "WALK_IN" ||
+          ordMeta.orderSource === "WALK_IN" ||
+          ordMeta.channel === "WALK_IN" ||
           ord.orderNumber?.includes("POS") ||
           ord.orderNumber?.includes("WALK") ||
           ord.orderNumber?.startsWith("WI-") ||
@@ -231,9 +262,10 @@ export async function GET(request: Request) {
               ? "Store Walk-in POS"
               : "Prayog Website Store";
 
-        const mappedItems = (ord.items || []).map((i: any) => {
-          const prodWeight = Number(i.product?.weight) > 0 ? Number(i.product.weight) : 250;
-          const name = i.productName || i.name || i.product?.name || "Product Item";
+        const mappedItems = (ord.items || []).map((i) => {
+          const itemMeta = i as typeof i & { name?: string; qty?: number };
+          const prodWeight = Number(i.product?.weight) > 0 ? Number(i.product?.weight) : 250;
+          const name = i.productName || itemMeta.name || i.product?.name || "Product Item";
           const tags = (i.product?.tags || []).map((t: string) => t.toLowerCase());
           const isRestricted =
             tags.some((t: string) => t.includes("battery") || t.includes("lipo") || t.includes("haz")) ||
@@ -244,6 +276,7 @@ export async function GET(request: Request) {
 
           return {
             ...i,
+            qty: itemMeta.qty,
             name,
             weightGrams: prodWeight,
             isRestricted,
@@ -251,9 +284,9 @@ export async function GET(request: Request) {
         });
 
         const hasRestrictedItem =
-          mappedItems.some((i: any) => i.isRestricted) || false;
+          mappedItems.some((i) => i.isRestricted) || false;
 
-        const totalCalculatedItemsWeightGm = mappedItems.reduce((sum: number, it: any) => {
+        const totalCalculatedItemsWeightGm = mappedItems.reduce((sum: number, it) => {
           return sum + (it.weightGrams || 250) * (Number(it.quantity || it.qty) || 1);
         }, 0);
 
@@ -333,16 +366,19 @@ export async function GET(request: Request) {
           totalPages: Math.ceil(total / limit),
         },
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       return NextResponse.json(
-        { success: false, message: error.message },
+        {
+          success: false,
+          message: error instanceof Error ? error.message : "Database error",
+        },
         { status: 500 },
       );
     }
   }
 
   // Enriched Super Admin Order Feed with Website & Mobile App & Walk-in Channels
-  const enrichedOrders = [
+  const enrichedOrders: MockAdminOrderRow[] = [
     {
       id: "ord-web-8841",
       orderNumber: "PRG-WEB-2026-8841",
@@ -536,7 +572,7 @@ export async function GET(request: Request) {
     })),
   ];
 
-  const filtered = enrichedOrders.filter((o: any) => {
+  const filtered = enrichedOrders.filter((o: MockAdminOrderRow) => {
     if (status && status !== "all" && o.status !== status) return false;
     if (channel && channel !== "all" && o.orderSource !== channel) return false;
 
@@ -569,7 +605,7 @@ export async function GET(request: Request) {
       const isNumericQuery = /^[0-9+\s()-]+$/.test(searchParam.trim());
       const qDigits = q.replace(/\D/g, "");
       const awb = String(o.awbNumber || "").toLowerCase();
-      const itemsMatch = Array.isArray(o.items) && o.items.some((i: any) =>
+      const itemsMatch = Array.isArray(o.items) && o.items.some((i: MockAdminOrderItem) =>
         String(i.name || i.productName || "").toLowerCase().includes(q) ||
         String(i.sku || i.productSku || "").toLowerCase().includes(qClean)
       );

@@ -13,34 +13,39 @@ import { getStorage, FirebaseStorage } from "firebase/storage";
 import { getAnalytics, Analytics, isSupported } from "firebase/analytics";
 
 export const firebaseConfig = {
-  apiKey:
-    process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
-    "AIzaSyD45cxqrCo05Y7q8ti4FNbmtufpCSHN_fU",
-  authDomain:
-    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ||
-    "firstproject-3ec92.firebaseapp.com",
-  projectId:
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "firstproject-3ec92",
-  storageBucket:
-    process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ||
-    "firstproject-3ec92.firebasestorage.app",
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "",
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "",
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "",
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "",
   messagingSenderId:
-    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "931684474459",
-  appId:
-    process.env.NEXT_PUBLIC_FIREBASE_APP_ID ||
-    "1:931684474459:web:5f1c4702d1cf97c264297e",
-  measurementId:
-    process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "G-7LD4T1BTQ8",
+    process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "",
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "",
+  measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID || "",
 };
 
-// Initialize Firebase safely (avoid duplicate instances in SSR / Fast Refresh)
+export function isFirebaseConfigured(): boolean {
+  return Boolean(
+    firebaseConfig.apiKey &&
+      firebaseConfig.authDomain &&
+      firebaseConfig.projectId &&
+      firebaseConfig.appId,
+  );
+}
+
+declare global {
+  interface Window {
+    recaptchaVerifier?: RecaptchaVerifier;
+  }
+}
+
+// Initialize Firebase safely only when environment configuration is provided
 let app: FirebaseApp | undefined;
 let auth: Auth | undefined;
 let db: Firestore | undefined;
 let storage: FirebaseStorage | undefined;
 let analytics: Analytics | undefined;
 
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && isFirebaseConfigured()) {
   app = getApps().length ? getApp() : initializeApp(firebaseConfig);
   auth = getAuth(app);
   db = getFirestore(app);
@@ -60,7 +65,11 @@ export { app, auth, db, storage, analytics };
 export const googleProvider = new GoogleAuthProvider();
 
 export async function signInWithGoogle() {
-  if (!auth) throw new Error("Firebase Auth is only available on client side.");
+  if (!auth) {
+    throw new Error(
+      "Firebase Auth is not configured or only available on client side.",
+    );
+  }
   return signInWithPopup(auth, googleProvider);
 }
 
@@ -69,12 +78,16 @@ export function setupRecaptcha(
   containerId: string,
   onSuccess?: () => void,
 ): RecaptchaVerifier {
-  if (!auth) throw new Error("Firebase Auth is only available on client side.");
+  if (!auth) {
+    throw new Error(
+      "Firebase Auth is not configured or only available on client side.",
+    );
+  }
 
   // Clear existing verifier if any
-  if (typeof window !== "undefined" && (window as any).recaptchaVerifier) {
+  if (typeof window !== "undefined" && window.recaptchaVerifier) {
     try {
-      (window as any).recaptchaVerifier.clear();
+      window.recaptchaVerifier.clear();
     } catch {
       // ignore
     }
@@ -88,7 +101,7 @@ export function setupRecaptcha(
   });
 
   if (typeof window !== "undefined") {
-    (window as any).recaptchaVerifier = verifier;
+    window.recaptchaVerifier = verifier;
   }
 
   return verifier;

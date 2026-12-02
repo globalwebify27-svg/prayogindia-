@@ -196,6 +196,60 @@ export const deduplicateAddresses = (addrs: Address[]): Address[] => {
   return unique;
 };
 
+type AddressLabelType = "Home" | "Office" | "Lab / College";
+
+interface ShippingSpecsMeta {
+  specs?: {
+    _shipping?: {
+      airFreightCharge?: number;
+      surfaceFreightCharge?: number;
+      shippingCharge?: number;
+      shippingCost?: number;
+      pickupCharge?: number;
+    };
+  };
+}
+
+interface LegacyOrderItemFields {
+  id?: string;
+  name?: string;
+  sku?: string;
+  price?: number;
+  image?: string;
+}
+
+function createClientAddressId(): string {
+  return `addr-${Date.now()}`;
+}
+
+function nowEpochMs(): number {
+  return Date.now();
+}
+
+function normalizeAddressType(val?: string | null): AddressLabelType {
+  if (val === "Office" || val === "Lab / College" || val === "Home") {
+    return val;
+  }
+  return "Home";
+}
+
+function isPlaceholderEmail(email?: string | null): boolean {
+  if (!email) return true;
+  return (
+    email.includes("@prayogindia.com") ||
+    email.includes("@otp.") ||
+    email.startsWith("user.")
+  );
+}
+
+function isLegacyDemoAddress(addr: Partial<Address>): boolean {
+  return Boolean(
+    addr.street?.includes("Green Glen Tech Park") ||
+      addr.id === "addr_1" ||
+      addr.pincode?.includes("560103"),
+  );
+}
+
 export const CheckoutView: React.FC = () => {
   const {
     cart,
@@ -243,6 +297,7 @@ export const CheckoutView: React.FC = () => {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [guestAllowed, setGuestAllowed] = useState(false);
   const [singleCheckoutItemId, setSingleCheckoutItemId] = useState<string | null>(null);
+  const [checkoutStep, setCheckoutStep] = useState<"address" | "summary" | "payment">("summary");
 
   // Active items being checked out (either single item via 'Buy this now' or entire cart)
   const activeCheckoutItems = React.useMemo(() => {
@@ -254,37 +309,6 @@ export const CheckoutView: React.FC = () => {
     );
     return match.length > 0 ? match : cart;
   }, [cart, singleCheckoutItemId]);
-
-  // Sync with logged in user state (Only mobile number is auto-filled)
-  React.useEffect(() => {
-    if (user) {
-      // Name is not auto-filled so customer can enter their name
-      setCustomerName("");
-      setAddrFormName("");
-      if (
-        user.email &&
-        !user.email.includes("@prayogindia.com") &&
-        !user.email.includes("@otp.") &&
-        !user.email.startsWith("user.")
-      ) {
-        setCustomerEmail(user.email);
-      } else {
-        setCustomerEmail("");
-      }
-      if (user.phone && !hasInitializedMobileRef.current) {
-        const cleanP = user.phone.replace(/\D/g, "").slice(-10);
-        setCustomerMobile(cleanP);
-        setAddrFormPhone(cleanP);
-        hasInitializedMobileRef.current = true;
-      }
-      const verified = Boolean(
-        user.phone &&
-          user.mobileVerified !== false &&
-          user.phone.replace(/\D/g, "").length >= 10,
-      );
-      setIsPhoneVerified(verified);
-    }
-  }, [user]);
 
   // Proactively sanitize cart items so quantity cannot exceed available stock
   React.useEffect(() => {
@@ -304,117 +328,6 @@ export const CheckoutView: React.FC = () => {
       });
     }
   }, [cart, updateQuantity]);
-
-  // Auto-load and initialize saved addresses so customer never has to re-enter
-  React.useEffect(() => {
-    const loadSavedAddresses = async () => {
-      // If NOT logged in (Guest User), guest shoppers must start fresh without auto-filling someone else's saved addresses
-      if (!isLoggedIn) {
-        setAddresses([]);
-        setSelectedShippingAddressId("");
-        setCheckoutStep("address");
-        setIsEditingAddress(true);
-        setCustomerName("");
-        setCustomerEmail("");
-        setCustomerMobile("");
-        setAddrFormStreet("");
-        setAddrFormCity("");
-        setAddrFormState("Jharkhand");
-        setAddrFormPincode("");
-        setAddrFormName("");
-        setAddrFormPhone("");
-        return;
-      }
-
-      let loaded: Address[] = [];
-
-      // 1. Check persistent localStorage cache (clean out any legacy demo/mock addresses)
-      if (typeof window !== "undefined") {
-        try {
-          const stored = localStorage.getItem("prayog_saved_addresses");
-          if (stored) {
-            const parsed = JSON.parse(stored);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              const cleaned = parsed.filter(
-                (a: any) =>
-                  !a.street?.includes("Green Glen Tech Park") &&
-                  a.id !== "addr_1" &&
-                  !a.pincode?.includes("560103"),
-              );
-              loaded = cleaned;
-              localStorage.setItem("prayog_saved_addresses", JSON.stringify(cleaned));
-            }
-          }
-        } catch {}
-      }
-
-      // 2. If logged in, fetch user's saved addresses from server
-      try {
-        const res = await fetch("/api/users/me/addresses");
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success && Array.isArray(data.data) && data.data.length > 0) {
-            const cleanedServer = data.data.filter(
-              (a: any) =>
-                !a.street?.includes("Green Glen Tech Park") &&
-                a.id !== "addr_1" &&
-                !a.pincode?.includes("560103"),
-            );
-            if (cleanedServer.length > 0) {
-              loaded = cleanedServer;
-              if (typeof window !== "undefined") {
-                try {
-                  localStorage.setItem("prayog_saved_addresses", JSON.stringify(cleanedServer));
-                } catch {}
-              }
-            }
-          }
-        }
-      } catch {}
-
-      const deduped = deduplicateAddresses(loaded);
-      if (deduped.length > 0) {
-        setAddresses(deduped);
-        if (typeof window !== "undefined") {
-          try {
-            localStorage.setItem("prayog_saved_addresses", JSON.stringify(deduped));
-          } catch {}
-        }
-        const defaultAddr = deduped.find((a) => a.isDefault) || deduped[0];
-        if (defaultAddr) {
-          setSelectedShippingAddressId(defaultAddr.id);
-          setAddrFormStreet(defaultAddr.street);
-          setAddrFormCity(defaultAddr.city);
-          setAddrFormState(defaultAddr.state);
-          setAddrFormPincode(defaultAddr.pincode);
-          setAddrFormName(defaultAddr.name);
-          setAddrFormPhone(defaultAddr.phone);
-          if (defaultAddr.type) setAddrFormType(defaultAddr.type as any);
-
-          if (defaultAddr.name) {
-            setCustomerName(defaultAddr.name);
-          }
-          if (defaultAddr.phone) {
-            setCustomerMobile(defaultAddr.phone.replace(/\D/g, "").slice(-10));
-          }
-        }
-        setCheckoutStep("summary");
-      } else {
-        setAddresses([]);
-        setSelectedShippingAddressId("");
-        setCheckoutStep("address");
-        setIsEditingAddress(true);
-        setCustomerName("");
-        setAddrFormName("");
-        setAddrFormStreet("");
-        setAddrFormCity("");
-        setAddrFormState("");
-        setAddrFormPincode("");
-      }
-    };
-
-    loadSavedAddresses();
-  }, [isLoggedIn]);
 
   // When customer edits mobile number in delivery form, update state freely (unless verified & locked)
   const handleMobileChange = (val: string) => {
@@ -536,6 +449,167 @@ export const CheckoutView: React.FC = () => {
   const [isTopSummaryExpanded, setIsTopSummaryExpanded] = useState(true);
   const [topPromoInput, setTopPromoInput] = useState("");
 
+  // Sync with logged in user state (Only mobile number is auto-filled)
+  React.useEffect(() => {
+    let cancelled = false;
+    async function syncLoggedInUser() {
+      await Promise.resolve();
+      if (cancelled || !user) return;
+
+      setCustomerName("");
+      setAddrFormName("");
+      if (!isPlaceholderEmail(user.email)) {
+        setCustomerEmail(user.email || "");
+      } else {
+        setCustomerEmail("");
+      }
+      if (user.phone && !hasInitializedMobileRef.current) {
+        const cleanP = user.phone.replace(/\D/g, "").slice(-10);
+        setCustomerMobile(cleanP);
+        setAddrFormPhone(cleanP);
+        hasInitializedMobileRef.current = true;
+      }
+      const verified = Boolean(
+        user.phone &&
+          user.mobileVerified !== false &&
+          user.phone.replace(/\D/g, "").length >= 10,
+      );
+      setIsPhoneVerified(verified);
+    }
+    syncLoggedInUser();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  // Auto-load and initialize saved addresses so customer never has to re-enter
+  React.useEffect(() => {
+    let cancelled = false;
+    const loadSavedAddresses = async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+
+      // If NOT logged in (Guest User), guest shoppers must start fresh without auto-filling someone else's saved addresses
+      if (!isLoggedIn) {
+        setAddresses([]);
+        setSelectedShippingAddressId("");
+        setCheckoutStep("address");
+        setIsEditingAddress(true);
+        setCustomerName("");
+        setCustomerEmail("");
+        setCustomerMobile("");
+        setAddrFormStreet("");
+        setAddrFormCity("");
+        setAddrFormState("Jharkhand");
+        setAddrFormPincode("");
+        setAddrFormName("");
+        setAddrFormPhone("");
+        return;
+      }
+
+      let loaded: Address[] = [];
+
+      // 1. Check persistent localStorage cache (clean out any legacy demo/mock addresses)
+      if (typeof window !== "undefined") {
+        try {
+          const stored = localStorage.getItem("prayog_saved_addresses");
+          if (stored) {
+            const parsed: unknown = JSON.parse(stored);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              const cleaned = (parsed as Address[]).filter(
+                (a) => !isLegacyDemoAddress(a),
+              );
+              loaded = cleaned;
+              localStorage.setItem(
+                "prayog_saved_addresses",
+                JSON.stringify(cleaned),
+              );
+            }
+          }
+        } catch {}
+      }
+
+      // 2. If logged in, fetch user's saved addresses from server
+      try {
+        const res = await fetch("/api/users/me/addresses");
+        if (res.ok) {
+          const data = (await res.json()) as {
+            success?: boolean;
+            data?: Address[];
+          };
+          if (data.success && Array.isArray(data.data) && data.data.length > 0) {
+            const cleanedServer = data.data.filter(
+              (a) => !isLegacyDemoAddress(a),
+            );
+            if (cleanedServer.length > 0) {
+              loaded = cleanedServer;
+              if (typeof window !== "undefined") {
+                try {
+                  localStorage.setItem(
+                    "prayog_saved_addresses",
+                    JSON.stringify(cleanedServer),
+                  );
+                } catch {}
+              }
+            }
+          }
+        }
+      } catch {}
+
+      if (cancelled) return;
+
+      const deduped = deduplicateAddresses(loaded);
+      if (deduped.length > 0) {
+        setAddresses(deduped);
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(
+              "prayog_saved_addresses",
+              JSON.stringify(deduped),
+            );
+          } catch {}
+        }
+        const defaultAddr = deduped.find((a) => a.isDefault) || deduped[0];
+        if (defaultAddr) {
+          setSelectedShippingAddressId(defaultAddr.id);
+          setAddrFormStreet(defaultAddr.street);
+          setAddrFormCity(defaultAddr.city);
+          setAddrFormState(defaultAddr.state);
+          setAddrFormPincode(defaultAddr.pincode);
+          setAddrFormName(defaultAddr.name);
+          setAddrFormPhone(defaultAddr.phone);
+          if (defaultAddr.type) {
+            setAddrFormType(normalizeAddressType(defaultAddr.type));
+          }
+
+          if (defaultAddr.name) {
+            setCustomerName(defaultAddr.name);
+          }
+          if (defaultAddr.phone) {
+            setCustomerMobile(defaultAddr.phone.replace(/\D/g, "").slice(-10));
+          }
+        }
+        setCheckoutStep("summary");
+      } else {
+        setAddresses([]);
+        setSelectedShippingAddressId("");
+        setCheckoutStep("address");
+        setIsEditingAddress(true);
+        setCustomerName("");
+        setAddrFormName("");
+        setAddrFormStreet("");
+        setAddrFormCity("");
+        setAddrFormState("");
+        setAddrFormPincode("");
+      }
+    };
+
+    loadSavedAddresses();
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoggedIn]);
+
   const handleSelectSavedAddress = (id: string) => {
     setSelectedShippingAddressId(id);
     setIsEditingAddress(false);
@@ -549,7 +623,7 @@ export const CheckoutView: React.FC = () => {
       setAddrFormCity(addr.city);
       setAddrFormState(addr.state);
       setAddrFormPincode(addr.pincode);
-      if (addr.type) setAddrFormType(addr.type as any);
+      if (addr.type) setAddrFormType(normalizeAddressType(addr.type));
       if (addr.name) setCustomerName(addr.name);
       if (addr.phone) setCustomerMobile(addr.phone.replace(/\D/g, "").slice(-10));
     }
@@ -570,7 +644,7 @@ export const CheckoutView: React.FC = () => {
       setAddrFormCity(addr.city);
       setAddrFormState(addr.state);
       setAddrFormPincode(addr.pincode);
-      if (addr.type) setAddrFormType(addr.type as any);
+      if (addr.type) setAddrFormType(normalizeAddressType(addr.type));
       if (addr.name) setCustomerName(addr.name);
       if (addr.phone) setCustomerMobile(addr.phone.replace(/\D/g, "").slice(-10));
     }
@@ -613,7 +687,7 @@ export const CheckoutView: React.FC = () => {
         setAddrFormCity(addr.city);
         setAddrFormState(addr.state);
         setAddrFormPincode(addr.pincode);
-        if (addr.type) setAddrFormType(addr.type as any);
+        if (addr.type) setAddrFormType(normalizeAddressType(addr.type));
       }
     }
     if (addresses.length > 0 || addrFormStreet) {
@@ -655,8 +729,6 @@ export const CheckoutView: React.FC = () => {
   const [cardName, setCardName] = useState("");
   const [saveCardForFuture, setSaveCardForFuture] = useState(true);
 
-  // ── Streamlined Checkout Flow: Defaults directly to Order Summary (Step 2)
-  const [checkoutStep, setCheckoutStep] = useState<"address" | "summary" | "payment">("summary");
   const [showMobileOrderDetails, setShowMobileOrderDetails] = useState(false);
 
   const getFormattedDate = (daysAhead: number) => {
@@ -724,7 +796,8 @@ export const CheckoutView: React.FC = () => {
       window.scrollTo(0, 0);
     }
 
-    const targetId = editingAddressId || selectedShippingAddressId || `addr-${Date.now()}`;
+    const targetId =
+      editingAddressId || selectedShippingAddressId || createClientAddressId();
     const newAddress: Address = {
       id: targetId,
       name: (customerName || addrFormName || "Customer").trim(),
@@ -980,26 +1053,31 @@ export const CheckoutView: React.FC = () => {
 
   // Air delivery amount configured by admin on product (or default ₹149)
   const adminAirCharge = activeCheckoutItems.reduce((max, it) => {
-    const custom = it.product.airFreightCharge ?? 
-      (it.product as any).specs?._shipping?.airFreightCharge ?? 
-      (it.product as any).specs?._shipping?.shippingCharge ?? 
+    const prodMeta = it.product as unknown as ShippingSpecsMeta;
+    const custom =
+      it.product.airFreightCharge ??
+      prodMeta.specs?._shipping?.airFreightCharge ??
+      prodMeta.specs?._shipping?.shippingCharge ??
       it.product.shippingCharge;
     return typeof custom === "number" && !isNaN(custom) ? Math.max(max, custom) : max;
   }, 149);
 
   // Surface delivery amount configured by admin on product (or default ₹99)
   const adminSurfaceCharge = activeCheckoutItems.reduce((max, it) => {
-    const custom = it.product.surfaceFreightCharge ?? 
-      (it.product as any).specs?._shipping?.surfaceFreightCharge ?? 
-      (it.product as any).specs?._shipping?.shippingCost;
+    const prodMeta = it.product as unknown as ShippingSpecsMeta;
+    const custom =
+      it.product.surfaceFreightCharge ??
+      prodMeta.specs?._shipping?.surfaceFreightCharge ??
+      prodMeta.specs?._shipping?.shippingCost;
     return typeof custom === "number" && !isNaN(custom) ? Math.max(max, custom) : max;
   }, 99);
   const effectiveSurfaceFee = isFreeStandardShipping ? 0 : adminSurfaceCharge;
 
   // Local Store Pickup amount configured by admin on product (default 0 / Free)
   const adminPickupCharge = activeCheckoutItems.reduce((max, it) => {
-    const custom = it.product.pickupCharge ?? 
-      (it.product as any).specs?._shipping?.pickupCharge;
+    const prodMeta = it.product as unknown as ShippingSpecsMeta;
+    const custom =
+      it.product.pickupCharge ?? prodMeta.specs?._shipping?.pickupCharge;
     return typeof custom === "number" && !isNaN(custom) ? Math.max(max, custom) : max;
   }, 0);
 
@@ -1033,27 +1111,30 @@ export const CheckoutView: React.FC = () => {
   );
 
   // Sync selected delivery method if the currently selected mode is not allowed on this product
-  React.useEffect(() => {
-    if (selectedDeliveryMethod === "faster_express" && !isAirAllowedOnCart) {
-      if (isSurfaceAllowedOnCart) {
-        setSelectedDeliveryMethod("standard");
-      } else if (isLocalPickupAllowedOnCart) {
-        setSelectedDeliveryMethod("store_pickup");
-      }
-    } else if (selectedDeliveryMethod === "standard" && !isSurfaceAllowedOnCart) {
-      if (isAirAllowedOnCart) {
-        setSelectedDeliveryMethod("faster_express");
-      } else if (isLocalPickupAllowedOnCart) {
-        setSelectedDeliveryMethod("store_pickup");
-      }
-    } else if (selectedDeliveryMethod === "store_pickup" && !isLocalPickupAllowedOnCart) {
-      if (isSurfaceAllowedOnCart) {
-        setSelectedDeliveryMethod("standard");
-      } else if (isAirAllowedOnCart) {
-        setSelectedDeliveryMethod("faster_express");
-      }
-    }
-  }, [isAirAllowedOnCart, isSurfaceAllowedOnCart, isLocalPickupAllowedOnCart, selectedDeliveryMethod]);
+  const fallbackDeliveryMethod =
+    selectedDeliveryMethod === "faster_express" && !isAirAllowedOnCart
+      ? isSurfaceAllowedOnCart
+        ? "standard"
+        : isLocalPickupAllowedOnCart
+          ? "store_pickup"
+          : selectedDeliveryMethod
+      : selectedDeliveryMethod === "standard" && !isSurfaceAllowedOnCart
+        ? isAirAllowedOnCart
+          ? "faster_express"
+          : isLocalPickupAllowedOnCart
+            ? "store_pickup"
+            : selectedDeliveryMethod
+        : selectedDeliveryMethod === "store_pickup" && !isLocalPickupAllowedOnCart
+          ? isSurfaceAllowedOnCart
+            ? "standard"
+            : isAirAllowedOnCart
+              ? "faster_express"
+              : selectedDeliveryMethod
+          : selectedDeliveryMethod;
+
+  if (fallbackDeliveryMethod !== selectedDeliveryMethod) {
+    setSelectedDeliveryMethod(fallbackDeliveryMethod);
+  }
 
   // ── Section 23 Promo Coupon Application (Server-Authoritative)
   const handleApplyCoupon = async (code: string) => {
@@ -1232,7 +1313,7 @@ export const CheckoutView: React.FC = () => {
     } else {
       // Create new
       const newAddr: Address = {
-        id: `addr-${Date.now()}`,
+        id: createClientAddressId(),
         name: addrFormName,
         phone: addrFormPhone,
         street: addrFormStreet,
@@ -1385,7 +1466,7 @@ export const CheckoutView: React.FC = () => {
 
     setIsSubmitting(true);
     let confirmedOrderNumber: string | null = null;
-    const submitStart = Date.now();
+    const submitStart = nowEpochMs();
 
     try {
       const fullAddressStr = `${selectedAddr.name}, ${selectedAddr.street}, ${selectedAddr.city}, ${selectedAddr.state} - ${selectedAddr.pincode}`;
@@ -1403,15 +1484,18 @@ export const CheckoutView: React.FC = () => {
         } catch {}
       }
 
-      const orderPayloadItems = (orderItems || []).map((i) => ({
-        productId: i.product?.id || (i as any).id,
-        variantId: i.variant?.id || null,
-        productName: i.product?.name || (i as any).name || "Hardware Component",
-        productSku: i.variant?.sku || i.product?.sku || (i as any).sku || "",
-        price: i.variant?.price || i.product?.price || (i as any).price || 0,
-        quantity: i.quantity || 1,
-        image: i.product?.images?.[0] || i.product?.image || (i as any).image,
-      }));
+      const orderPayloadItems = (orderItems || []).map((i) => {
+        const legacy = i as CartItem & LegacyOrderItemFields;
+        return {
+          productId: String(i.product?.id || legacy.id || ""),
+          variantId: i.variant?.id || null,
+          productName: i.product?.name || legacy.name || "Hardware Component",
+          productSku: i.variant?.sku || i.product?.sku || legacy.sku || "",
+          price: i.variant?.price || i.product?.price || legacy.price || 0,
+          quantity: i.quantity || 1,
+          image: i.product?.images?.[0] || i.product?.image || legacy.image,
+        };
+      });
 
       const res = await createCustomerOrder(fullAddressStr, selectedAddr.id, {
         couponCode: appliedCoupon ? couponCode : undefined,
@@ -1537,11 +1621,11 @@ export const CheckoutView: React.FC = () => {
         );
         return;
       }
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.warn("Order placement fallback:", e);
       setIsSubmitting(false);
       setValidationError(
-        e?.message ||
+        (e instanceof Error ? e.message : "") ||
           "An unexpected network error occurred while placing your order. Please try again.",
       );
       return;
@@ -1574,19 +1658,15 @@ export const CheckoutView: React.FC = () => {
 
     // Cache order in browser storage so Admin Operations & Customer Orders reflect it instantly
     try {
+      const legacyUserId = (user as (typeof user & { _id?: string }) | null)?._id;
       const orderEntry = {
         id: `ord-${confirmedOrderNumber}`,
         orderNumber: confirmedOrderNumber,
-        userId: user?.id || (user as any)?._id || undefined,
-        user_id: user?.id || (user as any)?._id || undefined,
+        userId: user?.id || legacyUserId || undefined,
+        user_id: user?.id || legacyUserId || undefined,
         customerEmail:
           customerEmail ||
-          (user?.email &&
-          !user.email.includes("@prayogindia.com") &&
-          !user.email.includes("@otp.") &&
-          !user.email.startsWith("user.")
-            ? user.email
-            : ""),
+          (user?.email && !isPlaceholderEmail(user.email) ? user.email : ""),
         customerMobile: customerMobile || selectedAddr.phone,
         customerPhone: customerMobile || selectedAddr.phone,
         user: {
@@ -1594,12 +1674,7 @@ export const CheckoutView: React.FC = () => {
           name: customerName || selectedAddr.name || "Customer",
           email:
             customerEmail ||
-            (user?.email &&
-            !user.email.includes("@prayogindia.com") &&
-            !user.email.includes("@otp.") &&
-            !user.email.startsWith("user.")
-              ? user.email
-              : ""),
+            (user?.email && !isPlaceholderEmail(user.email) ? user.email : ""),
           phone: customerMobile || selectedAddr.phone || "",
         },
         totalAmount: grandTotal,
@@ -1628,8 +1703,13 @@ export const CheckoutView: React.FC = () => {
       };
 
       const existingStored = typeof window !== "undefined" ? localStorage.getItem("prayog_placed_orders") : null;
-      const list = existingStored ? JSON.parse(existingStored) : [];
-      const deduplicated = [orderEntry, ...list.filter((o: any) => o.orderNumber !== confirmedOrderNumber)];
+      const list = (existingStored ? JSON.parse(existingStored) : []) as Array<{
+        orderNumber?: string;
+      }>;
+      const deduplicated = [
+        orderEntry,
+        ...list.filter((o) => o.orderNumber !== confirmedOrderNumber),
+      ];
       if (typeof window !== "undefined") {
         localStorage.setItem("prayog_placed_orders", JSON.stringify(deduplicated));
       }
@@ -1642,7 +1722,7 @@ export const CheckoutView: React.FC = () => {
     }
 
     // Brief 300ms transition for smooth UI feel
-    const elapsed = Date.now() - submitStart;
+    const elapsed = nowEpochMs() - submitStart;
     if (elapsed < 300) {
       await new Promise((resolve) => setTimeout(resolve, 300 - elapsed));
     }
@@ -1677,7 +1757,7 @@ export const CheckoutView: React.FC = () => {
 
   // ── Order Confirmation Screen (Unified Single-Screen View matching Reference Layout)
   if (isOrderPlacedDemo) {
-    const displayItems =
+    const displayItems: CartItem[] =
       placedOrderItems.length > 0
         ? placedOrderItems
         : [
@@ -1685,13 +1765,21 @@ export const CheckoutView: React.FC = () => {
               product: {
                 id: "demo-item",
                 name: "Arduino UNO R3 Development Board",
+                sku: "PRG-ARD-001",
+                category: "Development Boards",
+                discount: "19% OFF",
+                rating: 4.9,
+                reviews: 1,
+                inStock: true,
+                description: "Arduino UNO R3 Development Board",
+                specs: {},
                 image:
                   "https://images.unsplash.com/photo-1553406830-ef2513450d76?w=200&auto=format&fit=crop&q=80",
                 price: placedOrderTotal || 241,
                 mrp: 299,
               },
               quantity: 1,
-            } as any,
+            },
           ];
 
     return (
@@ -1846,7 +1934,7 @@ export const CheckoutView: React.FC = () => {
             </div>
 
             <div className="divide-y divide-slate-100">
-              {displayItems.map((item: any, idx: number) => {
+              {displayItems.map((item, idx: number) => {
                 const itemPrice = item.variant ? item.variant.price : item.product.price;
                 return (
                   <div
@@ -2074,12 +2162,12 @@ export const CheckoutView: React.FC = () => {
               status: "Processing",
               totalAmount: placedOrderTotal || 241,
               paymentMethod: paymentMethod === "cod" ? "Cash on Delivery" : "Prepaid",
-              items: displayItems.map((it: any) => ({
+              items: displayItems.map((it) => ({
                 id: it.product?.id,
                 name: it.product?.name,
-                price: it.product?.price || it.price,
+                price: it.variant?.price || it.product?.price,
                 quantity: it.quantity,
-                sku: it.product?.sku,
+                sku: it.variant?.sku || it.product?.sku,
                 image: it.product?.image,
               })),
             }}

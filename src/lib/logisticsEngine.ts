@@ -116,12 +116,15 @@ export class LogisticsEngine {
       if (!p) return false;
       const name = (p.name || "").toLowerCase();
       const tags = (p.tags || []).map((t) => t.toLowerCase());
-      const pAny = p as any;
-      const shippingTag = (pAny.shippingTag || "").toLowerCase();
+      const pMeta = p as typeof p & {
+        shippingTag?: string;
+        airFreightAllowed?: boolean;
+      };
+      const shippingTag = (pMeta.shippingTag || "").toLowerCase();
       return (
         shippingTag === "battery item" ||
         shippingTag === "hazardous" ||
-        pAny.airFreightAllowed === false ||
+        pMeta.airFreightAllowed === false ||
         tags.some(
           (t) =>
             t.includes("battery") ||
@@ -179,7 +182,7 @@ export class LogisticsEngine {
         status: "Manifest Created",
         estimatedDelivery,
         weightKg,
-        trackingEvents: initialCheckpoints as any,
+        trackingEvents: JSON.parse(JSON.stringify(initialCheckpoints)),
         lastTrackingUpdate: new Date(),
         shippedAt: new Date(),
       },
@@ -192,7 +195,7 @@ export class LogisticsEngine {
         status: "Manifest Created",
         estimatedDelivery,
         weightKg,
-        trackingEvents: initialCheckpoints as any,
+        trackingEvents: JSON.parse(JSON.stringify(initialCheckpoints)),
         lastTrackingUpdate: new Date(),
       },
     });
@@ -296,7 +299,7 @@ export class LogisticsEngine {
     const currentEvents: TrackingCheckpoint[] = Array.isArray(
       shipment.trackingEvents,
     )
-      ? (shipment.trackingEvents as any as TrackingCheckpoint[])
+      ? (shipment.trackingEvents as unknown as TrackingCheckpoint[])
       : [];
 
     const nowIso = new Date().toISOString();
@@ -326,7 +329,7 @@ export class LogisticsEngine {
         );
 
         if (authRes.ok) {
-          const authData = await authRes.json();
+          const authData = (await authRes.json()) as { token?: string };
           const token = authData.token;
 
           const trackRes = await fetch(
@@ -337,15 +340,25 @@ export class LogisticsEngine {
           );
 
           if (trackRes.ok) {
-            const trackData = await trackRes.json();
+            const trackData = (await trackRes.json()) as {
+              tracking_data?: {
+                shipment_track_activities?: Array<{
+                  date?: string;
+                  location?: string;
+                  activity?: string;
+                  "sr-status-label"?: string;
+                }>;
+              };
+            };
             if (trackData.tracking_data?.shipment_track_activities) {
-              const liveActivities =
+              const liveActivities: TrackingCheckpoint[] =
                 trackData.tracking_data.shipment_track_activities.map(
-                  (act: any) => ({
+                  (act) => ({
                     timestamp: act.date || nowIso,
                     location: act.location || "In Transit Hub",
                     status: act.activity || "In Transit",
-                    message: act["sr-status-label"] || act.activity,
+                    message:
+                      act["sr-status-label"] || act.activity || "In Transit",
                   }),
                 );
 
@@ -360,7 +373,7 @@ export class LogisticsEngine {
                   where: { id: shipment.id },
                   data: {
                     status: newStatus,
-                    trackingEvents: liveActivities,
+                    trackingEvents: JSON.parse(JSON.stringify(liveActivities)),
                     lastTrackingUpdate: new Date(),
                     deliveredAt:
                       orderStatusUpdate === OrderStatus.DELIVERED
@@ -435,7 +448,7 @@ export class LogisticsEngine {
       where: { id: shipment.id },
       data: {
         status: newStatus,
-        trackingEvents: updatedEvents as any,
+        trackingEvents: JSON.parse(JSON.stringify(updatedEvents)),
         lastTrackingUpdate: new Date(),
         deliveredAt: newStatus === "Delivered" ? new Date() : undefined,
       },
@@ -477,9 +490,26 @@ export class LogisticsEngine {
    * Ingest and process inbound courier webhook payload
    */
   public static async handleCourierWebhook(
-    payload: any,
-    signature?: string | null,
+    payload: {
+      awb?: string;
+      awb_code?: string;
+      tracking_number?: string;
+      waybill?: string;
+      shipment_id?: string;
+      current_status?: string;
+      status?: string;
+      shipment_status?: string;
+      activity?: string;
+      location?: string;
+      city?: string;
+      scans?: Array<{ instructions?: string }>;
+      message?: string;
+      timestamp?: string;
+      scanned_at?: string;
+    },
+    _signature?: string | null,
   ) {
+    void _signature;
     if (!payload || typeof payload !== "object") {
       throw new Error("Invalid webhook payload.");
     }
@@ -554,7 +584,7 @@ export class LogisticsEngine {
     const currentEvents: TrackingCheckpoint[] = Array.isArray(
       shipment.trackingEvents,
     )
-      ? (shipment.trackingEvents as any as TrackingCheckpoint[])
+      ? (shipment.trackingEvents as unknown as TrackingCheckpoint[])
       : [];
 
     // Duplicate detection based on timestamp and status
@@ -579,7 +609,7 @@ export class LogisticsEngine {
       where: { id: shipment.id },
       data: {
         status: normalizedStatus,
-        trackingEvents: updatedEvents as any,
+        trackingEvents: JSON.parse(JSON.stringify(updatedEvents)),
         lastTrackingUpdate: new Date(),
         deliveredAt: normalizedStatus === "Delivered" ? new Date() : undefined,
       },

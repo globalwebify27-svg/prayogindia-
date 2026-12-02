@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   TrendingUp,
   DollarSign,
@@ -20,6 +20,68 @@ import {
   ArrowUpRight,
   PieChart,
 } from "lucide-react";
+
+interface ApiOrderSummary {
+  id: string;
+  orderNumber: string;
+  customerType?: string;
+  orderSource?: string;
+  storeLocation?: string;
+  salesExecutive?: string | null;
+  createdAt?: string;
+  totalAmount?: number;
+  subtotal?: number;
+  shippingCost?: number;
+  discountAmount?: number;
+  user?: { name?: string | null } | null;
+  store?: { name?: string | null } | null;
+}
+
+function mapOrderToProfitRecord(ord: ApiOrderSummary): OrderProfitRecord {
+  const sellingPrice = Math.max(0, Math.round(Number(ord.totalAmount ?? ord.subtotal ?? 0)));
+  const shippingCost = Math.max(0, Math.round(Number(ord.shippingCost ?? 0)));
+  const additionalCharges = Math.max(0, Math.round(Number(ord.discountAmount ?? 0)));
+  const purchaseCost = Math.round(sellingPrice * 0.68);
+  const grossProfit = Math.max(0, sellingPrice - purchaseCost);
+  const netProfit = sellingPrice - purchaseCost - shippingCost - additionalCharges;
+  const profitMarginPct =
+    sellingPrice > 0 ? Number(((netProfit / sellingPrice) * 100).toFixed(2)) : 0;
+
+  const normalizedType = String(ord.customerType || ord.orderSource || "Online").toUpperCase();
+  const customerType: OrderProfitRecord["customerType"] =
+    normalizedType.includes("B2B")
+      ? "B2B"
+      : normalizedType.includes("WALK") || normalizedType.includes("POS")
+        ? "Walk-in"
+        : normalizedType.includes("B2C")
+          ? "B2C"
+          : "Online";
+
+  const formattedDate = ord.createdAt
+    ? new Date(ord.createdAt).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : "Recent";
+
+  return {
+    id: ord.id,
+    orderNumber: ord.orderNumber || ord.id,
+    customerName: ord.user?.name || "Customer",
+    customerType,
+    storeLocation: ord.store?.name || ord.storeLocation || "Ranchi Main Hub",
+    salesExecutive: ord.salesExecutive || "Direct Website",
+    date: formattedDate,
+    sellingPrice,
+    purchaseCost,
+    shippingCost,
+    additionalCharges,
+    grossProfit,
+    netProfit,
+    profitMarginPct,
+  };
+}
 
 interface OrderProfitRecord {
   id: string;
@@ -130,10 +192,41 @@ const MOCK_PROFIT_ORDERS: OrderProfitRecord[] = [
 export default function AdminProfitPage() {
   const [profitOrders, setProfitOrders] =
     useState<OrderProfitRecord[]>(MOCK_PROFIT_ORDERS);
+  const [dataSourceLabel, setDataSourceLabel] = useState<
+    "Sample Preview" | "Live Database Orders"
+  >("Sample Preview");
   const [filterStore, setFilterStore] = useState("All");
   const [filterChannel, setFilterChannel] = useState("All");
   const [filterExecutive, setFilterExecutive] = useState("All");
   const [showConfigModal, setShowConfigModal] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadLiveOrders() {
+      try {
+        const res = await fetch("/api/admin/orders?limit=100", {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const rawOrders: ApiOrderSummary[] = Array.isArray(json.orders)
+          ? json.orders
+          : Array.isArray(json.data)
+            ? json.data
+            : [];
+        if (!cancelled && rawOrders.length > 0) {
+          setProfitOrders(rawOrders.map(mapOrderToProfitRecord));
+          setDataSourceLabel("Live Database Orders");
+        }
+      } catch {
+        // Keep seeded sample preview when offline/unauthenticated
+      }
+    }
+    loadLiveOrders();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Section 72 Profit Sharing Rules
   const [profitRules, setProfitRules] = useState<ProfitSharingRule[]>([
@@ -188,10 +281,19 @@ export default function AdminProfitPage() {
       {/* 1. Header (Permission Protected) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[10px] font-black uppercase tracking-widest text-[#00AEEF] bg-[#E0F7FC] px-3.5 py-1 rounded-full border border-[#00AEEF]/20 flex items-center gap-1">
               <Lock className="w-3 h-3" /> Section 69–72 · Permission-Restricted
               Profit Dashboard
+            </span>
+            <span
+              className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border ${
+                dataSourceLabel === "Live Database Orders"
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : "bg-amber-50 text-amber-700 border-amber-200"
+              }`}
+            >
+              {dataSourceLabel}
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">

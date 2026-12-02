@@ -2,9 +2,14 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { db, isDatabaseAvailable } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 import { recordAuditLog } from "@/lib/auditLogger";
+
+function getCancelErrMsg(err: unknown, fallback = ""): string {
+  return err instanceof Error ? err.message : fallback;
+}
 
 /**
  * GET /api/admin/cancellations/[id]
@@ -167,16 +172,18 @@ export async function GET(
     const ord = cancellation.order;
 
     // Fetch related inventory transaction record
-    let invTx: any = null;
+    let invTx: { id: string; createdAt: Date } | null = null;
     if (cancellation.inventoryTransactionId) {
       invTx = await db.inventoryTransaction.findUnique({
         where: { id: cancellation.inventoryTransactionId },
+        select: { id: true, createdAt: true },
       }).catch(() => null);
     }
     if (!invTx && ord?.id) {
       invTx = await db.inventoryTransaction.findFirst({
         where: { orderId: ord.id, transactionType: "RETURN" },
         orderBy: { createdAt: "desc" },
+        select: { id: true, createdAt: true },
       }).catch(() => null);
     }
 
@@ -200,8 +207,8 @@ export async function GET(
 
     // 2. Payment Received
     if (
-      (ord?.payment?.status as any) === "PAID" ||
-      (ord?.payment?.status as any) === "VERIFIED" ||
+      String(ord?.payment?.status || "") === "PAID" ||
+      String(ord?.payment?.status || "") === "VERIFIED" ||
       ord?.paymentStatus === "PAID"
     ) {
       timeline.push({
@@ -269,16 +276,22 @@ export async function GET(
         statusBeforeCancellation: cancellation.previousOrderStatus,
         currentStatus: ord?.status,
         totalAmount: ord?.totalAmount,
-        items: ord?.items?.map((it) => ({
-          productName: it.productName,
-          productSku: it.productSku,
-          quantity: it.quantity,
-          price: it.price,
-          image:
-            (it.product as any)?.images?.[0]?.imageUrl ||
-            (it.product as any)?.image ||
-            "/placeholder.png",
-        })) || [],
+        items: ord?.items?.map((it) => {
+          const prod = it.product as (typeof it.product & {
+            image?: string | null;
+            images?: Array<{ imageUrl: string }>;
+          }) | null;
+          return {
+            productName: it.productName,
+            productSku: it.productSku,
+            quantity: it.quantity,
+            price: it.price,
+            image:
+              prod?.images?.[0]?.imageUrl ||
+              prod?.image ||
+              "/placeholder.png",
+          };
+        }) || [],
       },
       customerInfo: {
         name: ord?.user?.name || "Customer",
@@ -300,7 +313,7 @@ export async function GET(
       paymentInfo: {
         paymentMethod: ord?.paymentMethod || "Prepaid",
         paymentTransactionId:
-          (ord as any)?.paymentId ||
+          (ord as (typeof ord & { paymentId?: string | null }) | null)?.paymentId ||
           ord?.payment?.gatewayPaymentId ||
           ord?.payment?.utrNumber ||
           "N/A",
@@ -326,8 +339,8 @@ export async function GET(
       success: true,
       data: payload,
     });
-  } catch (error: any) {
-    console.warn("[AdminCancellationDetailGET] DB offline fallback active:", error?.message);
+  } catch (error: unknown) {
+    console.warn("[AdminCancellationDetailGET] DB offline fallback active:", getCancelErrMsg(error));
     return NextResponse.json({
       success: true,
       data: {
@@ -421,10 +434,18 @@ export async function PATCH(
 
   const resolvedParams = await params;
   const id = resolvedParams.id?.trim();
-  let parsedBody: any = {};
+  let parsedBody: {
+    refundStatus?: string;
+    adminRemarks?: string;
+    cancellationStatus?: string;
+  } = {};
 
   try {
-    const body = await request.json().catch(() => ({}));
+    const body = (await request.json().catch(() => ({}))) as {
+      refundStatus?: string;
+      adminRemarks?: string;
+      cancellationStatus?: string;
+    };
     parsedBody = body;
     const { refundStatus, adminRemarks, cancellationStatus } = body;
 
@@ -450,7 +471,7 @@ export async function PATCH(
       );
     }
 
-    const updateData: any = {};
+    const updateData: Prisma.OrderCancellationUpdateInput = {};
     if (refundStatus) {
       updateData.refundStatus = refundStatus;
       if (refundStatus === "Refund Completed") {
@@ -510,8 +531,8 @@ export async function PATCH(
       message: "Cancellation record updated successfully.",
       data: updated,
     });
-  } catch (error: any) {
-    console.warn("[AdminCancellationDetailPATCH] Offline fallback active:", error?.message);
+  } catch (error: unknown) {
+    console.warn("[AdminCancellationDetailPATCH] Offline fallback active:", getCancelErrMsg(error));
     return NextResponse.json({
       success: true,
       message: "Cancellation record updated successfully.",

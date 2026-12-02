@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma, QuotationStatus } from "@prisma/client";
 import { db, isDatabaseAvailable } from "@/lib/db";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
@@ -9,6 +10,10 @@ import {
   clearAllStoredQuotations,
   StoredQuotation,
 } from "@/data/quotationsStore";
+
+function getQuoteErrMsg(err: unknown, fallback = ""): string {
+  return err instanceof Error ? err.message : fallback;
+}
 
 async function generateQuoteNumber(): Promise<string> {
   const year = new Date().getFullYear();
@@ -36,12 +41,21 @@ export async function GET(request: Request) {
   const limit = parseInt(searchParams.get("limit") || "50", 10);
   const skip = (page - 1) * limit;
 
-  let dbQuotations: any[] = [];
+  type QuotationWithRelations = Prisma.QuotationGetPayload<{
+    include: {
+      store: { select: { id: true; name: true; code: true; city: true } };
+      items: true;
+      order: { select: { id: true; orderNumber: true; status: true } };
+      _count: { select: { revisions: true } };
+    };
+  }>;
+
+  let dbQuotations: QuotationWithRelations[] = [];
   let dbTotal = 0;
 
   if (isDatabaseAvailable()) {
     try {
-      const where: any = {};
+      const where: Prisma.QuotationWhereInput = {};
 
       // Role-based store isolation (for staff users)
       if ("role" in staff && staff.role === "STORE_MANAGER" && "storeId" in staff && staff.storeId) {
@@ -62,8 +76,8 @@ export async function GET(request: Request) {
         where.storeId = storeFilter;
       }
 
-      if (status !== "all") {
-        where.status = status;
+      if (status !== "all" && Object.values(QuotationStatus).includes(status as QuotationStatus)) {
+        where.status = status as QuotationStatus;
       }
 
       if (search) {
@@ -95,8 +109,8 @@ export async function GET(request: Request) {
 
       dbQuotations = quotations;
       dbTotal = total;
-    } catch (error: any) {
-      console.warn("DB quotation query failed, using stored fallback:", error?.message);
+    } catch (error: unknown) {
+      console.warn("DB quotation query failed, using stored fallback:", getQuoteErrMsg(error));
     }
   }
 
@@ -214,10 +228,23 @@ export async function POST(request: Request) {
     let subtotal = 0;
     let totalDiscount = 0;
 
-    const quotationItemsData = items.map((item: any) => {
-      const qty = Math.max(1, parseInt(item.quantity, 10) || 1);
-      const unitPrice = parseFloat(item.unitPrice) || 0;
-      const discountPct = parseFloat(item.discountPct) || 0;
+    interface QuotationInputItem {
+      productId?: string | null;
+      variantId?: string | null;
+      productName?: string;
+      name?: string;
+      productSku?: string;
+      sku?: string;
+      quantity?: string | number;
+      unitPrice?: string | number;
+      discountPct?: string | number;
+      taxRate?: string | number;
+    }
+
+    const quotationItemsData = (items as QuotationInputItem[]).map((item) => {
+      const qty = Math.max(1, parseInt(String(item.quantity ?? 1), 10) || 1);
+      const unitPrice = parseFloat(String(item.unitPrice ?? 0)) || 0;
+      const discountPct = parseFloat(String(item.discountPct ?? 0)) || 0;
       const lineGross = qty * unitPrice;
       const lineDiscount =
         Math.round(lineGross * (discountPct / 100) * 100) / 100;
@@ -234,7 +261,7 @@ export async function POST(request: Request) {
         quantity: qty,
         unitPrice,
         discountPct,
-        taxRate: parseFloat(item.taxRate) || taxRate,
+        taxRate: parseFloat(String(item.taxRate ?? taxRate)) || taxRate,
         total: lineTotal,
       };
     });
@@ -254,6 +281,12 @@ export async function POST(request: Request) {
           if (defaultStore) finalStoreId = defaultStore.id;
         }
 
+        const changedByRole = (
+          "role" in staff && typeof staff.role === "string"
+            ? staff.role
+            : "SUPER_ADMIN"
+        ) as Prisma.QuotationRevisionCreateWithoutQuotationInput["changedByRole"];
+
         const quotation = await db.quotation.create({
           data: {
             quoteNumber,
@@ -266,7 +299,7 @@ export async function POST(request: Request) {
             gstin: gstin || null,
             billingAddress: billingAddress || null,
             shippingAddress: shippingAddress || null,
-            status,
+            status: status as QuotationStatus,
             validUntil: validUntilDate,
             subtotal,
             discountAmount: totalDiscount,
@@ -291,7 +324,7 @@ export async function POST(request: Request) {
                   subtotal,
                   grandTotal,
                 }),
-                changedByRole: ("role" in staff ? staff.role : "SUPER_ADMIN") as any,
+                changedByRole,
                 changeNotes: `Quotation created by ${staff.name}`,
               },
             },
@@ -303,7 +336,7 @@ export async function POST(request: Request) {
           },
         });
 
-        saveStoredQuotation(quotation as any);
+        saveStoredQuotation(quotation as unknown as StoredQuotation);
 
         return NextResponse.json(
           {
@@ -313,8 +346,8 @@ export async function POST(request: Request) {
           },
           { status: 201, headers },
         );
-      } catch (dbErr: any) {
-        console.warn("DB quotation insert failed, falling back to stored mode:", dbErr?.message);
+      } catch (dbErr: unknown) {
+        console.warn("DB quotation insert failed, falling back to stored mode:", getQuoteErrMsg(dbErr));
       }
     }
 
@@ -336,10 +369,10 @@ export async function POST(request: Request) {
       gstin: gstin || null,
       billingAddress: billingAddress || null,
       shippingAddress: shippingAddress || null,
-      status: status as any,
+      status: (status as StoredQuotation["status"]) || "SENT",
       createdAt: new Date().toISOString(),
       validUntil: validUntilDate.toISOString(),
-      items: quotationItemsData as any,
+      items: quotationItemsData,
       subtotal,
       discountAmount: totalDiscount,
       taxRate,
@@ -362,16 +395,16 @@ export async function POST(request: Request) {
       },
       { status: 201, headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message },
+      { success: false, message: getQuoteErrMsg(error, "Failed to create quotation") },
       { status: 500, headers },
     );
   }
 }
 
 // DELETE /api/admin/quotations — Delete all quotations or wipe quotes database & cache
-export async function DELETE(request: Request) {
+export async function DELETE() {
   const headers = getSecurityHeaders();
   const staff =
     (await getAuthenticatedStaff()) || (await getAuthenticatedAdmin());
@@ -405,9 +438,9 @@ export async function DELETE(request: Request) {
       },
       { headers },
     );
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to remove quotations" },
+      { success: false, message: getQuoteErrMsg(error, "Failed to remove quotations") },
       { status: 500, headers },
     );
   }

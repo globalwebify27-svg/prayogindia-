@@ -5,24 +5,131 @@ import {
   buildCanonicalCategoryTree,
 } from "@/lib/categoryResolver";
 
+interface MockStoreRow {
+  id: string;
+  code: string;
+  status: string;
+  [key: string]: unknown;
+}
+
+interface MockStaffUserRow {
+  id: string;
+  storeId?: string | null;
+  role: string;
+  username?: string;
+  email?: string | null;
+  [key: string]: unknown;
+}
+
+interface MockProductRow {
+  id: string;
+  sku: string;
+  [key: string]: unknown;
+}
+
+interface MockInventoryRow {
+  id: string;
+  storeId: string;
+  productId: string;
+  quantity: number;
+  reservedQuantity?: number;
+  availableQuantity?: number;
+  product?: MockProductRow | null;
+  [key: string]: unknown;
+}
+
+interface MockOrderRow {
+  id: string;
+  orderNumber: string;
+  customerType?: string;
+  userId?: string;
+  [key: string]: unknown;
+}
+
+interface MockPaymentRow {
+  id: string;
+  orderId: string;
+  gatewayOrderId?: string;
+  [key: string]: unknown;
+}
+
+interface MockInvoiceRow {
+  id: string;
+  orderId: string;
+  [key: string]: unknown;
+}
+
+interface MockTransferRow {
+  id: string;
+  sourceStoreId: string;
+  destinationStoreId: string;
+  [key: string]: unknown;
+}
+
+type MockGenericRow = Record<string, unknown> & { id?: string };
+
+interface MockWhereFilter {
+  id?: string;
+  sku?: string;
+  code?: string | { equals?: string };
+  status?: string;
+  storeId?: string;
+  productId?: string;
+  username?: string;
+  email?: string;
+  couponCode?: string;
+  gatewayOrderId?: string;
+  customerType?: string;
+  orderNumber?: string | { startsWith?: string };
+  quantity?: { gte?: number };
+  role?: { in?: string[] };
+  storeId_productId?: { storeId: string; productId: string };
+  OR?: MockWhereFilter[];
+}
+
+interface MockIncludeArg {
+  staff?: { where?: { role?: string } };
+  storeInventory?: { where?: { storeId?: string } };
+}
+
+interface MockMutationData {
+  id?: string;
+  code?: string;
+  storeId?: string;
+  productId?: string;
+  sourceStoreId?: string;
+  destinationStoreId?: string;
+  quantity?: number | { increment?: number; decrement?: number };
+  items?: { create?: Array<MockGenericRow & { productId?: string }> };
+  [key: string]: unknown;
+}
+
+interface MockClientArgs {
+  where?: MockWhereFilter;
+  include?: MockIncludeArg;
+  data?: MockMutationData | MockMutationData[];
+  update?: MockMutationData;
+  create?: MockMutationData;
+}
+
 // ─── Hoisted shared mock state ───────────────────────────────────────────
 const mocks = vi.hoisted(() => {
   return {
-    staffSession: null as any,
-    customerSession: null as any,
-    stores: [] as any[],
-    staffUsers: [] as any[],
-    products: [] as any[],
-    storeInventories: [] as any[],
-    orders: [] as any[],
-    payments: [] as any[],
-    invoices: [] as any[],
-    inventoryTransactions: [] as any[],
-    stockTransfers: [] as any[],
-    devices: [] as any[],
-    users: [] as any[],
-    offers: [] as any[],
-    auditLogs: [] as any[],
+    staffSession: null as MockStaffUserRow | null,
+    customerSession: null as MockGenericRow | null,
+    stores: [] as MockStoreRow[],
+    staffUsers: [] as MockStaffUserRow[],
+    products: [] as MockProductRow[],
+    storeInventories: [] as MockInventoryRow[],
+    orders: [] as MockOrderRow[],
+    payments: [] as MockPaymentRow[],
+    invoices: [] as MockInvoiceRow[],
+    inventoryTransactions: [] as Array<MockGenericRow & { storeId?: string }>,
+    stockTransfers: [] as MockTransferRow[],
+    devices: [] as MockGenericRow[],
+    users: [] as Array<MockGenericRow & { id: string }>,
+    offers: [] as Array<MockGenericRow & { couponCode?: string }>,
+    auditLogs: [] as MockGenericRow[],
   };
 });
 
@@ -185,22 +292,29 @@ vi.mock("@/lib/email", () => ({
 
 vi.mock("@/lib/db", () => {
   const createTxProxy = () => {
-    const client: any = {
+    const asMutation = (d?: MockMutationData | MockMutationData[]): MockMutationData =>
+      (!d || Array.isArray(d) ? {} : d);
+
+    const client: Record<string, unknown> = {
       store: {
-        findMany: vi.fn(async (args?: any) => {
+        findMany: vi.fn(async (args?: MockClientArgs) => {
           let rows = [...mocks.stores];
-          if (args?.where?.status) rows = rows.filter((s) => s.status === args.where.status);
+          if (args?.where?.status) rows = rows.filter((s) => s.status === args.where?.status);
           return rows;
         }),
-        findFirst: vi.fn(async (args?: any) => {
+        findFirst: vi.fn(async (args?: MockClientArgs) => {
           const orList = args?.where?.OR || (args?.where ? [args.where] : []);
           const found =
             mocks.stores.find((s) =>
               orList.some(
-                (cond: any) =>
+                (cond: MockWhereFilter) =>
                   (cond.id && s.id === cond.id) ||
-                  (cond.code?.equals && s.code.toUpperCase() === String(cond.code.equals).toUpperCase()) ||
-                  (cond.code && typeof cond.code === "string" && s.code.toUpperCase() === cond.code.toUpperCase()),
+                  (typeof cond.code === "object" &&
+                    cond.code?.equals &&
+                    s.code.toUpperCase() === String(cond.code.equals).toUpperCase()) ||
+                  (cond.code &&
+                    typeof cond.code === "string" &&
+                    s.code.toUpperCase() === cond.code.toUpperCase()),
               ),
             ) || null;
           if (!found) return null;
@@ -215,49 +329,53 @@ vi.mock("@/lib/db", () => {
           }
           return found;
         }),
-        findUnique: vi.fn(async ({ where }: any) => {
+        findUnique: vi.fn(async ({ where }: MockClientArgs) => {
+          const codeStr = typeof where?.code === "string" ? where.code : where?.code?.equals;
           return (
             mocks.stores.find(
               (s) =>
-                (where.id && s.id === where.id) ||
-                (where.code && s.code.toUpperCase() === String(where.code).toUpperCase()),
+                (where?.id && s.id === where.id) ||
+                (codeStr && s.code.toUpperCase() === String(codeStr).toUpperCase()),
             ) || null
           );
         }),
-        create: vi.fn(async ({ data }: any) => {
-          const created = {
-            id: `str-${data.code.toLowerCase()}-${Date.now()}`,
+        create: vi.fn(async ({ data }: MockClientArgs) => {
+          const d = asMutation(data);
+          const created: MockStoreRow = {
+            id: `str-${String(d.code || "store").toLowerCase()}-${Date.now()}`,
+            code: String(d.code || "STORE"),
+            status: String(d.status || "Operational"),
             createdAt: new Date(),
             updatedAt: new Date(),
             totalStockUnits: 0,
             monthlyWalkInRevenue: 0,
-            ...data,
+            ...d,
           };
           mocks.stores.push(created);
           return created;
         }),
-        update: vi.fn(async ({ where, data }: any) => {
-          const row = mocks.stores.find((s) => s.id === where.id || s.code === where.code);
+        update: vi.fn(async ({ where, data }: MockClientArgs) => {
+          const row = mocks.stores.find((s) => s.id === where?.id || s.code === where?.code);
           if (!row) throw new Error("Store not found");
-          Object.assign(row, data);
+          Object.assign(row, asMutation(data));
           return row;
         }),
       },
       staffUser: {
-        findMany: vi.fn(async ({ where }: any = {}) => {
+        findMany: vi.fn(async ({ where }: MockClientArgs = {}) => {
           let rows = [...mocks.staffUsers];
           if (where?.storeId) rows = rows.filter((u) => u.storeId === where.storeId);
-          if (where?.role?.in) rows = rows.filter((u) => where.role.in.includes(u.role));
+          if (where?.role?.in) rows = rows.filter((u) => where.role?.in?.includes(u.role));
           return rows.map((u) => ({
             ...u,
             store: mocks.stores.find((s) => s.id === u.storeId) || null,
           }));
         }),
-        findFirst: vi.fn(async ({ where }: any) => {
-          const ors = where?.OR || [where];
+        findFirst: vi.fn(async ({ where }: MockClientArgs) => {
+          const ors = where?.OR || (where ? [where] : []);
           const found = mocks.staffUsers.find((u) =>
             ors.some(
-              (c: any) =>
+              (c: MockWhereFilter) =>
                 (c.id && u.id === c.id) ||
                 (c.username && u.username === c.username) ||
                 (c.email && u.email === c.email),
@@ -269,12 +387,12 @@ vi.mock("@/lib/db", () => {
             store: mocks.stores.find((s) => s.id === found.storeId) || null,
           };
         }),
-        findUnique: vi.fn(async ({ where }: any) => {
+        findUnique: vi.fn(async ({ where }: MockClientArgs) => {
           const found = mocks.staffUsers.find(
             (u) =>
-              (where.id && u.id === where.id) ||
-              (where.username && u.username === where.username) ||
-              (where.email && u.email === where.email),
+              (where?.id && u.id === where.id) ||
+              (where?.username && u.username === where.username) ||
+              (where?.email && u.email === where.email),
           );
           if (!found) return null;
           return {
@@ -282,13 +400,16 @@ vi.mock("@/lib/db", () => {
             store: mocks.stores.find((s) => s.id === found.storeId) || null,
           };
         }),
-        create: vi.fn(async ({ data }: any) => {
-          const created = {
+        create: vi.fn(async ({ data }: MockClientArgs) => {
+          const d = asMutation(data);
+          const created: MockStaffUserRow = {
             id: `staff-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            role: String(d.role || "STORE_MANAGER"),
+            username: String(d.username || "staff"),
             createdAt: new Date(),
             updatedAt: new Date(),
             lastLoginAt: null,
-            ...data,
+            ...d,
           };
           mocks.staffUsers.push(created);
           return {
@@ -296,10 +417,10 @@ vi.mock("@/lib/db", () => {
             store: mocks.stores.find((s) => s.id === created.storeId) || null,
           };
         }),
-        update: vi.fn(async ({ where, data }: any) => {
-          const row = mocks.staffUsers.find((u) => u.id === where.id);
+        update: vi.fn(async ({ where, data }: MockClientArgs) => {
+          const row = mocks.staffUsers.find((u) => u.id === where?.id);
           if (!row) throw new Error("Staff not found");
-          Object.assign(row, data, { updatedAt: new Date() });
+          Object.assign(row, asMutation(data), { updatedAt: new Date() });
           return {
             ...row,
             store: mocks.stores.find((s) => s.id === row.storeId) || null,
@@ -307,7 +428,7 @@ vi.mock("@/lib/db", () => {
         }),
       },
       product: {
-        findMany: vi.fn(async (args?: any) => {
+        findMany: vi.fn(async (args?: MockClientArgs) => {
           const storeFilterId = args?.include?.storeInventory?.where?.storeId;
           return mocks.products.map((p) => ({
             ...p,
@@ -317,11 +438,11 @@ vi.mock("@/lib/db", () => {
             storeSettings: [],
           }));
         }),
-        findFirst: vi.fn(async ({ where, include }: any) => {
-          const ors = where?.OR || [where];
+        findFirst: vi.fn(async ({ where, include }: MockClientArgs) => {
+          const ors = where?.OR || (where ? [where] : []);
           const p = mocks.products.find((item) =>
             ors.some(
-              (c: any) =>
+              (c: MockWhereFilter) =>
                 (c?.id && item.id === c.id) || (c?.sku && item.sku === c.sku),
             ),
           );
@@ -339,7 +460,7 @@ vi.mock("@/lib/db", () => {
         }),
       },
       storeInventory: {
-        findMany: vi.fn(async ({ where }: any = {}) => {
+        findMany: vi.fn(async ({ where }: MockClientArgs = {}) => {
           return mocks.storeInventories
             .filter((inv) => (!where?.storeId ? true : inv.storeId === where.storeId))
             .map((inv) => ({
@@ -348,7 +469,7 @@ vi.mock("@/lib/db", () => {
               product: mocks.products.find((p) => p.id === inv.productId) || inv.product,
             }));
         }),
-        findUnique: vi.fn(async ({ where }: any) => {
+        findUnique: vi.fn(async ({ where }: MockClientArgs) => {
           const key = where?.storeId_productId;
           if (!key) return null;
           return (
@@ -357,73 +478,103 @@ vi.mock("@/lib/db", () => {
             ) || null
           );
         }),
-        updateMany: vi.fn(async ({ where, data }: any) => {
+        updateMany: vi.fn(async ({ where, data }: MockClientArgs) => {
+          const d = asMutation(data);
           const matching = mocks.storeInventories.filter((inv) => {
-            if (where.storeId && inv.storeId !== where.storeId) return false;
-            if (where.productId && inv.productId !== where.productId) return false;
-            if (where.quantity?.gte !== undefined && inv.quantity < where.quantity.gte) {
+            if (where?.storeId && inv.storeId !== where.storeId) return false;
+            if (where?.productId && inv.productId !== where.productId) return false;
+            if (where?.quantity?.gte !== undefined && inv.quantity < where.quantity.gte) {
               return false;
             }
             return true;
           });
           for (const row of matching) {
-            if (data.quantity?.decrement) row.quantity -= data.quantity.decrement;
-            if (data.quantity?.increment) row.quantity += data.quantity.increment;
+            if (typeof d.quantity === "object" && d.quantity?.decrement) {
+              row.quantity -= d.quantity.decrement;
+            }
+            if (typeof d.quantity === "object" && d.quantity?.increment) {
+              row.quantity += d.quantity.increment;
+            }
             row.availableQuantity = Math.max(0, row.quantity - (row.reservedQuantity || 0));
           }
           return { count: matching.length };
         }),
-        update: vi.fn(async ({ where, data }: any) => {
-          const row = mocks.storeInventories.find((inv) => inv.id === where.id);
+        update: vi.fn(async ({ where, data }: MockClientArgs) => {
+          const d = asMutation(data);
+          const row = mocks.storeInventories.find((inv) => inv.id === where?.id);
           if (!row) throw new Error("Inventory not found");
-          if (data.quantity?.increment) row.quantity += data.quantity.increment;
-          else if (data.quantity?.decrement) row.quantity -= data.quantity.decrement;
-          else Object.assign(row, data);
+          if (typeof d.quantity === "object" && d.quantity?.increment) row.quantity += d.quantity.increment;
+          else if (typeof d.quantity === "object" && d.quantity?.decrement) row.quantity -= d.quantity.decrement;
+          else Object.assign(row, d);
           row.availableQuantity = Math.max(0, row.quantity - (row.reservedQuantity || 0));
           return row;
         }),
-        upsert: vi.fn(async ({ where, update, create }: any) => {
+        upsert: vi.fn(async ({ where, update, create }: MockClientArgs) => {
           const key = where?.storeId_productId;
-          let row = mocks.storeInventories.find(
-            (inv) => inv.storeId === key.storeId && inv.productId === key.productId,
-          );
-          if (row) {
+          const row = key
+            ? mocks.storeInventories.find(
+                (inv) => inv.storeId === key.storeId && inv.productId === key.productId,
+              )
+            : undefined;
+          if (row && update) {
             if (typeof update.quantity === "number") row.quantity = update.quantity;
-            else if (update.quantity?.increment) row.quantity += update.quantity.increment;
-            else if (update.quantity?.decrement) row.quantity -= update.quantity.decrement;
+            else if (typeof update.quantity === "object" && update.quantity?.increment) {
+              row.quantity += update.quantity.increment;
+            } else if (typeof update.quantity === "object" && update.quantity?.decrement) {
+              row.quantity -= update.quantity.decrement;
+            }
             row.availableQuantity = Math.max(0, row.quantity - (row.reservedQuantity || 0));
             return row;
           }
-          const created = { id: `inv-${Date.now()}`, reservedQuantity: 0, ...create };
+          const created: MockInventoryRow = {
+            id: `inv-${Date.now()}`,
+            storeId: String(create?.storeId || ""),
+            productId: String(create?.productId || ""),
+            reservedQuantity: 0,
+            ...create,
+            quantity: typeof create?.quantity === "number" ? create.quantity : 0,
+          };
           mocks.storeInventories.push(created);
           return created;
         }),
-        create: vi.fn(async ({ data }: any) => {
-          const created = { id: `inv-${Date.now()}`, reservedQuantity: 0, ...data };
+        create: vi.fn(async ({ data }: MockClientArgs) => {
+          const d = asMutation(data);
+          const created: MockInventoryRow = {
+            id: `inv-${Date.now()}`,
+            storeId: String(d.storeId || ""),
+            productId: String(d.productId || ""),
+            reservedQuantity: 0,
+            ...d,
+            quantity: typeof d.quantity === "number" ? d.quantity : 0,
+          };
           mocks.storeInventories.push(created);
           return created;
         }),
-        createMany: vi.fn(async ({ data }: any) => {
+        createMany: vi.fn(async ({ data }: MockClientArgs) => {
           const rows = Array.isArray(data) ? data : [];
           rows.forEach((d, idx) =>
             mocks.storeInventories.push({
               id: `inv-${Date.now()}-${idx}`,
+              storeId: String(d.storeId || ""),
+              productId: String(d.productId || ""),
               reservedQuantity: 0,
               ...d,
+              quantity: typeof d.quantity === "number" ? d.quantity : 0,
             }),
           );
           return { count: rows.length };
         }),
       },
       offer: {
-        findFirst: vi.fn(async ({ where }: any) => {
+        findFirst: vi.fn(async ({ where }: MockClientArgs) => {
           return mocks.offers.find((o) => o.couponCode === where?.couponCode) || null;
         }),
       },
       user: {
         findFirst: vi.fn(async () => mocks.users[0] || null),
-        create: vi.fn(async ({ data }: any) => {
-          const u = { id: `usr-${Date.now()}`, ...data };
+        create: vi.fn(async ({ data }: MockClientArgs) => {
+          const d = asMutation(data);
+          const u = { id: `usr-${Date.now()}`, ...d };
           mocks.users.push(u);
           return u;
         }),
@@ -432,18 +583,19 @@ vi.mock("@/lib/db", () => {
         findFirst: vi.fn(async () => null),
         findMany: vi.fn(async () => []),
         updateMany: vi.fn(async () => ({ count: 0 })),
-        upsert: vi.fn(async ({ create }: any) => create),
+        upsert: vi.fn(async ({ create }: MockClientArgs) => create),
       },
       order: {
-        findMany: vi.fn(async ({ where }: any = {}) => {
+        findMany: vi.fn(async ({ where }: MockClientArgs = {}) => {
           return mocks.orders
             .filter((o) => {
               if (!where) return true;
               if (where.OR) {
                 return where.OR.some(
-                  (c: any) =>
+                  (c: MockWhereFilter) =>
                     (c.customerType && o.customerType === c.customerType) ||
-                    (c.orderNumber?.startsWith &&
+                    (typeof c.orderNumber === "object" &&
+                      c.orderNumber?.startsWith &&
                       String(o.orderNumber).startsWith(c.orderNumber.startsWith)),
                 );
               }
@@ -456,11 +608,11 @@ vi.mock("@/lib/db", () => {
               invoice: mocks.invoices.find((inv) => inv.orderId === o.id) || null,
             }));
         }),
-        findFirst: vi.fn(async ({ where }: any) => {
-          const ors = where?.OR || [where];
+        findFirst: vi.fn(async ({ where }: MockClientArgs) => {
+          const ors = where?.OR || (where ? [where] : []);
           const found = mocks.orders.find((o) =>
             ors.some(
-              (c: any) =>
+              (c: MockWhereFilter) =>
                 (c.id && o.id === c.id) ||
                 (c.orderNumber && o.orderNumber === c.orderNumber),
             ),
@@ -473,8 +625,8 @@ vi.mock("@/lib/db", () => {
             invoice: mocks.invoices.find((inv) => inv.orderId === found.id) || null,
           };
         }),
-        findUnique: vi.fn(async ({ where }: any) => {
-          const found = mocks.orders.find((o) => o.id === where.id);
+        findUnique: vi.fn(async ({ where }: MockClientArgs) => {
+          const found = mocks.orders.find((o) => o.id === where?.id);
           if (!found) return null;
           return {
             ...found,
@@ -483,17 +635,19 @@ vi.mock("@/lib/db", () => {
             invoice: mocks.invoices.find((inv) => inv.orderId === found.id) || null,
           };
         }),
-        create: vi.fn(async ({ data }: any) => {
+        create: vi.fn(async ({ data }: MockClientArgs) => {
+          const d = asMutation(data);
           const orderId = `ord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          const items = (data.items?.create || []).map((it: any, idx: number) => ({
+          const items = (d.items?.create || []).map((it, idx: number) => ({
             id: `oi-${idx}-${Date.now()}`,
             orderId,
             product: mocks.products.find((p) => p.id === it.productId) || null,
             ...it,
           }));
-          const created = {
-            ...data,
+          const created: MockOrderRow = {
+            ...d,
             id: orderId,
+            orderNumber: String(d.orderNumber || orderId),
             items,
             createdAt: new Date(),
             updatedAt: new Date(),
@@ -501,15 +655,15 @@ vi.mock("@/lib/db", () => {
           mocks.orders.push(created);
           return created;
         }),
-        update: vi.fn(async ({ where, data }: any) => {
-          const row = mocks.orders.find((o) => o.id === where.id);
+        update: vi.fn(async ({ where, data }: MockClientArgs) => {
+          const row = mocks.orders.find((o) => o.id === where?.id);
           if (!row) throw new Error("Order not found");
-          Object.assign(row, data, { updatedAt: new Date() });
+          Object.assign(row, asMutation(data), { updatedAt: new Date() });
           return row;
         }),
       },
       payment: {
-        findFirst: vi.fn(async ({ where }: any) => {
+        findFirst: vi.fn(async ({ where }: MockClientArgs) => {
           const found = mocks.payments.find(
             (p) => where?.gatewayOrderId && p.gatewayOrderId === where.gatewayOrderId,
           );
@@ -527,33 +681,46 @@ vi.mock("@/lib/db", () => {
               : null,
           };
         }),
-        create: vi.fn(async ({ data }: any) => {
-          const p = { id: `pay-${Date.now()}`, createdAt: new Date(), ...data };
+        create: vi.fn(async ({ data }: MockClientArgs) => {
+          const d = asMutation(data);
+          const p: MockPaymentRow = {
+            id: `pay-${Date.now()}`,
+            orderId: String(d.orderId || ""),
+            createdAt: new Date(),
+            ...d,
+          };
           mocks.payments.push(p);
           return p;
         }),
-        update: vi.fn(async ({ where, data }: any) => {
-          const row = mocks.payments.find((p) => p.id === where.id);
-          if (row) Object.assign(row, data);
+        update: vi.fn(async ({ where, data }: MockClientArgs) => {
+          const row = mocks.payments.find((p) => p.id === where?.id);
+          if (row) Object.assign(row, asMutation(data));
           return row;
         }),
       },
       invoice: {
-        create: vi.fn(async ({ data }: any) => {
-          const inv = { id: `inv-${Date.now()}`, invoiceDate: new Date(), createdAt: new Date(), ...data };
+        create: vi.fn(async ({ data }: MockClientArgs) => {
+          const d = asMutation(data);
+          const inv: MockInvoiceRow = {
+            id: `inv-${Date.now()}`,
+            orderId: String(d.orderId || ""),
+            invoiceDate: new Date(),
+            createdAt: new Date(),
+            ...d,
+          };
           mocks.invoices.push(inv);
           return inv;
         }),
         count: vi.fn(async () => mocks.invoices.length),
       },
       inventoryTransaction: {
-        findMany: vi.fn(async ({ where }: any = {}) => {
+        findMany: vi.fn(async ({ where }: MockClientArgs = {}) => {
           return mocks.inventoryTransactions.filter((t) =>
             where?.storeId ? t.storeId === where.storeId : true,
           );
         }),
-        create: vi.fn(async ({ data }: any) => {
-          const tx = { id: `itx-${Date.now()}`, createdAt: new Date(), ...data };
+        create: vi.fn(async ({ data }: MockClientArgs) => {
+          const tx = { id: `itx-${Date.now()}`, createdAt: new Date(), ...asMutation(data) };
           mocks.inventoryTransactions.push(tx);
           return tx;
         }),
@@ -566,8 +733,8 @@ vi.mock("@/lib/db", () => {
             destinationStore: mocks.stores.find((s) => s.id === t.destinationStoreId),
           })),
         ),
-        findUnique: vi.fn(async ({ where }: any) => {
-          const t = mocks.stockTransfers.find((row) => row.id === where.id);
+        findUnique: vi.fn(async ({ where }: MockClientArgs) => {
+          const t = mocks.stockTransfers.find((row) => row.id === where?.id);
           if (!t) return null;
           return {
             ...t,
@@ -575,30 +742,33 @@ vi.mock("@/lib/db", () => {
             destinationStore: mocks.stores.find((s) => s.id === t.destinationStoreId),
           };
         }),
-        create: vi.fn(async ({ data }: any) => {
+        create: vi.fn(async ({ data }: MockClientArgs) => {
+          const d = asMutation(data);
           const id = `tr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
-          const items = (data.items?.create || []).map((it: any, idx: number) => ({
+          const items = (d.items?.create || []).map((it, idx: number) => ({
             id: `tri-${idx}`,
             transferId: id,
             product: mocks.products.find((p) => p.id === it.productId) || null,
             ...it,
           }));
-          const created = {
+          const created: MockTransferRow = {
             id,
+            sourceStoreId: String(d.sourceStoreId || ""),
+            destinationStoreId: String(d.destinationStoreId || ""),
             createdAt: new Date(),
             updatedAt: new Date(),
-            ...data,
+            ...d,
             items,
-            sourceStore: mocks.stores.find((s) => s.id === data.sourceStoreId) || null,
-            destinationStore: mocks.stores.find((s) => s.id === data.destinationStoreId) || null,
+            sourceStore: mocks.stores.find((s) => s.id === d.sourceStoreId) || null,
+            destinationStore: mocks.stores.find((s) => s.id === d.destinationStoreId) || null,
           };
           mocks.stockTransfers.push(created);
           return created;
         }),
-        update: vi.fn(async ({ where, data }: any) => {
-          const row = mocks.stockTransfers.find((t) => t.id === where.id);
+        update: vi.fn(async ({ where, data }: MockClientArgs) => {
+          const row = mocks.stockTransfers.find((t) => t.id === where?.id);
           if (!row) throw new Error("Transfer not found");
-          Object.assign(row, data, { updatedAt: new Date() });
+          Object.assign(row, asMutation(data), { updatedAt: new Date() });
           return {
             ...row,
             sourceStore: mocks.stores.find((s) => s.id === row.sourceStoreId),
@@ -612,13 +782,13 @@ vi.mock("@/lib/db", () => {
         updateMany: vi.fn(async () => ({ count: 1 })),
       },
       auditLog: {
-        create: vi.fn(async ({ data }: any) => {
-          const entry = { id: `aud-${Date.now()}`, ...data };
+        create: vi.fn(async ({ data }: MockClientArgs) => {
+          const entry = { id: `aud-${Date.now()}`, ...asMutation(data) };
           mocks.auditLogs.push(entry);
           return entry;
         }),
       },
-      $transaction: vi.fn(async (fn: any) => fn(client)),
+      $transaction: vi.fn(async (fn: (tx: Record<string, unknown>) => unknown) => fn(client)),
     };
     return client;
   };
@@ -1227,6 +1397,7 @@ describe("Offline Physical Store Management & POS Suite", () => {
       (i) => i.productId === "prd-arduino-uno" && i.storeId === createdStore.data.id,
     );
     expect(jaipurInv).toBeTruthy();
+    if (!jaipurInv) throw new Error("Expected Jaipur inventory record");
     jaipurInv.quantity = 7;
     jaipurInv.availableQuantity = 7;
 

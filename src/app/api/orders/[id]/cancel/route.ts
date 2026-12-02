@@ -70,14 +70,24 @@ export async function POST(
     );
   }
 
-  let payload: any = {};
+  interface CancelOrderBody {
+    reason?: string;
+    comment?: string;
+    initiatedBy?: string;
+    status?: string;
+    paymentMethod?: string;
+    totalAmount?: number;
+    orderNumber?: string;
+  }
+
+  let payload: CancelOrderBody = {};
   let canRefId = generateCancellationRefId();
   let cleanComment: string | null = null;
   let cancelReason = "Ordered by mistake";
   let initiator = "Customer";
 
   try {
-    const body = await request.json().catch(() => ({}));
+    const body = (await request.json().catch(() => ({}))) as CancelOrderBody;
     payload = body;
     const { reason, comment, initiatedBy = "Customer" } = body;
     cancelReason = reason || cancelReason;
@@ -85,7 +95,7 @@ export async function POST(
     cleanComment = comment ? String(comment).trim().slice(0, 1000) : null;
 
     // Validate reason
-    if (!reason || !CANCELLATION_REASONS.includes(reason as any)) {
+    if (!reason || !(CANCELLATION_REASONS as readonly string[]).includes(reason)) {
       return NextResponse.json(
         {
           success: false,
@@ -107,8 +117,8 @@ export async function POST(
     }
 
     // Ineligible status check
-    const rawStatus = (payload as any)?.status ? String((payload as any).status).toUpperCase() : null;
-    if (rawStatus && INELIGIBLE_STATUSES.includes(rawStatus as any)) {
+    const rawStatus = payload.status ? String(payload.status).toUpperCase() : null;
+    if (rawStatus && (INELIGIBLE_STATUSES as readonly string[]).includes(rawStatus)) {
       return NextResponse.json(
         { success: false, message: "Orders that are shipped, out for delivery, or delivered cannot be cancelled. Please use Return or Replacement." },
         { status: 400, headers },
@@ -224,7 +234,7 @@ export async function POST(
 
     const isPrepaid =
       order.paymentStatus === "PAID" ||
-      (!isCod && (order.paymentStatus as any) !== "FAILED");
+      (!isCod && String(order.paymentStatus) !== "FAILED");
 
     const refundStatus = isPrepaid ? "Refund Initiated" : "Not Applicable";
     const refundAmount = isPrepaid ? order.totalAmount : 0;
@@ -233,9 +243,8 @@ export async function POST(
 
     // 5. Atomic Cancellation & Single-Stock-Restoration Transaction
     let inventoryTxnId: string | null = null;
-    let newCancellationRecord: any = null;
 
-    await db.$transaction(async (tx) => {
+    const newCancellationRecord = await db.$transaction(async (tx) => {
       // 5a. Update Order Status
       await tx.order.update({
         where: { id: order.id },
@@ -305,7 +314,7 @@ export async function POST(
       }
 
       // 5d. Save OrderCancellation Record
-      newCancellationRecord = await tx.orderCancellation.create({
+      return await tx.orderCancellation.create({
         data: {
           orderId: order.id,
           cancellationReferenceId: canRefId,
@@ -374,32 +383,40 @@ export async function POST(
         inventoryRestorationStatus: "RESTORED",
       },
     }, { headers });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("[OrderCancel] Error:", error);
+    const errName = error instanceof Error ? error.name : "";
+    const errMsg = error instanceof Error ? error.message : String(error || "");
     // If DB is unreachable, return graceful mock cancellation
     if (
-      error.name === "PrismaClientInitializationError" ||
-      String(error?.message).includes("database server") ||
-      String(error?.message).includes("reach database")
+      errName === "PrismaClientInitializationError" ||
+      errMsg.includes("database server") ||
+      errMsg.includes("reach database")
     ) {
-      const isCodMock = (orderId.toLowerCase().includes("cod")) || String((payload as any)?.paymentMethod).toLowerCase().includes("cod");
+      const isCodMock =
+        orderId.toLowerCase().includes("cod") ||
+        String(payload.paymentMethod || "").toLowerCase().includes("cod");
       const mockRefundStatus = isCodMock ? "Not Applicable" : "Refund Initiated";
-      const mockRefundAmount = isCodMock ? 0 : ((payload as any)?.totalAmount || 1499);
+      const mockRefundAmount = isCodMock ? 0 : (payload.totalAmount || 1499);
       const mockRefundTxnId = isCodMock ? null : generateRefundTxnId();
+      const mockOrderNumber =
+        payload.orderNumber ||
+        (orderId.startsWith("PRG-") ? orderId : `PRG-2026-${orderId.slice(0, 6)}`);
+      const mockPrevStatus = payload.status || "ORDER_PLACED";
 
       return NextResponse.json({
         success: true,
         message: "Your order has been cancelled successfully.",
         data: {
           orderId,
-          orderNumber: (payload as any)?.orderNumber || (orderId.startsWith("PRG-") ? orderId : `PRG-2026-${orderId.slice(0, 6)}`),
+          orderNumber: mockOrderNumber,
           orderStatus: "CANCELLED",
           cancellationReferenceId: canRefId,
           cancellationDate: new Date().toISOString(),
           cancellationReason: cancelReason,
           cancellationComment: cleanComment,
           cancellationInitiatedBy: initiator,
-          previousOrderStatus: (payload as any)?.status || "ORDER_PLACED",
+          previousOrderStatus: mockPrevStatus,
           cancellationStatus: "CONFIRMED",
           refundStatus: mockRefundStatus,
           refundAmount: mockRefundAmount,
@@ -408,14 +425,14 @@ export async function POST(
         },
         cancellation: {
           orderId,
-          orderNumber: (payload as any)?.orderNumber || (orderId.startsWith("PRG-") ? orderId : `PRG-2026-${orderId.slice(0, 6)}`),
+          orderNumber: mockOrderNumber,
           orderStatus: "CANCELLED",
           cancellationReferenceId: canRefId,
           cancellationDate: new Date().toISOString(),
           cancellationReason: cancelReason,
           cancellationComment: cleanComment,
           cancellationInitiatedBy: initiator,
-          previousOrderStatus: (payload as any)?.status || "ORDER_PLACED",
+          previousOrderStatus: mockPrevStatus,
           cancellationStatus: "CONFIRMED",
           refundStatus: mockRefundStatus,
           refundAmount: mockRefundAmount,
@@ -426,7 +443,7 @@ export async function POST(
     }
 
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to cancel order." },
+      { success: false, message: errMsg || "Failed to cancel order." },
       { status: 500, headers },
     );
   }
