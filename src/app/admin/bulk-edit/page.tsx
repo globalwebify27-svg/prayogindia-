@@ -24,7 +24,13 @@ import {
   FolderSync,
 } from "lucide-react";
 import { PRODUCTS, Product } from "@/data/mockData";
+import { CATEGORIES_HIERARCHY } from "@/data/categoriesHierarchy";
+import { resolveCanonicalCategoryPair } from "@/lib/categoryResolver";
 import { STORES, StoreId, ALL_STORE_IDS } from "@/data/storeConfig";
+
+type BulkEditableProduct = Product & {
+  gstPercent?: number;
+};
 
 type BulkAction =
   | "PRICE_PERCENT"
@@ -36,22 +42,79 @@ type BulkAction =
   | "CATEGORY_UPDATE"
   | "STOCK_UPDATE";
 
+function resolveInitialBulkMode(mode: string | null): {
+  action: BulkAction;
+  value: string;
+} {
+  if (mode === "discount") {
+    return { action: "DISCOUNT_PERCENT", value: "15" };
+  }
+  if (mode === "gst") {
+    return { action: "GST_RATE", value: "18" };
+  }
+  if (mode === "sku") {
+    return { action: "SKU_PREFIX", value: "PRG-2026" };
+  }
+  return { action: "PRICE_PERCENT", value: "10" };
+}
+
+function normalizeEditableProduct(raw: Record<string, unknown>): BulkEditableProduct {
+  const categoryInput =
+    typeof raw.category === "string"
+      ? raw.category
+      : typeof (raw.category as { name?: unknown } | undefined)?.name === "string"
+        ? String((raw.category as { name: string }).name)
+        : "Electronic Components";
+  const subcatInput =
+    typeof raw.subcategory === "string" ? raw.subcategory : undefined;
+  const canonical = resolveCanonicalCategoryPair(categoryInput, subcatInput);
+  const price = Number(raw.price) || 0;
+  const mrp = Number(raw.mrp) || Math.round(price * 1.25);
+
+  return {
+    ...(raw as unknown as Product),
+    id: String(raw.id || raw.sku || ""),
+    name: String(raw.name || "Untitled Product"),
+    sku: String(raw.sku || ""),
+    price,
+    mrp,
+    stock: Number(raw.stock) || 0,
+    inStock: Boolean(raw.inStock ?? Number(raw.stock) > 0),
+    category: canonical.categoryName,
+    subcategory: canonical.subcategory,
+    gstPercent:
+      typeof raw.gstRate === "number"
+        ? raw.gstRate
+        : typeof raw.gstPercent === "number"
+          ? raw.gstPercent
+          : 18,
+  };
+}
+
 function BulkEditContent() {
   const searchParams = useSearchParams();
   const initialMode = searchParams.get("mode");
+  const initialDefaults = resolveInitialBulkMode(initialMode);
 
-  const [products, setProducts] = useState<Product[]>(PRODUCTS);
+  const [products, setProducts] = useState<BulkEditableProduct[]>(() =>
+    PRODUCTS.map((p) =>
+      normalizeEditableProduct(p as unknown as Record<string, unknown>),
+    ),
+  );
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
 
   // Bulk Operation Drawer / Modal State
-  const [bulkActionType, setBulkActionType] =
-    useState<BulkAction>("PRICE_PERCENT");
-  const [bulkActionValue, setBulkActionValue] = useState("10");
+  const [bulkActionType, setBulkActionType] = useState<BulkAction>(
+    initialDefaults.action,
+  );
+  const [bulkActionValue, setBulkActionValue] = useState<string>(
+    initialDefaults.value,
+  );
   const [targetCategory, setTargetCategory] = useState(
-    "Arduino & Microcontrollers",
+    CATEGORIES_HIERARCHY[0]?.name || "Electronic Components",
   );
   const [targetStore, setTargetStore] = useState<StoreId>("ranchi");
   const [stockOperation, setStockOperation] = useState<
@@ -62,36 +125,54 @@ function BulkEditContent() {
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
 
-  // Synchronize initial mode from URL search query (e.g. ?mode=price, ?mode=discount, ?mode=gst, ?mode=sku)
+  // Load live PostgreSQL products so bulk updates act against real database IDs
   useEffect(() => {
-    if (initialMode === "price") {
-      setBulkActionType("PRICE_PERCENT");
-      setBulkActionValue("10");
-    } else if (initialMode === "discount") {
-      setBulkActionType("DISCOUNT_PERCENT");
-      setBulkActionValue("15");
-    } else if (initialMode === "gst") {
-      setBulkActionType("GST_RATE");
-      setBulkActionValue("18");
-    } else if (initialMode === "sku") {
-      setBulkActionType("SKU_PREFIX");
-      setBulkActionValue("PRG-2026");
+    let cancelled = false;
+    async function loadLiveProducts() {
+      try {
+        const res = await fetch("/api/products?limit=100", {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const items = Array.isArray(json.products) ? json.products : [];
+        if (!cancelled && items.length > 0) {
+          setProducts(
+            items.map((item: Record<string, unknown>) =>
+              normalizeEditableProduct(item),
+            ),
+          );
+        }
+      } catch {
+        // Keep seeded catalog fallback when offline
+      }
     }
-  }, [initialMode]);
+    loadLiveProducts();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  // Categories & Subcategories extraction
+  // Categories & Subcategories extraction (aligned with canonical taxonomy)
   const categories = [
     "All",
-    ...Array.from(new Set(PRODUCTS.map((p) => p.category))),
+    ...Array.from(
+      new Set([
+        ...CATEGORIES_HIERARCHY.map((c) => c.name),
+        ...products.map((p) => p.category),
+      ]),
+    ),
   ];
 
   const availableSubcategories = [
     "All",
     ...Array.from(
       new Set(
-        PRODUCTS.filter(
-          (p) => selectedCategory === "All" || p.category === selectedCategory,
-        ).map((p) => p.subcategory || "General"),
+        products
+          .filter(
+            (p) => selectedCategory === "All" || p.category === selectedCategory,
+          )
+          .map((p) => p.subcategory || "General"),
       ),
     ),
   ];
@@ -125,13 +206,25 @@ function BulkEditContent() {
   const handleApplyBulkUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedProductIds.length === 0) {
-      alert("Please select at least one product to apply bulk update.");
+      setErrorNotice("Please select at least one product to apply bulk update.");
       return;
     }
 
+    const requiresNumeric =
+      bulkActionType !== "SKU_PREFIX" && bulkActionType !== "CATEGORY_UPDATE";
     const numVal = parseFloat(bulkActionValue);
-    if (isNaN(numVal)) {
-      alert("Please enter a valid numeric value.");
+    if (requiresNumeric && isNaN(numVal)) {
+      setErrorNotice("Please enter a valid numeric value.");
+      return;
+    }
+
+    if (bulkActionType === "SKU_PREFIX" && !bulkActionValue.trim()) {
+      setErrorNotice("Please enter a valid alphanumeric SKU prefix.");
+      return;
+    }
+
+    if (bulkActionType === "CATEGORY_UPDATE" && !targetCategory.trim()) {
+      setErrorNotice("Please choose a target category.");
       return;
     }
 
@@ -156,11 +249,10 @@ function BulkEditContent() {
 
         const json = await res.json();
         if (res.ok && json.success) {
-          // Update local state for immediate visual responsiveness
           setProducts((prev) =>
             prev.map((prod) => {
               if (!selectedProductIds.includes(prod.id)) return prod;
-              const currentStock = (prod as any).stock || 25;
+              const currentStock = prod.stock ?? 25;
               let newStock = currentStock;
               if (stockOperation === "INCREMENT") {
                 newStock = Math.max(0, currentStock + numVal);
@@ -181,83 +273,94 @@ function BulkEditContent() {
           setErrorNotice(json.message || "Failed to update inventory.");
           return;
         }
-      } catch (err: any) {
-        setErrorNotice(
-          err.message || "Network error while updating inventory.",
-        );
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Network error while updating inventory.";
+        setErrorNotice(message);
         return;
       } finally {
         setSubmitting(false);
       }
     }
 
-    // 2. Pricing, SKU, GST, Discount and Category batch operations
-    setProducts((prev) =>
-      prev.map((prod) => {
-        if (!selectedProductIds.includes(prod.id)) return prod;
+    // 2. Persist Pricing, SKU, GST, Discount and Category batch operations to PostgreSQL
+    try {
+      setSubmitting(true);
+      setErrorNotice(null);
 
-        const updated = { ...prod };
+      const res = await fetch("/api/admin/products/bulk-update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: bulkActionType,
+          value:
+            bulkActionType === "CATEGORY_UPDATE"
+              ? targetCategory
+              : bulkActionType === "SKU_PREFIX"
+                ? bulkActionValue.trim().toUpperCase()
+                : numVal,
+          targetCategory:
+            bulkActionType === "CATEGORY_UPDATE" ? targetCategory : undefined,
+          productIds: selectedProductIds,
+        }),
+      });
 
-        switch (bulkActionType) {
-          case "PRICE_PERCENT": {
-            // Bulk Selling Price Percentage Update (e.g. supplier cost hike +10% or -5%)
-            const newPrice = Math.round(prod.price * (1 + numVal / 100));
-            updated.price = Math.max(1, newPrice);
-            if (updated.mrp < updated.price) {
-              updated.mrp = Math.round(updated.price * 1.25);
-            }
-            break;
-          }
-          case "PRICE_FLAT": {
-            // Bulk Selling Price Flat Update (e.g. +₹100)
-            updated.price = Math.max(1, prod.price + numVal);
-            if (updated.mrp < updated.price) {
-              updated.mrp = Math.round(updated.price * 1.2);
-            }
-            break;
-          }
-          case "MRP_UPDATE": {
-            // Bulk MRP Update (% markup above selling price)
-            updated.mrp = Math.round(prod.price * (1 + numVal / 100));
-            break;
-          }
-          case "DISCOUNT_PERCENT": {
-            // Bulk Discount % and Tag update
-            const discPercent = Math.max(0, Math.min(99, numVal));
-            updated.discount = `${Math.round(discPercent)}% OFF`;
-            updated.price = Math.round(prod.mrp * (1 - discPercent / 100));
-            break;
-          }
-          case "GST_RATE": {
-            // Bulk GST Rate update (e.g. 18%, 12%, 5%, 0%)
-            // @ts-ignore
-            updated.gstPercent = Math.round(numVal);
-            break;
-          }
-          case "SKU_PREFIX": {
-            // Bulk SKU Standardization (e.g. PRG-2026-ARD-001)
-            const cleanPrefix = bulkActionValue.trim().toUpperCase();
-            if (cleanPrefix && !prod.sku.startsWith(cleanPrefix)) {
-              updated.sku = `${cleanPrefix}-${prod.sku.replace(/^PRG-/, "")}`;
-            }
-            break;
-          }
-          case "CATEGORY_UPDATE": {
-            // Bulk Category reassignment
-            updated.category = targetCategory;
-            break;
-          }
-        }
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setErrorNotice(
+          json.message || "Failed to persist bulk product updates.",
+        );
+        return;
+      }
 
-        return updated;
-      }),
-    );
+      const updatedList: Array<{
+        id: string;
+        sku: string;
+        price: number;
+        mrp: number | null;
+        gstRate: number;
+        category?: string;
+        subcategory?: string;
+        discount?: string;
+      }> = Array.isArray(json.updatedProducts) ? json.updatedProducts : [];
 
-    setShowApplyModal(false);
-    setSuccessNotice(
-      `Successfully applied ${bulkActionType} to ${selectedProductIds.length} products!`,
-    );
-    setTimeout(() => setSuccessNotice(null), 5000);
+      const updatedById = new Map(updatedList.map((item) => [item.id, item]));
+      const updatedBySku = new Map(updatedList.map((item) => [item.sku, item]));
+
+      setProducts((prev) =>
+        prev.map((prod) => {
+          const serverUpdated =
+            updatedById.get(prod.id) || updatedBySku.get(prod.sku);
+          if (!serverUpdated) return prod;
+          return {
+            ...prod,
+            sku: serverUpdated.sku,
+            price: serverUpdated.price,
+            mrp: serverUpdated.mrp ?? prod.mrp,
+            gstPercent: serverUpdated.gstRate,
+            category: serverUpdated.category ?? prod.category,
+            subcategory: serverUpdated.subcategory ?? prod.subcategory,
+            discount: serverUpdated.discount ?? prod.discount,
+          };
+        }),
+      );
+
+      setShowApplyModal(false);
+      setSuccessNotice(
+        `Saved ${bulkActionType} for ${json.updatedCount ?? updatedList.length} product(s) to PostgreSQL!`,
+      );
+      setTimeout(() => setSuccessNotice(null), 5000);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Network error while saving bulk updates.";
+      setErrorNotice(message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -539,8 +642,7 @@ function BulkEditContent() {
                     </td>
 
                     <td className="py-3.5 text-center font-bold text-slate-800">
-                      {/* @ts-ignore */}
-                      {p.gstPercent || 18}%
+                      {p.gstPercent ?? 18}%
                     </td>
 
                     <td className="py-3.5 text-center">
@@ -594,7 +696,9 @@ function BulkEditContent() {
                 </label>
                 <select
                   value={bulkActionType}
-                  onChange={(e) => setBulkActionType(e.target.value as any)}
+                  onChange={(e) =>
+                    setBulkActionType(e.target.value as BulkAction)
+                  }
                   className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-900 focus:outline-none"
                 >
                   <option value="PRICE_PERCENT">
@@ -655,7 +759,14 @@ function BulkEditContent() {
                     </label>
                     <select
                       value={stockOperation}
-                      onChange={(e) => setStockOperation(e.target.value as any)}
+                      onChange={(e) =>
+                        setStockOperation(
+                          e.target.value as
+                            | "INCREMENT"
+                            | "SET"
+                            | "LOW_THRESHOLD",
+                        )
+                      }
                       className="w-full bg-white border border-slate-200 p-2.5 rounded-xl font-bold text-slate-900 focus:outline-none"
                     >
                       <option value="INCREMENT">
@@ -738,7 +849,7 @@ function BulkEditContent() {
                   ) : (
                     <>
                       {" "}
-                      under category "{selectedCategory}"{" "}
+                      under category &quot;{selectedCategory}&quot;{" "}
                       {selectedSubcategory !== "All"
                         ? `> "${selectedSubcategory}"`
                         : ""}

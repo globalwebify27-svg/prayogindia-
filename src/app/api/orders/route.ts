@@ -6,7 +6,7 @@ import { db, isDatabaseAvailable } from "@/lib/db";
 import { UserDB } from "@/lib/userDB";
 import { getAuthenticatedCustomer, AuthSessionUser } from "@/lib/authUtils";
 import { NotificationService } from "@/lib/notifications";
-import { OrderStatus, PaymentStatus } from "@prisma/client";
+import { CustomerType, OrderStatus, PaymentStatus, Prisma } from "@prisma/client";
 import { INITIAL_PROMO_COUPONS, evaluatePromoCoupon } from "@/data/promoData";
 import {
   calculateEarnedRewards,
@@ -15,6 +15,31 @@ import {
 import { LoyaltyEngine } from "@/lib/loyaltyEngine";
 
 const getAuthenticatedUser = getAuthenticatedCustomer;
+
+interface OrderUserRow {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  customerType: string;
+  gstin?: string | null;
+  companyName?: string | null;
+}
+
+interface OrderAddressRow {
+  id: string;
+  name: string;
+  phone: string;
+  street: string;
+  city: string;
+  state: string;
+  pincode: string;
+  type: string;
+}
+
+function getErrMsg(err: unknown, fallback = ""): string {
+  return err instanceof Error ? err.message : fallback;
+}
 
 // Generate Safe Unique Customer-Facing Order Identifier (e.g., PRG-2026-8941)
 function generateOrderNumber(): string {
@@ -51,7 +76,7 @@ export async function POST(request: Request) {
       name: "Guest Customer",
       email: "guest.checkout@prayogindia.com",
       phone: "+91 98000 00000",
-      role: "CUSTOMER" as any,
+      role: "CUSTOMER",
     };
   }
 
@@ -121,7 +146,7 @@ export async function POST(request: Request) {
         : user.phone;
 
     const phone10 = (effectivePhone || "").replace(/\D/g, "").slice(-10);
-    let dbUser: any = null;
+    let dbUser: OrderUserRow | null = null;
 
     if (phone10.length === 10) {
       try {
@@ -133,15 +158,15 @@ export async function POST(request: Request) {
             ],
           },
         });
-      } catch (_) {
+      } catch {
         try {
           const rows = (await db.$queryRawUnsafe(
             `SELECT "id", "name", "email", "phone", "customerType" FROM "User" WHERE "phone" LIKE $1 OR ("email" != '' AND "email" = $2) LIMIT 1`,
             `%${phone10}%`,
             effectiveEmail || "---",
-          )) as any[];
+          )) as OrderUserRow[];
           dbUser = rows?.[0] || null;
-        } catch (_) {}
+        } catch {}
       }
     }
 
@@ -155,16 +180,16 @@ export async function POST(request: Request) {
             ],
           },
         });
-      } catch (findErr: any) {
-        console.warn("[Orders] Primary user lookup failed, trying raw query:", findErr?.message);
+      } catch (findErr: unknown) {
+        console.warn("[Orders] Primary user lookup failed, trying raw query:", getErrMsg(findErr));
         try {
           const rows = (await db.$queryRawUnsafe(
             `SELECT "id", "name", "email", "phone", "customerType" FROM "User" WHERE "email" = $1 OR "id" = $2 LIMIT 1`,
             effectiveEmail,
             user.id || "",
-          )) as any[];
+          )) as OrderUserRow[];
           dbUser = rows?.[0] || null;
-        } catch (_) {}
+        } catch {}
       }
     }
 
@@ -180,8 +205,8 @@ export async function POST(request: Request) {
             customerType: isGuestCheckout ? "GUEST" : "B2C",
           },
         });
-      } catch (createErr: any) {
-        console.warn("[Orders] prisma.user.create failed, falling back to raw insert:", createErr?.message);
+      } catch (createErr: unknown) {
+        console.warn("[Orders] prisma.user.create failed, falling back to raw insert:", getErrMsg(createErr));
         const newUserId = `usr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         try {
           await db.$executeRawUnsafe(
@@ -199,10 +224,10 @@ export async function POST(request: Request) {
           const rows = (await db.$queryRawUnsafe(
             `SELECT "id", "name", "email", "phone", "customerType" FROM "User" WHERE "email" = $1 LIMIT 1`,
             effectiveEmail,
-          )) as any[];
+          )) as OrderUserRow[];
           dbUser = rows?.[0] || { id: newUserId, name: effectiveName || "Customer", email: effectiveEmail, phone: effectivePhone || "", customerType: "B2C" };
-        } catch (rawErr: any) {
-          console.error("[Orders] Raw user insert error:", rawErr?.message);
+        } catch (rawErr: unknown) {
+          console.error("[Orders] Raw user insert error:", getErrMsg(rawErr));
           throw rawErr;
         }
       }
@@ -216,8 +241,8 @@ export async function POST(request: Request) {
             ...(effectiveEmail && !dbUser.email ? { email: effectiveEmail } : {}),
           },
         });
-      } catch (updateErr: any) {
-        console.warn("[Orders] prisma.user.update failed, trying raw SQL:", updateErr?.message);
+      } catch (updateErr: unknown) {
+        console.warn("[Orders] prisma.user.update failed, trying raw SQL:", getErrMsg(updateErr));
         try {
           if (effectiveEmail && !dbUser.email) {
             await db.$executeRawUnsafe(
@@ -242,8 +267,8 @@ export async function POST(request: Request) {
             );
           }
           dbUser = { ...dbUser, ...(effectiveName ? { name: effectiveName } : {}), ...(effectivePhone ? { phone: effectivePhone } : {}), ...(effectiveEmail && !dbUser.email ? { email: effectiveEmail } : {}) };
-        } catch (rawUpdateErr: any) {
-          console.warn("[Orders] raw user.update also failed, continuing with existing user:", rawUpdateErr?.message);
+        } catch (rawUpdateErr: unknown) {
+          console.warn("[Orders] raw user.update also failed, continuing with existing user:", getErrMsg(rawUpdateErr));
         }
       }
     }
@@ -254,7 +279,7 @@ export async function POST(request: Request) {
       if (u && effectiveName) {
         u.name = effectiveName;
       }
-    } catch (_) {}
+    } catch {}
 
     // 1. Resolve Items to Create: Priority to Client Items, Fallback to DB Cart
     let calculatedSubtotal = 0;
@@ -268,7 +293,7 @@ export async function POST(request: Request) {
       quantity: number;
     }> = [];
 
-    let dbCart: any = null;
+    let dbCart: { id: string } | null = null;
 
     if (clientItems && Array.isArray(clientItems) && clientItems.length > 0) {
       const pIds = clientItems
@@ -347,7 +372,7 @@ export async function POST(request: Request) {
     }
 
     if (orderItemsToCreate.length === 0) {
-      dbCart = await db.cart.findUnique({
+      const foundCart = await db.cart.findUnique({
         where: { userId: dbUser.id },
         include: {
           items: {
@@ -358,9 +383,10 @@ export async function POST(request: Request) {
           },
         },
       });
+      dbCart = foundCart;
 
-      if (dbCart && dbCart.items.length > 0) {
-        for (const item of dbCart.items) {
+      if (foundCart && foundCart.items.length > 0) {
+        for (const item of foundCart.items) {
           if (!item.product) continue;
           let trustedPrice = item.product.price;
           let trustedSku = item.product.sku;
@@ -368,7 +394,7 @@ export async function POST(request: Request) {
 
           if (item.variantId && item.product.variants) {
             const v = item.product.variants.find(
-              (v: any) => v.id === item.variantId,
+              (variant) => variant.id === item.variantId,
             );
             if (v) {
               trustedPrice = v.price;
@@ -407,17 +433,17 @@ export async function POST(request: Request) {
     // 2. Resolve Shipping Address & Snapshot String
     let addressSnapshotString = "";
     if (addressId) {
-      let dbAddress: any = null;
+      let dbAddress: OrderAddressRow | null = null;
       try {
         dbAddress = await db.address.findFirst({
           where: { id: addressId, userId: dbUser.id },
         });
       } catch {
         try {
-          const rows = await db.$queryRawUnsafe(
+          const rows = (await db.$queryRawUnsafe(
             `SELECT "id","name","phone","street","city","state","pincode","type" FROM "Address" WHERE "id"=$1 AND "userId"=$2 LIMIT 1`,
             addressId, dbUser.id
-          ) as any[];
+          )) as OrderAddressRow[];
           dbAddress = rows?.[0] || null;
         } catch {}
       }
@@ -437,7 +463,7 @@ export async function POST(request: Request) {
     ) {
       addressSnapshotString = customAddressInput.trim();
     } else {
-      let defaultAddr: any = null;
+      let defaultAddr: OrderAddressRow | null = null;
       try {
         defaultAddr = await db.address.findFirst({
           where: { userId: dbUser.id },
@@ -445,10 +471,10 @@ export async function POST(request: Request) {
         });
       } catch {
         try {
-          const rows = await db.$queryRawUnsafe(
+          const rows = (await db.$queryRawUnsafe(
             `SELECT "id","name","phone","street","city","state","pincode","type" FROM "Address" WHERE "userId"=$1 ORDER BY "isDefault" DESC LIMIT 1`,
             dbUser.id
-          ) as any[];
+          )) as OrderAddressRow[];
           defaultAddr = rows?.[0] || null;
         } catch {}
       }
@@ -563,13 +589,19 @@ export async function POST(request: Request) {
       : (isMobileAppOrder ? `${paymentMethod || "UPI"} (Mobile App)` : (paymentMethod || "razorpay"));
 
     // 4. Atomic Database Transaction
+    const resolvedCustomerType: CustomerType = isGuestCheckout
+      ? CustomerType.GUEST
+      : Object.values(CustomerType).includes(dbUser.customerType as CustomerType)
+        ? (dbUser.customerType as CustomerType)
+        : CustomerType.B2C;
+
     const newOrder = await db.$transaction(async (tx) => {
       // 4a. Create Order
       const order = await tx.order.create({
         data: {
           orderNumber: newOrderNumber,
           userId: dbUser.id,
-          customerType: isGuestCheckout ? "GUEST" : (dbUser.customerType || "B2C"),
+          customerType: resolvedCustomerType,
           status: initialOrderStatus,
           paymentStatus: initialPaymentStatus,
           paymentMethod: recordedPaymentMethod,
@@ -617,7 +649,7 @@ export async function POST(request: Request) {
           },
         });
         const invMap = new Map(inventories.map((inv) => [inv.productId, inv]));
-        const invUpdates: Promise<any>[] = [];
+        const invUpdates: Array<Promise<unknown>> = [];
 
         for (const item of order.items) {
           const inv = invMap.get(item.productId);
@@ -803,7 +835,7 @@ export async function POST(request: Request) {
       try {
         const typeCode = getCustomerTypeCode(newOrder.customerType);
         const earned = calculateEarnedRewards(newOrder.totalAmount, typeCode);
-        const postOps: Promise<any>[] = [];
+        const postOps: Array<Promise<unknown>> = [];
 
         if (sanitizedPointsUsed > 0) {
           postOps.push(
@@ -854,8 +886,8 @@ export async function POST(request: Request) {
         if (postOps.length > 0) {
           await Promise.all(postOps);
         }
-      } catch (rewardErr: any) {
-        console.warn("[Orders] Post-transaction reward update failed (non-fatal):", rewardErr?.message);
+      } catch (rewardErr: unknown) {
+        console.warn("[Orders] Post-transaction reward update failed (non-fatal):", getErrMsg(rewardErr));
       }
     } else {
       // Guest escrow coins
@@ -893,11 +925,11 @@ export async function POST(request: Request) {
         orderSource: isMobileAppOrder ? "MOBILE_APP" : "WEBSITE",
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to process order creation.",
+        message: getErrMsg(error, "Failed to process order creation."),
       },
       { status: 500 },
     );
@@ -962,7 +994,7 @@ export async function GET(request: Request) {
     // When a customer is authenticated via their verified mobile number, strictly isolate orders by their phone number!
     const cleanDigits = user.phone ? user.phone.replace(/\D/g, "").slice(-10) : "";
 
-    let baseUserWhere: any;
+    let baseUserWhere: Prisma.OrderWhereInput;
 
     if (cleanDigits.length >= 10) {
       baseUserWhere = {
@@ -973,7 +1005,7 @@ export async function GET(request: Request) {
         ],
       };
     } else {
-      const userOrConditions: any[] = [{ userId: user.id }];
+      const userOrConditions: Prisma.OrderWhereInput[] = [{ userId: user.id }];
       if (user.email && !user.email.includes("@otp.") && !user.email.includes("@prayogindia.local")) {
         userOrConditions.push({
           user: { email: { equals: user.email.trim(), mode: "insensitive" } },
@@ -984,7 +1016,7 @@ export async function GET(request: Request) {
       };
     }
 
-    const andConditions: any[] = [baseUserWhere];
+    const andConditions: Prisma.OrderWhereInput[] = [baseUserWhere];
 
     // 2. Tab-specific status filtering (All, Pending, Processing, Shipped, Delivered, Cancelled)
     if (statusFilter && statusFilter !== "all") {
@@ -1021,7 +1053,7 @@ export async function GET(request: Request) {
       });
     }
 
-    const whereClause: any = { AND: andConditions };
+    const whereClause: Prisma.OrderWhereInput = { AND: andConditions };
 
     const total = await db.order.count({ where: whereClause });
     const totalPages = Math.ceil(total / limit) || 1;
@@ -1077,11 +1109,11 @@ export async function GET(request: Request) {
         statusCounts,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
       {
         success: false,
-        message: error.message || "Failed to fetch customer orders.",
+        message: getErrMsg(error, "Failed to fetch customer orders."),
       },
       { status: 500 },
     );

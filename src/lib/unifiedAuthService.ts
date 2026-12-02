@@ -37,6 +37,24 @@ export interface CustomerProfileRegistrationData {
   gstin?: string;
 }
 
+interface DbCustomerRow {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  role?: string | null;
+  customerType?: string | null;
+  companyName?: string | null;
+  gstin?: string | null;
+  rewardPoints?: number | null;
+  passwordHash?: string | null;
+  mobileVerified?: boolean | null;
+}
+
+function getAuthErrMsg(err: unknown, fallback = ""): string {
+  return err instanceof Error ? err.message : fallback;
+}
+
 // Global in-memory storage for pending OTPs and rate limits (safe for Next.js hot reload)
 interface OtpEntry {
   identifier: string;
@@ -167,22 +185,22 @@ export const UnifiedAuthService = {
 
       if (!isExistingCustomer) {
         try {
-          const raw = await db.$queryRawUnsafe(
+          const raw = (await db.$queryRawUnsafe(
             `SELECT "id" FROM "User" WHERE "phone" LIKE $1 LIMIT 1`,
-            `%${clean10}%`
-          ) as any[];
+            `%${clean10}%`,
+          )) as Array<{ id: string }>;
           if (raw && raw.length > 0) isExistingCustomer = true;
-        } catch (_) {}
+        } catch {}
       }
 
       if (!isExistingCustomer) {
         try {
-          const rawOrder = await db.$queryRawUnsafe(
+          const rawOrder = (await db.$queryRawUnsafe(
             `SELECT "id" FROM "Order" WHERE "shippingAddress" LIKE $1 LIMIT 1`,
-            `%${clean10}%`
-          ) as any[];
+            `%${clean10}%`,
+          )) as Array<{ id: string }>;
           if (rawOrder && rawOrder.length > 0) isExistingCustomer = true;
-        } catch (_) {}
+        } catch {}
       }
     }
 
@@ -258,7 +276,7 @@ export const UnifiedAuthService = {
     OTP_MEMORY_STORE.delete(key);
 
     // Look for existing permanent customer
-    let customer: any = null;
+    let customer: DbCustomerRow | null = null;
 
     // 1. Check PostgreSQL Database
     if (isDatabaseAvailable()) {
@@ -272,64 +290,64 @@ export const UnifiedAuthService = {
           },
           include: { authIdentities: true, addresses: true },
         });
-      } catch (findErr: any) {
-        console.warn("[UnifiedAuth] Stale prisma findFirst in verifyMobileOtp:", findErr?.message);
+      } catch (findErr: unknown) {
+        console.warn("[UnifiedAuth] Stale prisma findFirst in verifyMobileOtp:", getAuthErrMsg(findErr));
       }
 
       // 1b. Raw SQL fallback if Prisma returned nothing or threw schema error
       if (!customer) {
         try {
-          const rawRows = await db.$queryRawUnsafe(
+          const rawRows = (await db.$queryRawUnsafe(
             `SELECT "id", "name", "email", "phone", "role", "customerType", "companyName", "gstin", "rewardPoints", "passwordHash", "mobileVerified"
              FROM "User"
              WHERE "phone" LIKE $1
              ORDER BY "createdAt" DESC
              LIMIT 1`,
             `%${clean10}%`
-          ) as any[];
+          )) as DbCustomerRow[];
           if (rawRows && rawRows.length > 0) {
             customer = rawRows[0];
           }
-        } catch (_) {}
+        } catch {}
       }
 
       // 1c. If still not found by direct phone on User, check past orders or addresses with this phone
       if (!customer) {
         try {
-          const orderRows = await db.$queryRawUnsafe(
+          const orderRows = (await db.$queryRawUnsafe(
             `SELECT "userId", "shippingAddress" FROM "Order" WHERE "shippingAddress" LIKE $1 ORDER BY "createdAt" DESC LIMIT 1`,
             `%${clean10}%`
-          ) as any[];
+          )) as Array<{ userId?: string | null; shippingAddress?: string | null }>;
           if (orderRows && orderRows[0]?.userId) {
-            const userRows = await db.$queryRawUnsafe(
+            const userRows = (await db.$queryRawUnsafe(
               `SELECT "id", "name", "email", "phone", "role", "customerType", "companyName", "gstin", "rewardPoints", "passwordHash", "mobileVerified"
                FROM "User" WHERE "id" = $1 LIMIT 1`,
               orderRows[0].userId
-            ) as any[];
+            )) as DbCustomerRow[];
             if (userRows && userRows.length > 0) {
               customer = userRows[0];
             }
           }
-        } catch (_) {}
+        } catch {}
       }
 
       if (!customer) {
         try {
-          const addrRows = await db.$queryRawUnsafe(
+          const addrRows = (await db.$queryRawUnsafe(
             `SELECT "userId", "name" FROM "Address" WHERE "phone" LIKE $1 ORDER BY "createdAt" DESC LIMIT 1`,
             `%${clean10}%`
-          ) as any[];
+          )) as Array<{ userId?: string | null; name?: string | null }>;
           if (addrRows && addrRows[0]?.userId) {
-            const userRows = await db.$queryRawUnsafe(
+            const userRows = (await db.$queryRawUnsafe(
               `SELECT "id", "name", "email", "phone", "role", "customerType", "companyName", "gstin", "rewardPoints", "passwordHash", "mobileVerified"
                FROM "User" WHERE "id" = $1 LIMIT 1`,
               addrRows[0].userId
-            ) as any[];
+            )) as DbCustomerRow[];
             if (userRows && userRows.length > 0) {
               customer = userRows[0];
             }
           }
-        } catch (_) {}
+        } catch {}
       }
     }
 
@@ -373,11 +391,11 @@ export const UnifiedAuthService = {
       let resolvedName = customer.name && !customer.name.startsWith("Customer ") ? customer.name : "";
       if (!resolvedName && isDatabaseAvailable()) {
         try {
-          const pastOrders = await db.$queryRawUnsafe(
+          const pastOrders = (await db.$queryRawUnsafe(
             `SELECT "shippingAddress" FROM "Order" WHERE "userId" = $1 OR "shippingAddress" LIKE $2 ORDER BY "createdAt" DESC LIMIT 1`,
             customer.id,
             `%${clean10}%`
-          ) as any[];
+          )) as Array<{ shippingAddress?: string | null }>;
           if (pastOrders && pastOrders[0]?.shippingAddress) {
             const parts = pastOrders[0].shippingAddress.split(",");
             if (parts[0] && parts[0].trim().length >= 2 && !parts[0].trim().startsWith("Customer ")) {
@@ -386,11 +404,11 @@ export const UnifiedAuthService = {
           }
 
           if (!resolvedName) {
-            const pastAddrs = await db.$queryRawUnsafe(
+            const pastAddrs = (await db.$queryRawUnsafe(
               `SELECT "name" FROM "Address" WHERE "userId" = $1 OR "phone" LIKE $2 ORDER BY "createdAt" DESC LIMIT 1`,
               customer.id,
               `%${clean10}%`
-            ) as any[];
+            )) as Array<{ name?: string | null }>;
             if (pastAddrs && pastAddrs[0]?.name && !pastAddrs[0].name.startsWith("Customer ")) {
               resolvedName = pastAddrs[0].name.trim();
             }
@@ -404,7 +422,7 @@ export const UnifiedAuthService = {
             );
             customer.name = resolvedName;
           }
-        } catch (_) {}
+        } catch {}
       }
 
       // 3. Clean email: do not expose dummy placeholder emails
@@ -427,7 +445,7 @@ export const UnifiedAuthService = {
             ? "B2B Customer"
             : customer.customerType === "B2C"
               ? "B2C Customer"
-              : (customer.customerType as any) || "Registered Customer",
+              : String(customer.customerType || "Registered Customer"),
         companyName: customer.companyName || null,
         gstin: customer.gstin || null,
         rewardPoints: typeof customer.rewardPoints === "number" ? customer.rewardPoints : 100,
@@ -527,7 +545,7 @@ export const UnifiedAuthService = {
     }
 
     let customerId = "";
-    let createdUser: any = null;
+    let createdUser: DbCustomerRow | null = null;
 
     // Combined address string
     const fullStreet = [
@@ -539,7 +557,7 @@ export const UnifiedAuthService = {
     // 2. Create in PostgreSQL if available
     if (isDatabaseAvailable()) {
       try {
-        let existingDb: any = null;
+        let existingDb: DbCustomerRow | null = null;
         try {
           existingDb = await db.user.findFirst({
             where: {
@@ -549,14 +567,14 @@ export const UnifiedAuthService = {
               ],
             },
           });
-        } catch (_) {
+        } catch {
           try {
-            const raw = await db.$queryRawUnsafe(
+            const raw = (await db.$queryRawUnsafe(
               `SELECT "id", "name", "email", "phone", "role", "customerType" FROM "User" WHERE "phone" LIKE $1 LIMIT 1`,
               `%${clean10}%`
-            ) as any[];
+            )) as DbCustomerRow[];
             existingDb = raw?.[0] || null;
-          } catch (_) {}
+          } catch {}
         }
 
         if (existingDb) {
@@ -569,7 +587,7 @@ export const UnifiedAuthService = {
               data.gstin?.trim() || null,
               existingDb.id,
             );
-          } catch (_) {}
+          } catch {}
 
           try {
             await db.$executeRawUnsafe(
@@ -585,7 +603,7 @@ export const UnifiedAuthService = {
               cleanPincode,
               data.addressType || "Home",
             );
-          } catch (_) {}
+          } catch {}
 
           customerId = existingDb.id;
           createdUser = {
@@ -635,8 +653,8 @@ export const UnifiedAuthService = {
             });
             customerId = result.id;
             createdUser = result;
-          } catch (txErr: any) {
-            console.warn("[UnifiedAuth] Transaction create fallback:", txErr?.message);
+          } catch (txErr: unknown) {
+            console.warn("[UnifiedAuth] Transaction create fallback:", getAuthErrMsg(txErr));
             const newId = `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
             await db.$executeRawUnsafe(
               `INSERT INTO "User" ("id", "name", "phone", "email", "passwordHash", "role", "customerType", "rewardPoints", "mobileVerified", "createdAt", "updatedAt")
@@ -771,7 +789,7 @@ export const UnifiedAuthService = {
     }
 
     // 1. Look for existing linked customer via Google sub
-    let existingUser: any = null;
+    let existingUser: DbCustomerRow | (UserRecord & { role?: string | null }) | null = null;
 
     if (isDatabaseAvailable()) {
       try {
@@ -782,11 +800,11 @@ export const UnifiedAuthService = {
         if (identity?.user) {
           existingUser = identity.user;
         }
-      } catch (_) {}
+      } catch {}
     }
 
     if (!existingUser) {
-      existingUser = UserDB.findUserByIdentity("google", googleSub);
+      existingUser = UserDB.findUserByIdentity("google", googleSub) ?? null;
     }
 
     // 2. If not found by googleSub, look up customer by profile email
@@ -944,10 +962,10 @@ export const UnifiedAuthService = {
         success: true,
         message: "Google account successfully linked to your customer profile.",
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         success: false,
-        message: err.message || "Failed to link Google account.",
+        message: getAuthErrMsg(err, "Failed to link Google account."),
       };
     }
   },
@@ -1007,7 +1025,7 @@ export const UnifiedAuthService = {
     OTP_MEMORY_STORE.delete(key);
 
     // Look for existing user
-    let existing = UserDB.findByEmailOrPhone(cleanEmail) || UserDB.findUserByIdentity("email", cleanEmail);
+    const existing = UserDB.findByEmailOrPhone(cleanEmail) || UserDB.findUserByIdentity("email", cleanEmail);
 
     if (existing) {
       const userPayload: AuthSessionUser = {

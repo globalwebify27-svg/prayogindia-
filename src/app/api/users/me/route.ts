@@ -1,10 +1,28 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { AuthSessionUser, normalizeEmail, hashPassword, getAuthenticatedCustomer } from "@/lib/authUtils";
+import { normalizeEmail, getAuthenticatedCustomer } from "@/lib/authUtils";
 import { getSecurityHeaders, checkRateLimit } from "@/lib/security";
 import { signSessionToken } from "@/lib/jwt";
 
 const getAuthenticatedUser = getAuthenticatedCustomer;
+
+interface ProfileUserRow {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  customerType: string;
+  companyName?: string | null;
+  gstin?: string | null;
+  rewardPoints?: number;
+  mobileVerified?: boolean;
+  createdAt?: Date | string;
+}
+
+function getErrMsg(err: unknown, fallback = ""): string {
+  return err instanceof Error ? err.message : fallback;
+}
 
 /**
  * GET /api/users/me
@@ -38,7 +56,7 @@ export async function GET() {
   }
 
   try {
-    let dbUser: any = null;
+    let dbUser: ProfileUserRow | null = null;
     try {
       dbUser = await db.user.findFirst({
         where: {
@@ -60,11 +78,11 @@ export async function GET() {
           createdAt: true,
         },
       });
-    } catch (findErr: any) {
-      console.warn("[Users/Me GET] Stale prisma lookup fallback:", findErr?.message);
+    } catch (findErr: unknown) {
+      console.warn("[Users/Me GET] Stale prisma lookup fallback:", getErrMsg(findErr));
       try {
         const cleanPhone = (user.phone || "").replace(/\D/g, "").slice(-10);
-        const rows = await db.$queryRawUnsafe(
+        const rows = (await db.$queryRawUnsafe(
           `SELECT "id", "name", "email", "phone", "customerType", "companyName", "gstin", "rewardPoints", "createdAt" 
            FROM "User" 
            WHERE "id" = $1 OR ("email" != '' AND "email" = $2) OR ("phone" != '' AND "phone" LIKE $3)
@@ -72,10 +90,10 @@ export async function GET() {
           user.id || "",
           user.email ? normalizeEmail(user.email) : "---",
           cleanPhone ? `%${cleanPhone}%` : "---"
-        ) as any[];
+        )) as ProfileUserRow[];
         dbUser = rows?.[0] || null;
-      } catch (rawErr: any) {
-        console.warn("[Users/Me GET] Raw fallback error:", rawErr?.message);
+      } catch (rawErr: unknown) {
+        console.warn("[Users/Me GET] Raw fallback error:", getErrMsg(rawErr));
       }
     }
 
@@ -107,8 +125,8 @@ export async function GET() {
           rewardPoints: created.rewardPoints,
           createdAt: created.createdAt,
         };
-      } catch (createErr: any) {
-        console.warn("[Users/Me GET] Stale create fallback:", createErr?.message);
+      } catch (createErr: unknown) {
+        console.warn("[Users/Me GET] Stale create fallback:", getErrMsg(createErr));
         try {
           const newId = user.id || `usr-${Date.now()}`;
           await db.$executeRawUnsafe(
@@ -131,7 +149,7 @@ export async function GET() {
             rewardPoints: 100,
             createdAt: new Date(),
           };
-        } catch (_) {}
+        } catch {}
       }
     }
 
@@ -183,7 +201,7 @@ export async function GET() {
           const pastOrder = (await db.$queryRawUnsafe(
             `SELECT "shippingAddress" FROM "Order" WHERE "shippingAddress" LIKE $1 ORDER BY "createdAt" DESC LIMIT 1`,
             `%${cleanPhone}%`,
-          )) as any[];
+          )) as Array<{ shippingAddress?: string | null }>;
           if (pastOrder && pastOrder[0]?.shippingAddress) {
             const parts = pastOrder[0].shippingAddress.split(",");
             if (parts[0] && parts[0].trim().length >= 2 && !parts[0].trim().startsWith("Customer ") && parts[0].trim() !== "Prayog Customer") {
@@ -197,7 +215,7 @@ export async function GET() {
             }
           }
         }
-      } catch (_) {}
+      } catch {}
 
       // If still placeholder or not found, leave it blank (never "Prayog Customer")
       if (dbUser.name === "Prayog Customer" || dbUser.name === "Customer" || dbUser.name?.startsWith("Customer ")) {
@@ -211,7 +229,7 @@ export async function GET() {
     }
 
     return NextResponse.json({ success: true, data: dbUser });
-  } catch (error: any) {
+  } catch {
     return NextResponse.json(
       { success: false, message: "Failed to fetch profile." },
       { status: 500, headers },
@@ -257,7 +275,14 @@ export async function PATCH(request: Request) {
     // Whitelist updatable fields — name, email, phone, companyName, gstin, customerType
     const { name, email, phone, companyName, gstin, customerType } = body;
 
-    const updateData: Record<string, any> = {};
+    const updateData: {
+      name?: string;
+      email?: string;
+      phone?: string;
+      companyName?: string | null;
+      gstin?: string | null;
+      customerType?: "B2C" | "B2B" | "REGISTERED";
+    } = {};
 
     if (name !== undefined) {
       if (typeof name !== "string" || name.trim().length < 2) {
@@ -321,14 +346,17 @@ export async function PATCH(request: Request) {
 
     // Allow customerType update within allowed enum values
     if (customerType !== undefined) {
-      const allowedTypes = ["B2C", "B2B", "REGISTERED"];
-      if (!allowedTypes.includes(customerType)) {
+      const allowedTypes = ["B2C", "B2B", "REGISTERED"] as const;
+      if (
+        typeof customerType !== "string" ||
+        !allowedTypes.includes(customerType as (typeof allowedTypes)[number])
+      ) {
         return NextResponse.json(
           { success: false, message: "Invalid customer type." },
           { status: 400, headers },
         );
       }
-      updateData.customerType = customerType;
+      updateData.customerType = customerType as (typeof allowedTypes)[number];
     }
 
     if (Object.keys(updateData).length === 0) {
@@ -348,7 +376,7 @@ export async function PATCH(request: Request) {
 
     // 1. Locate target user by ID, Email, or Phone
     const cleanPhone = (user.phone || "").replace(/\D/g, "").slice(-10);
-    let targetUser: any = null;
+    let targetUser: ProfileUserRow | null = null;
     try {
       targetUser = await db.user.findFirst({
         where: {
@@ -359,10 +387,10 @@ export async function PATCH(request: Request) {
           ],
         },
       });
-    } catch (findErr: any) {
-      console.warn("[Users/Me PATCH] Stale prisma findFirst fallback:", findErr?.message);
+    } catch (findErr: unknown) {
+      console.warn("[Users/Me PATCH] Stale prisma findFirst fallback:", getErrMsg(findErr));
       try {
-        const rows = await db.$queryRawUnsafe(
+        const rows = (await db.$queryRawUnsafe(
           `SELECT "id", "name", "email", "phone", "customerType", "companyName", "gstin", "rewardPoints" 
            FROM "User" 
            WHERE "id" = $1 OR ("email" != '' AND "email" = $2) OR ("phone" != '' AND "phone" LIKE $3)
@@ -370,10 +398,10 @@ export async function PATCH(request: Request) {
           user.id || "",
           user.email ? normalizeEmail(user.email) : "---",
           cleanPhone ? `%${cleanPhone}%` : "---"
-        ) as any[];
+        )) as ProfileUserRow[];
         targetUser = rows?.[0] || null;
-      } catch (rawErr: any) {
-        console.warn("[Users/Me PATCH] Raw query fallback error:", rawErr?.message);
+      } catch (rawErr: unknown) {
+        console.warn("[Users/Me PATCH] Raw query fallback error:", getErrMsg(rawErr));
       }
     }
 
@@ -393,8 +421,8 @@ export async function PATCH(request: Request) {
             mobileVerified: Boolean(user.phone),
           },
         });
-      } catch (createErr: any) {
-        console.warn("[Users/Me PATCH] Stale prisma create fallback:", createErr?.message);
+      } catch (createErr: unknown) {
+        console.warn("[Users/Me PATCH] Stale prisma create fallback:", getErrMsg(createErr));
         const newId = user.id || `usr-${Date.now()}`;
         try {
           await db.$executeRawUnsafe(
@@ -414,7 +442,7 @@ export async function PATCH(request: Request) {
             rewardPoints: 100,
             mobileVerified: true,
           };
-        } catch (_) {}
+        } catch {}
       }
     }
 
@@ -439,17 +467,17 @@ export async function PATCH(request: Request) {
             { status: 409, headers },
           );
         }
-      } catch (confErr: any) {
-        console.warn("[Users/Me PATCH] Email conflict check skipped:", confErr?.message);
+      } catch (confErr: unknown) {
+        console.warn("[Users/Me PATCH] Email conflict check skipped:", getErrMsg(confErr));
       }
     }
 
     // 3. Update database record
-    let updatedUser: any = null;
+    let updatedUser: ProfileUserRow | null = null;
     try {
       updatedUser = await db.user.update({
         where: { id: resolvedUserId },
-        data: updateData,
+        data: updateData as Prisma.UserUpdateInput,
         select: {
           id: true,
           name: true,
@@ -461,11 +489,11 @@ export async function PATCH(request: Request) {
           rewardPoints: true,
         },
       });
-    } catch (updateErr: any) {
-      console.warn("[Users/Me PATCH] Stale prisma update fallback, using raw SQL:", updateErr?.message);
+    } catch (updateErr: unknown) {
+      console.warn("[Users/Me PATCH] Stale prisma update fallback, using raw SQL:", getErrMsg(updateErr));
       try {
         const setClauses: string[] = ['"updatedAt" = NOW()'];
-        const values: any[] = [];
+        const values: Array<string | number | boolean | null> = [];
         let idx = 1;
 
         if (updateData.name !== undefined) {
@@ -500,14 +528,14 @@ export async function PATCH(request: Request) {
         );
 
         updatedUser = {
-          ...targetUser,
+          ...(targetUser || { name: null, email: null, phone: null, customerType: "B2C" }),
           ...updateData,
           id: resolvedUserId,
         };
-      } catch (rawUpErr: any) {
-        console.error("[Users/Me PATCH] Raw update error:", rawUpErr?.message);
+      } catch (rawUpErr: unknown) {
+        console.error("[Users/Me PATCH] Raw update error:", getErrMsg(rawUpErr));
         updatedUser = {
-          ...targetUser,
+          ...(targetUser || { name: null, email: null, phone: null, customerType: "B2C" }),
           ...updateData,
           id: resolvedUserId,
         };
@@ -563,9 +591,9 @@ export async function PATCH(request: Request) {
     });
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to update profile." },
+      { success: false, message: getErrMsg(error, "Failed to update profile.") },
       { status: 500, headers },
     );
   }
