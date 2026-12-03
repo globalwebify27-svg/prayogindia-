@@ -322,47 +322,37 @@ export default function AdminStaffManagementPage() {
   return (
     <div className="p-4 sm:p-5 lg:p-6 space-y-5 animate-in fade-in duration-300">
       {/* 1. Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-200/90 pb-3.5">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-200/90 pb-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#00AEEF] bg-[#E0F7FC] px-3 py-0.5 rounded-full border border-[#00AEEF]/20 flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#005CA9]" />
-              Role-Based Access Control (RBAC)
-            </span>
-            <span className="text-slate-400 text-xs font-semibold">
-              Super Admin Desk
-            </span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-            <Users className="w-6 h-6 text-[#005CA9]" />
-            Staff Management &amp; Store Provisioning
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Staff &amp; Store Access
           </h1>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Store-wise organization of Branch Managers, Kiosks, and authorized POS devices.
+          <p className="text-xs text-slate-500 mt-0.5">
+            Manage branch managers, POS salesmen, kiosks, and authorized devices.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           {/* View Mode Switcher */}
           <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 border border-slate-200">
             <button
               type="button"
               onClick={() => setViewMode("STORE_WISE")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === "STORE_WISE"
-                  ? "bg-white text-slate-900 shadow-2xs font-extrabold"
+                  ? "bg-white text-slate-900 shadow-2xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <LayoutGrid className="w-3.5 h-3.5 text-[#005CA9]" />
+              <LayoutGrid className="w-3.5 h-3.5 text-slate-500" />
               <span>By Store</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode("FLAT")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 viewMode === "FLAT"
-                  ? "bg-white text-slate-900 shadow-2xs font-extrabold"
+                  ? "bg-white text-slate-900 shadow-2xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -374,10 +364,10 @@ export default function AdminStaffManagementPage() {
           <button
             onClick={fetchStaffAndStores}
             disabled={loading}
-            className="flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold px-3 py-2 rounded-xl border border-slate-200 shadow-2xs transition-all cursor-pointer"
+            className="flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 transition-all cursor-pointer"
           >
             <RefreshCw
-              className={`w-3.5 h-3.5 ${loading ? "animate-spin text-[#005CA9]" : ""}`}
+              className={`w-3.5 h-3.5 ${loading ? "animate-spin text-slate-600" : ""}`}
             />
             <span>Sync</span>
           </button>
@@ -387,7 +377,7 @@ export default function AdminStaffManagementPage() {
               setRole("STORE_MANAGER");
               setShowAddModal(true);
             }}
-            className="flex items-center gap-1.5 bg-[#005CA9] hover:bg-[#004b8a] text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow-md shadow-[#005CA9]/20 cursor-pointer transition-all active:scale-95"
+            className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-3.5 py-2 rounded-xl shadow-xs cursor-pointer transition-all active:scale-95"
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>Create Staff</span>
@@ -396,65 +386,61 @@ export default function AdminStaffManagementPage() {
       </div>
 
       {/* 2. Key Metrics Snapshot */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Total Staff */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5 text-[#005CA9]" />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0">
+            <Users className="w-4 h-4 text-slate-600" />
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Total Staff Users
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Total Staff
             </p>
-            <p className="text-xl font-black text-slate-900 mt-0.5">
+            <p className="text-xl font-bold text-slate-900 mt-0.5">
               {totalStaffCount}
             </p>
           </div>
         </div>
 
-        {/* Card 2: Store Managers */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center shrink-0">
-            <Store className="w-5 h-5 text-indigo-600" />
+        <div className="bg-white p-4 rounded-xl border border-slate-200 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0">
+            <Store className="w-4 h-4 text-slate-600" />
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Store Managers
             </p>
-            <p className="text-xl font-black text-indigo-700 mt-0.5">
+            <p className="text-xl font-bold text-slate-900 mt-0.5">
               {storeManagersCount}
             </p>
           </div>
         </div>
 
-        {/* Card 3: Active Kiosks */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
-            <Tablet className="w-5 h-5 text-emerald-600" />
+        <div className="bg-white p-4 rounded-xl border border-slate-200 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0">
+            <Tablet className="w-4 h-4 text-slate-600" />
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Kiosks &amp; Tablets
             </p>
-            <p className="text-xl font-black text-emerald-700 mt-0.5">
+            <p className="text-xl font-bold text-slate-900 mt-0.5">
               {kioskUsersCount}
             </p>
           </div>
         </div>
 
-        {/* Card 4: Active Ratio */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
-            <UserCheck className="w-5 h-5 text-amber-600" />
+        <div className="bg-white p-4 rounded-xl border border-slate-200 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0">
+            <UserCheck className="w-4 h-4 text-slate-600" />
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Active Status
             </p>
-            <p className="text-xl font-black text-slate-900 mt-0.5 flex items-baseline gap-1">
+            <p className="text-xl font-bold text-slate-900 mt-0.5 flex items-baseline gap-1">
               <span>{activeCount}</span>
-              <span className="text-xs font-semibold text-slate-400">
-                / {totalStaffCount} Active
+              <span className="text-xs font-medium text-slate-400">
+                / {totalStaffCount} active
               </span>
             </p>
           </div>
@@ -490,15 +476,15 @@ export default function AdminStaffManagementPage() {
       )}
 
       {/* 3. Filters & Search Bar */}
-      <div className="bg-white p-3 sm:p-3.5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+      <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
         {/* Role Tabs */}
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             { id: "ALL", label: "All Roles" },
-            { id: "STORE_MANAGER", label: "Store Managers" },
-            { id: "POS_CASHIER", label: "Salesmen (POS)" },
-            { id: "KIOSK_USER", label: "Store Tablets" },
-            { id: "REGIONAL_MANAGER", label: "Regional Managers" },
+            { id: "STORE_MANAGER", label: "Managers" },
+            { id: "POS_CASHIER", label: "Salesmen" },
+            { id: "KIOSK_USER", label: "Tablets" },
+            { id: "REGIONAL_MANAGER", label: "Regional" },
             { id: "SUPER_ADMIN", label: "Super Admins" },
           ].map((tab) => {
             const active = roleFilter === tab.id;
@@ -506,10 +492,10 @@ export default function AdminStaffManagementPage() {
               <button
                 key={tab.id}
                 onClick={() => setRoleFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   active
-                    ? "bg-[#005CA9] text-white shadow-xs"
-                    : "bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/60"
+                    ? "bg-slate-900 text-white shadow-2xs"
+                    : "bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200/70"
                 }`}
               >
                 {tab.label}
@@ -519,11 +505,11 @@ export default function AdminStaffManagementPage() {
         </div>
 
         {/* Store Selector & Search Input */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
           <select
             value={storeFilter}
             onChange={(e) => setStoreFilter(e.target.value)}
-            className="text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#005CA9]"
+            className="text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-slate-700 cursor-pointer focus:outline-none focus:border-slate-400 max-w-[200px] truncate"
           >
             <option value="ALL">All Store Locations</option>
             {stores.map((st) => (
@@ -534,14 +520,14 @@ export default function AdminStaffManagementPage() {
             <option value="GLOBAL">Global (Headquarters Only)</option>
           </select>
 
-          <div className="relative flex-1 sm:w-56">
+          <div className="relative flex-1 sm:w-52">
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               placeholder="Search staff, @username..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#005CA9]"
+              className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg pl-8 pr-3 py-1.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:bg-white"
             />
           </div>
         </div>
