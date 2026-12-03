@@ -136,6 +136,7 @@ export default function StoreKioskPage() {
   const [cart, setCart] = useState<KioskCartItem[]>([]);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(null);
   const [stockFilterMode, setStockFilterMode] = useState<"IN_STOCK" | "ALL">("IN_STOCK");
   const [productsList, setProductsList] = useState<Product[]>([]);
@@ -813,39 +814,128 @@ export default function StoreKioskPage() {
       activeBanner.showTextOverlay === true ||
       (activeBanner.showTextOverlay !== false && (hasTitleOrDesc || hasButtons));
 
-    return (
-      <div className="flex-1 w-full h-full flex overflow-hidden min-h-0 bg-[#F4F7FB]">
-        {/* ── Left Sidebar Navigation (Desktop lg+ only; mobile uses horizontal pill bar) ── */}
-        <aside className="hidden lg:flex w-64 xl:w-72 h-full bg-white border-r border-slate-200/80 shrink-0 flex-col justify-between p-3.5 overflow-y-auto select-none">
-          <div className="space-y-1">
-            <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-3 py-1">
+    const sidebarContent = (
+      <>
+        <div className="space-y-1">
+          <div className="flex items-center justify-between px-3 py-1">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
               Store Categories
-            </div>
-            {sidebarCategoriesWithCounts.map((cat) => {
-              const isActive =
-                (cat.id === "all" && isAllSelected) ||
-                selectedCategory === cat.name;
-              const IconComp = cat.icon;
-              return (
-                <div key={cat.id} className="space-y-1">
-                  <button
-                    onClick={() => {
-                      setSelectedCategory(cat.name);
-                      setSelectedSubcategory(null);
-                      setSearch("");
-                    }}
-                    className={`w-full py-2.5 px-3 rounded-xl font-semibold text-xs flex items-center justify-between transition cursor-pointer text-left ${
+            </span>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Close categories menu"
+              className="lg:hidden p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          {sidebarCategoriesWithCounts.map((cat) => {
+            const isActive =
+              (cat.id === "all" && isAllSelected) ||
+              selectedCategory === cat.name;
+            const IconComp = cat.icon;
+            return (
+              <div key={cat.id} className="space-y-1">
+                <button
+                  onClick={() => {
+                    setSelectedCategory(cat.name);
+                    setSelectedSubcategory(null);
+                    setSearch("");
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`w-full py-2.5 px-3 rounded-xl font-semibold text-xs flex items-center justify-between transition cursor-pointer text-left ${
+                    isActive
+                      ? "bg-[#0070F3] text-white shadow-sm"
+                      : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <IconComp
+                      className={`w-4 h-4 shrink-0 ${
+                        isActive ? "text-white" : "text-slate-500"
+                      }`}
+                    />
+                    <span className="truncate">{cat.name}</span>
+                  </div>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ml-1.5 ${
                       isActive
-                        ? "bg-[#0070F3] text-white shadow-sm"
-                        : "text-slate-700 hover:bg-slate-100/80 hover:text-slate-900"
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-100 text-slate-500"
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <IconComp
-                        className={`w-4 h-4 shrink-0 ${
-                          isActive ? "text-white" : "text-slate-500"
-                        }`}
-                      />
+                    {cat.count}
+                  </span>
+                </button>
+
+                {isActive && cat.subcategories && cat.subcategories.length > 0 && (
+                  <div className="ml-4 pl-2.5 border-l border-slate-200 space-y-0.5 py-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedSubcategory(null);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`w-full py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-between text-left cursor-pointer transition ${
+                        selectedSubcategory === null
+                          ? "bg-blue-50 text-[#0070F3] font-bold"
+                          : "text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      <span className="truncate">All {cat.name}</span>
+                      <span className="text-[10px] text-slate-400">{cat.count}</span>
+                    </button>
+                    {cat.subcategories.map((sub) => {
+                      const isSubActive = selectedSubcategory === sub.name;
+                      return (
+                        <button
+                          key={sub.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSubcategory(isSubActive ? null : sub.name);
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`w-full py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-between text-left cursor-pointer transition ${
+                            isSubActive
+                              ? "bg-blue-50 text-[#0070F3] font-bold"
+                              : "text-slate-600 hover:bg-slate-100"
+                          }`}
+                        >
+                          <span className="truncate">{sub.name}</span>
+                          <span className="text-[10px] text-slate-400">{sub.count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {extraCategories.length > 0 && (
+            <div className="pt-2 border-t border-slate-150 mt-2 space-y-1">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-3 py-1">
+                More Categories
+              </div>
+              {extraCategories.map((cat) => {
+                const isActive = selectedCategory === cat.name;
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() => {
+                      setSelectedCategory(cat.name);
+                      setSearch("");
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`w-full py-2 px-3 rounded-xl font-semibold text-xs flex items-center justify-between transition cursor-pointer text-left ${
+                      isActive
+                        ? "bg-[#0070F3] text-white shadow-sm"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Package className="w-3.5 h-3.5 shrink-0 text-slate-400" />
                       <span className="truncate">{cat.name}</span>
                     </div>
                     <span
@@ -858,178 +948,57 @@ export default function StoreKioskPage() {
                       {cat.count}
                     </span>
                   </button>
-
-                  {isActive && cat.subcategories && cat.subcategories.length > 0 && (
-                    <div className="ml-4 pl-2.5 border-l border-slate-200 space-y-0.5 py-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedSubcategory(null)}
-                        className={`w-full py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-between text-left cursor-pointer transition ${
-                          selectedSubcategory === null
-                            ? "bg-blue-50 text-[#0070F3] font-bold"
-                            : "text-slate-600 hover:bg-slate-100"
-                        }`}
-                      >
-                        <span className="truncate">All {cat.name}</span>
-                        <span className="text-[10px] text-slate-400">{cat.count}</span>
-                      </button>
-                      {cat.subcategories.map((sub) => {
-                        const isSubActive = selectedSubcategory === sub.name;
-                        return (
-                          <button
-                            key={sub.id}
-                            type="button"
-                            onClick={() =>
-                              setSelectedSubcategory(isSubActive ? null : sub.name)
-                            }
-                            className={`w-full py-1.5 px-2.5 rounded-lg text-[11px] font-semibold flex items-center justify-between text-left cursor-pointer transition ${
-                              isSubActive
-                                ? "bg-blue-50 text-[#0070F3] font-bold"
-                                : "text-slate-600 hover:bg-slate-100"
-                            }`}
-                          >
-                            <span className="truncate">{sub.name}</span>
-                            <span className="text-[10px] text-slate-400">{sub.count}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-
-            {/* Extra Dynamic Categories (e.g. custom admin categories like Resistors) */}
-            {extraCategories.length > 0 && (
-              <div className="pt-2 border-t border-slate-150 mt-2 space-y-1">
-                <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-3 py-1">
-                  More Categories
-                </div>
-                {extraCategories.map((cat) => {
-                  const isActive = selectedCategory === cat.name;
-                  return (
-                    <button
-                      key={cat.id}
-                      onClick={() => {
-                        setSelectedCategory(cat.name);
-                        setSearch("");
-                      }}
-                      className={`w-full py-2 px-3 rounded-xl font-semibold text-xs flex items-center justify-between transition cursor-pointer text-left ${
-                        isActive
-                          ? "bg-[#0070F3] text-white shadow-sm"
-                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Package className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-                        <span className="truncate">{cat.name}</span>
-                      </div>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ml-1.5 ${
-                          isActive
-                            ? "bg-white/20 text-white"
-                            : "bg-slate-100 text-slate-500"
-                        }`}
-                      >
-                        {cat.count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Bottom Promo Card in Sidebar */}
-          <div className="mt-4 rounded-2xl bg-gradient-to-br from-[#061B40] via-[#0A2E6E] to-[#0051C6] p-4 text-white relative overflow-hidden shadow-sm shrink-0">
-            <div className="relative z-10 max-w-[65%]">
-              <p className="text-xs font-black tracking-tight leading-snug text-white">
-                Explore<br />
-                Innovate<br />
-                <span className="text-blue-300">Create</span>
-              </p>
+                );
+              })}
             </div>
-            <div className="absolute -right-2 -bottom-2 w-20 h-20 opacity-95 pointer-events-none">
-              <Image
-                src="/products/robot_car_stem_transparent.png"
-                alt="Robot Kit"
-                width={80}
-                height={80}
-                className="object-contain drop-shadow-md"
-              />
-            </div>
+          )}
+        </div>
+
+        <div className="mt-4 rounded-2xl bg-gradient-to-br from-[#061B40] via-[#0A2E6E] to-[#0051C6] p-4 text-white relative overflow-hidden shadow-sm shrink-0">
+          <div className="relative z-10 max-w-[65%]">
+            <p className="text-xs font-black tracking-tight leading-snug text-white">
+              Explore<br />
+              Innovate<br />
+              <span className="text-blue-300">Create</span>
+            </p>
           </div>
+          <div className="absolute -right-2 -bottom-2 w-20 h-20 opacity-95 pointer-events-none">
+            <Image
+              src="/products/robot_car_stem_transparent.png"
+              alt="Robot Kit"
+              width={80}
+              height={80}
+              className="object-contain drop-shadow-md"
+            />
+          </div>
+        </div>
+      </>
+    );
+
+    return (
+      <div className="flex-1 w-full h-full flex overflow-hidden min-h-0 bg-[#F4F7FB]">
+        {/* ── Left Sidebar Navigation (Desktop lg+) ── */}
+        <aside className="hidden lg:flex w-64 xl:w-72 h-full bg-white border-r border-slate-200/80 shrink-0 flex-col justify-between p-3.5 overflow-y-auto select-none">
+          {sidebarContent}
         </aside>
+
+        {/* ── Mobile Slide-Over Sidebar Drawer (< lg) ── */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden fixed inset-0 z-50 flex">
+            <div
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <aside className="relative z-10 w-72 max-w-[85vw] h-full bg-white border-r border-slate-200/80 flex flex-col justify-between p-3.5 overflow-y-auto select-none shadow-2xl">
+              {sidebarContent}
+            </aside>
+          </div>
+        )}
 
         {/* ── Main Section Container with Bottom Cart Bar ── */}
         <div className="flex-1 h-full min-w-0 relative flex flex-col overflow-hidden">
           {/* ── Main Content Area (Independent Scroll for Banners & Products) ── */}
           <main className="flex-1 h-full min-w-0 overflow-y-auto p-3 sm:p-6 pb-28 sm:pb-32 space-y-4 sm:space-y-6">
-          {/* Mobile / Tablet Horizontal Categories Bar (< lg) */}
-          <div className="lg:hidden -mx-3 px-3 pb-1 overflow-x-auto scrollbar-none flex items-center gap-2">
-            {sidebarCategoriesWithCounts.map((cat) => {
-              const isActive =
-                (cat.id === "all" && isAllSelected) ||
-                selectedCategory === cat.name;
-              const IconComp = cat.icon;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory(cat.name);
-                    setSelectedSubcategory(null);
-                    setSearch("");
-                  }}
-                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                    isActive
-                      ? "bg-[#0070F3] text-white border-[#0070F3] shadow-xs"
-                      : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
-                  }`}
-                >
-                  <IconComp className={`w-3.5 h-3.5 ${isActive ? "text-white" : "text-slate-500"}`} />
-                  <span>{cat.name}</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                      isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
-                    }`}
-                  >
-                    {cat.count}
-                  </span>
-                </button>
-              );
-            })}
-            {extraCategories.map((cat) => {
-              const isActive = selectedCategory === cat.name;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory(cat.name);
-                    setSelectedSubcategory(null);
-                    setSearch("");
-                  }}
-                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                    isActive
-                      ? "bg-[#0070F3] text-white border-[#0070F3] shadow-xs"
-                      : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
-                  }`}
-                >
-                  <Package className={`w-3.5 h-3.5 ${isActive ? "text-white" : "text-slate-400"}`} />
-                  <span>{cat.name}</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded-full ${
-                      isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
-                    }`}
-                  >
-                    {cat.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
           {/* 1. Hero Banner Carousel — Live Synchronized with Website (Full-Bleed Edge-to-Edge, Zero Blank Space) */}
           <div
             onMouseEnter={() => setIsBannerPaused(true)}
@@ -2072,6 +2041,7 @@ export default function StoreKioskPage() {
         setSearch={setSearch}
         onBack={() => setView(view === "checkout" ? "cart" : "browse")}
         onLock={handleLockKiosk}
+        onOpenMobileMenu={() => setMobileMenuOpen(true)}
       />
 
       <div className="flex-1 min-h-0 h-full flex flex-col overflow-hidden relative">

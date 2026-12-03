@@ -2,7 +2,7 @@
 
 import React from "react";
 import Image from "next/image";
-import { Search, Plus, Minus, ShoppingCart, Package, Lock, X, ArrowLeft } from "lucide-react";
+import { Search, Plus, Minus, ShoppingCart, Package, Lock, X, ArrowLeft, Menu } from "lucide-react";
 import { PrayogLogo } from "@/components/PrayogLogo";
 import { STORES, StoreId } from "@/data/storeConfig";
 import { type Product } from "@/data/mockData";
@@ -42,6 +42,7 @@ export function KioskHeader({
   setSearch,
   onBack,
   onLock,
+  onOpenMobileMenu,
 }: {
   store: (typeof STORES)[StoreId];
   view: KioskView;
@@ -49,6 +50,7 @@ export function KioskHeader({
   setSearch?: (v: string) => void;
   onBack: () => void;
   onLock?: () => void;
+  onOpenMobileMenu?: () => void;
 }) {
   const storeData = store;
   const isSuccess = view === "success";
@@ -56,8 +58,18 @@ export function KioskHeader({
   if (view === "browse") {
     return (
       <header className="shrink-0 bg-gradient-to-r from-[#031536] via-[#071F4D] to-[#0A2558] border-b border-blue-950/60 px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-6 z-30 shadow-md">
-        {/* Left: Prayog Logo & Tagline */}
+        {/* Left: Hamburger (mobile) + Prayog Logo & Tagline */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0 order-1">
+          {onOpenMobileMenu && (
+            <button
+              type="button"
+              onClick={onOpenMobileMenu}
+              aria-label="Open store categories menu"
+              className="lg:hidden p-2 rounded-xl bg-[#0B254E] border border-blue-800/50 hover:bg-blue-900/60 text-white transition cursor-pointer shrink-0"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+          )}
           <PrayogLogo dark size="sm" />
           <span className="hidden xl:inline-block h-5 w-px bg-blue-500/30 ml-1" />
           <span className="hidden xl:inline-block text-xs text-blue-200/80 font-medium">
