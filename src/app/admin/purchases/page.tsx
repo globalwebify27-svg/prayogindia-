@@ -617,9 +617,6 @@ export default function PurchasesPage() {
       {/* ─── Header ─── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-widest text-[#00AEEF] bg-[#E0F7FC] px-3 py-0.5 rounded-full border border-[#00AEEF]/20 inline-block mb-2">
-            Procurement Management
-          </span>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
             Purchases & Procurement
           </h1>
