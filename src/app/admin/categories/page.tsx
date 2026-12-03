@@ -404,130 +404,100 @@ export default function AdminCategoriesPage() {
   );
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      {/* ── Header ── */}
-      <div className="bg-[#0F172A] text-white rounded-3xl p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-slate-800">
+    <div className="space-y-5 animate-in fade-in duration-300 max-w-7xl mx-auto">
+      {/* ── Minimalist Header ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="bg-[#00AEEF] text-white text-[9px] font-black uppercase px-2 py-0.5 rounded-full">
-              MULTI-LEVEL CATEGORY ENGINE
-            </span>
-            <span className="text-[10px] text-slate-400 font-bold">
-              Section 7 — Product Catalogue
-            </span>
-          </div>
-          <h1 className="text-2xl font-black text-white">
-            Category Hierarchy Manager
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Categories
           </h1>
-          <p className="text-xs text-slate-400 max-w-xl">
-            Build and organize the 16-domain product catalogue with nested
-            parent, subcategory, and nested category levels. Each category
-            supports SEO slugs, banners, descriptions, and dynamic filter
-            attributes.
+          <p className="text-xs text-slate-500 mt-0.5">
+            Organize parent categories, subcategories, and SEO slugs.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/admin/category-showcase"
-            className="bg-slate-800/90 hover:bg-slate-700 text-[#00AEEF] hover:text-white text-xs font-black px-4 py-2.5 rounded-2xl flex items-center gap-1.5 border border-slate-700 active:scale-95 cursor-pointer whitespace-nowrap transition-colors"
+            className="bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 border border-slate-200 hover:border-slate-300 cursor-pointer whitespace-nowrap transition-colors"
           >
-            <Layers className="w-4 h-4" /> Homepage Showcase Cards (Shop by Category)
+            <Layers className="w-3.5 h-3.5 text-slate-500" /> Homepage Showcase
           </Link>
           <button
             onClick={() => setIsCreateOpen(true)}
-            className="bg-[#00AEEF] hover:bg-[#0096D6] text-white text-xs font-black px-4 py-2.5 rounded-2xl flex items-center gap-1.5 shadow-md shadow-[#00AEEF]/20 active:scale-95 cursor-pointer whitespace-nowrap"
+            className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-xs active:scale-95 cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-4 h-4" /> New Category
+            <Plus className="w-3.5 h-3.5" /> New Category
           </button>
         </div>
       </div>
 
       {/* Success Alert */}
       {successMsg && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold p-3.5 rounded-2xl flex items-center gap-2 animate-in fade-in">
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold p-3.5 rounded-xl flex items-center gap-2 animate-in fade-in">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           {successMsg}
         </div>
       )}
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-1">
-          <div className="text-[10px] font-black uppercase text-slate-400 flex items-center justify-between">
-            Total Categories <FolderTree className="w-4 h-4 text-[#00AEEF]" />
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-1">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+            Total Categories <FolderTree className="w-3.5 h-3.5 text-slate-400" />
           </div>
-          <div className="text-2xl font-black text-slate-900">{totalCats}</div>
-          <div className="text-[10px] text-slate-400">Across all levels</div>
+          <div className="text-2xl font-bold text-slate-900">{totalCats}</div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-1">
-          <div className="text-[10px] font-black uppercase text-slate-400 flex items-center justify-between">
-            Parent Domains <Layers className="w-4 h-4 text-purple-600" />
+        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-1">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+            Parent Domains <Layers className="w-3.5 h-3.5 text-slate-400" />
           </div>
-          <div className="text-2xl font-black text-slate-900">{parentCats}</div>
-          <div className="text-[10px] text-slate-400">Top-level categories</div>
+          <div className="text-2xl font-bold text-slate-900">{parentCats}</div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-1">
-          <div className="text-[10px] font-black uppercase text-slate-400 flex items-center justify-between">
-            Subcategories <FolderOpen className="w-4 h-4 text-emerald-600" />
+        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-1">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+            Subcategories <FolderOpen className="w-3.5 h-3.5 text-slate-400" />
           </div>
-          <div className="text-2xl font-black text-emerald-700">{subCats}</div>
-          <div className="text-[10px] text-slate-400">Second-level nodes</div>
+          <div className="text-2xl font-bold text-slate-900">{subCats}</div>
         </div>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-1">
-          <div className="text-[10px] font-black uppercase text-slate-400 flex items-center justify-between">
-            Total SKU Capacity <Settings className="w-4 h-4 text-amber-600" />
+        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-1">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+            Mapped Products <Settings className="w-3.5 h-3.5 text-slate-400" />
           </div>
-          <div className="text-2xl font-black text-amber-700">
-            {(totalProducts / 1000).toFixed(0)}K+
-          </div>
-          <div className="text-[10px] text-slate-400">
-            Mapped product capacity
+          <div className="text-2xl font-bold text-slate-900">
+            {totalProducts.toLocaleString()}
           </div>
         </div>
       </div>
 
       {/* Main Category Tree Panel */}
-      <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
         {/* Toolbar */}
-        <div className="flex items-center justify-between p-4 border-b border-slate-100 gap-3">
-          <div className="relative flex-1 max-w-sm">
+        <div className="flex flex-wrap items-center justify-between p-4 border-b border-slate-100 gap-3">
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search categories by name or slug..."
-              className="w-full text-xs pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#00AEEF]"
+              className="w-full text-xs pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-slate-400 focus:bg-white"
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               onClick={() => setExpandedIds(new Set(allFlat.map((n) => n.id)))}
-              className="text-[10px] font-bold text-slate-600 hover:text-[#00AEEF] cursor-pointer px-2 py-1 rounded-lg hover:bg-slate-100"
+              className="text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer px-2.5 py-1.5 rounded-lg hover:bg-slate-100"
             >
               Expand All
             </button>
             <button
               onClick={() => setExpandedIds(new Set())}
-              className="text-[10px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer px-2 py-1 rounded-lg hover:bg-slate-100"
+              className="text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer px-2.5 py-1.5 rounded-lg hover:bg-slate-100"
             >
               Collapse All
             </button>
           </div>
-        </div>
-
-        {/* Legend */}
-        <div className="flex items-center gap-3 px-4 py-2 bg-slate-50/60 border-b border-slate-100 text-[10px]">
-          <span className="font-black text-slate-400 uppercase">Legend:</span>
-          {Object.entries(LEVEL_LABELS).map(([lvl, label]) => (
-            <span
-              key={lvl}
-              className={`px-2 py-0.5 rounded-md font-bold ${LEVEL_STYLES[parseInt(lvl)]}`}
-            >
-              {label}
-            </span>
-          ))}
         </div>
 
         {/* Tree */}
