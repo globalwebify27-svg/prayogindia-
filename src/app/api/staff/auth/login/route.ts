@@ -110,6 +110,35 @@ export async function POST(request: Request) {
           );
         }
 
+        if (
+          dbUser.role !== "SUPER_ADMIN" &&
+          dbUser.store &&
+          dbUser.store.status !== "Operational"
+        ) {
+          await recordAuditLog({
+            actionCategory: "AUTH",
+            action: "STAFF_LOGIN_BLOCKED_STORE_INACTIVE",
+            entityType: "Store",
+            entityId: dbUser.store.id,
+            description: `Blocked login for ${dbUser.username} — store ${dbUser.store.code} is ${dbUser.store.status}`,
+            actor: {
+              id: dbUser.id,
+              name: dbUser.name,
+              role: dbUser.role,
+              email: dbUser.email,
+            },
+            storeId: dbUser.store.id,
+            req: request,
+          });
+          return NextResponse.json(
+            {
+              success: false,
+              message: `Store access for ${dbUser.store.name} (${dbUser.store.code}) is currently ${dbUser.store.status}. Please contact Super Admin.`,
+            },
+            { status: 403, headers },
+          );
+        }
+
         const isMatch = await verifyPassword(password, dbUser.passwordHash);
         if (!isMatch) {
           return NextResponse.json(

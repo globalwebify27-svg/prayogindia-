@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { hasRequiredRole, hasStoreAccess } from "@/lib/staffAuth";
 import { getStaffOrAdminSession } from "@/lib/adminAuth";
 import { getSecurityHeaders } from "@/lib/security";
-import { normalizeEmail } from "@/lib/authUtils";
+import { normalizeEmail, hashPassword } from "@/lib/authUtils";
 import {
   createStaffActionToken,
   generateInvitedPasswordPlaceholder,
@@ -181,6 +181,7 @@ export async function PATCH(
       managerEmail,
       managerPhone,
       managerUsername,
+      managerPassword,
     } = body;
 
     const existingStore = await db.store.findFirst({
@@ -307,6 +308,44 @@ export async function PATCH(
         email: createdMgr.email,
         setupUrl,
       };
+    }
+
+    if (managerPassword !== undefined && String(managerPassword).trim().length > 0) {
+      const cleanPwd = String(managerPassword).trim();
+      if (cleanPwd.length < 8) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Manager password must be at least 8 characters.",
+          },
+          { status: 400, headers },
+        );
+      }
+      const targetMgr = existingStore.staff[0];
+      if (!targetMgr) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "No assigned Store Manager found to rotate credentials for.",
+          },
+          { status: 404, headers },
+        );
+      }
+      const newHash = await hashPassword(cleanPwd);
+      await db.staffUser.update({
+        where: { id: targetMgr.id },
+        data: { passwordHash: newHash, status: "ACTIVE" },
+      });
+      await recordAuditLog({
+        actionCategory: "AUTH",
+        action: "STORE_MANAGER_PASSWORD_ROTATED",
+        entityType: "StaffUser",
+        entityId: targetMgr.id,
+        description: `Super Admin rotated Store Manager credentials for ${existingStore.code}`,
+        actor: staff,
+        storeId: existingStore.id,
+        req: request,
+      });
     }
 
     await recordAuditLog({

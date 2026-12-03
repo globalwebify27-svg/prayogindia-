@@ -40,6 +40,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { PRODUCTS, Product } from "@/data/mockData";
+import { StoreAccessManager } from "@/components/admin/pos/StoreAccessManager";
 
 function formatDateOrNow(value?: string | number | Date): string {
   return new Date(value ?? Date.now()).toLocaleString("en-IN");
@@ -367,7 +368,8 @@ function LiveSessionCard({
 
 export default function WalkInPOSPage() {
   // ── Active Tab ────────────────────────────────────
-  const [activeTab, setActiveTab] = useState<"live" | "manual">("live");
+  const [activeTab, setActiveTab] = useState<"live" | "manual" | "stores">("live");
+  const [openCreateStoreMode, setOpenCreateStoreMode] = useState(false);
 
   // ── Live Sessions State ───────────────────────────
   const [liveSessions, setLiveSessions] = useState<WalkInSession[]>([]);
@@ -1234,6 +1236,19 @@ export default function WalkInPOSPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {/* Quick Create Offline Store CTA for Super Admin */}
+          <button
+            type="button"
+            onClick={() => {
+              setOpenCreateStoreMode(true);
+              setActiveTab("stores");
+            }}
+            className="flex items-center gap-1.5 bg-[#00AEEF] hover:bg-[#0096D6] text-slate-950 text-[11px] font-black uppercase tracking-wider px-3 py-1.5 rounded-xl shadow-md transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Create Offline Store</span>
+          </button>
+
           {/* Kiosk Quick Links */}
           <div className="flex items-center gap-1.5 flex-wrap">
             {dynamicStores.map((st) => (
@@ -1242,9 +1257,17 @@ export default function WalkInPOSPage() {
                 href={`/walk-in/${st.code.toLowerCase()}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1 bg-slate-800 border border-slate-700 text-slate-300 hover:text-white hover:border-[#00AEEF] text-[10px] font-bold px-2.5 py-1.5 rounded-xl transition-colors"
+                className={`flex items-center gap-1 border text-[10px] font-bold px-2.5 py-1.5 rounded-xl transition-colors ${
+                  st.status !== "Operational"
+                    ? "bg-rose-950/60 border-rose-700/60 text-rose-200 hover:border-rose-500"
+                    : "bg-slate-800 border-slate-700 text-slate-300 hover:text-white hover:border-[#00AEEF]"
+                }`}
               >
-                <Store className="w-3 h-3" />
+                {st.status !== "Operational" ? (
+                  <Lock className="w-3 h-3 text-rose-400" />
+                ) : (
+                  <Store className="w-3 h-3" />
+                )}
                 {st.city || st.code}
                 <ExternalLink className="w-2.5 h-2.5 opacity-50" />
               </a>
@@ -1258,8 +1281,7 @@ export default function WalkInPOSPage() {
               <select
                 value={selectedStore}
                 onChange={(e) => {
-                  const store = e.target.value as "ranchi" | "patna" | "delhi";
-                  setSelectedStore(store);
+                  setSelectedStore(e.target.value as "ranchi" | "patna" | "delhi");
                 }}
                 className="bg-transparent text-xs font-extrabold text-white focus:outline-none pr-3 py-1 cursor-pointer"
               >
@@ -1342,6 +1364,20 @@ export default function WalkInPOSPage() {
           >
             <Tablet className="w-4 h-4" />
             <span>Manual POS Billing</span>
+          </button>
+          <button
+            onClick={() => {
+              setOpenCreateStoreMode(false);
+              setActiveTab("stores");
+            }}
+            className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer ${
+              activeTab === "stores"
+                ? "bg-[#00AEEF] text-slate-950 shadow-md shadow-[#00AEEF]/20"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Store className="w-4 h-4" />
+            <span>Stores &amp; Credentials</span>
           </button>
         </div>
 
@@ -2247,6 +2283,15 @@ export default function WalkInPOSPage() {
             </div>
           )}
         </div>
+      )}
+
+      {/* TAB 3: STORES, ACCESS TOGGLE & CREDENTIAL VAULT */}
+      {activeTab === "stores" && (
+        <StoreAccessManager
+          key={openCreateStoreMode ? "create-open" : "manage"}
+          initialOpenCreate={openCreateStoreMode}
+          onStoresUpdated={setDynamicStores}
+        />
       )}
 
       {/* Print-specific CSS: Print only the receipt, hide all dashboard UI */}

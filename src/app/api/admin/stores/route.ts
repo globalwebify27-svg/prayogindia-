@@ -336,11 +336,11 @@ export async function POST(request: Request) {
       const hasDirectPassword = Boolean(
         managerPassword && String(managerPassword).trim().length > 0,
       );
-      if (hasDirectPassword && String(managerPassword).trim().length < 6) {
+      if (hasDirectPassword && String(managerPassword).trim().length < 8) {
         return NextResponse.json(
           {
             success: false,
-            message: "Manager password must be at least 6 characters.",
+            message: "Manager password must be at least 8 characters.",
           },
           { status: 400, headers },
         );
