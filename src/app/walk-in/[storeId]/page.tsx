@@ -1111,28 +1111,28 @@ export default function StoreKioskPage() {
           </div>
 
           {/* 1.5 Store Inventory & Salesman Dashboard Summary Bar */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3 text-xs">
-              <div className="inline-flex items-center gap-2 bg-slate-900 text-white px-3 py-1.5 rounded-xl font-bold">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                <span>{staffSession?.name || "Store Staff"}</span>
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-3 sm:p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-3 text-xs min-w-0">
+              <div className="inline-flex items-center gap-1.5 bg-slate-900 text-white px-2.5 py-1.5 rounded-xl font-bold self-start max-w-full">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span className="truncate">{staffSession?.name || "Store Staff"}</span>
                 {staffSession?.username && (
-                  <span className="text-slate-400 font-mono text-[10px]">
+                  <span className="text-slate-400 font-mono text-[10px] truncate">
                     @{staffSession.username}
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center gap-2 text-slate-600 font-semibold">
-                <span className="bg-blue-50 text-[#2563EB] border border-blue-200 px-2.5 py-1 rounded-lg font-bold text-[11px]">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-slate-600 font-semibold text-[11px] sm:text-xs">
+                <span className="bg-blue-50 text-[#2563EB] border border-blue-200 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg font-bold whitespace-nowrap">
                   {rawStoreId.toUpperCase()} Store
                 </span>
-                <span>
-                  <strong className="text-slate-900 font-mono">{availableInStoreCount}</strong> products available
+                <span className="whitespace-nowrap">
+                  <strong className="text-slate-900 font-mono">{availableInStoreCount}</strong> products
                 </span>
                 <span className="text-slate-300">•</span>
-                <span>
-                  <strong className="text-slate-900 font-mono">{totalStoreUnits.toLocaleString("en-IN")}</strong> total units
+                <span className="whitespace-nowrap">
+                  <strong className="text-slate-900 font-mono">{totalStoreUnits.toLocaleString("en-IN")}</strong> units
                 </span>
               </div>
             </div>

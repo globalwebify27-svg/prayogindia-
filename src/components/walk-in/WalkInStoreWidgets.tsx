@@ -57,20 +57,22 @@ export function KioskHeader({
 
   if (view === "browse") {
     return (
-      <header className="shrink-0 bg-gradient-to-r from-[#031536] via-[#071F4D] to-[#0A2558] border-b border-blue-950/60 px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-6 z-30 shadow-md">
+      <header className="shrink-0 bg-gradient-to-r from-[#031536] via-[#071F4D] to-[#0A2558] border-b border-blue-950/60 px-2.5 sm:px-6 py-2 sm:py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-6 z-30 shadow-md">
         {/* Left: Hamburger (mobile) + Prayog Logo & Tagline */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0 order-1">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 order-1 min-w-0">
           {onOpenMobileMenu && (
             <button
               type="button"
               onClick={onOpenMobileMenu}
               aria-label="Open store categories menu"
-              className="lg:hidden p-2 rounded-xl bg-[#0B254E] border border-blue-800/50 hover:bg-blue-900/60 text-white transition cursor-pointer shrink-0"
+              className="lg:hidden p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-[#0B254E] border border-blue-800/50 hover:bg-blue-900/60 text-white transition cursor-pointer shrink-0"
             >
               <Menu className="w-4 h-4" />
             </button>
           )}
-          <PrayogLogo dark size="sm" />
+          <div className="scale-[0.82] min-[375px]:scale-95 sm:scale-100 origin-left shrink-0">
+            <PrayogLogo dark size="sm" />
+          </div>
           <span className="hidden xl:inline-block h-5 w-px bg-blue-500/30 ml-1" />
           <span className="hidden xl:inline-block text-xs text-blue-200/80 font-medium">
             Build Your Next Big Idea.
@@ -80,20 +82,20 @@ export function KioskHeader({
         {/* Center: Search input (full-width second row on mobile, inline center on sm+) */}
         <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:max-w-xl mx-0 sm:mx-4">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-400 absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={search || ""}
               onChange={(e) => setSearch?.(e.target.value)}
               placeholder="Search products by name or SKU..."
-              className="w-full bg-white text-slate-900 placeholder:text-slate-400 border border-transparent focus:border-blue-400 rounded-xl sm:rounded-2xl pl-10 pr-9 py-2 text-xs sm:text-sm font-medium focus:outline-none shadow-sm transition"
+              className="w-full bg-white text-slate-900 placeholder:text-slate-400 border border-transparent focus:border-blue-400 rounded-xl sm:rounded-2xl pl-9 sm:pl-10 pr-8 py-1.5 sm:py-2 text-xs sm:text-sm font-medium focus:outline-none shadow-sm transition"
             />
             {search && setSearch && (
               <button
                 onClick={() => setSearch("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </button>
             )}
           </div>
@@ -101,22 +103,22 @@ export function KioskHeader({
 
         {/* Right: Store Mode Status Badge + Device Lock */}
         <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 order-2 sm:order-3">
-          <div className="bg-[#0B254E] border border-blue-800/50 rounded-xl px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 sm:gap-2 shadow-xs">
-            <span className="text-white font-bold text-[11px] sm:text-xs truncate max-w-[80px] sm:max-w-none">
+          <div className="bg-[#0B254E] border border-blue-800/50 rounded-lg sm:rounded-xl px-2 sm:px-3 py-1 sm:py-1.5 flex items-center gap-1.5 sm:gap-2 shadow-xs">
+            <span className="text-white font-bold text-[10px] sm:text-xs truncate max-w-[64px] min-[375px]:max-w-[90px] sm:max-w-none">
               {storeData.shortName}
             </span>
             <span className="text-blue-300 text-xs hidden sm:inline">·</span>
             <span className="text-blue-200 text-xs font-semibold hidden sm:inline">Store Mode</span>
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
           </div>
 
           {onLock && (
             <button
               onClick={onLock}
               title="Lock Kiosk Device (Manager Login Required)"
-              className="p-2 rounded-xl bg-[#0B254E] border border-blue-800/50 hover:bg-blue-900/60 text-blue-200 hover:text-white transition shadow-xs cursor-pointer shrink-0"
+              className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-[#0B254E] border border-blue-800/50 hover:bg-blue-900/60 text-blue-200 hover:text-white transition shadow-xs cursor-pointer shrink-0"
             >
-              <Lock className="w-4 h-4" />
+              <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
           )}
         </div>
