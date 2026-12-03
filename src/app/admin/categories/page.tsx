@@ -48,6 +48,7 @@ function CategoryRow({
   onToggle,
   onEdit,
   onDelete,
+  onAddChild,
 }: {
   node: CategoryNode;
   depth: number;
@@ -55,6 +56,7 @@ function CategoryRow({
   onToggle: () => void;
   onEdit: (node: CategoryNode) => void;
   onDelete: (id: string) => void;
+  onAddChild: (node: CategoryNode) => void;
 }) {
   const hasChildren = (node.children?.length ?? 0) > 0;
 
@@ -122,9 +124,20 @@ function CategoryRow({
         </span>
 
         {/* Actions */}
+        {node.level < 2 && (
+          <button
+            type="button"
+            onClick={() => onAddChild(node)}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold text-slate-600 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200/80 cursor-pointer transition-colors"
+            title={`Add Subcategory under ${node.name}`}
+          >
+            <Plus className="w-3 h-3" />
+            <span className="hidden sm:inline">Subcategory</span>
+          </button>
+        )}
         <button
           onClick={() => onEdit(node)}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-[#00AEEF] hover:bg-[#E0F7FC] cursor-pointer"
+          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
           title="Edit Category"
         >
           <Edit3 className="w-3.5 h-3.5" />
@@ -149,6 +162,7 @@ function CategoryTree({
   onToggle,
   onEdit,
   onDelete,
+  onAddChild,
 }: {
   nodes: CategoryNode[];
   depth?: number;
@@ -156,6 +170,7 @@ function CategoryTree({
   onToggle: (id: string) => void;
   onEdit: (node: CategoryNode) => void;
   onDelete: (id: string) => void;
+  onAddChild: (node: CategoryNode) => void;
 }) {
   return (
     <>
@@ -168,6 +183,7 @@ function CategoryTree({
             onToggle={() => onToggle(node.id)}
             onEdit={onEdit}
             onDelete={onDelete}
+            onAddChild={onAddChild}
           />
           {expandedIds.has(node.id) &&
             node.children &&
@@ -179,6 +195,7 @@ function CategoryTree({
                 onToggle={onToggle}
                 onEdit={onEdit}
                 onDelete={onDelete}
+                onAddChild={onAddChild}
               />
             )}
         </React.Fragment>
@@ -423,7 +440,10 @@ export default function AdminCategoriesPage() {
             <Layers className="w-3.5 h-3.5 text-slate-500" /> Homepage Showcase
           </Link>
           <button
-            onClick={() => setIsCreateOpen(true)}
+            onClick={() => {
+              setNewParentId("");
+              setIsCreateOpen(true);
+            }}
             className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-xs active:scale-95 cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" /> New Category
@@ -508,6 +528,10 @@ export default function AdminCategoriesPage() {
             onToggle={toggleExpand}
             onEdit={setEditingNode}
             onDelete={handleDelete}
+            onAddChild={(parentNode) => {
+              setNewParentId(parentNode.id);
+              setIsCreateOpen(true);
+            }}
           />
         </div>
       </div>
@@ -678,143 +702,184 @@ export default function AdminCategoriesPage() {
         </div>
       )}
 
-      {/* ── Create Category Modal ── */}
+      {/* ── Create Category / Subcategory Modal ── */}
       {isCreateOpen && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto animate-in fade-in">
-          <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-xl shadow-2xl overflow-hidden my-8">
-            <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto animate-in fade-in">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-lg shadow-xl overflow-hidden my-8">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
               <div>
-                <span className="text-[9px] font-black uppercase text-[#00AEEF] tracking-wider">
-                  CATEGORY HIERARCHY
-                </span>
-                <h3 className="text-base font-black">Create New Category</h3>
+                <h3 className="text-base font-bold text-slate-900">
+                  {newParentId ? "Add Subcategory" : "Create New Category"}
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {newParentId
+                    ? `Under "${allFlat.find((n) => n.id === newParentId)?.name || "Parent Category"}"`
+                    : "Add a top-level parent category or switch to Subcategory"}
+                </p>
               </div>
               <button
+                type="button"
                 onClick={() => setIsCreateOpen(false)}
-                className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 cursor-pointer"
+                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
             <form
               onSubmit={handleCreateCategory}
               className="p-6 space-y-4 text-xs"
             >
-              <div>
-                <label className="block font-black text-slate-700 uppercase mb-1">
-                  Parent Category (optional)
-                </label>
-                <select
-                  value={newParentId}
-                  onChange={(e) => setNewParentId(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-800"
+              {/* Quick Mode Toggle: Parent Category vs Subcategory */}
+              <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setNewParentId("")}
+                  className={`py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                    !newParentId
+                      ? "bg-white text-slate-900 shadow-2xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
                 >
-                  <option value="">
-                    — None (Create as Top-Level Parent) —
-                  </option>
-                  {allFlat
-                    .filter((n) => n.level < 2)
-                    .map((n) => (
-                      <option key={n.id} value={n.id}>
-                        {"  ".repeat(n.level)}
-                        {n.name} [{LEVEL_LABELS[n.level]}]
-                      </option>
-                    ))}
-                </select>
+                  Parent Category
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newParentId) {
+                      const firstParent = allFlat.find((n) => n.level === 0);
+                      if (firstParent) setNewParentId(firstParent.id);
+                    }
+                  }}
+                  className={`py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                    newParentId
+                      ? "bg-white text-slate-900 shadow-2xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  Subcategory
+                </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              {newParentId && (
                 <div>
-                  <label className="block font-black text-slate-700 uppercase mb-1">
-                    Category Name *
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Parent Category
+                  </label>
+                  <select
+                    value={newParentId}
+                    onChange={(e) => setNewParentId(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium text-slate-900"
+                  >
+                    {allFlat
+                      .filter((n) => n.level < 2)
+                      .map((n) => (
+                        <option key={n.id} value={n.id}>
+                          {"  ".repeat(n.level)}
+                          {n.name} [{LEVEL_LABELS[n.level]}]
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    {newParentId ? "Subcategory Name *" : "Category Name *"}
                   </label>
                   <input
                     required
                     type="text"
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
-                    placeholder="e.g. Proximity Sensors"
-                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-900"
+                    placeholder={newParentId ? "e.g. LiPo Batteries" : "e.g. Sensors & IoT"}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium text-slate-900 focus:bg-white focus:outline-none focus:border-slate-400"
                   />
                 </div>
                 <div>
-                  <label className="block font-black text-slate-700 uppercase mb-1">
-                    SEO URL Slug
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    URL Slug
                   </label>
                   <input
                     type="text"
                     value={newSlug}
                     onChange={(e) => setNewSlug(e.target.value)}
-                    placeholder="auto-generated from name"
-                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-slate-900"
+                    placeholder="auto-generated"
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-slate-900 focus:bg-white focus:outline-none focus:border-slate-400"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-black text-slate-700 uppercase mb-1">
-                  Description
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Description (optional)
                 </label>
                 <textarea
                   value={newDescription}
                   onChange={(e) => setNewDescription(e.target.value)}
                   rows={2}
-                  placeholder="Short description for category browse page..."
-                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium text-slate-900"
+                  placeholder="Short description for browse page..."
+                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-slate-900 focus:bg-white focus:outline-none focus:border-slate-400"
                 />
               </div>
 
-              <div>
-                <label className="block font-black text-slate-700 uppercase mb-1">
-                  SEO Title
-                </label>
-                <input
-                  type="text"
-                  value={newSeoTitle}
-                  onChange={(e) => setNewSeoTitle(e.target.value)}
-                  placeholder="Category Name | Prayog India"
-                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium text-slate-900"
-                />
-              </div>
+              <details className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                <summary className="cursor-pointer font-semibold text-slate-600 select-none">
+                  Advanced SEO, Banner &amp; Count (optional)
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      SEO Title
+                    </label>
+                    <input
+                      type="text"
+                      value={newSeoTitle}
+                      onChange={(e) => setNewSeoTitle(e.target.value)}
+                      placeholder="Category Name | Prayog India"
+                      className="w-full bg-white border border-slate-200 p-2 rounded-lg text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Banner URL
+                    </label>
+                    <input
+                      type="url"
+                      value={newBannerUrl}
+                      onChange={(e) => setNewBannerUrl(e.target.value)}
+                      placeholder="https://images.unsplash.com/..."
+                      className="w-full bg-white border border-slate-200 p-2 rounded-lg font-mono text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Initial Product Count
+                    </label>
+                    <input
+                      type="number"
+                      value={newProductCount}
+                      onChange={(e) => setNewProductCount(e.target.value)}
+                      className="w-full bg-white border border-slate-200 p-2 rounded-lg font-mono text-slate-900"
+                    />
+                  </div>
+                </div>
+              </details>
 
-              <div>
-                <label className="block font-black text-slate-700 uppercase mb-1">
-                  Category Banner URL
-                </label>
-                <input
-                  type="url"
-                  value={newBannerUrl}
-                  onChange={(e) => setNewBannerUrl(e.target.value)}
-                  placeholder="https://images.unsplash.com/..."
-                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-slate-900"
-                />
-              </div>
-
-              <div>
-                <label className="block font-black text-slate-700 uppercase mb-1">
-                  Initial Product Count
-                </label>
-                <input
-                  type="number"
-                  value={newProductCount}
-                  onChange={(e) => setNewProductCount(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-slate-900"
-                />
-              </div>
-
-              <div className="pt-4 border-t border-slate-100 flex justify-end gap-2">
+              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsCreateOpen(false)}
-                  className="px-4 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  className="px-4 py-2 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="bg-[#00AEEF] text-white px-6 py-2.5 rounded-xl font-black uppercase flex items-center gap-1.5 cursor-pointer"
+                  className="bg-slate-900 hover:bg-slate-800 text-white px-5 py-2 rounded-xl font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Plus className="w-4 h-4" /> Create Category
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{newParentId ? "Add Subcategory" : "Create Category"}</span>
                 </button>
               </div>
             </form>
