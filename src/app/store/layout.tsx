@@ -307,8 +307,18 @@ export default function StoreManagerLayout({
             </nav>
           </div>
 
-          <div className="pt-4 border-t border-slate-100 text-[10px] text-slate-400 text-center font-medium">
-            Prayog India Retail POS v2.6
+          <div className="pt-4 border-t border-slate-100 space-y-2.5">
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-slate-200 hover:border-rose-200 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-600 text-xs font-bold transition-all cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Log Out</span>
+            </button>
+            <div className="text-[10px] text-slate-400 text-center font-medium">
+              Prayog India Retail POS v2.6
+            </div>
           </div>
         </aside>
 

@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
   Boxes,
@@ -42,6 +42,7 @@ import {
   Search,
   Briefcase,
   Star,
+  LogOut,
 } from "lucide-react";
 import { PrayogLogo } from "@/components/PrayogLogo";
 
@@ -339,9 +340,23 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   onCloseMobile,
 }) => {
   const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const currentTab = searchParams?.get("tab");
   const [filterQuery, setFilterQuery] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await fetch("/api/admin/auth/logout", { method: "POST" });
+    } catch {
+      // Ignore
+    }
+    onCloseMobile?.();
+    router.push("/admin/login");
+  };
 
   // Quick filter across all nav items
   const filteredGroups = useMemo(() => {
@@ -510,8 +525,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         ))}
       </nav>
 
-      {/* Footer Support Card (Fixed at bottom of sidebar) */}
-      <div className="p-3 border-t border-[#153573] shrink-0">
+      {/* Footer Support & Log Out (Fixed at bottom of sidebar) */}
+      <div className="p-3 border-t border-[#153573] shrink-0 space-y-2">
         <Link
           href="/admin/support"
           onClick={onCloseMobile}
@@ -529,6 +544,16 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             </span>
           </div>
         </Link>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#102C66] hover:bg-rose-500/20 border border-[#1A3F85] hover:border-rose-400/40 text-rose-300 hover:text-rose-200 text-xs font-bold transition-all cursor-pointer disabled:opacity-60"
+        >
+          <LogOut className="w-3.5 h-3.5 stroke-[2.2]" />
+          <span>{loggingOut ? "Signing out..." : "Log Out"}</span>
+        </button>
       </div>
     </div>
   );
