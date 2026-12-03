@@ -3999,10 +3999,6 @@ export const CheckoutView: React.FC = () => {
                       <p className="leading-relaxed">
                         Pay in cash or ask the delivery partner for their dynamic UPI QR code when your package arrives.
                       </p>
-                      <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                        <Check className="w-3 h-3 text-emerald-600" />
-                        <span>Eligible for PIN {addrFormPincode || "834001"}</span>
-                      </div>
                     </div>
                   )}
                 </div>
