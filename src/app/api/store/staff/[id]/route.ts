@@ -4,7 +4,12 @@ import { getAuthenticatedStaff, hasStoreAccess } from "@/lib/staffAuth";
 import { getSecurityHeaders } from "@/lib/security";
 import { StaffRole, StaffStatus } from "@prisma/client";
 import { normalizeEmail } from "@/lib/authUtils";
-import { createStaffActionToken, getAppBaseUrl, isStaffInvitedPending } from "@/lib/staffInvites";
+import {
+  createStaffActionToken,
+  getAppBaseUrl,
+  isStaffInvitedPending,
+  validateAndHashStaffPassword,
+} from "@/lib/staffInvites";
 import { getEmailService } from "@/lib/email";
 import { recordAuditLog } from "@/lib/auditLogger";
 
@@ -59,7 +64,38 @@ export async function PATCH(
     }
 
     const body = await request.json();
-    const { name, phone, email, role, status, sendPasswordReset } = body;
+    const { name, phone, email, role, status, sendPasswordReset, password } = body;
+
+    if (password !== undefined && String(password).trim().length > 0) {
+      const pwdCheck = await validateAndHashStaffPassword(String(password));
+      if (pwdCheck.error || !pwdCheck.hash) {
+        return NextResponse.json(
+          { success: false, message: pwdCheck.error || "Invalid password." },
+          { status: 400, headers },
+        );
+      }
+      const updated = await db.staffUser.update({
+        where: { id: target.id },
+        data: { passwordHash: pwdCheck.hash, status: "ACTIVE" },
+      });
+      await recordAuditLog({
+        actionCategory: "AUTH",
+        action: "STAFF_PASSWORD_ROTATED",
+        entityType: "StaffUser",
+        entityId: target.id,
+        description: `Store Manager rotated credentials for @${target.username} (${target.store?.code || ""})`,
+        actor,
+        storeId: target.storeId,
+        req: request,
+      });
+      return NextResponse.json(
+        {
+          success: true,
+          message: `Credentials rotated for @${updated.username}.`,
+        },
+        { headers },
+      );
+    }
 
     if (sendPasswordReset) {
       const token = await createStaffActionToken({

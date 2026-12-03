@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import { db, isDatabaseAvailable } from "@/lib/db";
 import { getAuthenticatedStaff, hasStoreAccess } from "@/lib/staffAuth";
 import { getSecurityHeaders } from "@/lib/security";
-import { hashPassword, normalizeEmail } from "@/lib/authUtils";
+import { normalizeEmail } from "@/lib/authUtils";
 import { StaffRole, StaffStatus } from "@prisma/client";
 import {
   createStaffActionToken,
   generateInvitedPasswordPlaceholder,
   getAppBaseUrl,
   isStaffInvitedPending,
+  validateAndHashStaffPassword,
 } from "@/lib/staffInvites";
 import { getEmailService } from "@/lib/email";
 import { recordAuditLog } from "@/lib/auditLogger";
@@ -235,11 +236,18 @@ export async function POST(request: Request) {
       .replace(/[^a-z0-9_.-]/g, "_");
     const cleanEmail = email ? normalizeEmail(String(email)) : null;
 
-    if (!inviteOnly && (!password || String(password).length < 6)) {
-      return NextResponse.json(
-        { success: false, message: "Password must be at least 6 characters." },
-        { status: 400, headers },
-      );
+    let passwordHash = "";
+    if (inviteOnly) {
+      passwordHash = generateInvitedPasswordPlaceholder();
+    } else {
+      const pwdCheck = await validateAndHashStaffPassword(String(password || ""));
+      if (pwdCheck.error || !pwdCheck.hash) {
+        return NextResponse.json(
+          { success: false, message: pwdCheck.error || "Password must be at least 8 characters." },
+          { status: 400, headers },
+        );
+      }
+      passwordHash = pwdCheck.hash;
     }
 
     const dupUsername = await db.staffUser.findUnique({
@@ -264,9 +272,6 @@ export async function POST(request: Request) {
       }
     }
 
-    const passwordHash = inviteOnly
-      ? generateInvitedPasswordPlaceholder()
-      : await hashPassword(String(password));
     const initialStatus: StaffStatus = inviteOnly ? "SUSPENDED" : "ACTIVE";
     const staffRole = role as StaffRole;
 

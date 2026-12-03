@@ -247,9 +247,9 @@ export default function StoreDevicesPage() {
                       {executiveDisplay}
                     </span>
                   </div>
-                  <div className="text-slate-500 flex justify-between font-mono">
-                    <span>Executive Login ID:</span>
-                    <span className="text-slate-900 font-bold">
+                  <div className="text-slate-500 flex items-center justify-between gap-2 font-mono min-w-0">
+                    <span className="shrink-0">Executive Login ID:</span>
+                    <span className="text-slate-900 font-bold truncate min-w-0 text-right">
                       {device.assignedStaff || `@${device.deviceName.toLowerCase().replace(/\s+/g, "_")}`}
                     </span>
                   </div>
