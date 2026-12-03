@@ -119,7 +119,15 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     );
   }
 
-  const navItems = [
+  const navItems: Array<{
+    id: string;
+    label: string;
+    href?: string;
+    onClick?: () => void;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number | null;
+    badgeColor?: string;
+  }> = [
     {
       id: "home",
       label: "Home",
@@ -135,8 +143,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     {
       id: "cart",
       label: "Cart",
+      href: "/account/cart",
       icon: AddToCartIcon,
-      onClick: onOpenCart,
       badge: cartCount > 0 ? cartCount : null,
       badgeColor: "bg-[#FFC20E] text-slate-950",
     },
