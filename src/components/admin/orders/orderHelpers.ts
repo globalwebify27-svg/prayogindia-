@@ -45,6 +45,9 @@ export interface AdminOrderRecord {
   rewardPointsUsed?: number;
   rewardDiscount?: number | string;
   shippingAddress?: string;
+  storeCode?: string | null;
+  storeName?: string | null;
+  salesExecutive?: string | null;
   orderSource?: string;
   source?: string;
   channel?: string;

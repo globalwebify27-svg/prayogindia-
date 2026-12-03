@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import Image from "next/image";
 import { getOrderTimestamp } from "@/data/accountData";
 import { readLocalStorageArrays } from "@/lib/localOrders";
+import { extractOrderStoreCode, formatStoreBranchLabel } from "@/lib/storeOrderUtils";
 import { PRODUCTS } from "@/data/mockData";
 import {
   ShoppingBag,
@@ -1162,16 +1163,10 @@ export default function AdminOrdersPage() {
                               </span>
                             ) : ordChannel === "WALK_IN" ? (
                               <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
-                                {ord.orderNumber?.includes("PAT") ||
-                                ord.shippingAddress?.includes("Patna")
-                                  ? "Patna Store"
-                                  : ord.orderNumber?.includes("RAN") ||
-                                    ord.shippingAddress?.includes("Ranchi")
-                                  ? "Ranchi Hub"
-                                  : ord.orderNumber?.includes("DEL") ||
-                                    ord.shippingAddress?.includes("Delhi")
-                                  ? "Delhi Branch"
-                                  : "Store POS"}{" "}
+                                {formatStoreBranchLabel(
+                                  ord.storeCode || extractOrderStoreCode(ord),
+                                  ord.storeName,
+                                )}{" "}
                                 Walk-in
                               </span>
                             ) : (

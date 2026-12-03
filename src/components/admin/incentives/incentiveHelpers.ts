@@ -1,3 +1,5 @@
+import { extractOrderStoreCode, formatStoreBranchLabel } from "@/lib/storeOrderUtils";
+
 export type IncentiveType =
   | "PERCENTAGE"
   | "FIXED_AMOUNT"
@@ -173,26 +175,17 @@ export function mapApiOrderToAttributedSale(item: RawIncentiveOrderInput): Attri
   const sellingPrice = isNaN(rawPrice) || rawPrice <= 0 || rawPrice > 1000000 ? 0 : Math.round(rawPrice);
   const estimatedCost = Math.round(sellingPrice * 0.65);
 
-  const storeInfo = (item.storeLocation || item.shippingAddress || item.storeName || item.storeCode || "").toUpperCase();
-  let store = "Ranchi Main Hub";
-  let storeCode = "RANCHI";
-  if (storeInfo.includes("PATNA")) {
-    store = "Patna Branch";
-    storeCode = "PATNA";
-  } else if (storeInfo.includes("DELHI")) {
-    store = "Delhi NCR Hub";
-    storeCode = "DELHI";
-  } else if (storeInfo.includes("MUMBAI")) {
-    store = "Mumbai Store";
-    storeCode = "MUMBAI";
-  }
+  const resolvedCode = extractOrderStoreCode(item) || "RANCHI";
+  const store = formatStoreBranchLabel(resolvedCode, item.storeName);
+  const storeCode = resolvedCode;
 
   let executiveName = item.salesExecutive;
   if (!executiveName || executiveName === "Direct Website") {
     if (storeCode === "PATNA") executiveName = "Jay Prakash";
     else if (storeCode === "DELHI") executiveName = "Shahnawaz Abbas";
     else if (storeCode === "MUMBAI") executiveName = "Abuzar Ansari";
-    else executiveName = "Abhishek Kumar";
+    else if (storeCode === "RANCHI" || storeCode === "RNC") executiveName = "Abhishek Kumar";
+    else executiveName = `${store} Staff`;
   }
 
   const itemNames = (item.items || []).map((i) => i.name || i.productName || "").join(" ").toLowerCase();
@@ -231,21 +224,17 @@ export function mapStoreOrderToAttributedSale(item: RawIncentiveOrderInput): Att
   const sellingPrice = isNaN(rawPrice) || rawPrice <= 0 || rawPrice > 1000000 ? 0 : Math.round(rawPrice);
   const estimatedCost = Math.round(sellingPrice * 0.65);
 
-  const storeInfo = (item.storeLocation || item.storeCode || item.storeId || "").toUpperCase();
-  let store = "Patna Branch";
-  let storeCode = "PATNA";
-  if (storeInfo.includes("RANCHI")) {
-    store = "Ranchi Main Hub";
-    storeCode = "RANCHI";
-  } else if (storeInfo.includes("DELHI")) {
-    store = "Delhi NCR Hub";
-    storeCode = "DELHI";
-  } else if (storeInfo.includes("MUMBAI")) {
-    store = "Mumbai Store";
-    storeCode = "MUMBAI";
-  }
+  const resolvedCode = extractOrderStoreCode(item) || "PATNA";
+  const store = formatStoreBranchLabel(resolvedCode, item.storeName);
+  const storeCode = resolvedCode;
 
-  const executiveName = item.salesExecutive || (storeCode === "PATNA" ? "Jay Prakash" : "Abhishek Kumar");
+  const executiveName =
+    item.salesExecutive ||
+    (storeCode === "PATNA"
+      ? "Jay Prakash"
+      : storeCode === "RANCHI" || storeCode === "RNC"
+        ? "Abhishek Kumar"
+        : `${store} Staff`);
 
   const itemNames = (item.items || []).map((i) => i.name || i.productName || "").join(" ").toLowerCase();
   let category = "STEM Kits";

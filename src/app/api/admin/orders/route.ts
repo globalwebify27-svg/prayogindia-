@@ -7,6 +7,7 @@ import { Prisma } from "@prisma/client";
 import { db, isDatabaseAvailable } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 import { MOCK_CUSTOMER_ORDERS, getOrderTimestamp } from "@/data/accountData";
+import { extractOrderStoreCode, formatStoreBranchLabel } from "@/lib/storeOrderUtils";
 
 interface MockAdminOrderItem {
   name?: string;
@@ -184,7 +185,7 @@ export async function GET(request: Request) {
         }
       }
 
-      const [items, total] = await Promise.all([
+      const [items, total, stores] = await Promise.all([
         db.order.findMany({
           where,
           include: {
@@ -217,7 +218,14 @@ export async function GET(request: Request) {
           take: limit,
         }),
         db.order.count({ where }),
+        db.store
+          .findMany({ select: { code: true, name: true } })
+          .catch(() => [] as Array<{ code: string; name: string }>),
       ]);
+
+      const storeNameByCode = new Map(
+        stores.map((s) => [s.code.toUpperCase(), s.name]),
+      );
 
       const enrichedItems = items.map((ord) => {
         const ordMeta = ord as typeof ord & {
@@ -335,11 +343,28 @@ export async function GET(request: Request) {
           freightMode = "Surface Express";
         }
 
+        const resolvedStoreCode = extractOrderStoreCode(ord);
+        const resolvedStoreName = resolvedStoreCode
+          ? storeNameByCode.get(resolvedStoreCode) ||
+            formatStoreBranchLabel(resolvedStoreCode)
+          : null;
+        const gatewayResp = ord.payment?.gatewayResponse as
+          | { salesExecutive?: string | null }
+          | null
+          | undefined;
+        const salesExecutive =
+          ord.payment?.verifiedByStaffName ||
+          gatewayResp?.salesExecutive ||
+          null;
+
         return {
           ...ord,
           items: mappedItems,
           orderSource,
           channelName,
+          storeCode: resolvedStoreCode,
+          storeName: resolvedStoreName,
+          salesExecutive,
           awbNumber,
           courierProvider,
           weightGm,

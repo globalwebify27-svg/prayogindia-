@@ -62,6 +62,8 @@ import { POST as staffLogin } from "@/app/api/staff/auth/login/route";
 import { PATCH as patchStore } from "@/app/api/admin/stores/[id]/route";
 import { PATCH as patchStoreStaff } from "@/app/api/store/staff/[id]/route";
 import { POST as postStoreDevice } from "@/app/api/store/devices/route";
+import { extractOrderStoreCode, formatStoreBranchLabel } from "@/lib/storeOrderUtils";
+import { mapApiOrderToAttributedSale } from "@/components/admin/incentives/incentiveHelpers";
 
 describe("Offline Store Access Toggle & Credential Safety", () => {
   beforeEach(() => {
@@ -364,5 +366,26 @@ describe("Offline Store Access Toggle & Credential Safety", () => {
     expect(res.status).toBe(400);
     expect(mocks.createDevice).not.toHaveBeenCalled();
     expect(mocks.createStaff).not.toHaveBeenCalled();
+  });
+
+  it("resolves dynamic store walk-in orders (e.g. KOLKATACODE1010) instead of defaulting to Ranchi Hub", () => {
+    const order = {
+      id: "ord-kol-1",
+      orderNumber: "POS-KOLKATACODE1010-261203-1468A0",
+      shippingAddress: "[POS:KOLKATACODE1010] Sant nagar jhiri kamre Ranchi, Jharkhand - 835222",
+      storeName: "Kolkata name",
+      totalAmount: 71992,
+      customerType: "WALK_IN",
+      paymentStatus: "PAID",
+    };
+
+    const code = extractOrderStoreCode(order);
+    expect(code).toBe("KOLKATACODE1010");
+    expect(formatStoreBranchLabel(code, order.storeName)).toBe("Kolkata name");
+
+    const attributed = mapApiOrderToAttributedSale(order);
+    expect(attributed.storeCode).toBe("KOLKATACODE1010");
+    expect(attributed.store).toBe("Kolkata name");
+    expect(attributed.executiveName).not.toBe("Abhishek Kumar");
   });
 });
