@@ -3,12 +3,13 @@ import { db } from "@/lib/db";
 import { hasRequiredRole, hasStoreAccess } from "@/lib/staffAuth";
 import { getStaffOrAdminSession } from "@/lib/adminAuth";
 import { getSecurityHeaders } from "@/lib/security";
-import { normalizeEmail, hashPassword } from "@/lib/authUtils";
+import { normalizeEmail } from "@/lib/authUtils";
 import {
   createStaffActionToken,
   generateInvitedPasswordPlaceholder,
   getAppBaseUrl,
   isStaffInvitedPending,
+  validateAndHashStaffPassword,
 } from "@/lib/staffInvites";
 import { getEmailService } from "@/lib/email";
 import { recordAuditLog } from "@/lib/auditLogger";
@@ -311,12 +312,12 @@ export async function PATCH(
     }
 
     if (managerPassword !== undefined && String(managerPassword).trim().length > 0) {
-      const cleanPwd = String(managerPassword).trim();
-      if (cleanPwd.length < 8) {
+      const pwdCheck = await validateAndHashStaffPassword(String(managerPassword));
+      if (pwdCheck.error || !pwdCheck.hash) {
         return NextResponse.json(
           {
             success: false,
-            message: "Manager password must be at least 8 characters.",
+            message: pwdCheck.error || "Invalid manager password.",
           },
           { status: 400, headers },
         );
@@ -331,10 +332,9 @@ export async function PATCH(
           { status: 404, headers },
         );
       }
-      const newHash = await hashPassword(cleanPwd);
       await db.staffUser.update({
         where: { id: targetMgr.id },
-        data: { passwordHash: newHash, status: "ACTIVE" },
+        data: { passwordHash: pwdCheck.hash, status: "ACTIVE" },
       });
       await recordAuditLog({
         actionCategory: "AUTH",

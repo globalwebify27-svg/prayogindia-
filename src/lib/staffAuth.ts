@@ -361,3 +361,18 @@ export function sanitizeStaffUser(user: {
     status: user.status || "ACTIVE",
   };
 }
+
+/**
+ * Shared guard: returns an access-denial message if a store-scoped staff role
+ * belongs to a store whose status is not "Operational".
+ */
+export function getStoreInactiveMessage(
+  role: StaffRole,
+  store?: { code: string; name: string; status?: string | null } | null,
+): string | null {
+  if (role === "SUPER_ADMIN" || !store) return null;
+  if (store.status && store.status !== "Operational") {
+    return `Store access for ${store.name} (${store.code}) is currently ${store.status}. Please contact Super Admin.`;
+  }
+  return null;
+}

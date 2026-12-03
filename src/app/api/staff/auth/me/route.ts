@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, isDatabaseAvailable } from "@/lib/db";
-import { getAuthenticatedStaff } from "@/lib/staffAuth";
+import { getAuthenticatedStaff, getStoreInactiveMessage } from "@/lib/staffAuth";
 import { getSecurityHeaders } from "@/lib/security";
 
 export async function GET() {
@@ -22,11 +22,12 @@ export async function GET() {
           : { code: String(staff.storeCode).toUpperCase() },
         select: { status: true, name: true, code: true },
       });
-      if (store && store.status !== "Operational") {
+      const deniedMsg = getStoreInactiveMessage(staff.role, store);
+      if (deniedMsg) {
         return NextResponse.json(
           {
             success: false,
-            message: `Store access for ${store.name} (${store.code}) is currently ${store.status}.`,
+            message: deniedMsg,
           },
           { status: 403, headers },
         );

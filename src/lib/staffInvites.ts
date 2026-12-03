@@ -1,5 +1,24 @@
 import crypto from "crypto";
 import { signSessionToken, verifySessionToken } from "@/lib/jwt";
+import { hashPassword } from "@/lib/authUtils";
+
+export const MIN_STAFF_PASSWORD_LENGTH = 8;
+
+/**
+ * Validates minimum password length and returns a bcrypt hash for staff/manager accounts.
+ */
+export async function validateAndHashStaffPassword(
+  rawPassword: string,
+): Promise<{ hash?: string; error?: string }> {
+  const clean = rawPassword.trim();
+  if (clean.length < MIN_STAFF_PASSWORD_LENGTH) {
+    return {
+      error: `Manager password must be at least ${MIN_STAFF_PASSWORD_LENGTH} characters.`,
+    };
+  }
+  const hash = await hashPassword(clean);
+  return { hash };
+}
 
 export type StaffActionTokenPurpose = "INVITE" | "RESET_PASSWORD";
 

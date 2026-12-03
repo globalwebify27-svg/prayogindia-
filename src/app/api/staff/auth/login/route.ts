@@ -4,6 +4,7 @@ import { verifyPassword } from "@/lib/authUtils";
 import {
   AUTH_STAFF_COOKIE_NAME,
   sanitizeStaffUser,
+  getStoreInactiveMessage,
   StaffSessionUser,
 } from "@/lib/staffAuth";
 import { isStaffInvitedPending } from "@/lib/staffInvites";
@@ -110,11 +111,8 @@ export async function POST(request: Request) {
           );
         }
 
-        if (
-          dbUser.role !== "SUPER_ADMIN" &&
-          dbUser.store &&
-          dbUser.store.status !== "Operational"
-        ) {
+        const storeDeniedMsg = getStoreInactiveMessage(dbUser.role, dbUser.store);
+        if (storeDeniedMsg && dbUser.store) {
           await recordAuditLog({
             actionCategory: "AUTH",
             action: "STAFF_LOGIN_BLOCKED_STORE_INACTIVE",
@@ -133,7 +131,7 @@ export async function POST(request: Request) {
           return NextResponse.json(
             {
               success: false,
-              message: `Store access for ${dbUser.store.name} (${dbUser.store.code}) is currently ${dbUser.store.status}. Please contact Super Admin.`,
+              message: storeDeniedMsg,
             },
             { status: 403, headers },
           );

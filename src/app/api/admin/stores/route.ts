@@ -4,12 +4,13 @@ import { hasRequiredRole } from "@/lib/staffAuth";
 import { getStaffOrAdminSession } from "@/lib/adminAuth";
 import { INITIAL_STORES } from "@/data/storesData";
 import { getSecurityHeaders } from "@/lib/security";
-import { normalizeEmail, hashPassword } from "@/lib/authUtils";
+import { normalizeEmail } from "@/lib/authUtils";
 import {
   createStaffActionToken,
   generateInvitedPasswordPlaceholder,
   getAppBaseUrl,
   isStaffInvitedPending,
+  validateAndHashStaffPassword,
 } from "@/lib/staffInvites";
 import { getEmailService } from "@/lib/email";
 import { recordAuditLog } from "@/lib/auditLogger";
@@ -336,19 +337,17 @@ export async function POST(request: Request) {
       const hasDirectPassword = Boolean(
         managerPassword && String(managerPassword).trim().length > 0,
       );
-      if (hasDirectPassword && String(managerPassword).trim().length < 8) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Manager password must be at least 8 characters.",
-          },
-          { status: 400, headers },
-        );
+      let directPasswordHash: string | null = null;
+      if (hasDirectPassword) {
+        const pwdCheck = await validateAndHashStaffPassword(String(managerPassword));
+        if (pwdCheck.error || !pwdCheck.hash) {
+          return NextResponse.json(
+            { success: false, message: pwdCheck.error || "Invalid manager password." },
+            { status: 400, headers },
+          );
+        }
+        directPasswordHash = pwdCheck.hash;
       }
-
-      const directPasswordHash = hasDirectPassword
-        ? await hashPassword(String(managerPassword).trim())
-        : null;
 
       const hasInvite = Boolean(managerName && cleanMgrUsername && !hasDirectPassword);
       const initialStatus =

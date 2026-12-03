@@ -73,6 +73,53 @@ function generateStrongPassword(length = 12): string {
   return "PrgStore#2026";
 }
 
+function PasswordGeneratorField({
+  value,
+  onChange,
+  placeholder,
+  required = false,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  placeholder: string;
+  required?: boolean;
+}) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="flex items-center gap-2">
+      <div className="relative flex-1">
+        <input
+          required={required}
+          type={visible ? "text" : "password"}
+          minLength={8}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-full border border-slate-200 bg-white rounded-xl p-2.5 pr-9 font-mono"
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+        >
+          {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={() => {
+          onChange(generateStrongPassword());
+          setVisible(true);
+        }}
+        className="px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#005CA9] font-bold text-[11px] text-[#005CA9] flex items-center gap-1 shrink-0 cursor-pointer"
+      >
+        <Sparkles className="w-3.5 h-3.5" />
+        <span>Generate Strong</span>
+      </button>
+    </div>
+  );
+}
+
 export const StoreAccessManager: React.FC<StoreAccessManagerProps> = ({
   onStoresUpdated,
   initialOpenCreate = false,
@@ -113,14 +160,12 @@ export const StoreAccessManager: React.FC<StoreAccessManagerProps> = ({
     "password",
   );
   const [managerPassword, setManagerPassword] = useState("");
-  const [showCreatePwd, setShowCreatePwd] = useState(false);
 
   // Rotate Manager Credentials Modal State
   const [rotateTarget, setRotateTarget] = useState<ManagedStoreItem | null>(
     null,
   );
   const [newPassword, setNewPassword] = useState("");
-  const [showRotatePwd, setShowRotatePwd] = useState(false);
   const [rotating, setRotating] = useState(false);
 
   const loadStores = useCallback(async () => {
@@ -836,40 +881,11 @@ export const StoreAccessManager: React.FC<StoreAccessManagerProps> = ({
                 </div>
 
                 {credentialMode === "password" && (
-                  <div className="flex items-center gap-2">
-                    <div className="relative flex-1">
-                      <input
-                        type={showCreatePwd ? "text" : "password"}
-                        minLength={8}
-                        placeholder="Minimum 8-character password (hashed safely)"
-                        value={managerPassword}
-                        onChange={(e) => setManagerPassword(e.target.value)}
-                        className="w-full border border-slate-200 bg-white rounded-xl p-2.5 pr-9 font-mono"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowCreatePwd((v) => !v)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                      >
-                        {showCreatePwd ? (
-                          <EyeOff className="w-4 h-4" />
-                        ) : (
-                          <Eye className="w-4 h-4" />
-                        )}
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setManagerPassword(generateStrongPassword());
-                        setShowCreatePwd(true);
-                      }}
-                      className="px-3 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#005CA9] font-bold text-[11px] text-[#005CA9] flex items-center gap-1 shrink-0 cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Generate Strong</span>
-                    </button>
-                  </div>
+                  <PasswordGeneratorField
+                    value={managerPassword}
+                    onChange={setManagerPassword}
+                    placeholder="Minimum 8-character password (hashed safely)"
+                  />
                 )}
               </div>
 
@@ -918,40 +934,12 @@ export const StoreAccessManager: React.FC<StoreAccessManagerProps> = ({
             </div>
 
             <form onSubmit={handleRotatePassword} className="space-y-4 text-xs">
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <input
-                    required
-                    minLength={8}
-                    type={showRotatePwd ? "text" : "password"}
-                    placeholder="New password (min 8 characters)"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl p-2.5 pr-9 font-mono"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowRotatePwd((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                  >
-                    {showRotatePwd ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNewPassword(generateStrongPassword());
-                    setShowRotatePwd(true);
-                  }}
-                  className="px-3 py-2.5 rounded-xl border border-slate-200 font-bold text-[#005CA9] shrink-0 cursor-pointer"
-                >
-                  Generate
-                </button>
-              </div>
+              <PasswordGeneratorField
+                required
+                value={newPassword}
+                onChange={setNewPassword}
+                placeholder="New password (min 8 characters)"
+              />
 
               <div className="flex justify-end gap-2">
                 <button
