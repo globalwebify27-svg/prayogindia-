@@ -353,22 +353,15 @@ function BulkEditContent() {
   };
 
   return (
-    <div className="p-6 sm:p-8 space-y-8 animate-in fade-in duration-300">
-      {/* 1. Header */}
+    <div className="p-5 sm:p-7 space-y-5 animate-in fade-in duration-300 max-w-7xl mx-auto">
+      {/* 1. Minimalist Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#00AEEF] bg-[#E0F7FC] px-3.5 py-1 rounded-full border border-[#00AEEF]/20">
-              Bulk Product Management Engine
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
-            Bulk Catalogue &amp; Batch Operations
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Bulk Catalogue Editor
           </h1>
-          <p className="text-xs text-slate-500">
-            Execute batch selling price adjustments, MRP markups, seasonal
-            discount launches, GST tax standardization, SKU formatting, and
-            category migrations.
+          <p className="text-xs text-slate-500 mt-0.5">
+            Select products below to update price, discount, GST, SKU, category, or stock in batch.
           </p>
         </div>
 
@@ -381,32 +374,33 @@ function BulkEditContent() {
             setShowApplyModal(true);
           }}
           disabled={selectedProductIds.length === 0}
-          className={`px-5 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-md transition-all ${
+          className={`px-4 py-2.5 rounded-xl font-semibold text-xs flex items-center gap-2 transition-all shrink-0 ${
             selectedProductIds.length > 0
-              ? "bg-[#00AEEF] hover:bg-[#0096D6] text-white active:scale-95 cursor-pointer"
-              : "bg-slate-200 text-slate-400 cursor-not-allowed"
+              ? "bg-slate-900 hover:bg-slate-800 text-white shadow-xs active:scale-95 cursor-pointer"
+              : "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
           }`}
         >
-          <span>Apply Bulk Operation ({selectedProductIds.length})</span>
+          <span>Apply Bulk Update ({selectedProductIds.length})</span>
         </button>
       </div>
 
       {/* Success Alert */}
       {successNotice && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 p-4 rounded-2xl flex items-center gap-2 text-xs font-bold animate-in fade-in">
+        <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 px-4 py-3 rounded-xl flex items-center gap-2 text-xs font-semibold animate-in fade-in">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{successNotice}</span>
         </div>
       )}
 
-      {/* 2. Business Use-Case Shortcuts */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      {/* 2. Compact Quick Presets Strip */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-1">
+          Quick Presets:
+        </span>
         {[
           {
-            title: "Supplier Cost Change",
-            desc: "+8% Selling Price",
+            label: "+8% Price",
             icon: TrendingUp,
-            color: "text-amber-600 bg-amber-50 border-amber-200",
             action: () => {
               setBulkActionType("PRICE_PERCENT");
               setBulkActionValue("8");
@@ -414,10 +408,8 @@ function BulkEditContent() {
             },
           },
           {
-            title: "Category Clearance Offer",
-            desc: "25% Seasonal Discount",
+            label: "25% Discount",
             icon: Percent,
-            color: "text-blue-600 bg-blue-50 border-blue-200",
             action: () => {
               setBulkActionType("DISCOUNT_PERCENT");
               setBulkActionValue("25");
@@ -425,10 +417,8 @@ function BulkEditContent() {
             },
           },
           {
-            title: "GST Rate Compliance",
-            desc: "Set GST to 18%",
+            label: "18% GST",
             icon: Tag,
-            color: "text-purple-600 bg-purple-50 border-purple-200",
             action: () => {
               setBulkActionType("GST_RATE");
               setBulkActionValue("18");
@@ -436,10 +426,8 @@ function BulkEditContent() {
             },
           },
           {
-            title: "SKU Standardization",
-            desc: "Prefix: PRG-2026",
+            label: "SKU Prefix",
             icon: Hash,
-            color: "text-emerald-600 bg-emerald-50 border-emerald-200",
             action: () => {
               setBulkActionType("SKU_PREFIX");
               setBulkActionValue("PRG-2026");
@@ -447,119 +435,90 @@ function BulkEditContent() {
             },
           },
           {
-            title: "Shelf Restock Batch",
-            desc: "+50 Units Stock",
+            label: "+50 Stock",
             icon: Boxes,
-            color: "text-cyan-600 bg-cyan-50 border-cyan-200",
             action: () => {
               setBulkActionType("STOCK_UPDATE");
               setBulkActionValue("50");
               if (selectedProductIds.length > 0) setShowApplyModal(true);
             },
           },
-        ].map((shortcut, i) => {
-          const Icon = shortcut.icon;
+        ].map((preset, i) => {
+          const Icon = preset.icon;
           return (
             <button
               key={i}
               type="button"
-              onClick={shortcut.action}
-              className={`p-3.5 rounded-2xl border text-left flex flex-col justify-between transition-all hover:shadow-sm active:scale-95 cursor-pointer ${shortcut.color}`}
+              onClick={preset.action}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-slate-400 hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors cursor-pointer"
             >
-              <div className="flex items-center justify-between w-full">
-                <Icon className="w-4 h-4" />
-                <span className="text-[10px] font-black uppercase">
-                  Batch Preset
-                </span>
-              </div>
-              <div className="mt-2">
-                <div className="font-extrabold text-xs text-slate-900 leading-tight">
-                  {shortcut.title}
-                </div>
-                <div className="text-[11px] font-medium text-slate-600 mt-0.5">
-                  {shortcut.desc}
-                </div>
-              </div>
+              <Icon className="w-3.5 h-3.5 text-slate-400" />
+              <span>{preset.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* 3. Category & Subcategory Filtering Bar */}
-      <div className="bg-white border border-slate-200 rounded-3xl p-5 shadow-2xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Category Filter */}
+      {/* 3. Unified Filter Toolbar + Products Table */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-1.5">
-              <FolderTree className="w-4 h-4 text-slate-400" />
-              <span className="text-xs font-bold text-slate-500">
-                Category:
-              </span>
+              <FolderTree className="w-3.5 h-3.5 text-slate-400" />
               <select
+                aria-label="Category filter"
                 value={selectedCategory}
                 onChange={(e) => {
                   setSelectedCategory(e.target.value);
                   setSelectedSubcategory("All");
                 }}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00AEEF]"
+                className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-slate-400"
               >
                 {categories.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {c === "All" ? "All Categories" : c}
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* Subcategory Filter */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-slate-500">
-                Subcategory:
-              </span>
-              <select
-                value={selectedSubcategory}
-                onChange={(e) => setSelectedSubcategory(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#00AEEF]"
-              >
-                {availableSubcategories.map((sc) => (
-                  <option key={sc} value={sc}>
-                    {sc}
-                  </option>
-                ))}
-              </select>
+            <select
+              aria-label="Subcategory filter"
+              value={selectedSubcategory}
+              onChange={(e) => setSelectedSubcategory(e.target.value)}
+              className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-slate-400"
+            >
+              {availableSubcategories.map((sc) => (
+                <option key={sc} value={sc}>
+                  {sc === "All" ? "All Subcategories" : sc}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+            <div className="relative flex-1 sm:w-64">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search SKU or name..."
+                className="w-full bg-slate-50 border border-slate-200 pl-8 pr-3 py-1.5 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:bg-white"
+              />
             </div>
-          </div>
 
-          {/* Search SKU or Name */}
-          <div className="relative w-full sm:w-64">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by SKU or name..."
-              className="w-full bg-slate-50 border border-slate-200 pl-9 pr-3 py-1.5 rounded-xl text-xs font-bold text-slate-900 focus:outline-none"
-            />
-          </div>
-
-          {/* Selection Counter */}
-          <div className="text-xs font-bold text-slate-600">
-            Selected{" "}
-            <strong className="text-[#00AEEF]">
-              {selectedProductIds.length}
-            </strong>{" "}
-            of {filteredProducts.length} items
+            <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
+              <strong className="text-slate-900 font-semibold">{selectedProductIds.length}</strong> / {filteredProducts.length} selected
+            </span>
           </div>
         </div>
-      </div>
 
-      {/* 4. Products Batch Table */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-4">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-400 uppercase text-[10px] font-black tracking-wider">
-                <th className="pb-3 w-8">
+              <tr className="border-b border-slate-100 bg-slate-50/70 text-slate-500 uppercase text-[10px] font-semibold tracking-wider">
+                <th className="py-3 pl-5 pr-2 w-10">
                   <input
                     type="checkbox"
                     checked={
@@ -567,48 +526,48 @@ function BulkEditContent() {
                       selectedProductIds.length === filteredProducts.length
                     }
                     onChange={handleSelectAll}
-                    className="rounded text-[#00AEEF] accent-[#00AEEF]"
+                    className="rounded accent-slate-900 cursor-pointer"
                   />
                 </th>
-                <th className="pb-3 font-black">Product Name &amp; SKU</th>
-                <th className="pb-3 font-black">Category &amp; Subcategory</th>
-                <th className="pb-3 font-black text-right">Selling Price</th>
-                <th className="pb-3 font-black text-right">MRP</th>
-                <th className="pb-3 font-black text-right">Discount</th>
-                <th className="pb-3 font-black text-center">GST %</th>
-                <th className="pb-3 font-black text-center">Stock Status</th>
+                <th className="py-3 px-3">Product</th>
+                <th className="py-3 px-3">Category</th>
+                <th className="py-3 px-3 text-right">Price</th>
+                <th className="py-3 px-3 text-right">MRP</th>
+                <th className="py-3 px-3 text-right">Discount</th>
+                <th className="py-3 px-3 text-center">GST</th>
+                <th className="py-3 pl-3 pr-5 text-center">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+            <tbody className="divide-y divide-slate-100 text-slate-700">
               {filteredProducts.map((p) => {
                 const isSelected = selectedProductIds.includes(p.id);
                 return (
                   <tr
                     key={p.id}
                     className={`transition-colors ${
-                      isSelected ? "bg-blue-50/40" : "hover:bg-slate-50/80"
+                      isSelected ? "bg-slate-50" : "hover:bg-slate-50/60"
                     }`}
                   >
-                    <td className="py-3.5">
+                    <td className="py-3 pl-5 pr-2">
                       <input
                         type="checkbox"
                         checked={isSelected}
                         onChange={() => handleToggleProduct(p.id)}
-                        className="rounded text-[#00AEEF] accent-[#00AEEF]"
+                        className="rounded accent-slate-900 cursor-pointer"
                       />
                     </td>
 
-                    <td className="py-3.5">
-                      <div className="font-extrabold text-slate-900">
+                    <td className="py-3 px-3">
+                      <div className="font-semibold text-slate-900">
                         {p.name}
                       </div>
-                      <div className="font-mono text-[10px] text-slate-400 font-bold">
+                      <div className="font-mono text-[10px] text-slate-400 mt-0.5">
                         {p.sku}
                       </div>
                     </td>
 
-                    <td className="py-3.5">
-                      <div className="font-semibold text-slate-700">
+                    <td className="py-3 px-3">
+                      <div className="text-slate-700 font-medium">
                         {p.category}
                       </div>
                       <div className="text-[10px] text-slate-400">
@@ -616,30 +575,30 @@ function BulkEditContent() {
                       </div>
                     </td>
 
-                    <td className="py-3.5 text-right font-black text-slate-900 text-sm">
+                    <td className="py-3 px-3 text-right font-semibold text-slate-900 whitespace-nowrap">
                       ₹{p.price.toLocaleString()}
                     </td>
 
-                    <td className="py-3.5 text-right font-mono text-slate-400 line-through">
+                    <td className="py-3 px-3 text-right font-mono text-slate-400 line-through whitespace-nowrap">
                       ₹{p.mrp.toLocaleString()}
                     </td>
 
-                    <td className="py-3.5 text-right">
-                      <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded text-[10px]">
+                    <td className="py-3 px-3 text-right whitespace-nowrap">
+                      <span className="font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded text-[10px]">
                         {p.discount || "20% OFF"}
                       </span>
                     </td>
 
-                    <td className="py-3.5 text-center font-bold text-slate-800">
+                    <td className="py-3 px-3 text-center font-medium text-slate-700 whitespace-nowrap">
                       {p.gstPercent ?? 18}%
                     </td>
 
-                    <td className="py-3.5 text-center">
+                    <td className="py-3 pl-3 pr-5 text-center whitespace-nowrap">
                       <span
-                        className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                        className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full ${
                           p.inStock
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-red-100 text-red-800"
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200/70"
+                            : "bg-rose-50 text-rose-700 border border-rose-200/70"
                         }`}
                       >
                         {p.inStock ? "In Stock" : "Out of Stock"}
