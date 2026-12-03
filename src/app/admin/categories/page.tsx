@@ -329,13 +329,15 @@ export default function AdminCategoriesPage() {
         : 2
       : 0;
 
-    const slug =
+    const rawSlug =
       newSlug.trim() ||
       newName
         .trim()
         .toLowerCase()
         .replace(/\s+/g, "-")
         .replace(/[^a-z0-9-]/g, "");
+    const slug = rawSlug.replace(/^\/+|\/+$/g, "");
+    const parentNode = newParentId ? allFlat.find((n) => n.id === newParentId) : undefined;
 
     // Try real API
     let newId = createTempCategoryId();
@@ -349,11 +351,20 @@ export default function AdminCategoriesPage() {
           description: newDescription.trim(),
           image: newBannerUrl.trim(),
           parentId: newParentId || null,
+          parentName: parentNode?.name || null,
+          parentSlug: parentNode?.slug?.replace(/^\/+|\/+$/g, "") || null,
         }),
       });
       const data = await res.json();
-      if (data.success && data.data?.id) newId = data.data.id;
-    } catch {} // Continue with local state even if API fails
+      if (!res.ok || !data.success) {
+        alert(data.message || "Failed to save category.");
+        return;
+      }
+      if (data.data?.id) newId = data.data.id;
+    } catch {
+      alert("Network error while saving category.");
+      return;
+    }
 
     const newCat: CategoryNode = {
       id: newId,

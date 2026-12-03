@@ -52,7 +52,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { name, slug, description, image, parentId } = body;
+    const { name, slug, description, image, parentId, parentName, parentSlug } = body;
 
     if (!name || !slug) {
       return NextResponse.json(
@@ -61,8 +61,15 @@ export async function POST(request: Request) {
       );
     }
 
+    const cleanSlug = String(slug)
+      .trim()
+      .toLowerCase()
+      .replace(/^\/+|\/+$/g, "")
+      .replace(/\s+/g, "-")
+      .replace(/[^a-z0-9-]/g, "");
+
     if (process.env.DATABASE_URL) {
-      const existing = await db.category.findUnique({ where: { slug } });
+      const existing = await db.category.findUnique({ where: { slug: cleanSlug } });
       if (existing) {
         return NextResponse.json(
           { success: false, message: "Slug already exists" },
@@ -70,8 +77,43 @@ export async function POST(request: Request) {
         );
       }
 
+      let resolvedParentId: string | null = null;
+      if (parentId || parentSlug || parentName) {
+        const cleanParentSlug = parentSlug
+          ? String(parentSlug).trim().toLowerCase().replace(/^\/+|\/+$/g, "")
+          : undefined;
+        let parentRow = parentId
+          ? await db.category.findUnique({ where: { id: String(parentId) } })
+          : null;
+        if (!parentRow && (cleanParentSlug || parentName)) {
+          parentRow = await db.category.findFirst({
+            where: {
+              OR: [
+                ...(cleanParentSlug ? [{ slug: cleanParentSlug }] : []),
+                ...(parentName ? [{ name: { equals: String(parentName).trim(), mode: "insensitive" as const } }] : []),
+              ],
+            },
+          });
+        }
+        if (!parentRow && parentName && cleanParentSlug) {
+          parentRow = await db.category.create({
+            data: {
+              name: String(parentName).trim(),
+              slug: cleanParentSlug,
+            },
+          });
+        }
+        resolvedParentId = parentRow?.id || null;
+      }
+
       const category = await db.category.create({
-        data: { name, slug, description, image, parentId: parentId || null },
+        data: {
+          name: String(name).trim(),
+          slug: cleanSlug,
+          description: description || null,
+          image: image || null,
+          parentId: resolvedParentId,
+        },
       });
 
       return NextResponse.json(

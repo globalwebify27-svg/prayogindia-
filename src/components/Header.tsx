@@ -276,7 +276,74 @@ export const Header: React.FC<HeaderProps> = ({
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
   const [hoveredCategorySlug, setHoveredCategorySlug] = useState<string | null>(null);
   const [flyoutTopOffset, setFlyoutTopOffset] = useState<number>(0);
-  const activeCategory = POPUP_CATEGORIES.find((c) => c.slug === hoveredCategorySlug);
+  const [popupCategories, setPopupCategories] = useState(POPUP_CATEGORIES);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/categories")
+      .then((res) => res.json())
+      .then((json) => {
+        if (!active || !json?.success || !Array.isArray(json.data)) return;
+        const liveList = json.data as Array<{
+          id?: string;
+          name: string;
+          slug: string;
+          subcategories?: Array<{ id?: string; name: string; slug: string }>;
+        }>;
+        const liveBySlug = new Map(liveList.map((c) => [c.slug, c]));
+
+        const merged = POPUP_CATEGORIES.map((cat) => {
+          const liveMatch = liveBySlug.get(cat.slug);
+          if (!liveMatch) return cat;
+          const mergedSubs = [...cat.subcategories];
+          for (const sub of liveMatch.subcategories ?? []) {
+            if (
+              !mergedSubs.some(
+                (s) =>
+                  s.slug === sub.slug ||
+                  s.name.toLowerCase() === sub.name.toLowerCase(),
+              )
+            ) {
+              mergedSubs.push({
+                id: sub.id || sub.slug,
+                name: sub.name,
+                slug: sub.slug,
+                description: "",
+                image: "",
+                productCount: 0,
+              });
+            }
+          }
+          return { ...cat, subcategories: mergedSubs };
+        });
+
+        for (const liveCat of liveList) {
+          if (!merged.some((m) => m.slug === liveCat.slug)) {
+            merged.push({
+              name: liveCat.name,
+              shortName: liveCat.name,
+              slug: liveCat.slug,
+              href: `/categories/${liveCat.slug}`,
+              icon: Briefcase,
+              subcategories: (liveCat.subcategories ?? []).map((s) => ({
+                id: s.id || s.slug,
+                name: s.name,
+                slug: s.slug,
+                description: "",
+                image: "",
+                productCount: 0,
+              })),
+            });
+          }
+        }
+        setPopupCategories(merged);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activeCategory = popupCategories.find((c) => c.slug === hoveredCategorySlug);
 
   // Dropdown hover & mobile accordion states
   const [isScrolled, setIsScrolled] = useState(false);
@@ -1492,7 +1559,7 @@ export const Header: React.FC<HeaderProps> = ({
                   ref={leftCategoryListRef}
                   className="w-72 sm:w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 divide-y divide-slate-100 max-h-[500px] overflow-y-auto"
                 >
-                  {POPUP_CATEGORIES.map((cat) => {
+                  {popupCategories.map((cat) => {
                     const isHovered = hoveredCategorySlug === cat.slug;
                     const hasSubs = cat.subcategories && cat.subcategories.length > 0;
                     return (
