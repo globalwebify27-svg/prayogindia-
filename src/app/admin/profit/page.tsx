@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Percent, Lock } from "lucide-react";
+import { Percent } from "lucide-react";
 
 interface ApiOrderSummary {
   id: string;
@@ -259,131 +259,122 @@ export default function AdminProfitPage() {
     totalRevenue > 0 ? ((totalNetProfit / totalRevenue) * 100).toFixed(1) : "0";
 
   return (
-    <div className="p-6 sm:p-8 space-y-8 animate-in fade-in duration-300">
-      {/* 1. Header (Permission Protected) */}
+    <div className="p-5 sm:p-7 space-y-5 animate-in fade-in duration-300 max-w-7xl mx-auto">
+      {/* 1. Minimalist Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#00AEEF] bg-[#E0F7FC] px-3.5 py-1 rounded-full border border-[#00AEEF]/20 flex items-center gap-1">
-              <Lock className="w-3 h-3" /> Section 69–72 · Permission-Restricted
-              Profit Dashboard
-            </span>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              Order Profit &amp; Margins
+            </h1>
             <span
-              className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border ${
+              className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
                 dataSourceLabel === "Live Database Orders"
                   ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  : "bg-amber-50 text-amber-700 border-amber-200"
+                  : "bg-slate-100 text-slate-600 border-slate-200"
               }`}
             >
               {dataSourceLabel}
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
-            Order Profit &amp; Role-Based Margin Analysis
-          </h1>
-          <p className="text-xs text-slate-500">
-            Visible only to Super Admin &amp; Store Managers. Net Profit =
-            Selling Price − Purchase Cost − Shipping − Additional Charges.
+          <p className="text-xs text-slate-500 mt-0.5">
+            Net profit and margin breakdown across stores, channels, and executives.
           </p>
         </div>
 
         <button
           onClick={() => setShowConfigModal(true)}
-          className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-md active:scale-95 cursor-pointer transition-all"
+          className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl font-semibold text-xs flex items-center gap-1.5 shadow-xs active:scale-95 cursor-pointer transition-all self-start sm:self-auto"
         >
-          <Percent className="w-4 h-4 text-[#FFC20E]" />
-          <span>Configure Profit Sharing (%)</span>
+          <Percent className="w-3.5 h-3.5" />
+          <span>Profit Sharing Rules</span>
         </button>
       </div>
 
       {/* 2. Executive KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-2xs space-y-1">
-          <span className="text-[10px] font-black uppercase text-slate-400">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Total Billed Revenue
           </span>
-          <div className="text-2xl font-black text-slate-900">
+          <div className="text-2xl font-bold text-slate-900">
             ₹{totalRevenue.toLocaleString()}
           </div>
-          <span className="text-[10px] text-slate-400 font-bold">
+          <span className="text-[11px] text-slate-400">
             Across {filteredOrders.length} orders
           </span>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-2xs space-y-1">
-          <span className="text-[10px] font-black uppercase text-slate-400">
-            Total Purchase Cost
+        <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Purchase Cost
           </span>
-          <div className="text-2xl font-black text-slate-700">
+          <div className="text-2xl font-bold text-slate-900">
             ₹{totalPurchaseCost.toLocaleString()}
           </div>
-          <span className="text-[10px] text-slate-400 font-bold">
-            + ₹{totalShippingCost.toLocaleString()} freight expenses
+          <span className="text-[11px] text-slate-400">
+            + ₹{totalShippingCost.toLocaleString()} freight
           </span>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-2xs space-y-1">
-          <span className="text-[10px] font-black uppercase text-slate-400">
-            Total Net Profit
+        <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Net Profit
           </span>
-          <div className="text-2xl font-black text-emerald-600">
+          <div className="text-2xl font-bold text-emerald-600">
             ₹{totalNetProfit.toLocaleString()}
           </div>
-          <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.5 rounded inline-block">
-            Net Margin: {averageMargin}%
+          <span className="text-[11px] text-emerald-700 font-medium bg-emerald-50 px-2 py-0.5 rounded inline-block">
+            {averageMargin}% margin
           </span>
         </div>
 
-        <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-2xs space-y-1">
-          <span className="text-[10px] font-black uppercase text-slate-400">
-            Top Sales Earner
+        <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Top Earner
           </span>
-          <div className="text-lg font-black text-purple-950">
+          <div className="text-lg font-bold text-slate-900">
             Shahnawaz Abbas
           </div>
-          <span className="text-[10px] text-purple-700 font-bold">
-            ₹25,000 Profit Generated (7% Pool)
+          <span className="text-[11px] text-slate-500">
+            ₹25,000 profit (7% pool)
           </span>
         </div>
       </div>
 
-      {/* 3. Filter Bar */}
-      <div className="bg-white border border-slate-200 rounded-3xl p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <span className="font-bold text-slate-500">Store:</span>
+      {/* 3. Unified Filter Toolbar + Breakdown Table */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5">
             <select
+              aria-label="Store filter"
               value={filterStore}
               onChange={(e) => setFilterStore(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 font-bold text-slate-900 focus:outline-none"
+              className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium text-slate-900 focus:outline-none focus:border-slate-400"
             >
               <option value="All">All Locations</option>
               <option value="Ranchi">Ranchi Main Hub</option>
               <option value="Patna">Patna Branch</option>
               <option value="Delhi">Delhi NCR Hub</option>
             </select>
-          </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="font-bold text-slate-500">Channel:</span>
             <select
+              aria-label="Channel filter"
               value={filterChannel}
               onChange={(e) => setFilterChannel(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 font-bold text-slate-900 focus:outline-none"
+              className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium text-slate-900 focus:outline-none focus:border-slate-400"
             >
               <option value="All">All Channels</option>
               <option value="B2B">B2B Institutional</option>
               <option value="Online">Online Website</option>
               <option value="Walk-in">In-Store Walk-in</option>
             </select>
-          </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="font-bold text-slate-500">Executive:</span>
             <select
+              aria-label="Executive filter"
               value={filterExecutive}
               onChange={(e) => setFilterExecutive(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 font-bold text-slate-900 focus:outline-none"
+              className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium text-slate-900 focus:outline-none focus:border-slate-400"
             >
               <option value="All">All Sales Executives</option>
               <option value="Abhishek Kumar">Abhishek Kumar</option>
@@ -392,80 +383,75 @@ export default function AdminProfitPage() {
               <option value="Jay Prakash">Jay Prakash</option>
             </select>
           </div>
+
+          <span className="font-medium text-slate-500">
+            {filteredOrders.length} orders
+          </span>
         </div>
 
-        <span className="font-bold text-slate-400">
-          Showing {filteredOrders.length} audited orders
-        </span>
-      </div>
-
-      {/* 4. Order Profit Breakdown Table */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-2xs space-y-4">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-400 uppercase text-[10px] font-black tracking-wider">
-                <th className="pb-3 font-black">Order &amp; Customer</th>
-                <th className="pb-3 font-black">Channel &amp; Store</th>
-                <th className="pb-3 font-black">Executive</th>
-                <th className="pb-3 font-black text-right">Selling Price</th>
-                <th className="pb-3 font-black text-right">Purchase Cost</th>
-                <th className="pb-3 font-black text-right">
-                  Freight &amp; Exp
-                </th>
-                <th className="pb-3 font-black text-right">Net Profit</th>
-                <th className="pb-3 font-black text-right">Margin %</th>
+              <tr className="border-b border-slate-100 bg-slate-50/70 text-slate-500 uppercase text-[10px] font-semibold tracking-wider">
+                <th className="py-3 pl-5 pr-3 whitespace-nowrap">Order &amp; Customer</th>
+                <th className="py-3 px-3 whitespace-nowrap">Channel &amp; Store</th>
+                <th className="py-3 px-3 whitespace-nowrap">Executive</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Selling Price</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Purchase Cost</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Freight &amp; Exp</th>
+                <th className="py-3 px-3 text-right whitespace-nowrap">Net Profit</th>
+                <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Margin</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+            <tbody className="divide-y divide-slate-100 text-slate-700">
               {filteredOrders.map((ord) => (
                 <tr
                   key={ord.id}
-                  className="hover:bg-slate-50/80 transition-colors"
+                  className="hover:bg-slate-50/60 transition-colors"
                 >
-                  <td className="py-3.5">
-                    <div className="font-mono font-black text-slate-900">
+                  <td className="py-3.5 pl-5 pr-3">
+                    <div className="font-mono font-semibold text-slate-900">
                       {ord.orderNumber}
                     </div>
-                    <div className="font-bold text-slate-700">
+                    <div className="text-slate-600 mt-0.5">
                       {ord.customerName}
                     </div>
                   </td>
 
-                  <td className="py-3.5">
-                    <span className="font-bold text-slate-800 block">
+                  <td className="py-3.5 px-3">
+                    <span className="font-medium text-slate-800 block">
                       {ord.storeLocation}
                     </span>
-                    <span className="text-[10px] bg-slate-100 px-2 py-0.5 rounded font-black uppercase text-slate-600">
+                    <span className="text-[10px] bg-slate-100 px-2 py-0.5 rounded font-semibold uppercase text-slate-600">
                       {ord.customerType}
                     </span>
                   </td>
 
-                  <td className="py-3.5 font-bold text-purple-900">
+                  <td className="py-3.5 px-3 font-medium text-slate-700 whitespace-nowrap">
                     {ord.salesExecutive}
                   </td>
 
-                  <td className="py-3.5 text-right font-black text-slate-900">
+                  <td className="py-3.5 px-3 text-right font-semibold text-slate-900 whitespace-nowrap">
                     ₹{ord.sellingPrice.toLocaleString()}
                   </td>
 
-                  <td className="py-3.5 text-right font-mono text-slate-500">
+                  <td className="py-3.5 px-3 text-right font-mono text-slate-500 whitespace-nowrap">
                     ₹{ord.purchaseCost.toLocaleString()}
                   </td>
 
-                  <td className="py-3.5 text-right font-mono text-slate-400 text-[11px]">
+                  <td className="py-3.5 px-3 text-right font-mono text-slate-400 text-[11px] whitespace-nowrap">
                     ₹
                     {(
                       ord.shippingCost + ord.additionalCharges
                     ).toLocaleString()}
                   </td>
 
-                  <td className="py-3.5 text-right font-mono font-black text-emerald-600 text-sm">
+                  <td className="py-3.5 px-3 text-right font-mono font-semibold text-emerald-600 whitespace-nowrap">
                     +₹{ord.netProfit.toLocaleString()}
                   </td>
 
-                  <td className="py-3.5 text-right">
-                    <span className="font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full text-[10px]">
+                  <td className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap">
+                    <span className="font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full text-[10px]">
                       {ord.profitMarginPct}%
                     </span>
                   </td>
