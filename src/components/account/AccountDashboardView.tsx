@@ -607,8 +607,8 @@ export const AccountDashboardView: React.FC = () => {
       {/* 3. TWO-COLUMN SPLIT: RECENT ORDERS & RIGHT SIDEBAR CARDS */}
       {/* ======================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start">
-        {/* ── LEFT COLUMN: RECENT ORDERS (col-span-8) ── */}
-        <div className="lg:col-span-8 bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border-0 sm:border border-slate-100 shadow-xs space-y-3">
+        {/* ── LEFT COLUMN: RECENT ORDERS (col-span-8, hidden on mobile) ── */}
+        <div className="hidden md:block lg:col-span-8 bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border-0 sm:border border-slate-100 shadow-xs space-y-3">
           {/* Header */}
           <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
             <h2 className="text-sm sm:text-base font-semibold text-slate-800 flex items-center gap-2 tracking-tight">
