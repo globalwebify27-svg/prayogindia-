@@ -229,6 +229,32 @@ export async function POST(req: NextRequest) {
       ? `${String(deviceName).trim()} (${String(salesExecutive).trim()})`
       : String(deviceName).trim();
 
+    const cleanEmail = email ? String(email).trim().toLowerCase() : null;
+    const existingStaff = cleanUsername
+      ? await db.staffUser.findFirst({
+          where: {
+            OR: [
+              { username: cleanUsername },
+              ...(cleanEmail ? [{ email: cleanEmail }] : []),
+            ],
+          },
+          select: { id: true, username: true, email: true, storeId: true, role: true },
+        })
+      : null;
+
+    if (existingStaff && existingStaff.storeId !== storeRecord.id) {
+      const conflictIsEmail = Boolean(cleanEmail && existingStaff.email === cleanEmail);
+      return NextResponse.json(
+        {
+          success: false,
+          message: conflictIsEmail
+            ? `Email "${cleanEmail}" is already assigned to another store.`
+            : `Terminal Login ID "${cleanUsername}" is already used in another store. Try "${cleanUsername}_${storeRecord.code.toLowerCase()}".`,
+        },
+        { status: 409, headers },
+      );
+    }
+
     const deviceCode = `TAB-${storeRecord.code}-${cleanUsername.toUpperCase()}-${Date.now().toString().slice(-4)}`;
 
     const createdDevice = await db.device.create({
@@ -245,18 +271,7 @@ export async function POST(req: NextRequest) {
     let invitedStaff: { id: string; username: string | null; email: string | null } | null = null;
 
     // Create or activate linked Salesman account
-    const cleanEmail = email ? String(email).trim().toLowerCase() : null;
     if (cleanUsername) {
-      const existingStaff = await db.staffUser.findFirst({
-        where: {
-          OR: [
-            { username: cleanUsername },
-            ...(cleanEmail ? [{ email: cleanEmail }] : []),
-          ],
-        },
-        select: { id: true, username: true, email: true, storeId: true, role: true },
-      });
-
       if (!existingStaff) {
         const passwordHash = directPasswordHash || generateInvitedPasswordPlaceholder();
         const newStaff = await db.staffUser.create({
@@ -299,14 +314,6 @@ export async function POST(req: NextRequest) {
           select: { id: true, username: true, email: true, role: true },
         });
         invitedStaff = updatedStaff;
-      } else if (existingStaff.storeId !== storeRecord.id) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Username or email is already assigned to another store.",
-          },
-          { status: 409, headers },
-        );
       }
     }
 

@@ -64,8 +64,14 @@ export default function StoreDevicesPage() {
       const res = await fetch("/api/store/devices");
       const data = await res.json();
       if (data.success) {
+        const nextStore = data.store || "STORE";
         setDevices(data.data || []);
-        setStoreCode(data.store || "STORE");
+        setStoreCode(nextStore);
+        setUsername((prev) =>
+          prev === "abhishek_tab"
+            ? `abhishek_${nextStore.toLowerCase().replace(/[^a-z0-9]/g, "")}_tab`
+            : prev,
+        );
       }
     } finally {
       setLoading(false);
@@ -81,9 +87,10 @@ export default function StoreDevicesPage() {
 
   const handleExecutiveChange = (name: string) => {
     setSalesExecutive(name);
-    const slug = name.toLowerCase().replace(/[^a-z0-9]/g, "_");
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    const storeSlug = (storeCode || "store").toLowerCase().replace(/[^a-z0-9]/g, "");
     setDeviceName(`${name}'s Store Tablet`);
-    setUsername(`${slug}_tab`);
+    setUsername(`${slug || "operator"}_${storeSlug}_tab`);
   };
 
   const handleCreateDevice = async (e: React.FormEvent) => {
