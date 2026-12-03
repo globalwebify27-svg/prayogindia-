@@ -815,8 +815,8 @@ export default function StoreKioskPage() {
 
     return (
       <div className="flex-1 w-full h-full flex overflow-hidden min-h-0 bg-[#F4F7FB]">
-        {/* ── Left Sidebar Navigation (Fixed in Place / Independent Scroll) ── */}
-        <aside className="w-64 xl:w-72 h-full bg-white border-r border-slate-200/80 shrink-0 flex flex-col justify-between p-3.5 overflow-y-auto select-none">
+        {/* ── Left Sidebar Navigation (Desktop lg+ only; mobile uses horizontal pill bar) ── */}
+        <aside className="hidden lg:flex w-64 xl:w-72 h-full bg-white border-r border-slate-200/80 shrink-0 flex-col justify-between p-3.5 overflow-y-auto select-none">
           <div className="space-y-1">
             <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-3 py-1">
               Store Categories
@@ -964,7 +964,72 @@ export default function StoreKioskPage() {
         {/* ── Main Section Container with Bottom Cart Bar ── */}
         <div className="flex-1 h-full min-w-0 relative flex flex-col overflow-hidden">
           {/* ── Main Content Area (Independent Scroll for Banners & Products) ── */}
-          <main className="flex-1 h-full min-w-0 overflow-y-auto p-4 sm:p-6 pb-28 sm:pb-32 space-y-6">
+          <main className="flex-1 h-full min-w-0 overflow-y-auto p-3 sm:p-6 pb-28 sm:pb-32 space-y-4 sm:space-y-6">
+          {/* Mobile / Tablet Horizontal Categories Bar (< lg) */}
+          <div className="lg:hidden -mx-3 px-3 pb-1 overflow-x-auto scrollbar-none flex items-center gap-2">
+            {sidebarCategoriesWithCounts.map((cat) => {
+              const isActive =
+                (cat.id === "all" && isAllSelected) ||
+                selectedCategory === cat.name;
+              const IconComp = cat.icon;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(cat.name);
+                    setSelectedSubcategory(null);
+                    setSearch("");
+                  }}
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    isActive
+                      ? "bg-[#0070F3] text-white border-[#0070F3] shadow-xs"
+                      : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  <IconComp className={`w-3.5 h-3.5 ${isActive ? "text-white" : "text-slate-500"}`} />
+                  <span>{cat.name}</span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                      isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    {cat.count}
+                  </span>
+                </button>
+              );
+            })}
+            {extraCategories.map((cat) => {
+              const isActive = selectedCategory === cat.name;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(cat.name);
+                    setSelectedSubcategory(null);
+                    setSearch("");
+                  }}
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    isActive
+                      ? "bg-[#0070F3] text-white border-[#0070F3] shadow-xs"
+                      : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  <Package className={`w-3.5 h-3.5 ${isActive ? "text-white" : "text-slate-400"}`} />
+                  <span>{cat.name}</span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                      isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    {cat.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           {/* 1. Hero Banner Carousel — Live Synchronized with Website (Full-Bleed Edge-to-Edge, Zero Blank Space) */}
           <div
             onMouseEnter={() => setIsBannerPaused(true)}
@@ -1103,22 +1168,22 @@ export default function StoreKioskPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 text-[11px] font-bold self-start sm:self-auto">
+            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 text-[11px] font-bold w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setStockFilterMode("IN_STOCK")}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg transition-all cursor-pointer text-center ${
                   stockFilterMode === "IN_STOCK"
                     ? "bg-white text-slate-900 shadow-xs font-black"
                     : "text-slate-500 hover:text-slate-900"
                 }`}
               >
-                Available in Store ({availableInStoreCount})
+                In Store ({availableInStoreCount})
               </button>
               <button
                 type="button"
                 onClick={() => setStockFilterMode("ALL")}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg transition-all cursor-pointer text-center ${
                   stockFilterMode === "ALL"
                     ? "bg-white text-slate-900 shadow-xs font-black"
                     : "text-slate-500 hover:text-slate-900"
@@ -1225,7 +1290,7 @@ export default function StoreKioskPage() {
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
                 {filteredProducts.map((p) => {
                   const storeStock = typeof p.stock === "number" ? p.stock : 0;
                   return (

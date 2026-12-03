@@ -55,9 +55,9 @@ export function KioskHeader({
 
   if (view === "browse") {
     return (
-      <header className="shrink-0 bg-gradient-to-r from-[#031536] via-[#071F4D] to-[#0A2558] border-b border-blue-950/60 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 sm:gap-6 z-30 shadow-md">
+      <header className="shrink-0 bg-gradient-to-r from-[#031536] via-[#071F4D] to-[#0A2558] border-b border-blue-950/60 px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-6 z-30 shadow-md">
         {/* Left: Prayog Logo & Tagline */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0 order-1">
           <PrayogLogo dark size="sm" />
           <span className="hidden xl:inline-block h-5 w-px bg-blue-500/30 ml-1" />
           <span className="hidden xl:inline-block text-xs text-blue-200/80 font-medium">
@@ -65,8 +65,8 @@ export function KioskHeader({
           </span>
         </div>
 
-        {/* Center: Search input */}
-        <div className="flex-1 max-w-xl mx-2 sm:mx-4">
+        {/* Center: Search input (full-width second row on mobile, inline center on sm+) */}
+        <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:max-w-xl mx-0 sm:mx-4">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -88,13 +88,12 @@ export function KioskHeader({
         </div>
 
         {/* Right: Store Mode Status Badge + Device Lock */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <div className="bg-[#0B254E] border border-blue-800/50 rounded-xl px-3 py-1.5 flex items-center gap-2 shadow-xs">
-            
-            <span className="text-white font-bold text-xs truncate max-w-[110px] sm:max-w-none">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 order-2 sm:order-3">
+          <div className="bg-[#0B254E] border border-blue-800/50 rounded-xl px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 sm:gap-2 shadow-xs">
+            <span className="text-white font-bold text-[11px] sm:text-xs truncate max-w-[80px] sm:max-w-none">
               {storeData.shortName}
             </span>
-            <span className="text-blue-300 text-xs">·</span>
+            <span className="text-blue-300 text-xs hidden sm:inline">·</span>
             <span className="text-blue-200 text-xs font-semibold hidden sm:inline">Store Mode</span>
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
           </div>
