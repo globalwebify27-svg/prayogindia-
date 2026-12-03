@@ -1,5 +1,28 @@
 [
   {
+    "id": "enq-1796286376549-vgjjd",
+    "serviceId": "stem-lab-setup",
+    "serviceName": "STEM Lab Setup",
+    "name": "name (test smmmm)",
+    "email": "testing@gmail.com",
+    "phone": "+91 9999990000",
+    "message": "Service Requirement: STEM Lab Setup\nnote optional",
+    "notes": "Service Requirement: STEM Lab Setup\nnote optional",
+    "status": "NEW",
+    "createdAt": "2026-12-03T08:26:16.549Z",
+    "updatedAt": "2026-12-03T08:26:16.549Z",
+    "service": {
+      "id": "stem-lab-setup",
+      "name": "STEM Lab Setup",
+      "slug": "STEM_LAB_SETUP"
+    },
+    "user": {
+      "id": "4f36b7ac-2df0-436d-bb95-996a33d8f0fa",
+      "name": "zer0",
+      "email": "zero@gmail.com"
+    }
+  },
+  {
     "id": "enq-seed-001",
     "serviceId": "stem-lab-setup",
     "serviceName": "STEM Lab Setup",

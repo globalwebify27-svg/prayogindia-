@@ -1066,16 +1066,16 @@ function AdminInventoryContent() {
             </button>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs min-w-[780px]">
+          <div className="w-full">
+            <table className="w-full table-fixed text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-400 uppercase text-[10px] font-bold tracking-wider">
-                  <th className="pb-2.5 pr-4">Transfer</th>
-                  <th className="pb-2.5 pr-4">Product</th>
-                  <th className="pb-2.5 pr-4">Route</th>
-                  <th className="pb-2.5 px-3 text-center">Qty</th>
-                  <th className="pb-2.5 pr-4">Status</th>
-                  <th className="pb-2.5 pl-2 text-right">Actions</th>
+                  <th className="pb-2.5 pr-2 w-[16%]">Transfer</th>
+                  <th className="pb-2.5 px-2 w-[24%]">Product</th>
+                  <th className="pb-2.5 px-2 w-[26%]">Route</th>
+                  <th className="pb-2.5 px-2 text-center w-[6%]">Qty</th>
+                  <th className="pb-2.5 px-2 w-[11%]">Status</th>
+                  <th className="pb-2.5 pl-2 text-right w-[17%]">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1129,42 +1129,47 @@ function AdminInventoryContent() {
 
                     return (
                       <tr key={trf.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3 pr-4 whitespace-nowrap">
-                          <div className="font-mono font-bold text-slate-900">
+                        <td className="py-3 pr-2 align-top">
+                          <div className="font-mono font-bold text-slate-900 truncate" title={trf.transferNumber}>
                             {trf.transferNumber}
                           </div>
-                          <div className="text-[11px] text-slate-400 mt-0.5">
+                          <div className="text-[11px] text-slate-400 mt-0.5 truncate">
                             {displayDate}
                           </div>
                         </td>
 
-                        <td className="py-3 pr-4 max-w-xs">
+                        <td className="py-3 px-2 align-top">
                           <div className="font-bold text-slate-900 truncate" title={displayProduct}>
                             {displayProduct}
                           </div>
-                          <div className="text-[11px] text-slate-400 font-mono">{displaySku}</div>
+                          <div className="text-[11px] text-slate-400 font-mono truncate">{displaySku}</div>
                         </td>
 
-                        <td className="py-3 pr-4 font-semibold text-slate-700 whitespace-nowrap">
-                          <span>{displaySource}</span>
-                          <span className="mx-1.5 text-slate-400">→</span>
-                          <span>{displayDest}</span>
+                        <td className="py-3 px-2 font-medium text-slate-700 align-top">
+                          <div className="truncate" title={`${displaySource} → ${displayDest}`}>
+                            <span className="text-slate-500 text-[10px] uppercase mr-1">From:</span>
+                            <span className="font-semibold text-slate-900">{displaySource}</span>
+                          </div>
+                          <div className="truncate mt-0.5" title={displayDest}>
+                            <span className="text-slate-400 text-[10px] uppercase mr-1">To:</span>
+                            <span>{displayDest}</span>
+                          </div>
                         </td>
 
-                        <td className="py-3 px-3 text-center whitespace-nowrap font-bold text-slate-900">
+                        <td className="py-3 px-2 text-center font-bold text-slate-900 align-top">
                           {displayQty}
                         </td>
 
-                        <td className="py-3 pr-4 whitespace-nowrap">
+                        <td className="py-3 px-2 align-top">
                           <span
-                            className={`inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${toneClasses}`}
+                            className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border ${toneClasses}`}
                           >
                             {statusInfo.label}
                           </span>
                         </td>
 
-                        <td className="py-3 pl-2 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
+                        <td className="py-3 pl-2 text-right align-top">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1">
                             <button
                               onClick={() => setSelectedInspectTransfer(trf)}
                               className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
@@ -1177,7 +1182,7 @@ function AdminInventoryContent() {
                               <>
                                 <button
                                   onClick={() => handleUpdateTransferStatus(trf.id, "IN_TRANSIT")}
-                                  className="px-2.5 py-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg font-semibold text-[11px] cursor-pointer"
+                                  className="px-2 py-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg font-semibold text-[11px] cursor-pointer"
                                 >
                                   Dispatch
                                 </button>
@@ -1193,9 +1198,9 @@ function AdminInventoryContent() {
                             {statusInfo.step === "IN_TRANSIT" && (
                               <button
                                 onClick={() => handleUpdateTransferStatus(trf.id, "RECEIVED")}
-                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-[11px] cursor-pointer"
+                                className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-[11px] cursor-pointer"
                               >
-                                Mark Received
+                                Received
                               </button>
                             )}
                           </div>

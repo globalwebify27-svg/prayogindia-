@@ -1,0 +1,16 @@
+{
+  "id": "product-promo-1",
+  "title": "ORDER ON PRAYOG APP",
+  "subtitle": "ROBOTICS AT YOUR FINGERTIPS",
+  "tagText": "GET FLAT 5% OFF",
+  "couponCode": "PRGAPP",
+  "phoneBadgeText": "5% OFF",
+  "phoneTitle": "APP 2.0",
+  "redirectUrl": "/download",
+  "googlePlayUrl": "https://play.google.com/store/apps",
+  "appStoreUrl": "https://apps.apple.com",
+  "bannerImageUrl": "https://res.cloudinary.com/fyueflvh/image/upload/v1796291921/banners/banners/_parisisarobot_______1796291919269.webp",
+  "useCustomImage": false,
+  "isActive": true,
+  "updatedAt": "2026-12-03T09:59:45.105Z"
+}
