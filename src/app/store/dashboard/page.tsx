@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { readLocalStorageArrays } from "@/lib/localOrders";
 import {
   Boxes,
   ShoppingBag,
@@ -126,24 +127,7 @@ export default function StoreDashboardPage() {
       if (ordData?.success) {
         const items: StoreDashboardOrder[] = ordData.data.items || [];
         try {
-          const stored =
-            typeof window !== "undefined"
-              ? localStorage.getItem("prayog_placed_orders")
-              : null;
-          const walkinStored =
-            typeof window !== "undefined"
-              ? localStorage.getItem("prayog_walkin_orders")
-              : null;
-
-          const rawLocals: StoreDashboardOrder[] = [];
-          if (stored) {
-            const parsed = JSON.parse(stored);
-            if (Array.isArray(parsed)) rawLocals.push(...parsed);
-          }
-          if (walkinStored) {
-            const parsedW = JSON.parse(walkinStored);
-            if (Array.isArray(parsedW)) rawLocals.push(...parsedW);
-          }
+          const rawLocals = readLocalStorageArrays<StoreDashboardOrder>();
 
           const storeLocals = rawLocals
             .filter((ord) => {

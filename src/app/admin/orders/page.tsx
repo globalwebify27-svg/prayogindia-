@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Image from "next/image";
 import { getOrderTimestamp } from "@/data/accountData";
+import { readLocalStorageArrays } from "@/lib/localOrders";
 import { PRODUCTS } from "@/data/mockData";
 import {
   ShoppingBag,
@@ -385,31 +386,18 @@ export default function AdminOrdersPage() {
         }
 
         // Merge locally stored orders (website + walk-in) for demo/offline fallback.
-        try {
-          const stored = typeof window !== "undefined" ? localStorage.getItem("prayog_placed_orders") : null;
-          const walkinStored = typeof window !== "undefined" ? localStorage.getItem("prayog_walkin_orders") : null;
+        const rawLocals = readLocalStorageArrays<AdminOrderRecord>();
 
-          const rawLocals: AdminOrderRecord[] = [];
-          if (stored) {
-            const parsed = JSON.parse(stored);
-            if (Array.isArray(parsed)) rawLocals.push(...parsed);
-          }
-          if (walkinStored) {
-            const parsedW = JSON.parse(walkinStored);
-            if (Array.isArray(parsedW)) rawLocals.push(...parsedW);
-          }
+        // If searching, ONLY include local orders that strictly match the search query!
+        const matchingLocals = cleanSearch
+          ? rawLocals.filter((o: AdminOrderRecord) => matchesOrder(o, cleanSearch))
+          : rawLocals;
 
-          // If searching, ONLY include local orders that strictly match the search query!
-          const matchingLocals = cleanSearch
-            ? rawLocals.filter((o: AdminOrderRecord) => matchesOrder(o, cleanSearch))
-            : rawLocals;
-
-          if (matchingLocals.length > 0) {
-            const existingOrderNums = new Set(items.map((o: AdminOrderRecord) => o.orderNumber));
-            const missingLocals = matchingLocals.filter((o: AdminOrderRecord) => !existingOrderNums.has(o.orderNumber));
-            items = [...items, ...missingLocals];
-          }
-        } catch {}
+        if (matchingLocals.length > 0) {
+          const existingOrderNums = new Set(items.map((o: AdminOrderRecord) => o.orderNumber));
+          const missingLocals = matchingLocals.filter((o: AdminOrderRecord) => !existingOrderNums.has(o.orderNumber));
+          items = [...items, ...missingLocals];
+        }
 
         // Sort: newest first
         items.sort(
@@ -431,29 +419,16 @@ export default function AdminOrdersPage() {
         }
 
         // Offline fallback: load from localStorage only
-        try {
-          const stored = typeof window !== "undefined" ? localStorage.getItem("prayog_placed_orders") : null;
-          const walkinStored = typeof window !== "undefined" ? localStorage.getItem("prayog_walkin_orders") : null;
-          const rawLocals: AdminOrderRecord[] = [];
-          if (stored) {
-            const parsed = JSON.parse(stored);
-            if (Array.isArray(parsed)) rawLocals.push(...parsed);
-          }
-          if (walkinStored) {
-            const parsedW = JSON.parse(walkinStored);
-            if (Array.isArray(parsedW)) rawLocals.push(...parsedW);
-          }
+        const rawLocals = readLocalStorageArrays<AdminOrderRecord>();
+        const matchingLocals = cleanSearch
+          ? rawLocals.filter((o: AdminOrderRecord) => matchesOrder(o, cleanSearch))
+          : rawLocals;
 
-          const matchingLocals = cleanSearch
-            ? rawLocals.filter((o: AdminOrderRecord) => matchesOrder(o, cleanSearch))
-            : rawLocals;
-
-          matchingLocals.sort(
-            (a: AdminOrderRecord, b: AdminOrderRecord) =>
-              getOrderTimestamp(b) - getOrderTimestamp(a),
-          );
-          setOrders(matchingLocals);
-        } catch {}
+        matchingLocals.sort(
+          (a: AdminOrderRecord, b: AdminOrderRecord) =>
+            getOrderTimestamp(b) - getOrderTimestamp(a),
+        );
+        setOrders(matchingLocals);
       })
       .finally(() => {
         if (activeSearchRef.current.trim() === cleanSearch) {

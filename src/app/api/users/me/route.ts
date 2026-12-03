@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { normalizeEmail, getAuthenticatedCustomer } from "@/lib/authUtils";
-import { getSecurityHeaders, checkRateLimit } from "@/lib/security";
+import { getSecurityHeaders, checkRateLimit, getErrorMessage as getErrMsg } from "@/lib/security";
 import { signSessionToken } from "@/lib/jwt";
 
 const getAuthenticatedUser = getAuthenticatedCustomer;
@@ -18,10 +18,6 @@ interface ProfileUserRow {
   rewardPoints?: number;
   mobileVerified?: boolean;
   createdAt?: Date | string;
-}
-
-function getErrMsg(err: unknown, fallback = ""): string {
-  return err instanceof Error ? err.message : fallback;
 }
 
 /**

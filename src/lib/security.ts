@@ -128,3 +128,17 @@ export function getSecurityHeaders(): Record<string, string> {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   };
 }
+
+export function getNoCacheHeaders(): Record<string, string> {
+  return {
+    ...getSecurityHeaders(),
+    "Cache-Control":
+      "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
+    Pragma: "no-cache",
+    Expires: "0",
+  };
+}
+
+export function getErrorMessage(err: unknown, fallback = ""): string {
+  return err instanceof Error ? err.message : fallback;
+}

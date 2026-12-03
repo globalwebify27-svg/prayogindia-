@@ -24,6 +24,7 @@ import {
   POS_BROADCAST_CHANNEL,
 } from "@/data/storeConfig";
 import { ProfessionalBillModal, BillOrder, BillItem } from "@/components/invoice/ProfessionalBillModal";
+import { readLocalStorageArrays } from "@/lib/localOrders";
 
 interface StoreOrderItemRecord {
   id: string;
@@ -118,24 +119,7 @@ export default function StoreOrdersPage() {
       // 4. Merge client localStorage walk-in & placed orders (same browser demo/offline fallback)
       let localPlacedOrders: StoreOrderItemRecord[] = [];
       try {
-        const stored =
-          typeof window !== "undefined"
-            ? localStorage.getItem("prayog_placed_orders")
-            : null;
-        const walkinStored =
-          typeof window !== "undefined"
-            ? localStorage.getItem("prayog_walkin_orders")
-            : null;
-
-        const rawLocals: StoreOrderItemRecord[] = [];
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) rawLocals.push(...parsed);
-        }
-        if (walkinStored) {
-          const parsedW = JSON.parse(walkinStored);
-          if (Array.isArray(parsedW)) rawLocals.push(...parsedW);
-        }
+        const rawLocals = readLocalStorageArrays<StoreOrderItemRecord>();
 
         localPlacedOrders = rawLocals
           .filter((ord) => {

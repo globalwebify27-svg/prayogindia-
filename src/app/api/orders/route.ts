@@ -13,6 +13,7 @@ import {
   getCustomerTypeCode,
 } from "@/data/customerTypes";
 import { LoyaltyEngine } from "@/lib/loyaltyEngine";
+import { getErrorMessage as getErrMsg } from "@/lib/security";
 
 const getAuthenticatedUser = getAuthenticatedCustomer;
 
@@ -35,10 +36,6 @@ interface OrderAddressRow {
   state: string;
   pincode: string;
   type: string;
-}
-
-function getErrMsg(err: unknown, fallback = ""): string {
-  return err instanceof Error ? err.message : fallback;
 }
 
 function generateInvoiceNumber(): string {

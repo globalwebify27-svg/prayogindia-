@@ -23,6 +23,7 @@ import {
 import { CustomerOrder, getOrderTimestamp } from "@/data/accountData";
 import { PRODUCTS } from "@/data/mockData";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
+import { getProductThumbnail } from "@/components/account/orderFormatters";
 
 const digits10 = (raw: string) => raw.replace(/\D/g, "").slice(-10);
 const formatDisplayPhone = (raw: string) => {
@@ -51,34 +52,6 @@ function formatStatus(status: string): CustomerOrder["status"] {
     default:
       return (status?.replace(/_/g, " ") as CustomerOrder["status"]) || "Order Placed";
   }
-}
-
-function getProductThumbnail(item?: { id?: string; name?: string; image?: string; sku?: string }) {
-  if (item?.image && item.image !== "/placeholder.png" && !item.image.includes("placeholder")) {
-    return item.image;
-  }
-  if (item?.name) {
-    const query = item.name.toLowerCase().trim();
-    const matched = PRODUCTS.find(
-      (p) =>
-        p.name.toLowerCase().includes(query) ||
-        query.includes(p.name.toLowerCase()) ||
-        (item.sku && p.sku && p.sku.toLowerCase() === item.sku.toLowerCase()) ||
-        (item.id && p.id === item.id)
-    );
-    if (matched && matched.image) {
-      return matched.image;
-    }
-  }
-  const n = (item?.name || "").toLowerCase();
-  if (n.includes("uno") || n.includes("arduino")) return "/images/products/arduino-uno-r3.png";
-  if (n.includes("pi") || n.includes("raspberry")) return "/images/products/raspberry-pi-5.png";
-  if (n.includes("sensor") || n.includes("ultrasonic")) return "/images/products/ultrasonic-sensor-hcsr04.png";
-  if (n.includes("motor") || n.includes("driver")) return "/images/products/l298n-motor-driver.jpg";
-  if (n.includes("chassis") || n.includes("robot")) return "/images/products/4wd-robot-chassis-kit.jpg";
-  if (n.includes("esp32")) return "/images/products/esp32-devkit-v1.png";
-
-  return "/images/products/arduino-uno-r3.png";
 }
 
 export const AccountDashboardView: React.FC = () => {

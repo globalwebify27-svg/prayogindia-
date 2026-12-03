@@ -5,7 +5,7 @@ import {
   DEFAULT_PRODUCT_PROMO_BANNER,
   ProductPromoBanner,
 } from "@/data/productPromoBannerData";
-import { getSecurityHeaders } from "@/lib/security";
+import { getNoCacheHeaders } from "@/lib/security";
 
 const STORAGE_PATH = path.join(
   process.cwd(),
@@ -43,16 +43,6 @@ function savePromoBannerToDisk(banner: ProductPromoBanner): boolean {
     console.error("Error writing productPromoBannerStore.json:", err);
     return false;
   }
-}
-
-function getNoCacheHeaders(): Record<string, string> {
-  const headers = getSecurityHeaders();
-  return {
-    ...headers,
-    "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
-    Pragma: "no-cache",
-    Expires: "0",
-  };
 }
 
 export async function GET() {

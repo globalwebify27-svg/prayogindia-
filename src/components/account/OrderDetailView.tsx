@@ -21,76 +21,10 @@ import {
   Tag,
   Coins,
 } from "lucide-react";
-import {
-  ProfessionalBillModal,
-  BillOrder,
-} from "@/components/invoice/ProfessionalBillModal";
+import { ProfessionalBillModal } from "@/components/invoice/ProfessionalBillModal";
 import { RateAndReviewModal } from "@/components/reviews/RateAndReviewModal";
 import { OrderCancellationModal } from "@/components/orders/OrderCancellationModal";
-
-function customerOrderToBillOrder(
-  ord: CustomerOrder,
-  user?: {
-    name?: string | null;
-    phone?: string | null;
-    email?: string | null;
-    gstin?: string | null;
-  } | null,
-): BillOrder {
-  const subtotal = ord.subtotal || Math.round(ord.totalAmount / 1.18);
-  const tax = ord.gstAmount || Math.round(ord.totalAmount - subtotal);
-  return {
-    id: ord.id,
-    orderNumber: ord.orderNumber,
-    invoiceNo: `INV-2024-${ord.orderNumber.replace(/[^0-9]/g, "").slice(-4) || "8841"}`,
-    billNo: ord.orderNumber,
-    date: ord.date || new Date().toLocaleDateString("en-IN"),
-    createdAt: ord.date,
-    customerName: user?.name || ord.shippingAddress?.split(",")?.[0]?.trim() || "",
-    customerPhone: user?.phone || "+91 87097 89641",
-    customerEmail: user?.email || "customer@prayogindia.com",
-    shippingAddress: ord.shippingAddress,
-    customerGstin: user?.gstin || "20AAECP1234F1Z5",
-    paymentMode:
-      (ord.paymentMethod || "").toLowerCase().includes("cod") ||
-      (ord.paymentMode || "").toLowerCase().includes("cod") ||
-      (ord.paymentMethod || "").toLowerCase().includes("cash on delivery")
-        ? "Cash on Delivery (COD)"
-        : ord.paymentMethod || ord.paymentMode || "UPI / NetBanking",
-    paymentMethod:
-      (ord.paymentMethod || "").toLowerCase().includes("cod") ||
-      (ord.paymentMode || "").toLowerCase().includes("cod") ||
-      (ord.paymentMethod || "").toLowerCase().includes("cash on delivery")
-        ? "Cash on Delivery (COD)"
-        : ord.paymentMethod || ord.paymentMode || "UPI / NetBanking",
-    isPaid:
-      ord.isPaid !== undefined
-        ? ord.isPaid
-        : !((ord.paymentMethod || "").toLowerCase().includes("cod") || (ord.paymentMethod || "").toLowerCase().includes("cash on delivery")),
-    receivedAmount:
-      ord.isPaid || !((ord.paymentMethod || "").toLowerCase().includes("cod") || (ord.paymentMethod || "").toLowerCase().includes("cash on delivery"))
-        ? ord.totalAmount
-        : 0,
-    items: (ord.items || []).map((item) => ({
-      id: item.id,
-      name: item.name,
-      sku: item.sku,
-      quantity: item.quantity,
-      price: item.price,
-      rate: item.price,
-      unitPrice: item.price,
-      total: item.price * item.quantity,
-    })),
-    subtotal,
-    tax,
-    total: ord.totalAmount,
-    totalAmount: ord.totalAmount,
-    discount: ord.discountAmount || 0,
-    storeCode: "RANCHI",
-    storeName: "Prayog India Ranchi Hub",
-    status: ord.status,
-  };
-}
+import { customerOrderToBillOrder } from "@/components/account/orderFormatters";
 
 interface OrderDetailProps {
   orderId: string;
