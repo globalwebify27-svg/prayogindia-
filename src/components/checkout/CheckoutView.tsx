@@ -741,6 +741,11 @@ export const CheckoutView: React.FC = () => {
   };
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOrderPlacedDemo, setIsOrderPlacedDemo] = useState(false);
+  React.useEffect(() => {
+    if (isOrderPlacedDemo && typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [isOrderPlacedDemo]);
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [cancelledOrderInfo, setCancelledOrderInfo] = useState<{
     referenceId: string;
@@ -1879,15 +1884,6 @@ export const CheckoutView: React.FC = () => {
           >
             Continue Shopping →
           </Link>
-          {!cancelledOrderInfo && (
-            <button
-              type="button"
-              onClick={() => setIsCancelModalOpen(true)}
-              className="w-full sm:w-auto text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 py-2.5 px-4 rounded-xl transition-all cursor-pointer"
-            >
-              Cancel Order
-            </button>
-          )}
         </div>
 
         {/* Cancellation Modal */}
