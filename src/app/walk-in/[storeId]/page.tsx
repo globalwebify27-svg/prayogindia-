@@ -119,14 +119,6 @@ export default function StoreKioskPage() {
   // ── Kiosk Device Unlock / Salesman Authentication State ──
   const [isDeviceUnlocked, setIsDeviceUnlocked] = useState<boolean>(false);
   const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
-  const [staffSession, setStaffSession] = useState<{
-    id?: string;
-    name?: string;
-    username?: string;
-    role?: string;
-    storeCode?: string;
-    salesExecutive?: string;
-  } | null>(null);
   const [kioskUsername, setKioskUsername] = useState<string>("");
   const [kioskPassword, setKioskPassword] = useState<string>("");
   const [loginError, setLoginError] = useState<string>("");
@@ -208,7 +200,6 @@ export default function StoreKioskPage() {
         if (data?.success && data?.user) {
           if (isAuthorizedForStore(data.user)) {
             setIsDeviceUnlocked(true);
-            setStaffSession(data.user);
           } else {
             setLoginError(
               `Signed-in account belongs to ${data.user.storeCode || "another"} store, not ${rawStoreId.toUpperCase()}.`,
@@ -265,7 +256,6 @@ export default function StoreKioskPage() {
       }
 
       setIsDeviceUnlocked(true);
-      setStaffSession(data.user);
       setLoginLoading(false);
     } catch {
       setLoginError("Authentication failed. Please check network connection.");
@@ -589,10 +579,6 @@ export default function StoreKioskPage() {
 
   const availableInStoreCount = useMemo(
     () => productsList.filter((p) => Number(p.stock ?? 0) > 0).length,
-    [productsList],
-  );
-  const totalStoreUnits = useMemo(
-    () => productsList.reduce((sum, p) => sum + Math.max(0, Number(p.stock ?? 0)), 0),
     [productsList],
   );
 
@@ -1108,59 +1094,6 @@ export default function StoreKioskPage() {
                 ))}
               </div>
             )}
-          </div>
-
-          {/* 1.5 Store Inventory & Salesman Dashboard Summary Bar */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-3 sm:p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-3 text-xs min-w-0">
-              <div className="inline-flex items-center gap-1.5 bg-slate-900 text-white px-2.5 py-1.5 rounded-xl font-bold self-start max-w-full">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span className="truncate">{staffSession?.name || "Store Staff"}</span>
-                {staffSession?.username && (
-                  <span className="text-slate-400 font-mono text-[10px] truncate">
-                    @{staffSession.username}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-slate-600 font-semibold text-[11px] sm:text-xs">
-                <span className="bg-blue-50 text-[#2563EB] border border-blue-200 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg font-bold whitespace-nowrap">
-                  {rawStoreId.toUpperCase()} Store
-                </span>
-                <span className="whitespace-nowrap">
-                  <strong className="text-slate-900 font-mono">{availableInStoreCount}</strong> products
-                </span>
-                <span className="text-slate-300">•</span>
-                <span className="whitespace-nowrap">
-                  <strong className="text-slate-900 font-mono">{totalStoreUnits.toLocaleString("en-IN")}</strong> units
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 text-[11px] font-bold w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => setStockFilterMode("IN_STOCK")}
-                className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg transition-all cursor-pointer text-center ${
-                  stockFilterMode === "IN_STOCK"
-                    ? "bg-white text-slate-900 shadow-xs font-black"
-                    : "text-slate-500 hover:text-slate-900"
-                }`}
-              >
-                In Store ({availableInStoreCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setStockFilterMode("ALL")}
-                className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-1.5 rounded-lg transition-all cursor-pointer text-center ${
-                  stockFilterMode === "ALL"
-                    ? "bg-white text-slate-900 shadow-xs font-black"
-                    : "text-slate-500 hover:text-slate-900"
-                }`}
-              >
-                All Catalog ({productsList.length})
-              </button>
-            </div>
           </div>
 
           {/* 2. Products Section */}
