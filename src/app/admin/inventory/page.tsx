@@ -54,6 +54,9 @@ interface DynamicStoreMeta {
 
 type TransferRow = InterStoreTransfer & {
   rawStatus?: string;
+  sourceStoreId?: string;
+  destinationStoreId?: string;
+  createdAt?: string;
   items?: Array<{ name?: string; productName?: string; sku?: string; quantity: number }>;
 };
 
@@ -1095,6 +1098,35 @@ function AdminInventoryContent() {
                       amber: "bg-amber-50 text-amber-700 border-amber-200",
                     }[statusInfo.tone];
 
+                    const firstItem = trf.items?.[0];
+                    const displayProduct =
+                      trf.productName ||
+                      firstItem?.productName ||
+                      firstItem?.name ||
+                      "Stock Transfer";
+                    const displaySku = trf.sku || firstItem?.sku || "";
+                    const displayQty =
+                      typeof trf.quantity === "number" && trf.quantity > 0
+                        ? trf.quantity
+                        : (trf.items || []).reduce((s, it) => s + (Number(it.quantity) || 0), 0);
+                    const displaySource =
+                      trf.sourceStoreName ||
+                      trf.sourceStoreId?.toUpperCase() ||
+                      "—";
+                    const displayDest =
+                      trf.destinationStoreName ||
+                      trf.destinationStoreId?.toUpperCase() ||
+                      "—";
+                    const displayDate =
+                      trf.dispatchedAt ||
+                      (trf.createdAt
+                        ? new Date(trf.createdAt).toLocaleDateString("en-IN", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })
+                        : "—");
+
                     return (
                       <tr key={trf.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3 pr-4 whitespace-nowrap">
@@ -1102,25 +1134,25 @@ function AdminInventoryContent() {
                             {trf.transferNumber}
                           </div>
                           <div className="text-[11px] text-slate-400 mt-0.5">
-                            {trf.dispatchedAt || "—"}
+                            {displayDate}
                           </div>
                         </td>
 
                         <td className="py-3 pr-4 max-w-xs">
-                          <div className="font-bold text-slate-900 truncate" title={trf.productName}>
-                            {trf.productName}
+                          <div className="font-bold text-slate-900 truncate" title={displayProduct}>
+                            {displayProduct}
                           </div>
-                          <div className="text-[11px] text-slate-400 font-mono">{trf.sku}</div>
+                          <div className="text-[11px] text-slate-400 font-mono">{displaySku}</div>
                         </td>
 
                         <td className="py-3 pr-4 font-semibold text-slate-700 whitespace-nowrap">
-                          <span>{trf.sourceStoreName}</span>
+                          <span>{displaySource}</span>
                           <span className="mx-1.5 text-slate-400">→</span>
-                          <span>{trf.destinationStoreName}</span>
+                          <span>{displayDest}</span>
                         </td>
 
                         <td className="py-3 px-3 text-center whitespace-nowrap font-bold text-slate-900">
-                          {trf.quantity}
+                          {displayQty}
                         </td>
 
                         <td className="py-3 pr-4 whitespace-nowrap">
@@ -1654,13 +1686,17 @@ function AdminInventoryContent() {
               <div>
                 <div className="text-[10px] font-bold uppercase text-slate-400">From</div>
                 <div className="font-bold text-slate-900 mt-0.5">
-                  {selectedInspectTransfer.sourceStoreName}
+                  {selectedInspectTransfer.sourceStoreName ||
+                    selectedInspectTransfer.sourceStoreId?.toUpperCase() ||
+                    "—"}
                 </div>
               </div>
               <div>
                 <div className="text-[10px] font-bold uppercase text-slate-400">To</div>
                 <div className="font-bold text-slate-900 mt-0.5">
-                  {selectedInspectTransfer.destinationStoreName}
+                  {selectedInspectTransfer.destinationStoreName ||
+                    selectedInspectTransfer.destinationStoreId?.toUpperCase() ||
+                    "—"}
                 </div>
               </div>
             </div>

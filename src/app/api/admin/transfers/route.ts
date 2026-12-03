@@ -45,14 +45,53 @@ export async function GET() {
       }),
     ]);
 
-    const scopedTransfers =
+    const storeNameByKey = new Map<string, string>();
+    for (const s of stores) {
+      storeNameByKey.set(s.id, s.name);
+      storeNameByKey.set(s.code.toLowerCase(), s.name);
+    }
+
+    const scopedTransfers = (
       staff.role === "STORE_MANAGER"
         ? transfers.filter(
             (t) =>
               hasStoreAccess(staff, t.sourceStoreId) ||
               hasStoreAccess(staff, t.destinationStoreId),
           )
-        : transfers;
+        : transfers
+    ).map((t) => {
+      const firstItem = t.items?.[0];
+      const totalQty = (t.items || []).reduce(
+        (sum, item) => sum + (Number(item.quantity) || 0),
+        0,
+      );
+      const srcName =
+        storeNameByKey.get(String(t.sourceStoreId).toLowerCase()) ||
+        storeNameByKey.get(String(t.sourceStoreId)) ||
+        String(t.sourceStoreId || "").toUpperCase();
+      const destName =
+        storeNameByKey.get(String(t.destinationStoreId).toLowerCase()) ||
+        storeNameByKey.get(String(t.destinationStoreId)) ||
+        String(t.destinationStoreId || "").toUpperCase();
+
+      return {
+        ...t,
+        sourceStoreName: srcName,
+        destinationStoreName: destName,
+        productName:
+          t.items && t.items.length > 1
+            ? `${firstItem?.productName || "Item"} (+${t.items.length - 1} more)`
+            : firstItem?.productName || "Stock Transfer",
+        sku: firstItem?.sku || "",
+        quantity: totalQty,
+        dispatchedAt: t.createdAt
+          ? new Date(t.createdAt).toLocaleString("en-IN", {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })
+          : "",
+      };
+    });
 
     return NextResponse.json({
       success: true,
