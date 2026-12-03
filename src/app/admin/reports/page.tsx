@@ -286,110 +286,106 @@ export default function AdminReportsPage() {
   const stockDeductions = reportsData.stockMovementDeductions || {};
 
   return (
-    <div className="p-6 sm:p-8 space-y-8 animate-in fade-in duration-300">
-      {/* 1. Header */}
+    <div className="p-5 sm:p-7 space-y-5 animate-in fade-in duration-300 max-w-7xl mx-auto">
+      {/* 1. Minimalist Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#2563EB] bg-blue-50 px-3.5 py-1 rounded-full border border-blue-200">
-              Enterprise Business Intelligence &amp; Multi-Store Audits
-            </span>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              Sales &amp; Inventory Reports
+            </h1>
             {loading && (
-              <RefreshCw className="w-3.5 h-3.5 text-blue-600 animate-spin" />
+              <RefreshCw className="w-3.5 h-3.5 text-slate-500 animate-spin" />
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
-            Store-Wise Sales &amp; Inventory Reports
-          </h1>
-          <p className="text-xs text-slate-500">
-            Granular sales broken down by store location &amp; channel (Website,
-            Mobile App, Walk-in POS), plus sales-based inventory movements.
+          <p className="text-xs text-slate-500 mt-0.5">
+            Store-wise sales, stock movement, inventory valuation, and category breakdown.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => handleExport("PDF")}
-            className="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
           >
-            <Download className="w-3.5 h-3.5" /> PDF
+            <Download className="w-3.5 h-3.5 text-slate-500" /> PDF
           </button>
           <button
             onClick={() => handleExport("EXCEL")}
-            className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
           >
-            <FileSpreadsheet className="w-3.5 h-3.5" /> Excel
+            <FileSpreadsheet className="w-3.5 h-3.5 text-slate-500" /> Excel
           </button>
           <button
             onClick={() => handleExport("CSV")}
-            className="bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
           >
-            <Download className="w-3.5 h-3.5" /> CSV
+            <Download className="w-3.5 h-3.5 text-slate-500" /> CSV
           </button>
           <button
             onClick={handlePrint}
-            className="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm transition-colors"
+            className="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
           >
-            <Printer className="w-3.5 h-3.5 text-amber-400" /> Print
+            <Printer className="w-3.5 h-3.5" /> Print
           </button>
         </div>
       </div>
 
       {/* 2. Report Type Selector Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-2.5">
         <button
           onClick={() => setActiveReportType("STORE_SALES")}
-          className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
             activeReportType === "STORE_SALES"
-              ? "bg-[#2563EB] text-white shadow-xs"
+              ? "bg-slate-900 text-white shadow-2xs"
               : "text-slate-600 hover:bg-slate-100"
           }`}
         >
           <Building2 className="w-3.5 h-3.5 inline mr-1.5" />
-          Store-Wise Sales (§5)
+          Store-Wise Sales
         </button>
 
         <button
           onClick={() => setActiveReportType("STOCK_MOVEMENT")}
-          className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
             activeReportType === "STOCK_MOVEMENT"
-              ? "bg-[#2563EB] text-white shadow-xs"
+              ? "bg-slate-900 text-white shadow-2xs"
               : "text-slate-600 hover:bg-slate-100"
           }`}
         >
           <ArrowRightLeft className="w-3.5 h-3.5 inline mr-1.5" />
-          Stock Movement &amp; Deductions (§6)
+          Stock Movement
         </button>
 
         <button
           onClick={() => setActiveReportType("INVENTORY")}
-          className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
             activeReportType === "INVENTORY"
-              ? "bg-[#2563EB] text-white shadow-xs"
+              ? "bg-slate-900 text-white shadow-2xs"
               : "text-slate-600 hover:bg-slate-100"
           }`}
         >
           <Boxes className="w-3.5 h-3.5 inline mr-1.5" />
-          Inventory &amp; Valuation
+          Inventory Valuation
         </button>
 
         <button
           onClick={() => setActiveReportType("CATEGORY")}
-          className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
             activeReportType === "CATEGORY"
-              ? "bg-[#2563EB] text-white shadow-xs"
+              ? "bg-slate-900 text-white shadow-2xs"
               : "text-slate-600 hover:bg-slate-100"
           }`}
         >
           <Layers className="w-3.5 h-3.5 inline mr-1.5" />
-          Category Sales (§55)
+          Category Sales
         </button>
 
         <button
           onClick={() => setActiveReportType("SALES")}
-          className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
             activeReportType === "SALES"
-              ? "bg-[#2563EB] text-white shadow-xs"
+              ? "bg-slate-900 text-white shadow-2xs"
               : "text-slate-600 hover:bg-slate-100"
           }`}
         >
@@ -398,78 +394,62 @@ export default function AdminReportsPage() {
         </button>
       </div>
 
-      {/* 3. Comprehensive Filters Bar */}
-      <div className="bg-white border border-slate-200 rounded-3xl p-4 shadow-2xs flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Date Filter */}
-          <div className="flex items-center gap-1.5">
-            <Calendar className="w-4 h-4 text-slate-400" />
-            <span className="font-bold text-slate-500">Date Range:</span>
-            <select
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 font-bold text-slate-900 focus:outline-none"
-            >
-              <option value="TODAY">Today</option>
-              <option value="YESTERDAY">Yesterday</option>
-              <option value="THIS_WEEK">This Week</option>
-              <option value="THIS_MONTH">This Month</option>
-              <option value="THIS_YEAR">This Fiscal Year</option>
-              <option value="ALL">All Time</option>
-            </select>
-          </div>
-
-          {/* Store Filter */}
-          <div className="flex items-center gap-1.5">
-            <span className="font-bold text-slate-500">Store:</span>
-            <select
-              value={selectedStore}
-              onChange={(e) => setSelectedStore(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 font-bold text-slate-900 focus:outline-none"
-            >
-              <option value="ALL">All Stores</option>
-              {Object.entries(stores).map(([code, s]) => (
-                <option key={code} value={code}>
-                  {s.storeName || s.name || code}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Channel Filter */}
-          <div className="flex items-center gap-1.5">
-            <span className="font-bold text-slate-500">Order Source:</span>
-            <select
-              value={selectedChannel}
-              onChange={(e) => setSelectedChannel(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 font-bold text-slate-900 focus:outline-none"
-            >
-              <option value="ALL">All Channels</option>
-              <option value="WEBSITE">Website Store</option>
-              <option value="MOBILE_APP">Mobile App</option>
-              <option value="WALK_IN">Store Walk-in POS</option>
-            </select>
-          </div>
-
-          {/* Payment Status Filter */}
-          <div className="flex items-center gap-1.5">
-            <span className="font-bold text-slate-500">Payment:</span>
-            <select
-              value={selectedPaymentStatus}
-              onChange={(e) => setSelectedPaymentStatus(e.target.value)}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 font-bold text-slate-900 focus:outline-none"
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="PAID">Paid / Captured</option>
-              <option value="PENDING">Pending</option>
-              <option value="REFUNDED">Refunded</option>
-            </select>
-          </div>
+      {/* 3. Compact Filters Bar */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-2xs flex flex-wrap items-center gap-3 text-xs">
+        <div className="flex items-center gap-1.5">
+          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+          <select
+            aria-label="Date Range"
+            value={dateRange}
+            onChange={(e) => setDateRange(e.target.value)}
+            className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium text-slate-900 focus:outline-none focus:border-slate-400"
+          >
+            <option value="TODAY">Today</option>
+            <option value="YESTERDAY">Yesterday</option>
+            <option value="THIS_WEEK">This Week</option>
+            <option value="THIS_MONTH">This Month</option>
+            <option value="THIS_YEAR">This Fiscal Year</option>
+            <option value="ALL">All Time</option>
+          </select>
         </div>
 
-        <span className="text-slate-400 font-bold">
-          Live Central Inventory Sync
-        </span>
+        <select
+          aria-label="Store Filter"
+          value={selectedStore}
+          onChange={(e) => setSelectedStore(e.target.value)}
+          className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium text-slate-900 focus:outline-none focus:border-slate-400 max-w-[220px] truncate"
+        >
+          <option value="ALL">All Stores</option>
+          {Object.entries(stores).map(([code, s]) => (
+            <option key={code} value={code}>
+              {s.storeName || s.name || code}
+            </option>
+          ))}
+        </select>
+
+        <select
+          aria-label="Order Source"
+          value={selectedChannel}
+          onChange={(e) => setSelectedChannel(e.target.value)}
+          className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium text-slate-900 focus:outline-none focus:border-slate-400"
+        >
+          <option value="ALL">All Channels</option>
+          <option value="WEBSITE">Website Store</option>
+          <option value="MOBILE_APP">Mobile App</option>
+          <option value="WALK_IN">Store Walk-in POS</option>
+        </select>
+
+        <select
+          aria-label="Payment Status"
+          value={selectedPaymentStatus}
+          onChange={(e) => setSelectedPaymentStatus(e.target.value)}
+          className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-medium text-slate-900 focus:outline-none focus:border-slate-400"
+        >
+          <option value="ALL">All Payment Statuses</option>
+          <option value="PAID">Paid / Captured</option>
+          <option value="PENDING">Pending</option>
+          <option value="REFUNDED">Refunded</option>
+        </select>
       </div>
 
       {/* 4. Report Views */}
@@ -502,14 +482,14 @@ export default function AdminReportsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-400 uppercase text-[10px] font-black tracking-wider">
-                    <th className="pb-3">Store Location</th>
-                    <th className="pb-3 text-right">Website Sales</th>
-                    <th className="pb-3 text-right">Mobile App Sales</th>
-                    <th className="pb-3 text-right">Walk-in POS Sales</th>
-                    <th className="pb-3 text-right">Total Store Revenue</th>
-                    <th className="pb-3 text-center">Orders</th>
-                    <th className="pb-3 text-center">Inventory Location</th>
+                  <tr className="border-b border-slate-200 text-slate-500 uppercase text-[10px] font-semibold tracking-wider">
+                    <th className="py-3 pr-3 whitespace-nowrap">Store Location</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Website</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Mobile App</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Walk-in POS</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Total Revenue</th>
+                    <th className="py-3 px-3 text-center whitespace-nowrap">Orders</th>
+                    <th className="py-3 pl-3 text-center whitespace-nowrap">Inventory</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
@@ -521,21 +501,21 @@ export default function AdminReportsPage() {
                         key={code}
                         className="hover:bg-slate-50/80 transition-colors"
                       >
-                        <td className="py-4">
-                          <div className="font-extrabold text-slate-900 flex items-center gap-1.5">
-                            <Store className="w-4 h-4 text-slate-400" />
-                            {s.storeName}
+                        <td className="py-3.5 pr-3">
+                          <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                            <Store className="w-4 h-4 text-slate-400 shrink-0" />
+                            <span>{s.storeName}</span>
                           </div>
                           {s.isCentralHub && (
-                            <span className="inline-block mt-0.5 text-[9px] font-black uppercase text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                              Central Inventory Hub
+                            <span className="inline-block mt-0.5 text-[9px] font-semibold uppercase text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full border border-slate-200">
+                              Central Hub
                             </span>
                           )}
                         </td>
-                        <td className="py-4 text-right font-mono text-slate-700">
+                        <td className="py-3.5 px-3 text-right font-mono text-slate-700 whitespace-nowrap">
                           {Number(s.websiteSales ?? 0) > 0 ? (
                             <div>
-                              <div className="font-black text-slate-900">
+                              <div className="font-semibold text-slate-900">
                                 ₹{Number(s.websiteSales ?? 0).toLocaleString()}
                               </div>
                               <span className="text-[10px] text-slate-400">
@@ -546,10 +526,10 @@ export default function AdminReportsPage() {
                             <span className="text-slate-300 font-mono">—</span>
                           )}
                         </td>
-                        <td className="py-4 text-right font-mono text-slate-700">
+                        <td className="py-3.5 px-3 text-right font-mono text-slate-700 whitespace-nowrap">
                           {Number(s.mobileSales ?? 0) > 0 ? (
                             <div>
-                              <div className="font-black text-slate-900">
+                              <div className="font-semibold text-slate-900">
                                 ₹{Number(s.mobileSales ?? 0).toLocaleString()}
                               </div>
                               <span className="text-[10px] text-slate-400">
@@ -560,10 +540,10 @@ export default function AdminReportsPage() {
                             <span className="text-slate-300 font-mono">—</span>
                           )}
                         </td>
-                        <td className="py-4 text-right font-mono text-slate-700">
+                        <td className="py-3.5 px-3 text-right font-mono text-slate-700 whitespace-nowrap">
                           {Number(s.walkInSales ?? s.revenue ?? 0) > 0 ? (
                             <div>
-                              <div className="font-black text-slate-900">
+                              <div className="font-semibold text-slate-900">
                                 ₹{Number(s.walkInSales ?? s.revenue ?? 0).toLocaleString()}
                               </div>
                               <span className="text-[10px] text-slate-400">
@@ -574,17 +554,17 @@ export default function AdminReportsPage() {
                             <span className="text-slate-300 font-mono">—</span>
                           )}
                         </td>
-                        <td className="py-4 text-right font-mono font-black text-blue-700 text-sm">
+                        <td className="py-3.5 px-3 text-right font-mono font-bold text-slate-900 text-sm whitespace-nowrap">
                           ₹{Number(s.totalSales ?? s.revenue ?? 0).toLocaleString()}
                         </td>
-                        <td className="py-4 text-center font-bold text-slate-800">
+                        <td className="py-3.5 px-3 text-center font-semibold text-slate-800 whitespace-nowrap">
                           {Number(s.totalOrders ?? s.ordersCount ?? 0)}
                         </td>
-                        <td className="py-4 text-center">
+                        <td className="py-3.5 pl-3 text-center whitespace-nowrap">
                           <span
-                            className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
+                            className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full uppercase ${
                               s.isCentralHub
-                                ? "bg-purple-50 text-purple-700 border border-purple-200"
+                                ? "bg-slate-900 text-white"
                                 : "bg-slate-100 text-slate-700 border border-slate-200"
                             }`}
                           >
