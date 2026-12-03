@@ -192,6 +192,8 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          serviceId: service.id,
+          serviceName: service.name,
           companyName: formOrg.trim(),
           customerName: formName.trim(),
           customerEmail: formEmail.trim(),

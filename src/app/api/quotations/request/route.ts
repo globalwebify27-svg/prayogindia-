@@ -8,6 +8,102 @@ import {
   saveStoredQuotation,
   StoredQuotation,
 } from "@/data/quotationsStore";
+import {
+  resolveServiceMeta,
+  saveStoredServiceEnquiry,
+} from "@/lib/serviceEnquiriesStore";
+import { ServiceSlug } from "@prisma/client";
+
+const LAB_OR_SERVICE_RE =
+  /(lab\b|setup|atl\b|tinkering|avionics|prototyping|consultancy|service requirement|\/services\/)/i;
+
+async function syncLabOrServiceEnquiry(params: {
+  serviceId?: string;
+  serviceName?: string;
+  companyName: string;
+  customerName: string;
+  email: string;
+  phone: string;
+  institutionType?: string;
+  notes?: string | null;
+  items: Array<{ productName?: string; productLink?: string }>;
+  user?: AuthSessionUser | null;
+}) {
+  const itemText = params.items
+    .map((i) => `${i.productName || ""} ${i.productLink || ""}`)
+    .join(" ");
+  const combined = `${params.serviceId || ""} ${params.serviceName || ""} ${params.institutionType || ""} ${params.notes || ""} ${itemText}`;
+
+  if (!params.serviceId && !params.serviceName && !LAB_OR_SERVICE_RE.test(combined)) {
+    return;
+  }
+
+  const serviceMeta = resolveServiceMeta(
+    params.serviceId,
+    params.serviceName || params.items[0]?.productName || params.notes,
+  );
+  const message = (
+    params.notes ||
+    `Service Quote Request: ${serviceMeta.name} (${params.companyName})`
+  ).trim();
+  const displayName =
+    params.companyName &&
+    params.companyName.toLowerCase() !== params.customerName.toLowerCase()
+      ? `${params.customerName} (${params.companyName})`
+      : params.customerName;
+
+  saveStoredServiceEnquiry({
+    serviceId: serviceMeta.id,
+    serviceName: serviceMeta.name,
+    name: displayName,
+    email: params.email.trim().toLowerCase(),
+    phone: params.phone.trim(),
+    message,
+    notes: message,
+    user: params.user
+      ? {
+          id: params.user.id,
+          name: params.user.name || params.customerName,
+          email: params.user.email || params.email,
+        }
+      : null,
+  });
+
+  if (isDatabaseAvailable()) {
+    try {
+      const slugMatch = Object.values(ServiceSlug).includes(
+        serviceMeta.slug as ServiceSlug,
+      )
+        ? [{ slug: serviceMeta.slug as ServiceSlug }]
+        : [];
+      const matchedService =
+        (await db.service.findFirst({
+          where: {
+            OR: [
+              { id: serviceMeta.id },
+              ...slugMatch,
+              { name: { contains: serviceMeta.name, mode: "insensitive" } },
+            ],
+          },
+        })) || (await db.service.findFirst());
+
+      if (matchedService) {
+        await db.serviceEnquiry.create({
+          data: {
+            serviceId: matchedService.id,
+            userId: params.user?.id || null,
+            name: displayName,
+            email: params.email.trim().toLowerCase(),
+            phone: params.phone.trim(),
+            message,
+          },
+        });
+      }
+    } catch (err) {
+      console.warn("ServiceEnquiry DB mirror skipped:", err);
+    }
+  }
+}
 
 async function getCustomerSession(): Promise<AuthSessionUser | null> {
   const cookieStore = await cookies();
@@ -278,6 +374,19 @@ export async function POST(request: Request) {
 
       saveStoredQuotation(quotation as unknown as StoredQuotation);
 
+      await syncLabOrServiceEnquiry({
+        serviceId: body.serviceId,
+        serviceName: body.serviceName,
+        companyName: finalCompanyName,
+        customerName: finalCustomerName,
+        email: finalEmail,
+        phone: finalPhone,
+        institutionType,
+        notes: quotation.notes,
+        items,
+        user,
+      });
+
       return NextResponse.json(
         {
           success: true,
@@ -365,6 +474,19 @@ export async function POST(request: Request) {
   };
 
   saveStoredQuotation(fallbackQuotation);
+
+  await syncLabOrServiceEnquiry({
+    serviceId: body.serviceId,
+    serviceName: body.serviceName,
+    companyName: finalCompanyName,
+    customerName: finalCustomerName,
+    email: finalEmail,
+    phone: finalPhone,
+    institutionType: fallbackQuotation.institutionType,
+    notes: fallbackQuotation.notes,
+    items,
+    user,
+  });
 
   return NextResponse.json(
     {
