@@ -4,13 +4,16 @@ import { hashPassword } from "@/lib/authUtils";
 const mocks = vi.hoisted(() => ({
   findStaff: vi.fn(),
   findUniqueStaff: vi.fn(),
+  createStaff: vi.fn(),
   findDevice: vi.fn(),
+  createDevice: vi.fn(),
   updateDevice: vi.fn(),
   findStore: vi.fn(),
   updateStore: vi.fn(),
   updateStaff: vi.fn(),
   getStaffOrAdminSession: vi.fn(),
   getAuthenticatedStaff: vi.fn(),
+  resolveStoreRecord: vi.fn(),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -19,10 +22,12 @@ vi.mock("@/lib/db", () => ({
     staffUser: {
       findFirst: mocks.findStaff,
       findUnique: mocks.findUniqueStaff,
+      create: mocks.createStaff,
       update: mocks.updateStaff,
     },
     device: {
       findFirst: mocks.findDevice,
+      create: mocks.createDevice,
       update: mocks.updateDevice,
     },
     store: {
@@ -48,9 +53,15 @@ vi.mock("@/lib/staffAuth", async (importOriginal) => {
   };
 });
 
+vi.mock("@/lib/inventoryEngine", () => ({
+  resolveStoreRecord: mocks.resolveStoreRecord,
+}));
+
+import { NextRequest } from "next/server";
 import { POST as staffLogin } from "@/app/api/staff/auth/login/route";
 import { PATCH as patchStore } from "@/app/api/admin/stores/[id]/route";
 import { PATCH as patchStoreStaff } from "@/app/api/store/staff/[id]/route";
+import { POST as postStoreDevice } from "@/app/api/store/devices/route";
 
 describe("Offline Store Access Toggle & Credential Safety", () => {
   beforeEach(() => {
@@ -258,5 +269,100 @@ describe("Offline Store Access Toggle & Credential Safety", () => {
     const res = await patchStoreStaff(req, { params: Promise.resolve({ id: "sales-rnc-1" }) });
     expect(res.status).toBe(403);
     expect(mocks.updateStaff).not.toHaveBeenCalled();
+  });
+
+  it("allows Store Manager to register a store device with direct ID & bcrypt-hashed password (no invite link)", async () => {
+    mocks.getStaffOrAdminSession.mockResolvedValueOnce({
+      id: "mgr-kol-1",
+      name: "Kolkata Manager",
+      email: "kolkata@prayogindia.com",
+      role: "STORE_MANAGER",
+      storeId: "store-kol-1",
+      storeCode: "KOLKATACODE1010",
+      status: "ACTIVE",
+    });
+
+    mocks.resolveStoreRecord.mockResolvedValueOnce({
+      id: "store-kol-1",
+      code: "KOLKATACODE1010",
+      name: "Kolkata Hub",
+      status: "Operational",
+    });
+
+    mocks.createDevice.mockResolvedValueOnce({
+      id: "dev-1",
+      deviceCode: "TAB-KOLKATACODE1010-ABUZAR_TAB-1234",
+      deviceName: "Abuzar Ansari's Store 101 (Abuzar Ansari)",
+      deviceType: "KIOSK_TABLET",
+      status: "ACTIVE",
+    });
+
+    mocks.findStaff.mockResolvedValueOnce(null);
+    mocks.createStaff.mockResolvedValueOnce({
+      id: "kiosk-kol-1",
+      username: "abuzar_ansari_tab",
+      email: null,
+      role: "KIOSK_USER",
+    });
+
+    const req = new NextRequest("http://localhost:3000/api/store/devices", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        deviceName: "Abuzar Ansari's Store 101",
+        username: "abuzar_ansari_tab",
+        password: "AbuzarPass#2026",
+        deviceType: "KIOSK_TABLET",
+        salesExecutive: "Abuzar Ansari",
+      }),
+    });
+
+    const res = await postStoreDevice(req);
+    const json = await res.json();
+
+    expect(res.status).toBe(201);
+    expect(json.success).toBe(true);
+    expect(json.inviteUrl).toBeNull();
+    expect(mocks.createStaff).toHaveBeenCalledTimes(1);
+    const createArg = mocks.createStaff.mock.calls[0]?.[0];
+    expect(createArg.data.status).toBe("ACTIVE");
+    expect(createArg.data.passwordHash).toBeDefined();
+    expect(createArg.data.passwordHash).not.toBe("AbuzarPass#2026");
+    expect(JSON.stringify(json)).not.toContain("passwordHash");
+  });
+
+  it("rejects short direct passwords (< 8 chars) when registering a store device", async () => {
+    mocks.getStaffOrAdminSession.mockResolvedValueOnce({
+      id: "mgr-kol-1",
+      name: "Kolkata Manager",
+      email: "kolkata@prayogindia.com",
+      role: "STORE_MANAGER",
+      storeId: "store-kol-1",
+      storeCode: "KOLKATACODE1010",
+      status: "ACTIVE",
+    });
+
+    mocks.resolveStoreRecord.mockResolvedValueOnce({
+      id: "store-kol-1",
+      code: "KOLKATACODE1010",
+      name: "Kolkata Hub",
+      status: "Operational",
+    });
+
+    const req = new NextRequest("http://localhost:3000/api/store/devices", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        deviceName: "Abuzar Ansari's Store 101",
+        username: "abuzar_ansari_tab",
+        password: "short",
+        deviceType: "KIOSK_TABLET",
+      }),
+    });
+
+    const res = await postStoreDevice(req);
+    expect(res.status).toBe(400);
+    expect(mocks.createDevice).not.toHaveBeenCalled();
+    expect(mocks.createStaff).not.toHaveBeenCalled();
   });
 });

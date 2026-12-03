@@ -8,6 +8,7 @@ import {
   createStaffActionToken,
   generateInvitedPasswordPlaceholder,
   getAppBaseUrl,
+  validateAndHashStaffPassword,
 } from "@/lib/staffInvites";
 import { recordAuditLog } from "@/lib/auditLogger";
 
@@ -165,6 +166,8 @@ export async function POST(req: NextRequest) {
       deviceName,
       username,
       email,
+      password,
+      inviteOnly,
       deviceType = "KIOSK_TABLET",
       salesExecutive,
     } = body || {};
@@ -208,6 +211,19 @@ export async function POST(req: NextRequest) {
       .toLowerCase()
       .replace(/[^a-z0-9._-]/g, "");
 
+    const useInviteOnly = Boolean(inviteOnly) || !password || !String(password).trim();
+    let directPasswordHash: string | null = null;
+    if (!useInviteOnly) {
+      const pwdCheck = await validateAndHashStaffPassword(String(password));
+      if (pwdCheck.error || !pwdCheck.hash) {
+        return NextResponse.json(
+          { success: false, message: pwdCheck.error || "Invalid password." },
+          { status: 400, headers },
+        );
+      }
+      directPasswordHash = pwdCheck.hash;
+    }
+
     const staffRole = deviceType === "POS_TERMINAL" ? "POS_CASHIER" : "KIOSK_USER";
     const displayName = salesExecutive
       ? `${String(deviceName).trim()} (${String(salesExecutive).trim()})`
@@ -228,7 +244,7 @@ export async function POST(req: NextRequest) {
     let inviteUrl: string | null = null;
     let invitedStaff: { id: string; username: string | null; email: string | null } | null = null;
 
-    // Create a linked Salesman invitation if email/username supplied and not yet present
+    // Create or activate linked Salesman account
     const cleanEmail = email ? String(email).trim().toLowerCase() : null;
     if (cleanUsername) {
       const existingStaff = await db.staffUser.findFirst({
@@ -238,34 +254,59 @@ export async function POST(req: NextRequest) {
             ...(cleanEmail ? [{ email: cleanEmail }] : []),
           ],
         },
-        select: { id: true, username: true, email: true },
+        select: { id: true, username: true, email: true, storeId: true, role: true },
       });
 
       if (!existingStaff) {
-        const placeholderHash = generateInvitedPasswordPlaceholder();
+        const passwordHash = directPasswordHash || generateInvitedPasswordPlaceholder();
         const newStaff = await db.staffUser.create({
           data: {
             name: String(salesExecutive || deviceName).trim(),
             username: cleanUsername,
             email: cleanEmail,
-            passwordHash: placeholderHash,
+            passwordHash,
             role: staffRole,
             storeId: storeRecord.id,
-            status: "SUSPENDED",
+            status: directPasswordHash ? "ACTIVE" : "SUSPENDED",
           },
           select: { id: true, username: true, email: true, role: true },
         });
         invitedStaff = newStaff;
 
-        const token = await createStaffActionToken({
-          staffId: newStaff.id,
-          purpose: "INVITE",
-          passwordHash: placeholderHash,
-          storeCode: storeRecord.code,
-          role: newStaff.role,
+        if (!directPasswordHash) {
+          const token = await createStaffActionToken({
+            staffId: newStaff.id,
+            purpose: "INVITE",
+            passwordHash,
+            storeCode: storeRecord.code,
+            role: newStaff.role,
+          });
+          const baseUrl = await getAppBaseUrl(req);
+          inviteUrl = `${baseUrl}/staff/setup-password?token=${encodeURIComponent(token)}`;
+        }
+      } else if (
+        directPasswordHash &&
+        existingStaff.storeId === storeRecord.id &&
+        (existingStaff.role === "POS_CASHIER" || existingStaff.role === "KIOSK_USER")
+      ) {
+        const updatedStaff = await db.staffUser.update({
+          where: { id: existingStaff.id },
+          data: {
+            passwordHash: directPasswordHash,
+            status: "ACTIVE",
+            role: staffRole,
+          },
+          select: { id: true, username: true, email: true, role: true },
         });
-        const baseUrl = await getAppBaseUrl(req);
-        inviteUrl = `${baseUrl}/staff/setup-password?token=${encodeURIComponent(token)}`;
+        invitedStaff = updatedStaff;
+      } else if (existingStaff.storeId !== storeRecord.id) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: "Username or email is already assigned to another store.",
+          },
+          { status: 409, headers },
+        );
       }
     }
 

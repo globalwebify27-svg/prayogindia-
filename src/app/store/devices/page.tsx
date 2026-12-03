@@ -11,6 +11,7 @@ import {
   User,
   UserCheck,
 } from "lucide-react";
+import { PasswordGeneratorField } from "@/components/ui/PasswordGeneratorField";
 
 const KNOWN_EXECUTIVES = [
   "Abhishek Kumar",
@@ -42,6 +43,8 @@ export default function StoreDevicesPage() {
   const [deviceName, setDeviceName] = useState(`${KNOWN_EXECUTIVES[0]}'s Store Tablet`);
   const [username, setUsername] = useState("abhishek_tab");
   const [email, setEmail] = useState("");
+  const [onboardingMode, setOnboardingMode] = useState<"PASSWORD" | "INVITE">("PASSWORD");
+  const [password, setPassword] = useState("");
   const [deviceType, setDeviceType] = useState<"KIOSK_TABLET" | "POS_TERMINAL">(
     "KIOSK_TABLET",
   );
@@ -49,6 +52,11 @@ export default function StoreDevicesPage() {
   const [formError, setFormError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [inviteUrl, setInviteUrl] = useState("");
+  const [createdSecret, setCreatedSecret] = useState<{
+    username: string;
+    password?: string;
+    loginUrl: string;
+  } | null>(null);
 
   const fetchDevices = async () => {
     setLoading(true);
@@ -83,6 +91,14 @@ export default function StoreDevicesPage() {
     setFormError("");
     setSuccessMsg("");
     setInviteUrl("");
+    setCreatedSecret(null);
+
+    const useInviteOnly = onboardingMode === "INVITE";
+    if (!useInviteOnly && password.trim().length < 8) {
+      setFormError("Password must be at least 8 characters.");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -93,6 +109,8 @@ export default function StoreDevicesPage() {
           deviceName,
           username,
           email: email || undefined,
+          inviteOnly: useInviteOnly,
+          password: useInviteOnly ? undefined : password.trim(),
           deviceType,
           salesExecutive,
         }),
@@ -105,20 +123,27 @@ export default function StoreDevicesPage() {
         return;
       }
 
-      setSuccessMsg(data.message || "Kiosk tablet registered successfully!");
+      setSuccessMsg(
+        data.message ||
+          (useInviteOnly
+            ? "Kiosk tablet registered and invite link generated."
+            : "Sales operator & device created. Share the login ID & password below."),
+      );
       if (data.inviteUrl) {
         setInviteUrl(data.inviteUrl);
+      } else {
+        setCreatedSecret({
+          username: data.data?.username || username.trim().toLowerCase(),
+          password: password.trim(),
+          loginUrl:
+            deviceType === "POS_TERMINAL"
+              ? "/login-staff"
+              : `/${(storeCode || "store").toLowerCase()}/device`,
+        });
       }
-      fetchDevices();
-      if (!data.inviteUrl) {
-        setTimeout(() => {
-          setShowModal(false);
-          setDeviceName(`${KNOWN_EXECUTIVES[0]}'s Store Tablet`);
-          setUsername("abhishek_tab");
-          setEmail("");
-          setSuccessMsg("");
-        }, 1200);
-      }
+      setPassword("");
+      setEmail("");
+      void fetchDevices();
     } catch (err: unknown) {
       setFormError((err instanceof Error ? err.message : String(err)) || "Network error creating kiosk.");
     } finally {
@@ -324,28 +349,46 @@ export default function StoreDevicesPage() {
                     Setup Link: {inviteUrl}
                   </div>
                 )}
+                {createdSecret && (
+                  <div className="bg-white border border-emerald-200 rounded-lg p-2.5 font-mono text-[11px] text-slate-800 space-y-1">
+                    <div>
+                      Login ID: <strong>@{createdSecret.username}</strong>
+                    </div>
+                    {createdSecret.password && (
+                      <div>
+                        Password (shown once): <strong>{createdSecret.password}</strong>
+                      </div>
+                    )}
+                    <div>
+                      Login URL: <strong>{createdSecret.loginUrl}</strong>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
             <form onSubmit={handleCreateDevice} className="space-y-3.5">
-              {/* Sales Executive Selector */}
+              {/* Sales Executive Name (editable with suggestions) */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Designated Sales Executive
+                  Salesman / Operator Name
                 </label>
                 <div className="relative">
                   <UserCheck className="w-4 h-4 text-[#2563EB] absolute left-3 top-1/2 -translate-y-1/2" />
-                  <select
+                  <input
+                    type="text"
+                    required
+                    list="store-executive-suggestions"
                     value={salesExecutive}
                     onChange={(e) => handleExecutiveChange(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-[#2563EB] font-bold cursor-pointer"
-                  >
+                    placeholder="Enter salesman name"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:border-[#2563EB] font-bold"
+                  />
+                  <datalist id="store-executive-suggestions">
                     {KNOWN_EXECUTIVES.map((exec) => (
-                      <option key={exec} value={exec}>
-                        {exec} (Branch Sales Executive)
-                      </option>
+                      <option key={exec} value={exec} />
                     ))}
-                  </select>
+                  </datalist>
                 </div>
               </div>
 
@@ -383,43 +426,77 @@ export default function StoreDevicesPage() {
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Terminal Login
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Terminal Login ID
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    required
+                    value={username}
+                    onChange={(e) =>
+                      setUsername(
+                        e.target.value.toLowerCase().replace(/\s+/g, "_"),
+                      )
+                    }
+                    placeholder="tablet_username"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#2563EB]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Credential Setup
                   </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      required
-                      value={username}
-                      onChange={(e) =>
-                        setUsername(
-                          e.target.value.toLowerCase().replace(/\s+/g, "_"),
-                        )
-                      }
-                      placeholder="tablet_username"
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#2563EB]"
-                    />
+                  <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setOnboardingMode("PASSWORD")}
+                      className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                        onboardingMode === "PASSWORD"
+                          ? "bg-white text-slate-900 shadow-2xs"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      ID &amp; Password
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOnboardingMode("INVITE")}
+                      className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                        onboardingMode === "INVITE"
+                          ? "bg-white text-slate-900 shadow-2xs"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      Invite Link
+                    </button>
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Operator Email (for Invite)
-                  </label>
+                {onboardingMode === "PASSWORD" ? (
+                  <PasswordGeneratorField
+                    required
+                    value={password}
+                    onChange={setPassword}
+                    placeholder="Min 8 characters"
+                  />
+                ) : (
                   <div className="relative">
                     <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="operator@prayogindia.com"
+                      placeholder="operator@prayogindia.com (optional)"
                       className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
-                </div>
+                )}
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-2">
