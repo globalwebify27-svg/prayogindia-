@@ -10,6 +10,8 @@ import {
   KeyRound,
   User,
   UserCheck,
+  Copy,
+  Check,
 } from "lucide-react";
 import { PasswordGeneratorField } from "@/components/ui/PasswordGeneratorField";
 
@@ -57,6 +59,7 @@ export default function StoreDevicesPage() {
     password?: string;
     loginUrl: string;
   } | null>(null);
+  const [copiedCreds, setCopiedCreds] = useState(false);
 
   const fetchDevices = async () => {
     setLoading(true);
@@ -357,9 +360,25 @@ export default function StoreDevicesPage() {
                   </div>
                 )}
                 {createdSecret && (
-                  <div className="bg-white border border-emerald-200 rounded-lg p-2.5 font-mono text-[11px] text-slate-800 space-y-1">
-                    <div>
-                      Login ID: <strong>@{createdSecret.username}</strong>
+                  <div className="bg-white border border-emerald-200 rounded-lg p-2.5 font-mono text-[11px] text-slate-800 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        Login ID: <strong>{createdSecret.username}</strong>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const text = `Login ID: ${createdSecret.username}\nPassword: ${createdSecret.password || ""}\nPortal: ${window.location.origin}${createdSecret.loginUrl}`;
+                          navigator.clipboard?.writeText(text).then(() => {
+                            setCopiedCreds(true);
+                            setTimeout(() => setCopiedCreds(false), 2000);
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-sans font-semibold cursor-pointer"
+                      >
+                        {copiedCreds ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedCreds ? "Copied" : "Copy"}</span>
+                      </button>
                     </div>
                     {createdSecret.password && (
                       <div>
