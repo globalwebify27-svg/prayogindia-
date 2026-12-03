@@ -844,15 +844,6 @@ export default function StoreKioskPage() {
                     />
                     <span className="truncate">{cat.name}</span>
                   </div>
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ml-1.5 ${
-                      isActive
-                        ? "bg-white/20 text-white"
-                        : "bg-slate-100 text-slate-500"
-                    }`}
-                  >
-                    {cat.count}
-                  </span>
                 </button>
 
                 {isActive && cat.subcategories && cat.subcategories.length > 0 && (
@@ -870,7 +861,6 @@ export default function StoreKioskPage() {
                       }`}
                     >
                       <span className="truncate">All {cat.name}</span>
-                      <span className="text-[10px] text-slate-400">{cat.count}</span>
                     </button>
                     {cat.subcategories.map((sub) => {
                       const isSubActive = selectedSubcategory === sub.name;
@@ -889,7 +879,6 @@ export default function StoreKioskPage() {
                           }`}
                         >
                           <span className="truncate">{sub.name}</span>
-                          <span className="text-[10px] text-slate-400">{sub.count}</span>
                         </button>
                       );
                     })}
@@ -924,15 +913,6 @@ export default function StoreKioskPage() {
                       <Package className="w-3.5 h-3.5 shrink-0 text-slate-400" />
                       <span className="truncate">{cat.name}</span>
                     </div>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ml-1.5 ${
-                        isActive
-                          ? "bg-white/20 text-white"
-                          : "bg-slate-100 text-slate-500"
-                      }`}
-                    >
-                      {cat.count}
-                    </span>
                   </button>
                 );
               })}
@@ -1110,9 +1090,6 @@ export default function StoreKioskPage() {
                     ? "All Catalog Products"
                     : selectedCategory}
                 </h2>
-                <span className="text-xs font-bold text-slate-400 ml-1">
-                  ({filteredProducts.length})
-                </span>
               </div>
 
               {!isAllSelected && (
@@ -1156,7 +1133,7 @@ export default function StoreKioskPage() {
                           : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
                       }`}
                     >
-                      {sub.name} ({sub.count})
+                      {sub.name}
                     </button>
                   );
                 })}
