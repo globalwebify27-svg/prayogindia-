@@ -78,6 +78,8 @@ export interface PaymentItem {
 export default function AdminPaymentVerificationPage() {
   const [payments, setPayments] = useState<PaymentItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const hasLoadedOnceRef = React.useRef(false);
   const [statusFilter, setStatusFilter] = useState("all");
   const [methodFilter, setMethodFilter] = useState("WIRE");
   const [searchQuery, setSearchQuery] = useState("");
@@ -151,7 +153,11 @@ export default function AdminPaymentVerificationPage() {
   };
 
   const fetchPayments = React.useCallback(async () => {
-    setLoading(true);
+    if (hasLoadedOnceRef.current) {
+      setIsRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     try {
       const res = await fetch(
         `/api/admin/payments?status=${statusFilter}&method=${methodFilter}&search=${encodeURIComponent(
@@ -170,7 +176,9 @@ export default function AdminPaymentVerificationPage() {
     } catch (err) {
       console.error("Failed to fetch payments:", err);
     } finally {
+      hasLoadedOnceRef.current = true;
       setLoading(false);
+      setIsRefreshing(false);
     }
   }, [statusFilter, methodFilter, searchQuery]);
 
@@ -527,10 +535,10 @@ export default function AdminPaymentVerificationPage() {
               key={tab.id}
               type="button"
               onClick={() => setStatusFilter(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 whitespace-nowrap shadow-2xs ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
                 active
-                  ? "bg-[#005CA9] text-white shadow-md shadow-[#005CA9]/20 font-black"
-                  : "bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80"
+                  ? "bg-slate-900 border-slate-900 text-white shadow-xs"
+                  : "bg-white hover:bg-slate-50 text-slate-700 border-slate-200/80"
               }`}
             >
               <span>{tab.label}</span>
@@ -601,17 +609,21 @@ export default function AdminPaymentVerificationPage() {
         </div>
       </div>
 
-      {/* 4. Payments Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
-        {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-3 text-slate-400">
-            <RefreshCw className="w-8 h-8 animate-spin text-[#005CA9]" />
-            <p className="text-xs font-bold">Loading payment records...</p>
+      {/* 4. Payments Table (min-h keeps page height stable across tab switches) */}
+      <div
+        className={`bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden min-h-[320px] transition-opacity duration-150 ${
+          isRefreshing ? "opacity-60" : "opacity-100"
+        }`}
+      >
+        {loading && payments.length === 0 ? (
+          <div className="min-h-[320px] flex flex-col items-center justify-center gap-3 text-slate-400">
+            <RefreshCw className="w-7 h-7 animate-spin text-slate-500" />
+            <p className="text-xs font-semibold">Loading payment records...</p>
           </div>
         ) : payments.length === 0 ? (
-          <div className="py-16 text-center text-slate-400">
-            <Landmark className="w-12 h-12 mx-auto text-slate-300 mb-2" />
-            <p className="text-sm font-bold text-slate-600">
+          <div className="min-h-[320px] flex flex-col items-center justify-center text-center text-slate-400 px-4">
+            <Landmark className="w-10 h-10 mx-auto text-slate-300 mb-2" />
+            <p className="text-sm font-semibold text-slate-600">
               No payment records found
             </p>
             <p className="text-xs text-slate-400 mt-1">
