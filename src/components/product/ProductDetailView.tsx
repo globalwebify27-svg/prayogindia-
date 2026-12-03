@@ -123,6 +123,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     0
   );
   const [stickyAdded, setStickyAdded] = useState(false);
+  const [isBuyingNow, setIsBuyingNow] = useState(false);
   const [stickyQuantity, setStickyQuantity] = useState(1);
 
   // Synchronize stickyQuantity with current cart quantity when present in cart
@@ -370,6 +371,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       });
       return;
     }
+    setIsBuyingNow(true);
     storeAddToCart(prod, selectedVariant || undefined, qty);
     router.push("/checkout");
   };
@@ -719,7 +721,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
           {isInStock ? (
             <>
               {/* 2. Add To Cart / Quantity Stepper Button (Left) */}
-              {currentQuantityInCart > 0 ? (
+              {currentQuantityInCart > 0 && !isBuyingNow ? (
                 <div className="flex-1 h-12 rounded-xl bg-[#0B0F6B] text-white flex items-center justify-between px-2 shadow-sm border border-blue-900/40 select-none animate-in zoom-in-95 duration-200">
                   <button
                     type="button"
@@ -782,10 +784,11 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               {/* 3. Buy Now Button (Right) */}
               <button
                 type="button"
+                disabled={isBuyingNow}
                 onClick={() => handleBuyNow(product, stickyQuantity)}
-                className="flex-1 h-12 rounded-xl bg-[#0B0F6B] hover:bg-[#080B52] active:bg-[#050738] text-white font-bold text-sm tracking-wide flex items-center justify-center transition-all cursor-pointer shadow-sm active:scale-[0.98] select-none"
+                className="flex-1 h-12 rounded-xl bg-[#0B0F6B] hover:bg-[#080B52] active:bg-[#050738] disabled:opacity-75 text-white font-bold text-sm tracking-wide flex items-center justify-center transition-all cursor-pointer shadow-sm active:scale-[0.98] select-none"
               >
-                <span>Buy Now</span>
+                <span>{isBuyingNow ? "Proceeding..." : "Buy Now"}</span>
               </button>
             </>
           ) : (
