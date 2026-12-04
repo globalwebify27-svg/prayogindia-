@@ -9,7 +9,7 @@ const CURRENT_SCHEMA_VERSION = 3;
 
 /**
  * Ensures optimal connection pooling parameters for Supabase PgBouncer in serverless (Vercel) environments.
- * - connection_limit=1 prevents lambda pool exhaustion
+ * - connection_limit=3 (Vercel) / 5 (local) allows parallel Promise.all queries without exhausting pooler
  * - connect_timeout=10 and pool_timeout=10 prevent indefinitely blocked requests
  */
 function getOptimizedDatabaseUrl(): string | undefined {
@@ -26,8 +26,10 @@ function getOptimizedDatabaseUrl(): string | undefined {
       if (!url.searchParams.has("pgbouncer")) {
         url.searchParams.set("pgbouncer", "true");
       }
-      if (!url.searchParams.has("connection_limit")) {
-        url.searchParams.set("connection_limit", "1");
+      const targetLimit = process.env.VERCEL ? "3" : "5";
+      const existingLimit = url.searchParams.get("connection_limit");
+      if (!existingLimit || existingLimit === "1") {
+        url.searchParams.set("connection_limit", targetLimit);
       }
       if (!url.searchParams.has("pool_timeout")) {
         url.searchParams.set("pool_timeout", "10");

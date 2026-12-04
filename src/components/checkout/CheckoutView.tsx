@@ -65,7 +65,6 @@ import {
   type ShippingSpecsMeta,
   type LegacyOrderItemFields,
   createClientAddressId,
-  nowEpochMs,
   normalizeAddressType,
   isPlaceholderEmail,
   isLegacyDemoAddress,
@@ -1210,7 +1209,6 @@ export const CheckoutView: React.FC = () => {
 
     setIsSubmitting(true);
     let confirmedOrderNumber: string | null = null;
-    const submitStart = nowEpochMs();
 
     try {
       const fullAddressStr = `${selectedAddr.name}, ${selectedAddr.street}, ${selectedAddr.city}, ${selectedAddr.state} - ${selectedAddr.pincode}`;
@@ -1463,12 +1461,6 @@ export const CheckoutView: React.FC = () => {
 
     if (useRewardPoints) {
       redeemRewardPoints(rewardPointsAvailable);
-    }
-
-    // Brief 300ms transition for smooth UI feel
-    const elapsed = nowEpochMs() - submitStart;
-    if (elapsed < 300) {
-      await new Promise((resolve) => setTimeout(resolve, 300 - elapsed));
     }
 
     setPlacedOrderItems([...activeCheckoutItems]);

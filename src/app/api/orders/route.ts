@@ -690,47 +690,13 @@ export async function POST(request: Request) {
 
       // Credit earned reward points — handled outside transaction via raw SQL to avoid stale-client poisoning
 
-      // 4e. Generate Invoice Record
+      // 4e–4h. Run Invoice, Shipment, Payment, and Cart Clear in parallel
       const invNum = await generateInvoiceNumber();
       const invoiceCustomerEmail =
         (effectiveEmail && effectiveEmail.includes("@") ? effectiveEmail : null) ||
         (dbUser.email && dbUser.email.includes("@") ? dbUser.email : null) ||
         null;
 
-      await tx.invoice.create({
-        data: {
-          invoiceNumber: invNum,
-          orderId: order.id,
-          userId: dbUser.id,
-          customerName: dbUser.name || effectiveName || "Customer",
-          customerEmail: invoiceCustomerEmail,
-          customerPhone: dbUser.phone || effectivePhone || "9999999999",
-          customerGstin: dbUser.gstin || null,
-          companyName: dbUser.companyName || null,
-          billingAddress: order.shippingAddress,
-          shippingAddress: order.shippingAddress,
-          items: order.items.map((i) => ({
-            productId: i.productId,
-            productName: i.productName,
-            sku: i.productSku,
-            quantity: i.quantity,
-            unitPrice: i.price,
-            lineTotal: i.price * i.quantity,
-          })),
-          subtotal: order.subtotal,
-          discountAmount: order.discountAmount,
-          couponCode: validCouponCode,
-          couponDiscount,
-          gstBreakup: { igst: order.gstAmount, cgst: 0, sgst: 0 },
-          gstAmount: order.gstAmount,
-          shippingCost: validatedShippingCost,
-          totalAmount: order.totalAmount,
-          paymentMethod: isCod ? "cod" : paymentMethod || "razorpay",
-          paymentRef: isCod ? "COD-PENDING" : "ONLINE-CONFIRMED",
-        },
-      });
-
-      // 4f. Initialize Shipment record with customer's selected shipping method and actual product weight
       const effectiveDeliveryMethod = (
         requestedShippingMethod ||
         requestedDeliveryMethod ||
@@ -768,10 +734,6 @@ export async function POST(request: Request) {
         shipmentCourierCode = "LOCAL_FLEET";
         shipmentTrackingNumber = "LOCAL-FLEET-RCH";
         shipmentEstimatedDelivery = "Within 24 Hours";
-      } else {
-        shipmentCourierName = "Delhivery Surface";
-        shipmentCourierCode = "DELHIVERY";
-        shipmentEstimatedDelivery = "2-4 Business Days";
       }
 
       const calculatedWeightKg =
@@ -779,44 +741,71 @@ export async function POST(request: Request) {
           ? Math.max(0.05, Math.round((totalConsignmentWeightGm / 1000) * 100) / 100)
           : 0.5;
 
-      await tx.shipment.create({
-        data: {
-          orderId: order.id,
-          courierName: shipmentCourierName,
-          courierCode: shipmentCourierCode,
-          trackingNumber: shipmentTrackingNumber,
-          status: "Manifest Created",
-          weightKg: calculatedWeightKg,
-          estimatedDelivery: shipmentEstimatedDelivery,
-        },
-      });
+      const clearCartPromise = dbCart
+        ? tx.cartItem.deleteMany({ where: { cartId: dbCart.id } })
+        : tx.cart
+            .findUnique({ where: { userId: dbUser.id }, select: { id: true } })
+            .then((existingCart) =>
+              existingCart
+                ? tx.cartItem.deleteMany({ where: { cartId: existingCart.id } })
+                : undefined,
+            );
 
-      // 4g. Initialize Payment Record
-      await tx.payment.create({
-        data: {
-          orderId: order.id,
-          method: isCod ? "cod" : paymentMethod || "razorpay",
-          amount: grandTotal,
-          status: initialPaymentStatus,
-          currency: "INR",
-        },
-      });
-
-      // 4h. Clear Customer Cart Items
-      if (dbCart) {
-        await tx.cartItem.deleteMany({
-          where: { cartId: dbCart.id },
-        });
-      } else {
-        const existingCart = await tx.cart.findUnique({
-          where: { userId: dbUser.id },
-        });
-        if (existingCart) {
-          await tx.cartItem.deleteMany({
-            where: { cartId: existingCart.id },
-          });
-        }
-      }
+      await Promise.all([
+        tx.invoice.create({
+          data: {
+            invoiceNumber: invNum,
+            orderId: order.id,
+            userId: dbUser.id,
+            customerName: dbUser.name || effectiveName || "Customer",
+            customerEmail: invoiceCustomerEmail,
+            customerPhone: dbUser.phone || effectivePhone || "9999999999",
+            customerGstin: dbUser.gstin || null,
+            companyName: dbUser.companyName || null,
+            billingAddress: order.shippingAddress,
+            shippingAddress: order.shippingAddress,
+            items: order.items.map((i) => ({
+              productId: i.productId,
+              productName: i.productName,
+              sku: i.productSku,
+              quantity: i.quantity,
+              unitPrice: i.price,
+              lineTotal: i.price * i.quantity,
+            })),
+            subtotal: order.subtotal,
+            discountAmount: order.discountAmount,
+            couponCode: validCouponCode,
+            couponDiscount,
+            gstBreakup: { igst: order.gstAmount, cgst: 0, sgst: 0 },
+            gstAmount: order.gstAmount,
+            shippingCost: validatedShippingCost,
+            totalAmount: order.totalAmount,
+            paymentMethod: isCod ? "cod" : paymentMethod || "razorpay",
+            paymentRef: isCod ? "COD-PENDING" : "ONLINE-CONFIRMED",
+          },
+        }),
+        tx.shipment.create({
+          data: {
+            orderId: order.id,
+            courierName: shipmentCourierName,
+            courierCode: shipmentCourierCode,
+            trackingNumber: shipmentTrackingNumber,
+            status: "Manifest Created",
+            weightKg: calculatedWeightKg,
+            estimatedDelivery: shipmentEstimatedDelivery,
+          },
+        }),
+        tx.payment.create({
+          data: {
+            orderId: order.id,
+            method: isCod ? "cod" : paymentMethod || "razorpay",
+            amount: grandTotal,
+            status: initialPaymentStatus,
+            currency: "INR",
+          },
+        }),
+        clearCartPromise,
+      ]);
 
       return order;
     }, {
@@ -1049,33 +1038,32 @@ export async function GET(request: Request) {
 
     const whereClause: Prisma.OrderWhereInput = { AND: andConditions };
 
-    const total = await db.order.count({ where: whereClause });
-    const totalPages = Math.ceil(total / limit) || 1;
-
-    const orders = await db.order.findMany({
-      where: whereClause,
-      orderBy: { createdAt: "desc" },
-      skip: (page - 1) * limit,
-      take: limit,
-      include: {
-        items: {
-          include: {
-            product: {
-              include: {
-                images: true,
+    const [total, orders, userOrdersForCounts] = await Promise.all([
+      db.order.count({ where: whereClause }),
+      db.order.findMany({
+        where: whereClause,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * limit,
+        take: limit,
+        include: {
+          items: {
+            include: {
+              product: {
+                include: {
+                  images: true,
+                },
               },
             },
           },
+          shipment: true,
         },
-        shipment: true,
-      },
-    });
-
-    // 4. Compute accurate status counts strictly for the logged-in user
-    const userOrdersForCounts = await db.order.findMany({
-      where: baseUserWhere,
-      select: { status: true },
-    });
+      }),
+      db.order.findMany({
+        where: baseUserWhere,
+        select: { status: true },
+      }),
+    ]);
+    const totalPages = Math.ceil(total / limit) || 1;
 
     const statusCounts = {
       all: userOrdersForCounts.length,
