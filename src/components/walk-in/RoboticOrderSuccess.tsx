@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Check, Copy, Store, Printer, RotateCcw, Banknote, QrCode } from "lucide-react";
+import { Check, Copy, Store, Printer, RotateCcw, Banknote, QrCode, FileText } from "lucide-react";
 import { WalkInSession, StoreConfig } from "@/data/storeConfig";
 import { OrderTruckButton } from "./OrderTruckButton";
 
@@ -9,9 +9,17 @@ interface Props {
   session: WalkInSession | null;
   store: StoreConfig;
   onReset: () => void;
+  onViewInvoice?: () => void;
+  invoiceLabel?: string;
 }
 
-export function RoboticOrderSuccess({ session, store, onReset }: Props) {
+export function RoboticOrderSuccess({
+  session,
+  store,
+  onReset,
+  onViewInvoice,
+  invoiceLabel,
+}: Props) {
   const [copied, setCopied] = useState(false);
   const [truckKey, setTruckKey] = useState(0); // To allow replaying the truck animation
   const [autoResetTimer, setAutoResetTimer] = useState(90);
@@ -259,22 +267,34 @@ export function RoboticOrderSuccess({ session, store, onReset }: Props) {
         </div>
 
         {/* 4. Action Buttons Strip (Always In View) */}
-        <div className="w-full flex items-center gap-3 shrink-0 pt-0.5">
+        <div className="w-full flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 pt-0.5">
           <button
             type="button"
             onClick={onReset}
-            className="flex-1 py-3 px-5 rounded-xl font-black text-xs uppercase tracking-wider text-white bg-slate-900 hover:bg-[#00AEEF] flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition-all cursor-pointer"
+            className="flex-1 py-3 px-4 rounded-xl font-black text-xs uppercase tracking-wider text-white bg-slate-900 hover:bg-[#00AEEF] flex items-center justify-center gap-2 shadow-md active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3.5 h-3.5 shrink-0" />
             <span>Start New Shopping Session</span>
           </button>
+
+          {onViewInvoice && (
+            <button
+              type="button"
+              onClick={onViewInvoice}
+              className="py-3 px-4 rounded-xl font-bold text-xs uppercase tracking-wider text-white bg-[#2563EB] hover:bg-blue-700 flex items-center justify-center gap-1.5 shadow-md active:scale-[0.98] transition-all cursor-pointer shrink-0 whitespace-nowrap"
+              title={invoiceLabel ? `Invoice: ${invoiceLabel}` : "View / Print GST Invoice"}
+            >
+              <FileText className="w-3.5 h-3.5 shrink-0" />
+              <span>GST Invoice</span>
+            </button>
+          )}
 
           <button
             type="button"
             onClick={handlePrint}
-            className="py-3 px-4 rounded-xl font-bold text-xs uppercase tracking-wider text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer shrink-0"
+            className="py-3 px-4 rounded-xl font-bold text-xs uppercase tracking-wider text-slate-700 bg-white hover:bg-slate-50 border border-slate-300 flex items-center justify-center gap-1.5 shadow-2xs transition-all cursor-pointer shrink-0 whitespace-nowrap"
           >
-            <Printer className="w-3.5 h-3.5 text-slate-600" />
+            <Printer className="w-3.5 h-3.5 text-slate-600 shrink-0" />
             <span>Print</span>
           </button>
         </div>

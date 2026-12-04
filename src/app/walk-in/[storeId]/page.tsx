@@ -1792,19 +1792,9 @@ export default function StoreKioskPage() {
         session={completedSession}
         store={store}
         onReset={handleStartNewSession}
+        onViewInvoice={completedBillOrder ? () => setShowInvoiceModal(true) : undefined}
+        invoiceLabel={completedBillOrder?.invoiceNo || completedBillOrder?.orderNumber}
       />
-      {completedBillOrder && (
-        <div className="fixed bottom-5 right-5 z-40">
-          <button
-            type="button"
-            onClick={() => setShowInvoiceModal(true)}
-            className="px-4 py-2.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-xs shadow-xl flex items-center gap-2 cursor-pointer"
-          >
-            <FileText className="w-4 h-4" />
-            <span>View / Print GST Invoice ({completedBillOrder.invoiceNo || completedBillOrder.orderNumber})</span>
-          </button>
-        </div>
-      )}
       {showInvoiceModal && completedBillOrder && (
         <ProfessionalBillModal
           order={completedBillOrder}
