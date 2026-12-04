@@ -30,7 +30,6 @@ interface MobileBottomNavProps {
 }
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
-  onOpenCart,
   onCloseCart,
   isCartOpen = false,
 }) => {
@@ -70,11 +69,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
   const handleViewCart = () => {
     haptic.medium();
-    if (onOpenCart) {
-      onOpenCart();
-    } else {
-      router.push("/account/cart");
-    }
+    if (onCloseCart) onCloseCart();
+    router.push("/cart");
   };
 
   const showFloatingCartBar =
@@ -106,9 +102,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     {
       id: "cart",
       label: "Cart",
-      href: "/account/cart",
+      href: "/cart",
       icon: AddToCartIcon,
-      onClick: onOpenCart,
       badge: cartCount > 0 ? cartCount : null,
       badgeColor: "bg-[#FFC20E] text-slate-950",
     },
@@ -140,7 +135,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     pathname?.startsWith("/search")
   ) {
     activeIndex = 1;
-  } else if (pathname?.startsWith("/cart")) {
+  } else if (pathname?.startsWith("/cart") || pathname?.startsWith("/account/cart")) {
     activeIndex = 2;
   } else if (pathname?.startsWith("/account/wishlist") || pathname === "/wishlist") {
     activeIndex = 3;
