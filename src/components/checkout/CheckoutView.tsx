@@ -4172,10 +4172,7 @@ export const CheckoutView: React.FC = () => {
           ) : checkoutStep === "payment" ? (
             <span>Place Order</span>
           ) : (
-            <>
-              <span>Continue</span>
-              <ArrowRight className="w-4 h-4" />
-            </>
+            <span>Continue</span>
           )}
         </button>
       </div>
