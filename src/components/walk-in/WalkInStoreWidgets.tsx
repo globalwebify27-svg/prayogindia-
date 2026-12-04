@@ -2,7 +2,7 @@
 
 import React from "react";
 import Image from "next/image";
-import { Search, Plus, Minus, ShoppingCart, Package, Lock, X, ArrowLeft, Menu } from "lucide-react";
+import { Search, Plus, Minus, ShoppingCart, Package, Lock, X, ArrowLeft, Menu, UserCircle2 } from "lucide-react";
 import { PrayogLogo } from "@/components/PrayogLogo";
 import { STORES, StoreId } from "@/data/storeConfig";
 import { type Product } from "@/data/mockData";
@@ -43,6 +43,8 @@ export function KioskHeader({
   onBack,
   onLock,
   onOpenMobileMenu,
+  staffName,
+  onOpenProfile,
 }: {
   store: (typeof STORES)[StoreId];
   view: KioskView;
@@ -51,6 +53,8 @@ export function KioskHeader({
   onBack: () => void;
   onLock?: () => void;
   onOpenMobileMenu?: () => void;
+  staffName?: string;
+  onOpenProfile?: () => void;
 }) {
   const storeData = store;
   const isSuccess = view === "success";
@@ -112,6 +116,20 @@ export function KioskHeader({
             <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
           </div>
 
+          {onOpenProfile && (
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              title="Salesman Profile & Sales History"
+              className="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-[#0B254E] border border-blue-800/50 hover:bg-blue-900/60 text-blue-100 hover:text-white transition shadow-xs cursor-pointer flex items-center gap-1.5 shrink-0 text-[10px] sm:text-xs font-bold"
+            >
+              <UserCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FFC20E] shrink-0" />
+              <span className="hidden md:inline max-w-[110px] truncate">
+                {staffName || "Profile"}
+              </span>
+            </button>
+          )}
+
           {onLock && (
             <button
               onClick={onLock}
@@ -155,6 +173,20 @@ export function KioskHeader({
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             <span>Ready for Counter Pickup</span>
           </div>
+        )}
+
+        {onOpenProfile && (
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            title="Salesman Profile & Sales History"
+            className="px-3 py-1.5 rounded-xl bg-[#0B254E] border border-blue-800/50 hover:bg-blue-900/60 text-blue-100 hover:text-white transition cursor-pointer flex items-center gap-1.5 shrink-0 text-xs font-bold"
+          >
+            <UserCircle2 className="w-4 h-4 text-[#FFC20E] shrink-0" />
+            <span className="hidden sm:inline max-w-[120px] truncate">
+              {staffName || "Profile"}
+            </span>
+          </button>
         )}
 
         {onLock && (

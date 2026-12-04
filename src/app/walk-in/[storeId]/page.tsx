@@ -49,6 +49,8 @@ import {
 import { type Product } from "@/data/mockData";
 import { QuickViewModal } from "@/components/products/QuickViewModal";
 import { RoboticOrderSuccess } from "@/components/walk-in/RoboticOrderSuccess";
+import { SalesmanProfileDrawer } from "@/components/walk-in/SalesmanProfileDrawer";
+import { type StaffSessionUser } from "@/lib/staffAuth";
 import { OrderTruckButton } from "@/components/walk-in/OrderTruckButton";
 import { ProfessionalBillModal, type BillOrder } from "@/components/invoice/ProfessionalBillModal";
 import {
@@ -118,6 +120,9 @@ export default function StoreKioskPage() {
 
   // ── Kiosk Device Unlock / Salesman Authentication State ──
   const [isDeviceUnlocked, setIsDeviceUnlocked] = useState<boolean>(false);
+  const [staffUser, setStaffUser] = useState<StaffSessionUser | null>(null);
+  const [showProfileDrawer, setShowProfileDrawer] = useState<boolean>(false);
+  const [profileInvoiceOrder, setProfileInvoiceOrder] = useState<BillOrder | null>(null);
   const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
   const [kioskUsername, setKioskUsername] = useState<string>("");
   const [kioskPassword, setKioskPassword] = useState<string>("");
@@ -199,6 +204,7 @@ export default function StoreKioskPage() {
         const data = await res.json();
         if (data?.success && data?.user) {
           if (isAuthorizedForStore(data.user)) {
+            setStaffUser(data.user);
             setIsDeviceUnlocked(true);
           } else {
             setLoginError(
@@ -255,6 +261,7 @@ export default function StoreKioskPage() {
         return;
       }
 
+      setStaffUser(data.user);
       setIsDeviceUnlocked(true);
       setLoginLoading(false);
     } catch {
@@ -272,6 +279,8 @@ export default function StoreKioskPage() {
       } catch {
         // Proceed with UI lock regardless
       }
+      setShowProfileDrawer(false);
+      setStaffUser(null);
       setIsDeviceUnlocked(false);
     }
   };
@@ -1942,7 +1951,27 @@ export default function StoreKioskPage() {
         onBack={() => setView(view === "checkout" ? "cart" : "browse")}
         onLock={handleLockKiosk}
         onOpenMobileMenu={() => setMobileMenuOpen(true)}
+        staffName={staffUser?.name}
+        onOpenProfile={() => setShowProfileDrawer(true)}
       />
+
+      <SalesmanProfileDrawer
+        isOpen={showProfileDrawer}
+        onClose={() => setShowProfileDrawer(false)}
+        staffUser={staffUser}
+        storeName={store.name}
+        storeId={rawStoreId}
+        onLogout={handleLockKiosk}
+        onViewInvoice={(order) => setProfileInvoiceOrder(order)}
+      />
+
+      {profileInvoiceOrder && (
+        <ProfessionalBillModal
+          order={profileInvoiceOrder}
+          onClose={() => setProfileInvoiceOrder(null)}
+          showThermalFormats={true}
+        />
+      )}
 
       <div className="flex-1 min-h-0 h-full flex flex-col overflow-hidden relative">
         {renderBrowseView()}
