@@ -768,11 +768,12 @@ export async function POST(req: NextRequest) {
 
       // Resolve or create Customer User record for walk-in history
       const cleanPhoneDigits = custPhone.replace(/\D/g, "").slice(-10) || "0000000000";
-      const syntheticEmail = custEmailRaw || `walkin.${cleanPhoneDigits}@pos.prayogindia.local`;
+      const normalizedEmail = custEmailRaw ? custEmailRaw.trim().toLowerCase() : "";
+      const syntheticEmail = normalizedEmail || `walkin.${cleanPhoneDigits}@pos.prayogindia.local`;
 
       let customerUser = await tx.user.findFirst({
-        where: custEmailRaw
-          ? { email: custEmailRaw }
+        where: normalizedEmail
+          ? { email: { equals: normalizedEmail, mode: "insensitive" } }
           : { phone: { contains: cleanPhoneDigits } },
       });
 
@@ -837,18 +838,37 @@ export async function POST(req: NextRequest) {
       });
 
       // Deduct stock atomically ONLY when sale is completed & paid
-      if (!isPendingKioskTicket) {
-        for (const li of lineItems) {
-          const dec = await tx.storeInventory.updateMany({
-            where: {
-              storeId: storeRecord.id,
-              productId: li.product.id,
-              quantity: { gte: li.quantity },
-            },
-            data: { quantity: { decrement: li.quantity } },
-          });
+      const invTxRecords: Array<{
+        storeId: string;
+        productId: string;
+        orderId: string;
+        transactionType: string;
+        quantityBefore: number;
+        quantityChange: number;
+        quantityAfter: number;
+        userId: string;
+        deviceId: string | null;
+        referenceId: string;
+        notes: string;
+      }> = [];
 
-          if (dec.count === 0) {
+      if (!isPendingKioskTicket) {
+        const stockResults = await Promise.all(
+          lineItems.map((li) =>
+            tx.storeInventory.updateMany({
+              where: {
+                storeId: storeRecord.id,
+                productId: li.product.id,
+                quantity: { gte: li.quantity },
+              },
+              data: { quantity: { decrement: li.quantity } },
+            }),
+          ),
+        );
+
+        for (let idx = 0; idx < lineItems.length; idx++) {
+          const li = lineItems[idx];
+          if (stockResults[idx].count === 0) {
             throw new OrderCheckoutError(
               `Stock changed concurrently for '${li.product.name}' at ${storeRecord.name}. Please retry.`,
               409,
@@ -856,22 +876,20 @@ export async function POST(req: NextRequest) {
             );
           }
 
-          await tx.inventoryTransaction.create({
-            data: {
-              storeId: storeRecord.id,
-              productId: li.product.id,
-              orderId: createdOrder.id,
-              transactionType: "SALE",
-              quantityBefore: li.availableStock,
-              quantityChange: -li.quantity,
-              quantityAfter: li.availableStock - li.quantity,
-              userId: staff.id,
-              deviceId: validDeviceId,
-              referenceId: orderNumber,
-              notes: notes
-                ? `${String(notes).slice(0, 120)} • Walk-in POS Sale ${orderNumber}`
-                : `Walk-in POS Sale ${orderNumber} by ${staff.name}`,
-            },
+          invTxRecords.push({
+            storeId: storeRecord.id,
+            productId: li.product.id,
+            orderId: createdOrder.id,
+            transactionType: "SALE",
+            quantityBefore: li.availableStock,
+            quantityChange: -li.quantity,
+            quantityAfter: li.availableStock - li.quantity,
+            userId: staff.id,
+            deviceId: validDeviceId,
+            referenceId: orderNumber,
+            notes: notes
+              ? `${String(notes).slice(0, 120)} • Walk-in POS Sale ${orderNumber}`
+              : `Walk-in POS Sale ${orderNumber} by ${staff.name}`,
           });
         }
       }
@@ -890,66 +908,78 @@ export async function POST(req: NextRequest) {
         idempotencyKey: idempotencyKey || null,
       };
 
-      await tx.payment.create({
-        data: {
-          orderId: createdOrder.id,
-          gatewayOrderId: idempotencyKey || orderNumber,
-          gatewayPaymentId: paymentReference
-            ? String(paymentReference).trim()
-            : invoiceNumber || undefined,
-          amount: totalAmount,
-          currency: "INR",
-          method: paymentMethod,
-          status: isPendingKioskTicket ? "PENDING" : "PAID",
-          verifiedByStaffId: staff.id,
-          verifiedByStaffName: staff.name,
-          verifiedAt: isPendingKioskTicket ? null : new Date(),
-          gatewayResponse: gatewayMetadata as unknown as Prisma.InputJsonValue,
-        },
-      });
+      const postOrderWrites: Array<Promise<unknown>> = [
+        tx.payment.create({
+          data: {
+            orderId: createdOrder.id,
+            gatewayOrderId: idempotencyKey || orderNumber,
+            gatewayPaymentId: paymentReference
+              ? String(paymentReference).trim()
+              : invoiceNumber || undefined,
+            amount: totalAmount,
+            currency: "INR",
+            method: paymentMethod,
+            status: isPendingKioskTicket ? "PENDING" : "PAID",
+            verifiedByStaffId: staff.id,
+            verifiedByStaffName: staff.name,
+            verifiedAt: isPendingKioskTicket ? null : new Date(),
+            gatewayResponse: gatewayMetadata as unknown as Prisma.InputJsonValue,
+          },
+        }),
+      ];
+
+      if (invTxRecords.length > 0) {
+        for (const data of invTxRecords) {
+          postOrderWrites.push(tx.inventoryTransaction.create({ data }));
+        }
+      }
 
       if (!isPendingKioskTicket && invoiceNumber) {
         const halfGst = Math.round(gstAmount / 2);
-        await tx.invoice.create({
-          data: {
-            invoiceNumber,
-            orderId: createdOrder.id,
-            userId: customerUser.id,
-            customerName: custName,
-            customerEmail: custEmailRaw || null,
-            customerPhone: custPhone,
-            customerGstin: custGstin,
-            companyName: custCompany,
-            billingAddress: billingAddr,
-            shippingAddress: shippingTag,
-            items: lineItems.map((li) => ({
-              productId: li.product.id,
-              name: li.product.name,
-              sku: li.product.sku,
-              quantity: li.quantity,
-              unitPrice: li.unitPrice,
-              gstRate: li.product.gstRate,
-              total: li.unitPrice * li.quantity,
-            })) as unknown as Prisma.InputJsonValue,
-            subtotal,
-            discountAmount: manualDiscount,
-            couponCode: appliedCouponCode,
-            couponDiscount,
-            gstBreakup: {
-              cgst: halfGst,
-              sgst: gstAmount - halfGst,
-              igst: 0,
-            } as Prisma.InputJsonValue,
-            gstAmount,
-            shippingCost: 0,
-            totalAmount,
-            paymentMethod,
-            paymentRef: paymentReference
-              ? String(paymentReference).trim()
-              : invoiceNumber,
-          },
-        });
+        postOrderWrites.push(
+          tx.invoice.create({
+            data: {
+              invoiceNumber,
+              orderId: createdOrder.id,
+              userId: customerUser.id,
+              customerName: custName,
+              customerEmail: normalizedEmail || null,
+              customerPhone: custPhone,
+              customerGstin: custGstin,
+              companyName: custCompany,
+              billingAddress: billingAddr,
+              shippingAddress: shippingTag,
+              items: lineItems.map((li) => ({
+                productId: li.product.id,
+                name: li.product.name,
+                sku: li.product.sku,
+                quantity: li.quantity,
+                unitPrice: li.unitPrice,
+                gstRate: li.product.gstRate,
+                total: li.unitPrice * li.quantity,
+              })) as unknown as Prisma.InputJsonValue,
+              subtotal,
+              discountAmount: manualDiscount,
+              couponCode: appliedCouponCode,
+              couponDiscount,
+              gstBreakup: {
+                cgst: halfGst,
+                sgst: gstAmount - halfGst,
+                igst: 0,
+              } as Prisma.InputJsonValue,
+              gstAmount,
+              shippingCost: 0,
+              totalAmount,
+              paymentMethod,
+              paymentRef: paymentReference
+                ? String(paymentReference).trim()
+                : invoiceNumber,
+            },
+          }),
+        );
       }
+
+      await Promise.all(postOrderWrites);
 
       const fullOrder = await tx.order.findUnique({
         where: { id: createdOrder.id },
@@ -962,6 +992,9 @@ export async function POST(req: NextRequest) {
       });
 
       return { duplicatePrevented: false, order: fullOrder };
+    }, {
+      maxWait: 15000,
+      timeout: 30000,
     });
 
     if (!result.duplicatePrevented && result.order) {
