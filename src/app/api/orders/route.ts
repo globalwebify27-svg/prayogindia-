@@ -420,9 +420,14 @@ export async function POST(request: Request) {
     }
 
 
-    // 2. Resolve Shipping Address & Snapshot String
+    // 2. Resolve Shipping Address & Snapshot String (skip DB lookup when full snapshot is already provided)
     let addressSnapshotString = "";
-    if (addressId) {
+    if (
+      typeof customAddressInput === "string" &&
+      customAddressInput.trim().length > 5
+    ) {
+      addressSnapshotString = customAddressInput.trim();
+    } else if (addressId) {
       let dbAddress: OrderAddressRow | null = null;
       try {
         dbAddress = await db.address.findFirst({
@@ -439,19 +444,9 @@ export async function POST(request: Request) {
       }
       if (dbAddress) {
         addressSnapshotString = `${dbAddress.name}, Phone: ${dbAddress.phone}, ${dbAddress.street}, ${dbAddress.city}, ${dbAddress.state} - ${dbAddress.pincode} (${dbAddress.type})`;
-      } else if (
-        typeof customAddressInput === "string" &&
-        customAddressInput.trim().length > 5
-      ) {
-        addressSnapshotString = customAddressInput.trim();
       } else {
         addressSnapshotString = `${effectiveName}, Phone: ${effectivePhone}, Prayog Tech Hub, Bengaluru - 560100 (Default Shipping)`;
       }
-    } else if (
-      typeof customAddressInput === "string" &&
-      customAddressInput.trim().length > 5
-    ) {
-      addressSnapshotString = customAddressInput.trim();
     } else {
       let defaultAddr: OrderAddressRow | null = null;
       try {
