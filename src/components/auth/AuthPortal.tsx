@@ -16,6 +16,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { signInWithGoogle, getGoogleRedirectResult } from "@/lib/firebase";
+import { PrayogLogo } from "@/components/PrayogLogo";
 import type { User as FirebaseUser } from "firebase/auth";
 
 interface AuthPortalProps {
@@ -710,16 +711,9 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
   return (
     <div className="w-full min-h-[calc(100vh-180px)] bg-[#F8FAFC] py-8 sm:py-12 px-4 sm:px-6 flex flex-col items-center justify-center">
       {/* Brand Header */}
-      <div className="mb-6 text-center">
-        <Link href="/" className="inline-block group">
-          <div className="flex items-center justify-center gap-2">
-            <span className="text-2xl sm:text-3xl font-black tracking-tight text-[#0A233F]">
-              PRAYOG <span className="text-[#2563EB]">INDIA</span>
-            </span>
-          </div>
-          <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-0.5">
-            Hardware &amp; Robotics Component Platform
-          </p>
+      <div className="mb-5 text-center">
+        <Link href="/" className="inline-flex items-center justify-center">
+          <PrayogLogo size="lg" />
         </Link>
       </div>
 
@@ -733,7 +727,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
           </div>
         )}
 
-        {successMsg && (
+        {successMsg && loginStep !== "complete_profile" && (
           <div className="mb-4 bg-emerald-50 text-emerald-800 text-xs sm:text-sm font-semibold p-3.5 rounded-xl border border-emerald-200 flex items-start gap-2.5 animate-in fade-in">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
             <span>{successMsg}</span>
@@ -1032,7 +1026,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                     Complete your profile
                   </h1>
                   <p className="text-xs text-slate-500 mt-1">
-                    Your mobile number is verified. Enter your delivery address to start shopping.
+                    Add your name and delivery address to continue.
                   </p>
                 </div>
 
