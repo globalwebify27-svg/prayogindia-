@@ -1861,16 +1861,6 @@ export const CheckoutView: React.FC = () => {
 
         {/* Action Buttons */}
         <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-2.5">
-          {!cancelledOrderInfo && (
-            <Link
-              href="/track-order"
-              className="w-full sm:w-auto min-w-44 bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white font-bold py-2.5 px-5 rounded-xl text-xs flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer"
-            >
-              <Truck className="w-4 h-4" />
-              <span>Track Shipment</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          )}
           <Link
             href="/account/orders"
             className="w-full sm:w-auto min-w-36 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
