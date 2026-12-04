@@ -238,7 +238,9 @@ export const ShopByCategory: React.FC<Props> = ({ onSelectCategory }) => {
           }
         }
 
-        const res = await fetch("/api/category-showcase?activeOnly=true");
+        const res = await fetch("/api/category-showcase?activeOnly=true", {
+          cache: "no-store",
+        });
         if (!res.ok) return;
         const json = await res.json();
         if (
@@ -266,8 +268,8 @@ export const ShopByCategory: React.FC<Props> = ({ onSelectCategory }) => {
 
   // Top row: first 4 items (item 0 is featured 2-column card on desktop, 1-3 are single column)
   const topRow = categories.slice(0, 4);
-  // Bottom row: remaining 4 items (equal 4 single columns)
-  const bottomRow = categories.slice(4, 8);
+  // Remaining items: all additional active categories render in the 4-column desktop grid
+  const bottomRow = categories.slice(4);
 
   // Loading skeleton
   if (loading && categories.length === 0) {
