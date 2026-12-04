@@ -2506,55 +2506,57 @@ export const CheckoutView: React.FC = () => {
               </label>
             )}
 
-            {/* 2. Order Items List */}
-            <div className="divide-y divide-slate-100">
-              {activeCheckoutItems.map((item, idx) => {
-                const rawPrice = item.variant ? item.variant.price : item.product.price;
-                const unitPrice =
-                  activeCustomerType === "B2B Customer"
-                    ? calculateCustomerPrice(rawPrice, activeCustomerType, item.quantity).unitPrice
-                    : rawPrice;
-                const lineTotal = unitPrice * item.quantity;
-                const itemImg = item.product.image || item.product.images?.[0] || "";
+            {/* 2. Order Items List (hidden on Summary step to avoid duplicating the main item cards) */}
+            {checkoutStep !== "summary" && (
+              <div className="divide-y divide-slate-100">
+                {activeCheckoutItems.map((item, idx) => {
+                  const rawPrice = item.variant ? item.variant.price : item.product.price;
+                  const unitPrice =
+                    activeCustomerType === "B2B Customer"
+                      ? calculateCustomerPrice(rawPrice, activeCustomerType, item.quantity).unitPrice
+                      : rawPrice;
+                  const lineTotal = unitPrice * item.quantity;
+                  const itemImg = item.product.image || item.product.images?.[0] || "";
 
-                return (
-                  <div
-                    key={`${item.product.id}-${item.variant?.id || idx}`}
-                    className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative w-12 h-12 rounded-xl bg-white border border-slate-200/90 p-1 flex items-center justify-center shrink-0 overflow-hidden">
-                        {itemImg ? (
-                          <Image
-                            src={itemImg}
-                            alt={item.product.name}
-                            fill
-                            sizes="48px"
-                            className="object-contain"
-                          />
-                        ) : (
-                          <Package className="w-5 h-5 text-slate-400" />
-                        )}
-                      </div>
-                      <div className="min-w-0 space-y-0.5">
-                        <h4 className="text-xs font-bold text-slate-900 uppercase tracking-tight line-clamp-1">
-                          {item.product.name}
-                        </h4>
-                        <div className="text-[11px] text-slate-500 font-medium">
-                          Qty: {item.quantity}
-                          {item.variant ? ` · ${item.variant.name}` : ""}
+                  return (
+                    <div
+                      key={`${item.product.id}-${item.variant?.id || idx}`}
+                      className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="relative w-12 h-12 rounded-xl bg-white border border-slate-200/90 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                          {itemImg ? (
+                            <Image
+                              src={itemImg}
+                              alt={item.product.name}
+                              fill
+                              sizes="48px"
+                              className="object-contain"
+                            />
+                          ) : (
+                            <Package className="w-5 h-5 text-slate-400" />
+                          )}
+                        </div>
+                        <div className="min-w-0 space-y-0.5">
+                          <h4 className="text-xs font-bold text-slate-900 uppercase tracking-tight line-clamp-1">
+                            {item.product.name}
+                          </h4>
+                          <div className="text-[11px] text-slate-500 font-medium">
+                            Qty: {item.quantity}
+                            {item.variant ? ` · ${item.variant.name}` : ""}
+                          </div>
                         </div>
                       </div>
+                      <div className="text-right shrink-0">
+                        <span className="text-xs font-bold text-slate-900 tabular-nums">
+                          ₹{lineTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <span className="text-xs font-bold text-slate-900 tabular-nums">
-                        ₹{lineTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
 
             {/* 3. Cost Breakdown Card */}
             <div className="bg-slate-50/80 rounded-xl p-3 sm:p-3.5 space-y-2 text-xs text-slate-600 font-medium border border-slate-100">
