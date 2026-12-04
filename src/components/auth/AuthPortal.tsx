@@ -15,7 +15,8 @@ import {
   ArrowRight,
   RotateCcw,
 } from "lucide-react";
-import { signInWithGoogle } from "@/lib/firebase";
+import { signInWithGoogle, getGoogleRedirectResult } from "@/lib/firebase";
+import type { User as FirebaseUser } from "firebase/auth";
 
 interface AuthPortalProps {
   initialMode?: "login" | "register";
@@ -607,16 +608,9 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
     }
   };
 
-  // Google Sign-In with Unified Identity Verification
-  const handleGoogleAuth = async () => {
-    setError(null);
-    setGoogleLoading(true);
-
-    try {
-      const result = await signInWithGoogle();
-      const fbUser = result.user;
-
-      // 1. Authenticate via Unified Google Identity API
+  // Google Sign-In with Unified Identity Verification (supports redirect fallback)
+  const syncGooglePortalUser = React.useCallback(
+    async (fbUser: FirebaseUser) => {
       const googleRes = await fetch("/api/auth/google", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -644,7 +638,6 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
         return;
       }
 
-      // 3. Fallback sync
       const res = await fetch("/api/auth/firebase-sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -672,6 +665,39 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
       } else {
         setError(data.message || "Failed to authenticate with Google.");
       }
+    },
+    [loginUser, router, targetRedirect],
+  );
+
+  useEffect(() => {
+    let active = true;
+    getGoogleRedirectResult()
+      .then((result) => {
+        if (active && result?.user) {
+          setGoogleLoading(true);
+          return syncGooglePortalUser(result.user);
+        }
+        return undefined;
+      })
+      .catch(() => {
+        // Ignore stale redirect errors
+      })
+      .finally(() => {
+        if (active) setGoogleLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [syncGooglePortalUser]);
+
+  const handleGoogleAuth = async () => {
+    setError(null);
+    setGoogleLoading(true);
+
+    try {
+      const result = await signInWithGoogle();
+      if (!result) return; // Redirecting to Google
+      await syncGooglePortalUser(result.user);
     } catch (err: unknown) {
       if ((typeof err === "object" && err !== null && "code" in err ? (err as { code?: string }).code : undefined) !== "auth/popup-closed-by-user") {
         setError((err instanceof Error ? err.message : String(err)) || "Google authentication failed. Please try again.");

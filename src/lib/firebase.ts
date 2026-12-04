@@ -4,6 +4,9 @@ import {
   Auth,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  UserCredential,
   RecaptchaVerifier,
   signInWithPhoneNumber,
   ConfirmationResult,
@@ -64,13 +67,30 @@ export { app, auth, db, storage, analytics };
 // Google Auth Provider
 export const googleProvider = new GoogleAuthProvider();
 
-export async function signInWithGoogle() {
+export async function signInWithGoogle(): Promise<UserCredential | null> {
   if (!auth) {
     throw new Error(
       "Firebase Auth is not configured or only available on client side.",
     );
   }
-  return signInWithPopup(auth, googleProvider);
+  try {
+    return await signInWithPopup(auth, googleProvider);
+  } catch (err: unknown) {
+    const code =
+      typeof err === "object" && err !== null && "code" in err
+        ? (err as { code?: string }).code
+        : undefined;
+    if (code === "auth/popup-blocked" || code === "auth/cancelled-popup-request") {
+      await signInWithRedirect(auth, googleProvider);
+      return null;
+    }
+    throw err;
+  }
+}
+
+export async function getGoogleRedirectResult(): Promise<UserCredential | null> {
+  if (!auth) return null;
+  return getRedirectResult(auth);
 }
 
 // Setup invisible reCAPTCHA for Phone OTP

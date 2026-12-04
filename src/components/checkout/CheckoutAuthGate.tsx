@@ -16,7 +16,8 @@ import {
   CheckCircle2,
   RotateCcw,
 } from "lucide-react";
-import { signInWithGoogle } from "@/lib/firebase";
+import { signInWithGoogle, getGoogleRedirectResult } from "@/lib/firebase";
+import type { User as FirebaseUser } from "firebase/auth";
 
 interface CheckoutAuthGateProps {
   cart: CartItem[];
@@ -274,15 +275,9 @@ export const CheckoutAuthGate: React.FC<CheckoutAuthGateProps> = ({
     }
   };
 
-  // Google 1-Tap Sign-In
-  const handleGoogleSignIn = async () => {
-    setError(null);
-    setGoogleLoading(true);
-
-    try {
-      const result = await signInWithGoogle();
-      const fbUser = result.user;
-
+  // Google 1-Tap Sign-In (with redirect fallback if popup is blocked)
+  const syncFirebaseGoogleUser = React.useCallback(
+    async (fbUser: FirebaseUser) => {
       const res = await fetch("/api/auth/firebase-sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -309,6 +304,39 @@ export const CheckoutAuthGate: React.FC<CheckoutAuthGateProps> = ({
       } else {
         setError(data.message || "Failed to authenticate with Google.");
       }
+    },
+    [loginUser],
+  );
+
+  useEffect(() => {
+    let active = true;
+    getGoogleRedirectResult()
+      .then((result) => {
+        if (active && result?.user) {
+          setGoogleLoading(true);
+          return syncFirebaseGoogleUser(result.user);
+        }
+        return undefined;
+      })
+      .catch(() => {
+        // Ignore stale redirect errors
+      })
+      .finally(() => {
+        if (active) setGoogleLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [syncFirebaseGoogleUser]);
+
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    setGoogleLoading(true);
+
+    try {
+      const result = await signInWithGoogle();
+      if (!result) return; // Redirecting to Google
+      await syncFirebaseGoogleUser(result.user);
     } catch (err: unknown) {
       if ((typeof err === "object" && err !== null && "code" in err ? (err as { code?: string }).code : undefined) !== "auth/popup-closed-by-user") {
         setError(
