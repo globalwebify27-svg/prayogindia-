@@ -145,6 +145,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       label: "Cart",
       href: "/account/cart",
       icon: AddToCartIcon,
+      onClick: onOpenCart,
       badge: cartCount > 0 ? cartCount : null,
       badgeColor: "bg-[#FFC20E] text-slate-950",
     },
