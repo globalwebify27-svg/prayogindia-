@@ -73,51 +73,14 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     if (onOpenCart) {
       onOpenCart();
     } else {
-      router.push("/cart");
+      router.push("/account/cart");
     }
   };
 
-  // When items are in cart on mobile view: Hide the bottom menubar and show the floating View Cart bar
-  if (cartCount > 0) {
-    // If user is already on /cart and has items, hide the bar as the page has its own checkout button
-    if (pathname?.startsWith("/cart")) {
-      return null;
-    }
-    return (
-      <aside
-        aria-label="Floating View Cart Bar"
-        className="lg:hidden fixed bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 z-40 select-none pb-[env(safe-area-inset-bottom)] animate-in slide-in-from-bottom-4 duration-300"
-      >
-        <button
-          type="button"
-          onClick={handleViewCart}
-          className="w-full bg-gradient-to-r from-[#0B0F6B] via-[#0D1F80] to-[#1D4ED8] hover:from-[#080C54] hover:to-[#1E40AF] text-white p-2.5 sm:p-3 rounded-2xl shadow-xl shadow-blue-950/35 border border-white/20 flex items-center justify-between gap-3 transition-all active:scale-[0.98] cursor-pointer"
-        >
-          {/* Left: Cart Icon, Item Count & Price */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/15 backdrop-blur-md flex items-center justify-center text-white shrink-0">
-              <ShoppingCart className="w-4 h-4 text-white" />
-            </div>
-            <div className="min-w-0 flex items-center gap-1.5 whitespace-nowrap">
-              <span className="text-[11px] sm:text-xs font-bold text-blue-100 uppercase tracking-wider whitespace-nowrap">
-                {cartCount} {cartCount === 1 ? "ITEM" : "ITEMS"}
-              </span>
-              <span className="text-blue-300 text-xs font-bold whitespace-nowrap">•</span>
-              <span className="text-xs sm:text-sm font-black text-white leading-tight whitespace-nowrap tabular-nums">
-                ₹{cartSubtotal.toLocaleString("en-IN")}
-              </span>
-            </div>
-          </div>
-
-          {/* Right: View Cart Button matching Image 1 */}
-          <div className="flex items-center gap-1 bg-white text-[#0B0F6B] font-black text-xs px-3.5 py-2 rounded-xl shadow-xs shrink-0">
-            <span>View Cart</span>
-            <ChevronRight className="w-3.5 h-3.5 stroke-[3]" />
-          </div>
-        </button>
-      </aside>
-    );
-  }
+  const showFloatingCartBar =
+    cartCount > 0 &&
+    !pathname?.startsWith("/cart") &&
+    !pathname?.startsWith("/account/cart");
 
   const navItems: Array<{
     id: string;
@@ -189,10 +152,46 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   const ActiveIcon = activeItem.icon;
 
   return (
-    <nav
-      aria-label="Mobile Navigation Bar with Animated Curved Tab Indicator"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-[60] select-none pb-[env(safe-area-inset-bottom)]"
-    >
+    <>
+      {showFloatingCartBar && (
+        <aside
+          aria-label="Floating View Cart Bar"
+          className="lg:hidden fixed bottom-[72px] left-3 right-3 sm:left-4 sm:right-4 z-50 select-none pb-[env(safe-area-inset-bottom)] animate-in slide-in-from-bottom-4 duration-300"
+        >
+          <button
+            type="button"
+            onClick={handleViewCart}
+            className="w-full bg-gradient-to-r from-[#0B0F6B] via-[#0D1F80] to-[#1D4ED8] hover:from-[#080C54] hover:to-[#1E40AF] text-white p-2.5 sm:p-3 rounded-2xl shadow-xl shadow-blue-950/35 border border-white/20 flex items-center justify-between gap-3 transition-all active:scale-[0.98] cursor-pointer"
+          >
+            {/* Left: Cart Icon, Item Count & Price */}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/15 backdrop-blur-md flex items-center justify-center text-white shrink-0">
+                <ShoppingCart className="w-4 h-4 text-white" />
+              </div>
+              <div className="min-w-0 flex items-center gap-1.5 whitespace-nowrap">
+                <span className="text-[11px] sm:text-xs font-bold text-blue-100 uppercase tracking-wider whitespace-nowrap">
+                  {cartCount} {cartCount === 1 ? "ITEM" : "ITEMS"}
+                </span>
+                <span className="text-blue-300 text-xs font-bold whitespace-nowrap">•</span>
+                <span className="text-xs sm:text-sm font-black text-white leading-tight whitespace-nowrap tabular-nums">
+                  ₹{cartSubtotal.toLocaleString("en-IN")}
+                </span>
+              </div>
+            </div>
+
+            {/* Right: View Cart Button */}
+            <div className="flex items-center gap-1 bg-white text-[#0B0F6B] font-black text-xs px-3.5 py-2 rounded-xl shadow-xs shrink-0">
+              <span>View Cart</span>
+              <ChevronRight className="w-3.5 h-3.5 stroke-[3]" />
+            </div>
+          </button>
+        </aside>
+      )}
+
+      <nav
+        aria-label="Mobile Navigation Bar with Animated Curved Tab Indicator"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-[60] select-none pb-[env(safe-area-inset-bottom)]"
+      >
       {/* ── 1. Sliding Curved Notch Background ── */}
       <div className="absolute inset-x-0 bottom-0 top-0 flex flex-col pointer-events-none overflow-hidden filter drop-shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
         {/* Fixed 60px height bar track */}
@@ -374,5 +373,6 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         })}
       </div>
     </nav>
+    </>
   );
 };
