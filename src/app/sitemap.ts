@@ -53,7 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         }));
       }
     } catch {
-      // Fall back to mock product routes
+      // Fall back to mock product routeszs
     }
   }
 
