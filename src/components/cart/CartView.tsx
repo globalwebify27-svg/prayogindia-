@@ -6,6 +6,7 @@ import Image from "next/image";
 import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
 import { useStore } from "@/context/StoreContext";
 import { CUSTOMER_TYPE_RULES, CustomerType } from "@/data/customerTypes";
+import { INITIAL_PROMO_COUPONS, evaluatePromoCoupon } from "@/data/promoData";
 import { getProductStock } from "@/data/mockData";
 import { useUIStore } from "@/store/useUIStore";
 import {
@@ -23,6 +24,9 @@ import {
   ChevronUp,
   ChevronDown,
   BadgePercent,
+  Tag,
+  Coins,
+  X,
 } from "lucide-react";
 
 type DeliveryMethod = "express" | "surface" | "store_pickup";
@@ -48,6 +52,14 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
   const [showRestrictionModal, setShowRestrictionModal] = useState(false);
   const [restrictionModalShown, setRestrictionModalShown] = useState(false);
   const [showDiscounts, setShowDiscounts] = useState(true);
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(
+    null,
+  );
+  const [couponDiscount, setCouponDiscount] = useState(0);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
+  const [useRewardPoints, setUseRewardPoints] = useState(false);
 
   // ── Stock Validation Check
   const outOfStockItems = cart.filter((item) => {
@@ -118,16 +130,25 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
         ? 0
         : 99; // Free above ₹999
 
+  // Prayog Coins redemption (1 Coin = ₹0.50, capped at discounted subtotal)
+  const rewardPointsAvailable =
+    user && typeof user.rewardPoints === "number" ? user.rewardPoints : 0;
+  const maxRewardDiscount = Math.round(rewardPointsAvailable * 0.5);
+  const appliedRewardDiscount = useRewardPoints
+    ? Math.min(maxRewardDiscount, Math.max(0, discountedSubtotal - couponDiscount))
+    : 0;
+
   // GST 18% calculation (embedded / inclusive)
   const totalTaxable = Math.round(discountedSubtotal / 1.18);
   const gstAmount = discountedSubtotal - totalTaxable;
 
-  // Grand total & total savings
+  // Grand total & total savings (shared with sticky mobile bar)
   const grandTotal = Math.max(
     0,
-    discountedSubtotal + deliveryFee,
+    discountedSubtotal - couponDiscount - appliedRewardDiscount + deliveryFee,
   );
-  const totalSavings = catalogSavings + segmentDiscount;
+  const totalSavings =
+    catalogSavings + segmentDiscount + couponDiscount + appliedRewardDiscount;
   const deliverySummaryText =
     effectiveDeliveryMethod === "store_pickup"
       ? "Today (Store Pickup)"
@@ -136,6 +157,80 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
         : "3–5 days (Surface Freight)";
 
   // ── Handlers
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) return;
+    setIsApplyingCoupon(true);
+    setCouponError(null);
+
+    const cartItemsPayload = cart.map((item) => ({
+      category: item.product.category,
+      sku: item.variant?.sku || item.product.sku,
+      price: item.variant?.price ?? item.product.price,
+      quantity: item.quantity,
+    }));
+
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          couponCode: code,
+          cartTotal: discountedSubtotal,
+          customerType: currentCustomerType,
+          cartItems: cartItemsPayload,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setCouponDiscount(data.data.discountAmount);
+        setAppliedCouponCode(data.data.couponCode || code);
+        setCouponError(null);
+        setIsApplyingCoupon(false);
+        return;
+      }
+      setCouponDiscount(0);
+      setAppliedCouponCode(null);
+      setCouponError(data.message || "Invalid coupon code.");
+    } catch {
+      const matched = INITIAL_PROMO_COUPONS.find(
+        (item) => item.code.toUpperCase() === code,
+      );
+      if (matched) {
+        const evaluation = evaluatePromoCoupon(
+          matched,
+          discountedSubtotal,
+          currentCustomerType,
+          user?.email,
+          false,
+          false,
+          cartItemsPayload,
+        );
+        if (evaluation.valid) {
+          setCouponDiscount(evaluation.discountAmount);
+          setAppliedCouponCode(matched.code);
+          setCouponError(null);
+          setIsApplyingCoupon(false);
+          return;
+        }
+        setCouponError(evaluation.message || "Coupon conditions not met.");
+      } else {
+        setCouponError("Invalid coupon code.");
+      }
+      setCouponDiscount(0);
+      setAppliedCouponCode(null);
+    } finally {
+      setIsApplyingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCouponCode(null);
+    setCouponDiscount(0);
+    setCouponInput("");
+    setCouponError(null);
+  };
+
   const handleCheckPincode = () => {
     if (pincode.trim().length === 6 && /^\d+$/.test(pincode)) {
       if (hasBatteryOrHazardous) {
@@ -626,20 +721,127 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
           </div>
 
           {/* Right Column: Order Summary (Span 4) */}
-          <div className="lg:col-span-4 lg:sticky lg:top-24 space-y-3">
-            <div className="flex items-center justify-between px-0.5">
-              <h3 className="text-base font-extrabold text-slate-900">
-                Order Summary
-              </h3>
-              <span className="text-xs font-semibold text-slate-500">
-                {cart.reduce((a, b) => a + b.quantity, 0)} Items
-              </span>
-            </div>
+          <div className="lg:col-span-4 lg:sticky lg:top-24 space-y-3.5">
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+              {/* Prayog-Themed Header */}
+              <div className="bg-gradient-to-r from-[#0B0F6B] to-[#1E3A8A] px-4 py-3 flex items-center justify-between text-white">
+                <h3 className="text-sm font-extrabold tracking-tight">
+                  Order Summary
+                </h3>
+                <span className="text-[11px] font-bold bg-white/15 px-2.5 py-0.5 rounded-full">
+                  {cart.reduce((a, b) => a + b.quantity, 0)} Items
+                </span>
+              </div>
 
-            <div className="bg-slate-50/90 rounded-2xl border border-slate-200/90 overflow-hidden">
+              {/* Coupon Code & Prayog Coins Redeem */}
+              <div className="p-4 border-b border-slate-100 space-y-3 bg-slate-50/50">
+                {/* Coupon Input */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#0B0F6B] uppercase tracking-wider">
+                    <Tag className="w-3.5 h-3.5 text-[#2563EB]" />
+                    <span>Apply Coupon Code</span>
+                  </div>
+
+                  {appliedCouponCode ? (
+                    <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-xs">
+                      <div className="flex items-center gap-1.5 font-bold text-emerald-700 min-w-0">
+                        <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+                        <span className="truncate">
+                          {appliedCouponCode} (-₹
+                          {couponDiscount.toLocaleString("en-IN")})
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveCoupon}
+                        aria-label="Remove coupon"
+                        className="text-slate-400 hover:text-red-600 p-0.5 cursor-pointer shrink-0"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={couponInput}
+                        onChange={(e) => {
+                          setCouponInput(e.target.value.toUpperCase());
+                          if (couponError) setCouponError(null);
+                        }}
+                        placeholder="Enter coupon (e.g. PRGAPP)"
+                        className="flex-1 min-w-0 bg-white text-xs font-semibold uppercase px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#2563EB]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleApplyCoupon}
+                        disabled={isApplyingCoupon || !couponInput.trim()}
+                        className="bg-[#0B0F6B] hover:bg-[#1E3A8A] disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-colors cursor-pointer shrink-0"
+                      >
+                        {isApplyingCoupon ? "..." : "Apply"}
+                      </button>
+                    </div>
+                  )}
+
+                  {couponError && (
+                    <p className="text-[11px] font-medium text-red-600">
+                      {couponError}
+                    </p>
+                  )}
+                </div>
+
+                {/* Prayog Coins Redeem */}
+                <button
+                  type="button"
+                  disabled={rewardPointsAvailable <= 0}
+                  onClick={() => {
+                    if (rewardPointsAvailable > 0) {
+                      setUseRewardPoints((prev) => !prev);
+                    }
+                  }}
+                  className={`w-full flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all ${
+                    rewardPointsAvailable <= 0
+                      ? "bg-white/70 border-slate-200/80 text-slate-400 cursor-default"
+                      : useRewardPoints
+                        ? "bg-amber-50/90 border-[#FFC20E] text-slate-900 cursor-pointer"
+                        : "bg-white border-slate-200 hover:border-amber-300 text-slate-700 cursor-pointer"
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-7 h-7 rounded-lg bg-[#FFC20E]/20 flex items-center justify-center shrink-0">
+                      <Coins className="w-4 h-4 text-amber-600" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 truncate">
+                        Redeem Prayog Coins
+                      </div>
+                      <div className="text-[11px] text-slate-500 truncate">
+                        {rewardPointsAvailable > 0
+                          ? `${rewardPointsAvailable} coins available (Save ₹${maxRewardDiscount.toLocaleString("en-IN")})`
+                          : user
+                            ? "0 coins available • Earn on every order"
+                            : "Sign in to redeem Prayog Coins"}
+                      </div>
+                    </div>
+                  </div>
+                  {rewardPointsAvailable > 0 && (
+                    <span
+                      className={`w-4 h-4 rounded-sm border flex items-center justify-center shrink-0 text-[10px] font-black ${
+                        useRewardPoints
+                          ? "bg-[#0B0F6B] border-[#0B0F6B] text-white"
+                          : "border-slate-300 bg-white"
+                      }`}
+                    >
+                      {useRewardPoints ? "✓" : ""}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              {/* Price Breakdown */}
               <div className="p-4 sm:p-5 space-y-3 text-[13px] text-slate-700">
                 <div className="flex items-center justify-between">
-                  <span className="underline decoration-dotted decoration-slate-400 underline-offset-4">
+                  <span className="underline decoration-dotted decoration-slate-300 underline-offset-4">
                     Total MRP (incl. of all taxes)
                   </span>
                   <span className="font-medium text-slate-900">
@@ -648,7 +850,7 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <span className="underline decoration-dotted decoration-slate-400 underline-offset-4">
+                  <span className="underline decoration-dotted decoration-slate-300 underline-offset-4">
                     GST 18% (Included)
                   </span>
                   <span className="font-medium text-slate-600">
@@ -657,7 +859,7 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <span className="underline decoration-dotted decoration-slate-400 underline-offset-4">
+                  <span className="underline decoration-dotted decoration-slate-300 underline-offset-4">
                     Delivery Charges
                   </span>
                   <span
@@ -676,18 +878,18 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
                     <button
                       type="button"
                       onClick={() => setShowDiscounts((prev) => !prev)}
-                      className="flex items-center gap-1.5 font-bold text-slate-900 cursor-pointer"
+                      className="flex items-center gap-1.5 font-bold text-[#0B0F6B] cursor-pointer"
                     >
-                      <span>Discounts</span>
+                      <span>Discounts &amp; Savings</span>
                       {showDiscounts ? (
-                        <ChevronUp className="w-4 h-4 text-slate-500" />
+                        <ChevronUp className="w-4 h-4 text-[#2563EB]" />
                       ) : (
-                        <ChevronDown className="w-4 h-4 text-slate-500" />
+                        <ChevronDown className="w-4 h-4 text-[#2563EB]" />
                       )}
                     </button>
 
                     {showDiscounts && (
-                      <div className="space-y-2 pt-0.5">
+                      <div className="space-y-2 pt-0.5 text-xs">
                         {catalogSavings > 0 && (
                           <div className="flex items-center justify-between">
                             <span className="text-slate-600">
@@ -700,11 +902,31 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
                         )}
                         {segmentDiscount > 0 && (
                           <div className="flex items-center justify-between">
-                            <span className="underline decoration-dotted decoration-slate-400 underline-offset-4 text-slate-600">
+                            <span className="underline decoration-dotted decoration-slate-300 underline-offset-4 text-slate-600">
                               {currentCustomerType} Discount
                             </span>
                             <span className="text-emerald-600 font-semibold">
                               -₹{segmentDiscount.toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                        )}
+                        {couponDiscount > 0 && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-600">
+                              Coupon ({appliedCouponCode})
+                            </span>
+                            <span className="text-emerald-600 font-semibold">
+                              -₹{couponDiscount.toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                        )}
+                        {appliedRewardDiscount > 0 && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-600">
+                              Prayog Coins Redeemed
+                            </span>
+                            <span className="text-emerald-600 font-semibold">
+                              -₹{appliedRewardDiscount.toLocaleString("en-IN")}
                             </span>
                           </div>
                         )}
@@ -732,18 +954,14 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
               )}
             </div>
 
-            <p className="text-[11px] text-slate-500 text-center">
-              Coupons and Prayog Coins can be applied at checkout.
-            </p>
-
             {/* Desktop Checkout Action (mobile uses sticky bottom Proceed to buy bar) */}
-            <div className="hidden lg:block space-y-2 pt-1">
+            <div className="hidden lg:block space-y-2">
               <Link
                 href="/checkout"
-                className={`w-full py-3.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 ${
+                className={`w-full py-3.5 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 ${
                   outOfStockItems.length > 0
                     ? "bg-slate-300 text-slate-500 cursor-not-allowed pointer-events-none"
-                    : "bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white shadow-blue-500/20 active:scale-95"
+                    : "bg-[#FFC20E] hover:bg-[#f0b400] text-slate-950 active:scale-95"
                 }`}
               >
                 <span>Proceed to Checkout</span>
@@ -751,7 +969,7 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
               </Link>
             </div>
 
-            <div className="text-[11px] text-slate-500 text-center flex items-center justify-center gap-1.5 pt-0.5">
+            <div className="text-[11px] text-slate-500 text-center flex items-center justify-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-500" />
               <span>Secure 256-Bit SSL Checkout</span>
             </div>
