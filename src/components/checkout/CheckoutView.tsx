@@ -1943,9 +1943,8 @@ export const CheckoutView: React.FC = () => {
         </p>
         <Link
           href="/products"
-          className="inline-flex items-center gap-2 bg-[#2563EB] text-white px-6 py-3 rounded-full text-xs font-black uppercase tracking-wider"
+          className="inline-flex items-center justify-center bg-[#2563EB] text-white px-6 py-3 rounded-full text-xs font-black uppercase tracking-wider"
         >
-          <ArrowLeft className="w-4 h-4" />
           <span>Explore Products</span>
         </Link>
       </div>
