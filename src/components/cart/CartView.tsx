@@ -19,8 +19,10 @@ import {
   AlertTriangle,
   CheckCircle2,
   MapPin,
-  Info,
   Star,
+  ChevronUp,
+  ChevronDown,
+  BadgePercent,
 } from "lucide-react";
 
 type DeliveryMethod = "express" | "surface" | "store_pickup";
@@ -45,6 +47,7 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
     useState<DeliveryMethod>("surface");
   const [showRestrictionModal, setShowRestrictionModal] = useState(false);
   const [restrictionModalShown, setRestrictionModalShown] = useState(false);
+  const [showDiscounts, setShowDiscounts] = useState(true);
 
   // ── Stock Validation Check
   const outOfStockItems = cart.filter((item) => {
@@ -623,94 +626,134 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
           </div>
 
           {/* Right Column: Order Summary (Span 4) */}
-          <div className="lg:col-span-4 sticky top-24">
-            <div className="bg-slate-50/90 rounded-2xl p-5 sm:p-6 border border-slate-200/80 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                <h3 className="text-sm font-bold text-slate-900">Order Summary</h3>
-                <span className="text-xs text-slate-500">
-                  {cart.reduce((a, b) => a + b.quantity, 0)} Items
-                </span>
-              </div>
+          <div className="lg:col-span-4 lg:sticky lg:top-24 space-y-3">
+            <div className="flex items-center justify-between px-0.5">
+              <h3 className="text-base font-extrabold text-slate-900">
+                Order Summary
+              </h3>
+              <span className="text-xs font-semibold text-slate-500">
+                {cart.reduce((a, b) => a + b.quantity, 0)} Items
+              </span>
+            </div>
 
-              {/* Detailed Calculation Matrix */}
-              <div className="space-y-2 text-xs text-slate-600">
-                <div className="flex justify-between">
-                  <span>Total MRP</span>
-                  <span className="text-slate-400 line-through">
+            <div className="bg-slate-50/90 rounded-2xl border border-slate-200/90 overflow-hidden">
+              <div className="p-4 sm:p-5 space-y-3 text-[13px] text-slate-700">
+                <div className="flex items-center justify-between">
+                  <span className="underline decoration-dotted decoration-slate-400 underline-offset-4">
+                    Total MRP (incl. of all taxes)
+                  </span>
+                  <span className="font-medium text-slate-900">
                     ₹{mrpTotal.toLocaleString("en-IN")}
                   </span>
                 </div>
 
-                {catalogSavings > 0 && (
-                  <div className="flex justify-between text-emerald-600 font-medium">
-                    <span>Catalogue Savings</span>
-                    <span>-₹{catalogSavings.toLocaleString("en-IN")}</span>
-                  </div>
-                )}
-
-                {segmentDiscount > 0 && (
-                  <div className="flex justify-between text-emerald-600 font-medium">
-                    <span>{currentCustomerType} Discount</span>
-                    <span>-₹{segmentDiscount.toLocaleString("en-IN")}</span>
-                  </div>
-                )}
-
-                <div className="flex justify-between">
-                  <span>Subtotal</span>
-                  <span className="font-bold text-slate-900">
-                    ₹{discountedSubtotal.toLocaleString("en-IN")}
+                <div className="flex items-center justify-between">
+                  <span className="underline decoration-dotted decoration-slate-400 underline-offset-4">
+                    GST 18% (Included)
+                  </span>
+                  <span className="font-medium text-slate-600">
+                    ₹{gstAmount.toLocaleString("en-IN")}
                   </span>
                 </div>
 
-                <div className="flex justify-between">
-                  <span className="flex items-center gap-1">
-                    GST 18% <Info className="w-3 h-3 text-slate-400" />
+                <div className="flex items-center justify-between">
+                  <span className="underline decoration-dotted decoration-slate-400 underline-offset-4">
+                    Delivery Charges
                   </span>
-                  <span className="text-slate-700 font-medium">
-                    ₹{gstAmount.toLocaleString("en-IN")} (Incl.)
-                  </span>
-                </div>
-
-                <div className="flex justify-between">
-                  <span>Delivery</span>
-                  <span className={deliveryFee === 0 ? "text-emerald-600 font-bold" : "text-slate-900 font-medium"}>
+                  <span
+                    className={
+                      deliveryFee === 0
+                        ? "text-emerald-600 font-bold"
+                        : "text-slate-900 font-medium"
+                    }
+                  >
                     {deliveryFee === 0 ? "FREE" : `₹${deliveryFee}`}
                   </span>
                 </div>
 
-                {/* Grand Total */}
-                <div className="flex justify-between text-sm sm:text-base font-bold text-slate-900 pt-3 border-t border-slate-200">
-                  <span>Grand Total</span>
-                  <span className="text-[#2563EB] text-base sm:text-lg font-extrabold">
+                {totalSavings > 0 && (
+                  <div className="border-t border-dashed border-slate-200 pt-3 space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowDiscounts((prev) => !prev)}
+                      className="flex items-center gap-1.5 font-bold text-slate-900 cursor-pointer"
+                    >
+                      <span>Discounts</span>
+                      {showDiscounts ? (
+                        <ChevronUp className="w-4 h-4 text-slate-500" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-slate-500" />
+                      )}
+                    </button>
+
+                    {showDiscounts && (
+                      <div className="space-y-2 pt-0.5">
+                        {catalogSavings > 0 && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-600">
+                              Catalogue Savings
+                            </span>
+                            <span className="text-emerald-600 font-semibold">
+                              -₹{catalogSavings.toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                        )}
+                        {segmentDiscount > 0 && (
+                          <div className="flex items-center justify-between">
+                            <span className="underline decoration-dotted decoration-slate-400 underline-offset-4 text-slate-600">
+                              {currentCustomerType} Discount
+                            </span>
+                            <span className="text-emerald-600 font-semibold">
+                              -₹{segmentDiscount.toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between text-sm sm:text-base font-extrabold text-slate-900 pt-3 border-t border-slate-200">
+                  <span>Total Amount</span>
+                  <span className="text-[#0B0F6B] text-base sm:text-lg font-extrabold">
                     ₹{grandTotal.toLocaleString("en-IN")}
                   </span>
                 </div>
               </div>
 
-              {/* Note about checkout coupons & rewards */}
-              <p className="text-[11px] text-slate-500 text-center">
-                Coupons and Prayog Coins can be applied at checkout.
-              </p>
-
-              {/* 4. Checkout Action */}
-              <div className="space-y-2 pt-1">
-                <Link
-                  href="/checkout"
-                  className={`w-full py-3.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 ${
-                    outOfStockItems.length > 0
-                      ? "bg-slate-300 text-slate-500 cursor-not-allowed pointer-events-none"
-                      : "bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white shadow-blue-500/20 active:scale-95"
-                  }`}
-                >
-                  <span>Proceed to Checkout</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-
-                <div className="text-[10px] text-slate-500 text-center flex items-center justify-center gap-1 pt-1">
-                  <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Secure 256-Bit SSL Checkout</span>
+              {totalSavings > 0 && (
+                <div className="bg-emerald-50 border-t border-emerald-100 px-4 py-3 flex items-center justify-center gap-2 text-emerald-700 text-xs font-bold">
+                  <BadgePercent className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>
+                    You&apos;ll Save ₹{totalSavings.toLocaleString("en-IN")} on
+                    this order
+                  </span>
                 </div>
-              </div>
+              )}
+            </div>
+
+            <p className="text-[11px] text-slate-500 text-center">
+              Coupons and Prayog Coins can be applied at checkout.
+            </p>
+
+            {/* Desktop Checkout Action (mobile uses sticky bottom Proceed to buy bar) */}
+            <div className="hidden lg:block space-y-2 pt-1">
+              <Link
+                href="/checkout"
+                className={`w-full py-3.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 ${
+                  outOfStockItems.length > 0
+                    ? "bg-slate-300 text-slate-500 cursor-not-allowed pointer-events-none"
+                    : "bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white shadow-blue-500/20 active:scale-95"
+                }`}
+              >
+                <span>Proceed to Checkout</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+
+            <div className="text-[11px] text-slate-500 text-center flex items-center justify-center gap-1.5 pt-0.5">
+              <ShieldCheck className="w-4 h-4 text-emerald-500" />
+              <span>Secure 256-Bit SSL Checkout</span>
             </div>
           </div>
         </div>
