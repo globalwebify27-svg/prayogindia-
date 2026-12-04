@@ -3323,60 +3323,63 @@ export const CheckoutView: React.FC = () => {
           {checkoutStep === "payment" && (
             <div className="space-y-3.5">
               {/* Delivery & Invoice Contact Bar with Direct Edit Link */}
-              <div className="bg-white border border-slate-200/90 rounded-xl sm:rounded-2xl p-3 sm:p-4 flex items-center justify-between gap-3 shadow-xs">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-                    <span className="text-xs font-bold text-slate-900 truncate">
-                      Delivering to: {customerName || addrFormName || "Customer"} (+91 {customerMobile || addrFormPhone})
+              <div className="bg-white border border-slate-200/90 rounded-xl sm:rounded-2xl p-3.5 sm:p-4 space-y-2 shadow-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-1.5 min-w-0">
+                    <MapPin className="w-3.5 h-3.5 text-[#2563EB] shrink-0 mt-0.5" />
+                    <span className="text-xs font-bold text-slate-900 leading-snug">
+                      Delivering to {customerName || addrFormName || "Customer"}
+                      {(customerMobile || addrFormPhone) ? ` (+91 ${customerMobile || addrFormPhone})` : ""}
                     </span>
                   </div>
-                  <div className="text-[11px] text-slate-500 pl-5 flex items-center gap-2 flex-wrap">
-                    <span className="truncate max-w-[280px]">
-                      {addrFormStreet ? `${addrFormStreet}, ${addrFormCity}` : "Address entered"}
-                    </span>
-                    <span className="text-slate-300">•</span>
-                    <span>
-                      Invoice Email:{" "}
-                      {customerEmail ? (
-                        <strong className="text-slate-800 font-semibold">{customerEmail}</strong>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCheckoutStep("address");
-                            setIsEditingAddress(true);
-                            setTimeout(() => emailInputRef.current?.focus(), 100);
-                          }}
-                          className="text-red-600 font-bold hover:underline cursor-pointer"
-                        >
-                          Missing (Click to Enter)
-                        </button>
-                      )}
-                    </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckoutStep("address");
+                      setIsEditingAddress(true);
+                      setTimeout(() => {
+                        emailInputRef.current?.focus();
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }, 100);
+                    }}
+                    className="text-xs font-bold text-[#2563EB] hover:text-blue-800 hover:underline cursor-pointer shrink-0 py-0.5 px-2 rounded-md hover:bg-blue-50 transition-colors"
+                  >
+                    Change
+                  </button>
+                </div>
+
+                <div className="text-[11px] text-slate-600 pl-5 space-y-1">
+                  <p className="leading-relaxed">
+                    {addrFormStreet
+                      ? `${addrFormStreet}${addrFormCity ? `, ${addrFormCity}` : ""}${addrFormPincode ? ` - ${addrFormPincode}` : ""}`
+                      : "Address entered"}
+                  </p>
+                  <div>
+                    Invoice Email:{" "}
+                    {customerEmail ? (
+                      <strong className="text-slate-800 font-semibold break-all">{customerEmail}</strong>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCheckoutStep("address");
+                          setIsEditingAddress(true);
+                          setTimeout(() => emailInputRef.current?.focus(), 100);
+                        }}
+                        className="text-red-600 font-bold hover:underline cursor-pointer"
+                      >
+                        Missing (Click to Enter)
+                      </button>
+                    )}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCheckoutStep("address");
-                    setIsEditingAddress(true);
-                    setTimeout(() => {
-                      emailInputRef.current?.focus();
-                      window.scrollTo({ top: 0, behavior: "smooth" });
-                    }, 100);
-                  }}
-                  className="text-xs font-bold text-[#2563EB] hover:text-blue-800 hover:underline cursor-pointer shrink-0 py-1.5 px-3 rounded-lg hover:bg-blue-50 transition-colors"
-                >
-                  Edit Email / Address →
-                </button>
               </div>
 
               {/* Total Payable Amount Header Card */}
-              <div className="bg-white border border-slate-200/90 rounded-xl sm:rounded-2xl p-3.5 sm:p-4.5 flex items-center justify-between shadow-xs">
-                <div>
+              <div className="bg-white border border-slate-200/90 rounded-xl sm:rounded-2xl p-3.5 sm:p-4.5 flex items-center justify-between gap-2 shadow-xs">
+                <div className="min-w-0">
                   <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                    Total Payable Amount
+                    Total Payable
                   </span>
                   <div className="flex items-baseline gap-2 mt-0.5">
                     <span className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
@@ -3387,7 +3390,7 @@ export const CheckoutView: React.FC = () => {
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg shrink-0">
+                <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg shrink-0 whitespace-nowrap">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>Secure Payment</span>
                 </div>
@@ -3430,30 +3433,30 @@ export const CheckoutView: React.FC = () => {
 
                   {/* UPI Sub-Options when Active */}
                   {paymentMethod === "upi" && (
-                    <div className="mt-3.5 pt-3.5 border-t border-slate-200/70 ml-6 space-y-3 animate-in fade-in duration-150">
-                      <div className="flex items-center gap-2">
+                    <div className="mt-3.5 pt-3.5 border-t border-slate-200/70 sm:ml-6 space-y-3 animate-in fade-in duration-150">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setUpiSubMode("id")}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
                             upiSubMode === "id"
                               ? "bg-[#0B0F6B] text-white border-[#0B0F6B]"
                               : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
                           }`}
                         >
-                          Enter UPI ID / VPA
+                          Enter UPI ID
                         </button>
                         <button
                           type="button"
                           onClick={() => setUpiSubMode("qr")}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                             upiSubMode === "qr"
                               ? "bg-[#0B0F6B] text-white border-[#0B0F6B]"
                               : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
                           }`}
                         >
-                          <QrCode className="w-3.5 h-3.5" />
-                          <span>Scan QR Code</span>
+                          <QrCode className="w-3.5 h-3.5 shrink-0" />
+                          <span>Scan QR</span>
                         </button>
                       </div>
 
