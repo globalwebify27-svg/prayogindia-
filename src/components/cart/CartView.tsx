@@ -718,7 +718,7 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
 
       {/* Sticky Mobile Checkout Summary Bar (above MobileBottomNav) */}
       {!embedded && cart.length > 0 && (
-        <div className="lg:hidden fixed bottom-[64px] left-2.5 right-2.5 z-50 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden">
+        <div className="lg:hidden fixed bottom-[calc(68px+env(safe-area-inset-bottom))] left-2.5 right-2.5 z-50 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden">
           {totalSavings > 0 && (
             <div className="bg-emerald-50 border-b border-emerald-100 px-3.5 py-1.5 text-[11px] font-semibold text-emerald-700">
               You&apos;ll save ₹{totalSavings.toLocaleString("en-IN")} on this order

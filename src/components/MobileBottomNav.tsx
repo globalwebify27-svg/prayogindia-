@@ -271,7 +271,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             ? { "data-cart-target": "true", id: "mobile-active-cart-btn" }
             : {})}
           aria-label={`Active Tab: ${activeItem.label}`}
-          className="absolute -top-[24px] -translate-x-1/2 left-1/2 w-[48px] h-[48px] rounded-full bg-gradient-to-tr from-[#0A233F] via-[#12365D] to-[#2563EB] text-white flex items-center justify-center shadow-[0_8px_22px_rgba(10,35,63,0.28)] hover:shadow-[0_10px_26px_rgba(37,99,235,0.38)] active:scale-95 transition-all duration-200 cursor-pointer group"
+          className={`absolute ${
+            activeItem.id === "cart" ? "top-[4px]" : "-top-[24px]"
+          } -translate-x-1/2 left-1/2 w-[48px] h-[48px] rounded-full bg-gradient-to-tr from-[#0A233F] via-[#12365D] to-[#2563EB] text-white flex items-center justify-center shadow-[0_8px_22px_rgba(10,35,63,0.28)] hover:shadow-[0_10px_26px_rgba(37,99,235,0.38)] active:scale-95 transition-all duration-200 cursor-pointer group`}
         >
           {/* Subtle inner top glow */}
           <span className="absolute inset-0 rounded-full bg-gradient-to-b from-white/25 to-transparent pointer-events-none" />
@@ -318,16 +320,18 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 )}
               </div>
 
-              {/* Label */}
-              <span
-                className={`text-[10px] tracking-tight leading-none transition-all duration-200 ${
-                  isActive
-                    ? "font-bold text-[#2563EB] mt-3.5 scale-105"
-                    : "font-semibold text-slate-500 mt-1"
-                }`}
-              >
-                {item.label}
-              </span>
+              {/* Label (hidden on active Cart tab so icon sits deeper without overlapping sticky checkout bar) */}
+              {!(isActive && item.id === "cart") && (
+                <span
+                  className={`text-[10px] tracking-tight leading-none transition-all duration-200 ${
+                    isActive
+                      ? "font-bold text-[#2563EB] mt-3.5 scale-105"
+                      : "font-semibold text-slate-500 mt-1"
+                  }`}
+                >
+                  {item.label}
+                </span>
+              )}
             </div>
           );
 
