@@ -94,7 +94,12 @@ export const SalesmanProfileDrawer: React.FC<SalesmanProfileDrawerProps> = ({
           setError(data?.error || "Could not load sales history.");
           setOrders([]);
         } else {
-          setOrders(Array.isArray(data.data) ? data.data : []);
+          const items = Array.isArray(data.data?.items)
+            ? data.data.items
+            : Array.isArray(data.data)
+              ? data.data
+              : [];
+          setOrders(items);
         }
       } catch {
         if (active) setError("Network error loading sales history.");
