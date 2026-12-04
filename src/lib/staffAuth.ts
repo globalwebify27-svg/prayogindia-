@@ -212,10 +212,16 @@ import { verifySessionToken } from "@/lib/jwt";
 import { db, isDatabaseAvailable } from "@/lib/db";
 import { isStaffInvitedPending } from "@/lib/staffInvites";
 
+const STAFF_CACHE_TTL_MS = 30_000;
+const staffValidationCache = new Map<
+  string,
+  { expiresAt: number; user: StaffSessionUser }
+>();
+
 /**
  * Server-side Helper: Extract & Verify Authenticated Staff Session
- * Revalidates status and store assignment against the database when available
- * so suspended/deleted staff lose access immediately.
+ * Revalidates status and store assignment against the database (with a 30s TTL cache)
+ * so suspended/deleted staff lose access quickly without adding a DB round-trip to every API call.
  */
 export async function getAuthenticatedStaff(): Promise<StaffSessionUser | null> {
   const { cookies } = await import("next/headers");
@@ -234,6 +240,11 @@ export async function getAuthenticatedStaff(): Promise<StaffSessionUser | null> 
   }
 
   if (isDatabaseAvailable() && user.id && !user.id.startsWith("staff-")) {
+    const cached = staffValidationCache.get(user.id);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.user;
+    }
+
     try {
       const dbUser = await db.staffUser.findUnique({
         where: { id: user.id },
@@ -253,10 +264,11 @@ export async function getAuthenticatedStaff(): Promise<StaffSessionUser | null> 
       });
 
       if (!dbUser || dbUser.status !== "ACTIVE" || isStaffInvitedPending(dbUser.passwordHash)) {
+        staffValidationCache.delete(user.id);
         return null;
       }
 
-      return {
+      const resolvedUser: StaffSessionUser = {
         ...user,
         id: dbUser.id,
         name: dbUser.name,
@@ -268,6 +280,11 @@ export async function getAuthenticatedStaff(): Promise<StaffSessionUser | null> 
         storeName: dbUser.store?.name || user.storeName || null,
         status: dbUser.status,
       };
+      staffValidationCache.set(user.id, {
+        expiresAt: Date.now() + STAFF_CACHE_TTL_MS,
+        user: resolvedUser,
+      });
+      return resolvedUser;
     } catch {
       // Fallback to verified JWT claims if transient DB error occurs
     }

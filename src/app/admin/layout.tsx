@@ -20,12 +20,12 @@ export default function AdminLayout({
   const isLoginPage = pathname === "/admin/login";
 
   useEffect(() => {
-    if (isLoginPage) {
+    if (isLoginPage || adminUser) {
       return;
     }
 
     let active = true;
-    // Verify Admin Authentication Server-Side
+    // Verify Admin Authentication Server-Side (once per layout mount)
     fetch("/api/admin/auth/me")
       .then((res) => {
         if (!res.ok) {
@@ -52,7 +52,7 @@ export default function AdminLayout({
     return () => {
       active = false;
     };
-  }, [pathname, isLoginPage, router]);
+  }, [isLoginPage, adminUser, router]);
 
   // If viewing login screen, bypass admin layout wrapper
   if (isLoginPage) {

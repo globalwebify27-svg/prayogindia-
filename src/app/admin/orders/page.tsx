@@ -352,6 +352,21 @@ export default function AdminOrdersPage() {
    * In-memory filtering renders instantly with zero screen shake; background fetch smoothly synchronizes.
    */
   const fetchOrders = (searchVal: string, currentStatusFilter: string) => {
+    // Hydrate from sessionStorage on initial "all" load so tab switches render instantly
+    if (!searchVal.trim() && currentStatusFilter === "all" && typeof window !== "undefined") {
+      try {
+        const cached = sessionStorage.getItem("prayog_admin_orders_cache");
+        if (cached) {
+          const parsed = JSON.parse(cached) as AdminOrderRecord[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setOrders((prev) => (prev.length === 0 ? parsed : prev));
+            setLoading(false);
+            setIsSyncing(true);
+          }
+        }
+      } catch {}
+    }
+
     // Only show full loading screen on initial load when no orders are present in memory yet
     setOrders((prev) => {
       if (prev.length === 0) {
@@ -365,7 +380,7 @@ export default function AdminOrdersPage() {
     const cleanSearch = searchVal.trim();
     const queryParams = new URLSearchParams({
       status: currentStatusFilter,
-      limit: "200",
+      limit: "50",
     });
     if (cleanSearch) {
       queryParams.set("search", cleanSearch);
@@ -412,6 +427,14 @@ export default function AdminOrdersPage() {
           : items;
 
         setOrders(strictlyFiltered);
+        if (!cleanSearch && currentStatusFilter === "all" && typeof window !== "undefined") {
+          try {
+            sessionStorage.setItem(
+              "prayog_admin_orders_cache",
+              JSON.stringify(strictlyFiltered.slice(0, 50)),
+            );
+          } catch {}
+        }
       })
       .catch(() => {
         // Discard errors from older in-flight requests
