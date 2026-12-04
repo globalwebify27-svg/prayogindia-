@@ -19,7 +19,6 @@ import {
   Truck,
   AlertTriangle,
   CheckCircle2,
-  MapPin,
   Star,
   ChevronUp,
   ChevronDown,
@@ -28,8 +27,6 @@ import {
   Coins,
   X,
 } from "lucide-react";
-
-type DeliveryMethod = "express" | "surface" | "store_pickup";
 
 export interface CartViewProps {
   embedded?: boolean;
@@ -45,10 +42,6 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
     clearCart,
   } = useStore();
 
-  const [pincode, setPincode] = useState("");
-  const [pincodeStatus, setPincodeStatus] = useState<string | null>(null);
-  const [deliveryMethod, setDeliveryMethod] =
-    useState<DeliveryMethod>("surface");
   const [showRestrictionModal, setShowRestrictionModal] = useState(false);
   const [restrictionModalShown, setRestrictionModalShown] = useState(false);
   const [showDiscounts, setShowDiscounts] = useState(true);
@@ -81,17 +74,11 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
     );
   });
 
-  // If battery item in cart, force Surface Freight and trigger Section 29 popup
+  // If battery item in cart, trigger Section 29 popup once
   if (hasBatteryOrHazardous && !restrictionModalShown) {
     setShowRestrictionModal(true);
     setRestrictionModalShown(true);
-    setDeliveryMethod("surface");
   }
-
-  const effectiveDeliveryMethod =
-    hasBatteryOrHazardous && deliveryMethod === "express"
-      ? "surface"
-      : deliveryMethod;
 
   // ── Customer Type & Promotional Pricing Matrix
   const currentCustomerType: CustomerType =
@@ -122,13 +109,8 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
   const discountedSubtotal = Math.max(0, baseCatalogSubtotal - segmentDiscount);
   const catalogSavings = Math.max(0, mrpTotal - baseCatalogSubtotal);
 
-  // Delivery fee
-  const deliveryFee =
-    effectiveDeliveryMethod === "store_pickup"
-      ? 0
-      : discountedSubtotal > 999
-        ? 0
-        : 99; // Free above ₹999
+  // Delivery fee (Free above ₹999)
+  const deliveryFee = discountedSubtotal > 999 ? 0 : 99;
 
   // Prayog Coins redemption (1 Coin = ₹0.50, capped at discounted subtotal)
   const rewardPointsAvailable =
@@ -149,12 +131,9 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
   );
   const totalSavings =
     catalogSavings + segmentDiscount + couponDiscount + appliedRewardDiscount;
-  const deliverySummaryText =
-    effectiveDeliveryMethod === "store_pickup"
-      ? "Today (Store Pickup)"
-      : effectiveDeliveryMethod === "express"
-        ? "24–48 hrs (Air Express)"
-        : "3–5 days (Surface Freight)";
+  const deliverySummaryText = hasBatteryOrHazardous
+    ? "3–5 days (Surface Freight)"
+    : "2–4 days (Express Dispatch)";
 
   // ── Handlers
   const handleApplyCoupon = async () => {
@@ -229,22 +208,6 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
     setCouponDiscount(0);
     setCouponInput("");
     setCouponError(null);
-  };
-
-  const handleCheckPincode = () => {
-    if (pincode.trim().length === 6 && /^\d+$/.test(pincode)) {
-      if (hasBatteryOrHazardous) {
-        setPincodeStatus(
-          `PIN ${pincode} verified: Surface Cargo Ground Delivery (3-5 business days).`,
-        );
-      } else {
-        setPincodeStatus(
-          `PIN ${pincode} verified: Priority Air Express Dispatch (24-48 hours).`,
-        );
-      }
-    } else {
-      setPincodeStatus("Please enter a valid 6-digit Indian postal PIN Code.");
-    }
   };
 
   return (
@@ -612,112 +575,6 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
                 })}
               </div>
             </div>
-
-            {/* Delivery Method & Pincode (Clean, Integrated, No box-in-box) */}
-            <div className="pt-6 border-t border-slate-200 space-y-3.5">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <Truck className="w-4 h-4 text-[#2563EB]" /> Dispatch &amp; Delivery Method
-              </h4>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {/* Air Freight */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (hasBatteryOrHazardous) {
-                      setShowRestrictionModal(true);
-                    } else {
-                      setDeliveryMethod("express");
-                    }
-                  }}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                    effectiveDeliveryMethod === "express"
-                      ? "border-[#2563EB] bg-blue-50/50"
-                      : hasBatteryOrHazardous
-                        ? "border-slate-200 bg-slate-50 opacity-60"
-                        : "border-slate-200 hover:border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-900">
-                    <span>Air Freight</span>
-                    <span className="text-[10px] text-emerald-600">
-                      {hasBatteryOrHazardous ? "Unavailable" : "FREE >₹999"}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    24-48h flight cargo
-                  </p>
-                </button>
-
-                {/* Surface Freight */}
-                <button
-                  type="button"
-                  onClick={() => setDeliveryMethod("surface")}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                    effectiveDeliveryMethod === "surface"
-                      ? "border-emerald-600 bg-emerald-50/50"
-                      : "border-slate-200 hover:border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-900">
-                    <span>Surface Freight</span>
-                    <span className="text-[10px] text-emerald-600 font-bold">
-                      Standard
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    3-5 days ground freight
-                  </p>
-                </button>
-
-                {/* Store Pickup */}
-                <button
-                  type="button"
-                  onClick={() => setDeliveryMethod("store_pickup")}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                    effectiveDeliveryMethod === "store_pickup"
-                      ? "border-[#2563EB] bg-blue-50/50"
-                      : "border-slate-200 hover:border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-900">
-                    <span>Store Pickup</span>
-                    <span className="text-[10px] text-emerald-600 font-bold">
-                      FREE
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Collect from nearest tech desk
-                  </p>
-                </button>
-              </div>
-
-              {/* Inline Pincode Check */}
-              <div className="flex items-center gap-2 pt-1 max-w-sm">
-                <div className="relative flex-1">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    maxLength={6}
-                    placeholder="Enter PIN Code"
-                    value={pincode}
-                    onChange={(e) => setPincode(e.target.value)}
-                    className="w-full bg-slate-50 text-xs pl-8 pr-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-                <button
-                  onClick={handleCheckPincode}
-                  className="bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white text-xs font-bold px-3.5 py-2 rounded-lg transition-colors cursor-pointer shrink-0 shadow-xs"
-                >
-                  Check
-                </button>
-              </div>
-              {pincodeStatus && (
-                <p className="text-xs text-slate-600 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> {pincodeStatus}
-                </p>
-              )}
-            </div>
           </div>
 
           {/* Right Column: Order Summary (Span 4) */}
@@ -1079,7 +936,6 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
               <button
                 type="button"
                 onClick={() => {
-                  setDeliveryMethod("surface");
                   setShowRestrictionModal(false);
                 }}
                 className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white py-3.5 rounded-2xl font-black uppercase tracking-wider shadow-md shadow-blue-500/20 active:scale-95 cursor-pointer"
