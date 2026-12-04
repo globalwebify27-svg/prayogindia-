@@ -709,16 +709,22 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
   };
 
   return (
-    <div className="w-full min-h-[calc(100vh-180px)] bg-[#F8FAFC] py-8 sm:py-12 px-4 sm:px-6 flex flex-col items-center justify-center">
+    <div className="w-full bg-[#F8FAFC] py-3 sm:py-4 px-3.5 sm:px-6 flex flex-col items-center justify-center">
       {/* Brand Header */}
-      <div className="mb-5 text-center">
+      <div className="mb-2 text-center">
         <Link href="/" className="inline-flex items-center justify-center">
-          <PrayogLogo size="lg" />
+          <PrayogLogo size="md" />
         </Link>
       </div>
 
       {/* Main Authentication Card */}
-      <div className="w-full max-w-md bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-xl shadow-slate-100/80 animate-in fade-in duration-300">
+      <div
+        className={`w-full ${
+          mode === "login" && loginStep === "complete_profile"
+            ? "max-w-lg"
+            : "max-w-md"
+        } bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-4 sm:p-5 shadow-xl shadow-slate-100/80 animate-in fade-in duration-300`}
+      >
         {/* Error / Success Notifications */}
         {error && (
           <div className="mb-4 bg-red-50 text-red-700 text-xs sm:text-sm font-semibold p-3.5 rounded-xl border border-red-200 flex items-start gap-2.5 animate-in fade-in">
@@ -1020,7 +1026,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
 
             {/* Step 4: Profile Completion (Phase 4: Mandatory Verified Mobile & Delivery Address) */}
             {loginStep === "complete_profile" && (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <div>
                   <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                     Complete your profile
@@ -1038,61 +1044,65 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                   </div>
                 </div>
 
-                <form onSubmit={handleCompleteProfileSubmit} className="space-y-3">
-                  <div className="space-y-1">
-                    <label className="block text-xs sm:text-sm font-bold text-slate-900">
-                      Full Name <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={profileFullName}
-                      onChange={(e) => setProfileFullName(e.target.value)}
-                      placeholder="e.g. Om Kumar"
-                      className="w-full bg-white text-slate-900 px-4 py-2.5 text-xs sm:text-sm rounded-full border border-slate-300 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all font-medium placeholder:text-slate-400"
-                      autoFocus
-                    />
+                <form onSubmit={handleCompleteProfileSubmit} className="space-y-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label className="block text-xs font-bold text-slate-900">
+                        Full Name <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={profileFullName}
+                        onChange={(e) => setProfileFullName(e.target.value)}
+                        placeholder="e.g. Om Kumar"
+                        className="w-full bg-white text-slate-900 px-3.5 py-2 text-xs sm:text-sm rounded-full border border-slate-300 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all font-medium placeholder:text-slate-400"
+                        autoFocus
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-xs font-bold text-slate-900">
+                        Email <span className="text-slate-400 font-normal">(optional)</span>
+                      </label>
+                      <input
+                        type="email"
+                        value={profileEmail}
+                        onChange={(e) => setProfileEmail(e.target.value)}
+                        placeholder="name@example.com"
+                        className="w-full bg-white text-slate-900 px-3.5 py-2 text-xs sm:text-sm rounded-full border border-slate-300 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all font-medium placeholder:text-slate-400"
+                      />
+                    </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="block text-xs sm:text-sm font-bold text-slate-900">
-                      Email Address <span className="text-slate-400 font-normal">(optional)</span>
-                    </label>
-                    <input
-                      type="email"
-                      value={profileEmail}
-                      onChange={(e) => setProfileEmail(e.target.value)}
-                      placeholder="name@example.com"
-                      className="w-full bg-white text-slate-900 px-4 py-2.5 text-xs sm:text-sm rounded-full border border-slate-300 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all font-medium placeholder:text-slate-400"
-                    />
-                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label className="block text-xs font-bold text-slate-900">
+                        House / Flat / Building <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={profileHouse}
+                        onChange={(e) => setProfileHouse(e.target.value)}
+                        placeholder="Flat No, Building Name"
+                        className="w-full bg-white text-slate-900 px-3.5 py-2 text-xs sm:text-sm rounded-full border border-slate-300 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all font-medium placeholder:text-slate-400"
+                      />
+                    </div>
 
-                  <div className="space-y-1">
-                    <label className="block text-xs sm:text-sm font-bold text-slate-900">
-                      House / Flat / Building <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={profileHouse}
-                      onChange={(e) => setProfileHouse(e.target.value)}
-                      placeholder="Flat No, House No, Building Name"
-                      className="w-full bg-white text-slate-900 px-4 py-2.5 text-xs sm:text-sm rounded-full border border-slate-300 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all font-medium placeholder:text-slate-400"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="block text-xs sm:text-sm font-bold text-slate-900">
-                      Street / Area / Colony <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={profileStreet}
-                      onChange={(e) => setProfileStreet(e.target.value)}
-                      placeholder="Road, Area, Sector, Colony"
-                      className="w-full bg-white text-slate-900 px-4 py-2.5 text-xs sm:text-sm rounded-full border border-slate-300 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all font-medium placeholder:text-slate-400"
-                    />
+                    <div className="space-y-1">
+                      <label className="block text-xs font-bold text-slate-900">
+                        Street / Area / Colony <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={profileStreet}
+                        onChange={(e) => setProfileStreet(e.target.value)}
+                        placeholder="Road, Area, Colony"
+                        className="w-full bg-white text-slate-900 px-3.5 py-2 text-xs sm:text-sm rounded-full border border-slate-300 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all font-medium placeholder:text-slate-400"
+                      />
+                    </div>
                   </div>
 
                   <div className="space-y-1">
