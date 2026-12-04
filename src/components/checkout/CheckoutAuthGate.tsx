@@ -92,7 +92,7 @@ export const CheckoutAuthGate: React.FC<CheckoutAuthGateProps> = ({
       if (data.success) {
         setOtpSent(true);
         setCountdown(30);
-        setTestOtpNotice(data.testOtp || "1234");
+        setTestOtpNotice(data.testOtp || data.otp || null);
         setSuccessMsg(`OTP sent to +91 ${cleanPhone}. Please enter it below.`);
       } else {
         setError(data.message || "Failed to send OTP. Please check your number.");

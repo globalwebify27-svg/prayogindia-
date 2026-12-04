@@ -211,7 +211,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
       if (data.success) {
         setLoginStep("otp");
         setCountdown(data.cooldownSeconds || 30);
-        setTestOtpNotice(data.testOtp || "1234");
+        setTestOtpNotice(data.testOtp || data.otp || null);
         setSuccessMsg(`OTP sent to +91 ${phone10}. Please enter it below.`);
       } else {
         setError(data.message || "Failed to send OTP to mobile number.");
@@ -261,7 +261,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
           setIdentifier(data.phone);
           setLoginStep("otp");
           setCountdown(30);
-          setTestOtpNotice(data.testOtp || "1234");
+          setTestOtpNotice(data.testOtp || data.otp || null);
           setSuccessMsg(data.message || `OTP sent to +91 ${data.phone}. Please enter it to verify your mobile number.`);
         } else {
           setLoginStep("identifier");
@@ -317,7 +317,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
       if (data.success) {
         setLoginStep("otp");
         setCountdown(30);
-        setTestOtpNotice(data.testOtp || "1234");
+        setTestOtpNotice(data.testOtp || data.otp || null);
         setSuccessMsg(`OTP sent to +91 ${cleanPhone}. Please enter it below.`);
       } else {
         setError(data.message || "Failed to send OTP code.");
@@ -517,7 +517,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
       // Transition to Amazon-style OTP Verification Screen
       setRegisterStep("otp");
       setCountdown(30);
-      setTestOtpNotice(data.testOtp || "1234");
+      setTestOtpNotice(data.testOtp || data.otp || null);
       setSuccessMsg(`We sent a verification code to +91 ${cleanPhone}. Please enter it below to create your account.`);
     } catch {
       setError("Failed to initiate registration. Please check your connection.");
@@ -595,7 +595,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
 
       if (data.success) {
         setCountdown(30);
-        setTestOtpNotice(data.testOtp || "1234");
+        setTestOtpNotice(data.testOtp || data.otp || null);
         setSuccessMsg(`New OTP sent to +91 ${cleanPhone}.`);
       } else {
         setError(data.message || "Failed to resend code.");

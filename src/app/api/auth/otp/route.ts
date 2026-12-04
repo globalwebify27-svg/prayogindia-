@@ -31,8 +31,9 @@ export async function POST(request: Request) {
     }
 
     const allowDevTestOtp =
-      process.env.NODE_ENV !== "production" &&
-      process.env.ALLOW_DEV_TEST_OTP !== "false";
+      process.env.ALLOW_DEV_TEST_OTP === "true" ||
+      (process.env.NODE_ENV !== "production" &&
+        process.env.ALLOW_DEV_TEST_OTP !== "false");
 
     if (action === "send" || action === "get-otp") {
       // Check if existing valid OTP exists, or generate new one
