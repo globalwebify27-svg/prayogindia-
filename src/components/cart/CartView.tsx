@@ -724,11 +724,11 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
           <div className="lg:col-span-4 lg:sticky lg:top-24 space-y-3.5">
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
               {/* Prayog-Themed Header */}
-              <div className="bg-gradient-to-r from-[#0B0F6B] to-[#1E3A8A] px-4 py-3 flex items-center justify-between text-white">
-                <h3 className="text-sm font-extrabold tracking-tight">
+              <div className="bg-gradient-to-r from-[#0B0F6B] to-[#1E3A8A] px-4 py-3 flex items-center justify-between !text-white">
+                <h3 className="text-sm font-extrabold tracking-tight !text-white">
                   Order Summary
                 </h3>
-                <span className="text-[11px] font-bold bg-white/15 px-2.5 py-0.5 rounded-full">
+                <span className="text-[11px] font-bold bg-white/15 !text-white px-2.5 py-0.5 rounded-full">
                   {cart.reduce((a, b) => a + b.quantity, 0)} Items
                 </span>
               </div>
