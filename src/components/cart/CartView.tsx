@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   MapPin,
   Info,
+  Star,
 } from "lucide-react";
 
 type DeliveryMethod = "express" | "surface" | "store_pickup";
@@ -118,11 +119,18 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
   const totalTaxable = Math.round(discountedSubtotal / 1.18);
   const gstAmount = discountedSubtotal - totalTaxable;
 
-  // Grand total
+  // Grand total & total savings
   const grandTotal = Math.max(
     0,
     discountedSubtotal + deliveryFee,
   );
+  const totalSavings = catalogSavings + segmentDiscount;
+  const deliverySummaryText =
+    effectiveDeliveryMethod === "store_pickup"
+      ? "Today (Store Pickup)"
+      : effectiveDeliveryMethod === "express"
+        ? "24–48 hrs (Air Express)"
+        : "3–5 days (Surface Freight)";
 
   // ── Handlers
   const handleCheckPincode = () => {
@@ -146,7 +154,7 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
       className={
         embedded
           ? "w-full space-y-4 sm:space-y-6 animate-in fade-in duration-300"
-          : "w-full px-3 sm:px-6 lg:px-8 xl:px-10 2xl:px-12 py-4 sm:py-6 pb-32 sm:pb-12 space-y-5 sm:space-y-8 animate-in fade-in duration-300"
+          : "w-full px-3 sm:px-6 lg:px-8 xl:px-10 2xl:px-12 py-4 sm:py-6 pb-44 lg:pb-12 space-y-5 sm:space-y-8 animate-in fade-in duration-300"
       }
     >
       {/* 1. Breadcrumb */}
@@ -292,7 +300,7 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
                 </button>
               </div>
 
-              <div className="divide-y divide-slate-100">
+              <div className="space-y-3">
                 {cart.map((item) => {
                   const price = item.variant
                     ? item.variant.price
@@ -301,35 +309,98 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
                   const sku = item.variant ? item.variant.sku : item.product.sku;
                   const maxStock = getProductStock(item.product, item.variant);
                   const isAtMaxStock = item.quantity >= maxStock;
-                  const isInStock = (item.variant
-                    ? item.variant.inStock
-                    : item.product.inStock) && maxStock > 0;
+                  const isInStock =
+                    (item.variant
+                      ? item.variant.inStock
+                      : item.product.inStock) && maxStock > 0;
+                  const discountPct =
+                    mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
 
                   return (
                     <div
                       key={`${item.product.id}-${item.variant?.id || "std"}`}
-                      className="py-4 first:pt-0 last:pb-0 flex items-start sm:items-center justify-between gap-3 sm:gap-4"
+                      className="bg-white rounded-2xl border border-slate-200/90 p-3.5 sm:p-4 shadow-2xs space-y-3"
                     >
-                      <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                        {/* Product Image */}
-                        <Link
-                          href={`/products/${item.product.slug || item.product.id}`}
-                        >
-                          <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-slate-50 p-1 shrink-0 overflow-hidden">
-                            <Image
-                              src={item.product.image}
-                              alt={item.product.name}
-                              fill
-                              className="object-contain p-1"
-                            />
-                          </div>
-                        </Link>
+                      {/* Top Row: Thumbnail + Stepper on left, Product Info on right */}
+                      <div className="flex items-start gap-3 sm:gap-4">
+                        <div className="w-20 sm:w-24 shrink-0 flex flex-col items-center gap-2">
+                          <Link
+                            href={`/products/${item.product.slug || item.product.id}`}
+                            className="block w-full"
+                          >
+                            <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl bg-slate-50 border border-slate-100 p-1.5 overflow-hidden">
+                              <Image
+                                src={item.product.image}
+                                alt={item.product.name}
+                                fill
+                                className="object-contain p-1"
+                              />
+                            </div>
+                          </Link>
 
-                        {/* Info */}
-                        <div className="space-y-1 min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
+                          {/* Quantity Stepper directly under thumbnail */}
+                          <div className="w-full flex items-center justify-between border border-slate-200 rounded-lg bg-white overflow-hidden">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateQuantity(
+                                  item.product.id,
+                                  -1,
+                                  item.variant?.id,
+                                )
+                              }
+                              className="w-7 h-7 text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+                              aria-label="Decrease quantity"
+                            >
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <span className="text-xs font-bold text-slate-900 tabular-nums">
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isAtMaxStock) {
+                                  useUIStore.getState().showToast({
+                                    title: `Only ${maxStock} units available in stock`,
+                                    type: "error",
+                                    duration: 2500,
+                                  });
+                                  return;
+                                }
+                                updateQuantity(
+                                  item.product.id,
+                                  1,
+                                  item.variant?.id,
+                                );
+                              }}
+                              disabled={isAtMaxStock}
+                              className={`w-7 h-7 flex items-center justify-center transition-colors ${
+                                isAtMaxStock
+                                  ? "text-slate-300 cursor-not-allowed bg-slate-50"
+                                  : "text-slate-700 hover:bg-slate-100 cursor-pointer"
+                              }`}
+                              aria-label="Increase quantity"
+                              title={
+                                isAtMaxStock
+                                  ? `Only ${maxStock} units available in stock`
+                                  : "Increase quantity"
+                              }
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Product Details */}
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-[10px] font-mono text-slate-400">
                               {sku}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-[#0B0F6B] bg-blue-50 border border-blue-200/70 px-1.5 py-0.5 rounded">
+                              <ShieldCheck className="w-2.5 h-2.5 text-[#2563EB]" />
+                              Prayog Genuine
                             </span>
                             {!isInStock && (
                               <span className="text-[9px] font-bold uppercase text-red-600 bg-red-50 px-1.5 py-0.5 rounded">
@@ -346,103 +417,97 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
                             </h3>
                           </Link>
 
-                          {/* Variant Pill */}
                           {item.variant && (
-                            <span className="text-[10px] text-slate-500 font-medium">
+                            <div className="text-[11px] text-slate-500 font-medium">
                               Variant: {item.variant.name}
-                            </span>
+                            </div>
                           )}
 
-                          {/* Price */}
-                          <div className="flex items-baseline gap-2 pt-0.5">
-                            <span className="text-sm sm:text-base font-bold text-slate-900">
-                              ₹{price.toLocaleString("en-IN")}
-                            </span>
+                          {typeof item.product.rating === "number" && (
+                            <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-50 border border-slate-200/80 px-1.5 py-0.5 rounded">
+                              <span>{item.product.rating.toFixed(1)}</span>
+                              <Star className="w-2.5 h-2.5 fill-emerald-600 text-emerald-600" />
+                              {item.product.reviews ? (
+                                <span className="text-slate-400 font-normal">
+                                  ({item.product.reviews})
+                                </span>
+                              ) : null}
+                            </div>
+                          )}
+
+                          {/* Discount %, MRP & Selling Price */}
+                          <div className="flex flex-wrap items-baseline gap-1.5 pt-0.5">
+                            {discountPct > 0 && (
+                              <span className="text-xs font-bold text-emerald-700">
+                                ↓{discountPct}%
+                              </span>
+                            )}
                             {mrp > price && (
                               <span className="text-xs text-slate-400 line-through">
                                 ₹{mrp.toLocaleString("en-IN")}
                               </span>
                             )}
+                            <span className="text-sm sm:text-base font-extrabold text-slate-900">
+                              ₹{price.toLocaleString("en-IN")}
+                            </span>
                           </div>
 
-                          {/* Stock status indicator */}
                           {isAtMaxStock ? (
-                            <div className="text-[11px] font-bold text-amber-600">
+                            <div className="text-[11px] font-semibold text-amber-600">
                               Max available stock reached ({maxStock} in stock)
                             </div>
                           ) : maxStock <= 5 && maxStock > 0 ? (
-                            <div className="text-[11px] font-bold text-rose-500">
+                            <div className="text-[11px] font-semibold text-rose-500">
                               Only {maxStock} left in stock
                             </div>
                           ) : null}
                         </div>
                       </div>
 
-                      {/* Stepper & Actions */}
-                      <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2 shrink-0">
-                        {/* Stepper */}
-                        <div className="flex items-center border border-slate-200 rounded-lg">
-                          <button
-                            onClick={() =>
-                              updateQuantity(
-                                item.product.id,
-                                -1,
-                                item.variant?.id,
-                              )
-                            }
-                            className="w-7 h-7 text-slate-600 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
-                            aria-label="Decrease quantity"
-                          >
-                            <Minus className="w-3 h-3" />
-                          </button>
-                          <span className="text-xs font-bold px-2 text-slate-900 min-w-[20px] text-center">
-                            {item.quantity}
-                          </span>
-                          <button
-                            onClick={() => {
-                              if (isAtMaxStock) {
-                                useUIStore.getState().showToast({
-                                  title: `Only ${maxStock} units available in stock`,
-                                  type: "error",
-                                  duration: 2500,
-                                });
-                                return;
-                              }
-                              updateQuantity(item.product.id, 1, item.variant?.id);
-                            }}
-                            disabled={isAtMaxStock}
-                            className={`w-7 h-7 flex items-center justify-center transition-colors ${
-                              isAtMaxStock
-                                ? "text-slate-300 cursor-not-allowed bg-slate-50"
-                                : "text-slate-600 hover:bg-slate-100 cursor-pointer"
-                            }`}
-                            aria-label="Increase quantity"
-                            title={isAtMaxStock ? `Only ${maxStock} units available in stock` : "Increase quantity"}
-                          >
-                            <Plus className="w-3 h-3" />
-                          </button>
-                        </div>
+                      {/* Delivery ETA Strip */}
+                      <div className="bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 flex items-center gap-2 text-[11px] text-slate-600">
+                        <Truck className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                        <span>
+                          Delivery in{" "}
+                          <strong className="text-slate-900">
+                            {deliverySummaryText}
+                          </strong>
+                        </span>
+                      </div>
 
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() =>
-                              moveToWishlist(item.product, item.variant?.id)
-                            }
-                            className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg transition-colors cursor-pointer"
-                            title="Save for Later in Wishlist"
-                          >
-                            <Heart className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() =>
-                              removeFromCart(item.product.id, item.variant?.id)
-                            }
-                            className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg transition-colors cursor-pointer"
-                            title="Remove item"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                      {/* 3 Equal-Width Action Buttons */}
+                      <div className="grid grid-cols-3 gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            removeFromCart(item.product.id, item.variant?.id)
+                          }
+                          className="py-2 px-2 rounded-xl border border-slate-200 hover:border-rose-200 hover:bg-rose-50 text-slate-700 hover:text-rose-600 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Remove</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            moveToWishlist(item.product, item.variant?.id)
+                          }
+                          className="py-2 px-2 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <Heart className="w-3.5 h-3.5 shrink-0" />
+                          <span>Wishlist</span>
+                        </button>
+                        <Link
+                          href="/checkout"
+                          className={`py-2 px-2 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors whitespace-nowrap ${
+                            isInStock
+                              ? "border-[#0B0F6B]/20 bg-blue-50/70 hover:bg-blue-100/70 text-[#0B0F6B]"
+                              : "border-slate-200 bg-slate-100 text-slate-400 pointer-events-none"
+                          }`}
+                        >
+                          <span>Buy Now</span>
+                          <ArrowRight className="w-3 h-3 shrink-0" />
+                        </Link>
                       </div>
                     </div>
                   );
@@ -647,6 +712,40 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sticky Mobile Checkout Summary Bar (above MobileBottomNav) */}
+      {!embedded && cart.length > 0 && (
+        <div className="lg:hidden fixed bottom-[64px] left-2.5 right-2.5 z-50 bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden">
+          {totalSavings > 0 && (
+            <div className="bg-emerald-50 border-b border-emerald-100 px-3.5 py-1.5 text-[11px] font-semibold text-emerald-700">
+              You&apos;ll save ₹{totalSavings.toLocaleString("en-IN")} on this order
+            </div>
+          )}
+          <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              {mrpTotal > grandTotal && (
+                <div className="text-[11px] text-slate-400 line-through leading-tight">
+                  ₹{mrpTotal.toLocaleString("en-IN")}
+                </div>
+              )}
+              <div className="text-base font-extrabold text-[#0B0F6B] leading-tight">
+                ₹{grandTotal.toLocaleString("en-IN")}
+              </div>
+            </div>
+
+            <Link
+              href="/checkout"
+              className={`px-5 py-2.5 rounded-full text-xs font-extrabold transition-all shrink-0 ${
+                outOfStockItems.length > 0
+                  ? "bg-slate-200 text-slate-500 pointer-events-none"
+                  : "bg-[#FFC20E] hover:bg-[#f0b400] text-slate-950 shadow-xs active:scale-95"
+              }`}
+            >
+              Proceed to buy
+            </Link>
           </div>
         </div>
       )}
