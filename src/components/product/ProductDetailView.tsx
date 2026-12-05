@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useSyncExternalStore } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -8,8 +9,21 @@ import { useRouter } from "next/navigation";
 import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
 import { ProductGallery } from "@/components/product/ProductGallery";
 import { ProductInformation } from "@/components/product/ProductInformation";
-import { ProductTabsSection } from "@/components/product/ProductTabsSection";
-import { ProductRecommendations } from "@/components/product/ProductRecommendations";
+
+const ProductTabsSection = dynamic(
+  () =>
+    import("@/components/product/ProductTabsSection").then(
+      (m) => m.ProductTabsSection
+    ),
+  { ssr: true }
+);
+const ProductRecommendations = dynamic(
+  () =>
+    import("@/components/product/ProductRecommendations").then(
+      (m) => m.ProductRecommendations
+    ),
+  { ssr: true }
+);
 import { PRODUCTS, Product, ProductVariant, getProductStock } from "@/data/mockData";
 import { findMockProduct } from "@/lib/productResolver";
 import { useCartStore, useWishlistStore, useUIStore } from "@/store";
@@ -190,9 +204,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     let isMounted = true;
     const fetchPromoBanner = async () => {
       try {
-        const res = await fetch(`/api/banners/promo?_t=${Date.now()}`, {
-          cache: "no-store",
-        });
+        const res = await fetch("/api/banners/promo");
         const data = await res.json();
         if (data?.success && data?.data && isMounted) {
           setPromoBanner(data.data);

@@ -15,32 +15,42 @@ const getProduct = cache(async function getProduct(rawSlug: string): Promise<Pro
 
   if (process.env.DATABASE_URL) {
     try {
-      const dbProduct = await db.product.findFirst({
-        where: {
-          OR: [
-            { slug: { in: candidates } },
-            { id: { in: candidates } },
-            { sku: { in: candidates } },
-          ],
-        },
-        include: {
-          category: true,
-          images: { orderBy: { sortOrder: "asc" } },
-          variants: true,
-          storeInventory: {
-            where: {
-              store: {
-                OR: [{ code: "RANCHI" }, { isCentralHub: true }],
-              },
-            },
-            select: {
-              availableQuantity: true,
-              quantity: true,
-              status: true,
+      const productInclude = {
+        category: true,
+        images: { orderBy: { sortOrder: "asc" as const } },
+        variants: true,
+        storeInventory: {
+          where: {
+            store: {
+              OR: [{ code: "RANCHI" }, { isCentralHub: true }],
             },
           },
+          select: {
+            availableQuantity: true,
+            quantity: true,
+            status: true,
+          },
         },
+      };
+
+      // Fast unique-index lookup by exact slug first; fall back to multi-key OR only if needed
+      let dbProduct = await db.product.findUnique({
+        where: { slug: rawSlug },
+        include: productInclude,
       });
+
+      if (!dbProduct) {
+        dbProduct = await db.product.findFirst({
+          where: {
+            OR: [
+              { slug: { in: candidates } },
+              { id: { in: candidates } },
+              { sku: { in: candidates } },
+            ],
+          },
+          include: productInclude,
+        });
+      }
 
       if (dbProduct) {
         const mockFallbackEnriched =
