@@ -1,14 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Menu,
   Bell,
   Mail,
   Search,
-  LogOut,
   User,
   AlertTriangle,
   Boxes,
@@ -29,7 +27,6 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   adminUser,
   onToggleMobileSidebar,
 }) => {
-  const router = useRouter();
   const [notifications, setNotifications] = useState<AdminNotificationItem[]>(
     [],
   );
@@ -79,15 +76,6 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
     setNotifications([]);
     setUnreadCount(0);
     setShowNotifications(false);
-  };
-
-  const handleLogout = async () => {
-    try {
-      await fetch("/api/admin/auth/logout", { method: "POST" });
-    } catch {
-      // Ignore
-    }
-    router.push("/admin/login");
   };
 
   const getNotifIcon = (type: AdminNotificationItem["type"]) => {
@@ -276,16 +264,6 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
             </span>
           </div>
         </div>
-
-        {/* Log Out Button */}
-        <button
-          onClick={handleLogout}
-          className="flex items-center gap-1.5 p-1.5 sm:px-3 sm:py-1.5 text-xs font-bold text-[#EF4444] bg-[#FEE2E2]/50 hover:bg-[#FEE2E2] border border-rose-200/60 rounded-full transition-all cursor-pointer shadow-xs active:scale-95 ml-0.5"
-          title="Sign out of Operations Portal"
-        >
-          <LogOut className="w-3.5 h-3.5 stroke-[2.5]" />
-          <span className="hidden sm:inline">Log Out</span>
-        </button>
       </div>
     </header>
   );
