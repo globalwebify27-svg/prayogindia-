@@ -1180,7 +1180,7 @@ export default function StoreKioskPage() {
             {loadingProducts && productsList.length === 0 ? (
               <KioskGridSkeleton count={8} />
             ) : filteredProducts.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-slate-400 shadow-2xs space-y-3">
+              <div className="py-10 px-4 text-center text-slate-400 space-y-3">
                 <Package className="w-12 h-12 mx-auto opacity-40" />
                 <div>
                   <p className="font-bold text-sm text-slate-700">
