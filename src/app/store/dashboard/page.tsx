@@ -19,7 +19,6 @@ import {
   QrCode,
   Activity,
   Layers,
-  Sparkles,
   Award,
 } from "lucide-react";
 
@@ -208,10 +207,10 @@ export default function StoreDashboardPage() {
       <div className="bg-white border border-slate-200/90 p-5 sm:p-6 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-2xs">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="bg-[#2563EB] text-white text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+            <span className="bg-slate-100 text-slate-700 border border-slate-200/90 text-[10px] font-semibold px-2 py-0.5 rounded-md uppercase tracking-wider">
               {storeCode} Branch
             </span>
-            <span className="text-slate-500 text-xs font-semibold">
+            <span className="text-slate-500 text-xs font-medium">
               Store Manager Operational Desk
             </span>
           </div>
@@ -489,8 +488,8 @@ export default function StoreDashboardPage() {
         {/* Top Selling Store Products */}
         <div className="lg:col-span-2 bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xs">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-black text-slate-900 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-500" /> Top Selling In-Store Products
+            <h2 className="text-sm font-bold text-slate-900">
+              Top Selling In-Store Products
             </h2>
             <Link
               href="/store/reports"
