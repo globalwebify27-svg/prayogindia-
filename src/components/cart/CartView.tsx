@@ -249,8 +249,8 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
       {/* 3. Empty State */}
       {cart.length === 0 ? (
         <div
-          className={`text-center bg-gradient-to-br from-slate-50 to-white rounded-3xl border border-slate-200 space-y-4 max-w-lg mx-auto ${
-            embedded ? "py-12 my-3" : "py-24 my-8"
+          className={`text-center space-y-4 max-w-lg mx-auto ${
+            embedded ? "py-10 my-2" : "py-16 my-6"
           }`}
         >
           <div className="relative w-52 h-40 sm:w-64 sm:h-48 mx-auto -mb-1">
@@ -258,25 +258,19 @@ export const CartView: React.FC<CartViewProps> = ({ embedded = false }) => {
               src="/images/empty-cart-robot.png"
               alt="Your Cart is Empty"
               fill
+              sizes="(max-width: 640px) 208px, 256px"
               className="object-contain mix-blend-multiply"
               priority
             />
           </div>
-          <div className="space-y-1">
-            <h2 className="text-2xl font-black text-slate-900">
-              Your Cart is Empty
-            </h2>
-            <p className="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
-              Explore our catalogue of Arduino boards, drone kits, LiDAR
-              sensors, and STEM robotics hardware.
-            </p>
-          </div>
+          <h2 className="text-2xl font-black text-slate-900">
+            Your Cart is Empty
+          </h2>
           <Link
             href="/products"
-            className="inline-flex items-center gap-2 bg-[#2563EB] hover:bg-blue-700 text-white font-extrabold px-7 py-3.5 rounded-full text-xs uppercase tracking-wider transition-all shadow-md shadow-blue-500/20 active:scale-95"
+            className="inline-flex items-center justify-center bg-[#2563EB] hover:bg-blue-700 text-white font-extrabold px-7 py-3.5 rounded-full text-xs uppercase tracking-wider transition-all shadow-md shadow-blue-500/20 active:scale-95"
           >
             <span>Explore Hardware Catalogue</span>
-            <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
       ) : (
