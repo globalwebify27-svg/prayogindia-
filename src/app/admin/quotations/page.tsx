@@ -1269,14 +1269,14 @@ export default function QuotationsPage() {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200/90 overflow-hidden min-h-[420px] flex flex-col">
+          <div className="bg-white rounded-xl border border-slate-200/90 overflow-hidden flex flex-col">
             <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
                 B2B Enquiries &amp; Quotations Pipeline
               </h2>
               <div className="flex items-center gap-3">
                 <span className="text-xs text-slate-500 font-medium">
-                  {filteredQuotes.length} records
+                  {filteredQuotes.length} {filteredQuotes.length === 1 ? "record" : "records"}
                 </span>
                 {filteredQuotes.length > 0 && (
                   <button
@@ -1308,9 +1308,9 @@ export default function QuotationsPage() {
                     <div
                       key={doc.id}
                       onClick={() => setSelectedDoc(doc)}
-                      className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-colors cursor-pointer hover:bg-slate-50/80"
+                      className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-colors cursor-pointer hover:bg-slate-50/80"
                     >
-                    <div className="space-y-1.5 max-w-2xl">
+                    <div className="space-y-1.5 min-w-0 flex-1 max-w-2xl">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono font-bold text-slate-900 text-xs">
                           {doc.quoteNumber}
@@ -1357,10 +1357,10 @@ export default function QuotationsPage() {
                       </p>
 
                       {doc.notes && (
-                        <div className="text-[11px] text-slate-600 bg-white/80 border border-slate-200/70 p-2 rounded-lg line-clamp-2">
-                          <strong className="text-slate-800">Requirements / Notes:</strong>{" "}
-                          {doc.notes}
-                        </div>
+                        <p className="text-xs text-slate-500 truncate">
+                          <span className="font-medium text-slate-700">Notes:</span>{" "}
+                          {doc.notes.split(/Product Reference Links:/i)[0]?.trim() || doc.notes}
+                        </p>
                       )}
 
                       {/* Direct Quick Contact Shortcuts */}
@@ -1371,7 +1371,7 @@ export default function QuotationsPage() {
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1 text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-md hover:bg-emerald-100"
+                            className="inline-flex items-center gap-1.5 text-[11px] font-medium bg-white text-slate-700 border border-slate-200 px-2.5 py-1 rounded-md hover:bg-slate-50 transition-colors"
                           >
                             <MessageSquare className="w-3 h-3 text-emerald-600" />
                             <span>WhatsApp</span>
@@ -1381,9 +1381,9 @@ export default function QuotationsPage() {
                           <a
                             href={`mailto:${doc.customerEmail}?subject=${encodeURIComponent(`Prayog India B2B Quotation - ${doc.quoteNumber}`)}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1 text-[10px] font-bold bg-sky-50 text-[#005CA9] border border-sky-200 px-2 py-0.5 rounded-md hover:bg-sky-100"
+                            className="inline-flex items-center gap-1.5 text-[11px] font-medium bg-white text-slate-700 border border-slate-200 px-2.5 py-1 rounded-md hover:bg-slate-50 transition-colors"
                           >
-                            <Mail className="w-3 h-3 text-[#00AEEF]" />
+                            <Mail className="w-3 h-3 text-sky-600" />
                             <span>Email</span>
                           </a>
                         )}
