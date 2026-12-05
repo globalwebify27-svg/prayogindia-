@@ -160,55 +160,79 @@ export async function POST(request: Request) {
         });
       }
 
-      for (const item of items) {
-        const prodId = item.productId || item.id;
-        const varId = item.variantId || item.variant?.id || null;
-        const qty = Math.max(1, Number(item.quantity) || 1);
+      const prodIds = Array.from(
+        new Set(
+          items
+            .map((item: { productId?: string; id?: string }) => item.productId || item.id)
+            .filter((id): id is string => Boolean(id)),
+        ),
+      );
 
-        if (!prodId) continue;
+      if (prodIds.length > 0) {
+        const [products, existingCartItems] = await Promise.all([
+          db.product.findMany({
+            where: { id: { in: prodIds }, inStock: true },
+            select: {
+              id: true,
+              stock: true,
+              inStock: true,
+              variants: { select: { id: true, stock: true } },
+            },
+          }),
+          db.cartItem.findMany({
+            where: { cartId: cart.id, productId: { in: prodIds } },
+            select: { id: true, productId: true, variantId: true, quantity: true },
+          }),
+        ]);
 
-        const product = await db.product.findUnique({
-          where: { id: prodId },
-          include: { variants: true },
-        });
+        const productMap = new Map(products.map((p) => [p.id, p]));
+        const existingMap = new Map(
+          existingCartItems.map((ci) => [`${ci.productId}:${ci.variantId ?? ""}`, ci]),
+        );
 
-        if (!product || !product.inStock) continue;
+        const writeOps: Promise<unknown>[] = [];
+        for (const item of items) {
+          const prodId = item.productId || item.id;
+          const varId = item.variantId || item.variant?.id || null;
+          const qty = Math.max(1, Number(item.quantity) || 1);
+          if (!prodId) continue;
 
-        let availableStock = product.stock;
-        if (varId) {
-          const variant = product.variants.find((v) => v.id === varId);
-          if (variant) {
-            availableStock = variant.stock;
+          const product = productMap.get(prodId);
+          if (!product) continue;
+
+          let availableStock = product.stock;
+          if (varId) {
+            const variant = product.variants.find((v) => v.id === varId);
+            if (variant) {
+              availableStock = variant.stock;
+            }
+          }
+          if (availableStock <= 0) continue;
+
+          const existingCartItem = existingMap.get(`${prodId}:${varId ?? ""}`);
+          if (existingCartItem) {
+            const mergedQty = Math.min(existingCartItem.quantity + qty, availableStock);
+            writeOps.push(
+              db.cartItem.update({
+                where: { id: existingCartItem.id },
+                data: { quantity: mergedQty },
+              }),
+            );
+          } else {
+            const initialQty = Math.min(qty, availableStock);
+            writeOps.push(
+              db.cartItem.create({
+                data: {
+                  cartId: cart.id,
+                  productId: prodId,
+                  variantId: varId,
+                  quantity: initialQty,
+                },
+              }),
+            );
           }
         }
-
-        if (availableStock <= 0) continue;
-
-        const existingCartItem = await db.cartItem.findFirst({
-          where: {
-            cartId: cart.id,
-            productId: prodId,
-            variantId: varId,
-          },
-        });
-
-        if (existingCartItem) {
-          const mergedQty = Math.min(existingCartItem.quantity + qty, availableStock);
-          await db.cartItem.update({
-            where: { id: existingCartItem.id },
-            data: { quantity: mergedQty },
-          });
-        } else {
-          const initialQty = Math.min(qty, availableStock);
-          await db.cartItem.create({
-            data: {
-              cartId: cart.id,
-              productId: prodId,
-              variantId: varId,
-              quantity: initialQty,
-            },
-          });
-        }
+        await Promise.all(writeOps);
       }
 
       // Return refreshed database cart

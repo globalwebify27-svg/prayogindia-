@@ -15,28 +15,15 @@ import {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Read session cookies
-  const customerCookie = request.cookies.get(AUTH_COOKIE_NAME);
-  const staffCookie = request.cookies.get(AUTH_STAFF_COOKIE_NAME);
-  const adminCookie = request.cookies.get(AUTH_ADMIN_COOKIE_NAME);
-
-  // Cryptographically verify customer session token
-  let customerUser: AuthSessionUser | null = null;
-  if (customerCookie?.value) {
-    customerUser = await verifySessionToken<AuthSessionUser>(customerCookie.value);
-  }
-
-  // Cryptographically verify staff user token
-  let staffUser: StaffSessionUser | null = null;
-  if (staffCookie?.value) {
-    staffUser = await verifySessionToken<StaffSessionUser>(staffCookie.value);
-  }
-
-  // Cryptographically verify admin user token
-  let adminUser: AdminSessionUser | null = null;
-  if (adminCookie?.value) {
-    adminUser = await verifySessionToken<AdminSessionUser>(adminCookie.value);
-  }
+  const isAccountRoute = pathname === "/account" || pathname.startsWith("/account/");
+  const isStoreRoute =
+    pathname === "/store" ||
+    pathname.startsWith("/store/") ||
+    pathname === "/storemanager" ||
+    pathname.startsWith("/storemanager/");
+  const isKioskRoute = pathname === "/kiosk" || pathname.startsWith("/kiosk/");
+  const isAdminRoute =
+    (pathname === "/admin" || pathname.startsWith("/admin/")) && pathname !== "/admin/login";
 
   // Helper to create redirect response with no-cache headers
   const redirectWithNoCache = (destination: string) => {
@@ -50,7 +37,11 @@ export async function proxy(request: NextRequest) {
   };
 
   // 1. Guard /account and /account/* routes (Customer authentication required)
-  if (pathname === "/account" || pathname.startsWith("/account/")) {
+  if (isAccountRoute) {
+    const customerCookie = request.cookies.get(AUTH_COOKIE_NAME);
+    const customerUser = customerCookie?.value
+      ? await verifySessionToken<AuthSessionUser>(customerCookie.value)
+      : null;
     if (!customerUser) {
       return redirectWithNoCache("/login");
     }
@@ -59,12 +50,11 @@ export async function proxy(request: NextRequest) {
   // 2. Guard /store, /store/* and /storemanager/* routes
   //    - /store/pos is accessible to POS_CASHIER, KIOSK_USER, STORE_MANAGER, REGIONAL_MANAGER, SUPER_ADMIN
   //    - Management routes (/store/dashboard, /store/staff, /store/reports, /store/inventory, etc.) allow ONLY STORE_MANAGER, REGIONAL_MANAGER, SUPER_ADMIN
-  if (
-    pathname === "/store" ||
-    pathname.startsWith("/store/") ||
-    pathname === "/storemanager" ||
-    pathname.startsWith("/storemanager/")
-  ) {
+  if (isStoreRoute) {
+    const staffCookie = request.cookies.get(AUTH_STAFF_COOKIE_NAME);
+    const staffUser = staffCookie?.value
+      ? await verifySessionToken<StaffSessionUser>(staffCookie.value)
+      : null;
     if (!staffUser) {
       return redirectWithNoCache("/login-staff");
     }
@@ -84,7 +74,11 @@ export async function proxy(request: NextRequest) {
   }
 
   // 3. Guard /kiosk/* routes (Only KIOSK_USER, POS_CASHIER, STORE_MANAGER, SUPER_ADMIN)
-  if (pathname === "/kiosk" || pathname.startsWith("/kiosk/")) {
+  if (isKioskRoute) {
+    const staffCookie = request.cookies.get(AUTH_STAFF_COOKIE_NAME);
+    const staffUser = staffCookie?.value
+      ? await verifySessionToken<StaffSessionUser>(staffCookie.value)
+      : null;
     if (
       !staffUser ||
       !["KIOSK_USER", "POS_CASHIER", "STORE_MANAGER", "SUPER_ADMIN"].includes(staffUser.role)
@@ -94,7 +88,14 @@ export async function proxy(request: NextRequest) {
   }
 
   // 4. Guard /admin and /admin/* routes (except /admin/login)
-  if ((pathname === "/admin" || pathname.startsWith("/admin/")) && pathname !== "/admin/login") {
+  if (isAdminRoute) {
+    const staffCookie = request.cookies.get(AUTH_STAFF_COOKIE_NAME);
+    const adminCookie = request.cookies.get(AUTH_ADMIN_COOKIE_NAME);
+    const [staffUser, adminUser] = await Promise.all([
+      staffCookie?.value ? verifySessionToken<StaffSessionUser>(staffCookie.value) : null,
+      adminCookie?.value ? verifySessionToken<AdminSessionUser>(adminCookie.value) : null,
+    ]);
+
     const isSuperAdmin = staffUser?.role === "SUPER_ADMIN";
     const isAdmin = adminUser?.role === "ADMIN";
 
@@ -107,16 +108,11 @@ export async function proxy(request: NextRequest) {
 
   // Attach anti-caching headers on all protected areas so browser back button after logout cannot render stale data
   if (
-    pathname === "/account" ||
-    pathname.startsWith("/account/") ||
+    isAccountRoute ||
     pathname === "/admin" ||
     pathname.startsWith("/admin/") ||
-    pathname === "/store" ||
-    pathname.startsWith("/store/") ||
-    pathname === "/storemanager" ||
-    pathname.startsWith("/storemanager/") ||
-    pathname === "/kiosk" ||
-    pathname.startsWith("/kiosk/")
+    isStoreRoute ||
+    isKioskRoute
   ) {
     response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     response.headers.set("Pragma", "no-cache");

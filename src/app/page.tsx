@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import type { TabType } from "@/components/Header";
 import { HeroSection } from "@/components/HeroSection";
 import { StatsSection } from "@/components/StatsSection";
@@ -22,8 +23,12 @@ import {
   TestimonialsSection,
 } from "@/components/AdditionalSections";
 import { ServicesSection } from "@/components/CompanySections";
-import { QuickViewModal } from "@/components/Modals";
 import type { Product } from "@/data/mockData";
+
+const QuickViewModal = dynamic(
+  () => import("@/components/Modals").then((m) => m.QuickViewModal),
+  { ssr: false }
+);
 import { useCartStore, useWishlistStore, useUIStore } from "@/store";
 import { useRouter } from "next/navigation";
 
@@ -264,11 +269,13 @@ export default function Home() {
             <StatsSection />
       </main>
 
-      <QuickViewModal
-        product={selectedQuickView}
-        onClose={() => setSelectedQuickView(null)}
-        onAddToCart={handleAddToCart}
-      />
+      {selectedQuickView && (
+        <QuickViewModal
+          product={selectedQuickView}
+          onClose={() => setSelectedQuickView(null)}
+          onAddToCart={handleAddToCart}
+        />
+      )}
     </div>
   );
 }

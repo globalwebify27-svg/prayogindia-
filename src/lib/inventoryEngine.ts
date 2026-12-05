@@ -672,14 +672,88 @@ export async function getProductMultiStoreBreakdown(
 
 /**
  * Get complete multi-store inventory matrix across all products from the database.
+ * Batches all products, stores, inventories, and store price overrides in 4 parallel queries
+ * instead of per-product N+1 queries.
  */
 export async function getMultiStoreInventoryMatrix() {
   try {
-    const products = await db.product.findMany({ select: { id: true } });
-    const results = await Promise.all(
-      products.map((p) => getProductMultiStoreBreakdown(p.id)),
-    );
-    return results.filter(Boolean);
+    const [products, dbStores, allInventories, allSettings] = await Promise.all([
+      db.product.findMany({
+        select: { id: true, sku: true, name: true, price: true },
+        orderBy: { name: "asc" },
+      }),
+      db.store.findMany({
+        orderBy: { code: "asc" },
+        select: { id: true, code: true, name: true, isCentralHub: true },
+      }),
+      db.storeInventory.findMany({
+        select: {
+          storeId: true,
+          productId: true,
+          quantity: true,
+          availableQuantity: true,
+          reservedQuantity: true,
+          status: true,
+        },
+      }),
+      db.storeProductSettings.findMany({
+        select: {
+          storeId: true,
+          productId: true,
+          priceOverride: true,
+        },
+      }),
+    ]);
+
+    const invMap = new Map<string, (typeof allInventories)[number]>();
+    for (const inv of allInventories) {
+      invMap.set(`${inv.storeId}:${inv.productId}`, inv);
+    }
+
+    const settingsMap = new Map<string, number | null>();
+    for (const s of allSettings) {
+      settingsMap.set(`${s.storeId}:${s.productId}`, s.priceOverride);
+    }
+
+    return products.map((product) => {
+      const storeStocks = {} as Record<string, StoreStockEntry>;
+      let totalNetworkStock = 0;
+
+      for (const st of dbStores) {
+        const sid = st.code.toLowerCase();
+        const key = `${st.id}:${product.id}`;
+        const inv = invMap.get(key);
+        const priceOverride = settingsMap.get(key);
+
+        const stock = inv?.quantity ?? 0;
+        const available = inv?.availableQuantity ?? 0;
+        const allocated = inv?.reservedQuantity ?? 0;
+        const status = (inv?.status as StockStatus) ?? computeStatus(stock);
+        const price = priceOverride ?? product.price;
+
+        totalNetworkStock += stock;
+        storeStocks[sid] = {
+          storeId: sid as StoreId,
+          storeName: st.name,
+          isCentral: st.isCentralHub || sid === "ranchi",
+          stock,
+          allocated,
+          available,
+          status,
+          price,
+        };
+      }
+
+      return {
+        productId: product.id,
+        sku: product.sku,
+        name: product.name,
+        basePrice: product.price,
+        centralStock: storeStocks.ranchi?.stock ?? 0,
+        storeStocks: storeStocks as Record<StoreId, StoreStockEntry>,
+        totalNetworkStock,
+      };
+    });
   } catch (err) {
     console.error("[inventoryEngine] getMultiStoreInventoryMatrix error:", err);
     return [];

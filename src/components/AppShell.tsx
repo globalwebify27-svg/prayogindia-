@@ -1,13 +1,27 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
 import { Header } from "@/components/Header";
 import { FooterSection } from "@/components/FooterSection";
-import { CartDrawer } from "@/components/CartDrawer";
 import { SuccessToast } from "@/components/SuccessToast";
-import { B2BModal } from "@/components/Modals";
-import { FloatingWhatsAppWidget } from "@/components/FloatingWhatsAppWidget";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
+
+const CartDrawer = dynamic(
+  () => import("@/components/CartDrawer").then((m) => m.CartDrawer),
+  { ssr: false }
+);
+const B2BModal = dynamic(
+  () => import("@/components/Modals").then((m) => m.B2BModal),
+  { ssr: false }
+);
+const FloatingWhatsAppWidget = dynamic(
+  () =>
+    import("@/components/FloatingWhatsAppWidget").then(
+      (m) => m.FloatingWhatsAppWidget
+    ),
+  { ssr: false }
+);
 import {
   useCartStore,
   useWishlistStore,
@@ -88,23 +102,27 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({
 
       {pathname !== "/checkout" && <FloatingWhatsAppWidget />}
 
-      <CartDrawer
-        isOpen={isCartOpen}
-        onClose={closeCart}
-        items={cart}
-        onUpdateQuantity={(id, delta) => updateQuantity(id, delta)}
-        onRemoveItem={(id) => removeFromCart(id)}
-        onOpenB2BModal={() => {
-          closeCart();
-          openB2BModal();
-        }}
-      />
+      {isCartOpen && (
+        <CartDrawer
+          isOpen={isCartOpen}
+          onClose={closeCart}
+          items={cart}
+          onUpdateQuantity={(id, delta) => updateQuantity(id, delta)}
+          onRemoveItem={(id) => removeFromCart(id)}
+          onOpenB2BModal={() => {
+            closeCart();
+            openB2BModal();
+          }}
+        />
+      )}
 
-      <B2BModal
-        isOpen={isB2BModalOpen}
-        onClose={closeB2BModal}
-        initialProduct={b2bInitialProduct || undefined}
-      />
+      {isB2BModalOpen && (
+        <B2BModal
+          isOpen={isB2BModalOpen}
+          onClose={closeB2BModal}
+          initialProduct={b2bInitialProduct || undefined}
+        />
+      )}
 
       <SuccessToast toast={toast} onClose={dismissToast} />
 

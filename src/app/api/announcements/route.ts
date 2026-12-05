@@ -19,7 +19,15 @@ export async function GET(request: Request) {
     const liveItems = sortNotifications(
       inMemoryNotifications.filter((n) => isNotificationLive(n)),
     );
-    return NextResponse.json({ success: true, data: liveItems }, { headers });
+    return NextResponse.json(
+      { success: true, data: liveItems },
+      {
+        headers: {
+          ...headers,
+          "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=180",
+        },
+      },
+    );
   }
 
   return NextResponse.json(

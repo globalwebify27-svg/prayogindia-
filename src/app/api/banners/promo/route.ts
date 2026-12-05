@@ -46,14 +46,17 @@ function savePromoBannerToDisk(banner: ProductPromoBanner): boolean {
 }
 
 export async function GET() {
-  const headers = getNoCacheHeaders();
   const banner = getPromoBannerFromDisk();
   return NextResponse.json(
     {
       success: true,
       data: banner,
     },
-    { headers }
+    {
+      headers: {
+        "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=180",
+      },
+    }
   );
 }
 

@@ -326,13 +326,6 @@ export default function PurchasesPage() {
     return () => cancelAnimationFrame(rafId);
   }, [fetchOrders]);
   useEffect(() => {
-    if (activeTab !== "suppliers") return;
-    const rafId = requestAnimationFrame(() => {
-      void fetchSuppliers();
-    });
-    return () => cancelAnimationFrame(rafId);
-  }, [activeTab, fetchSuppliers]);
-  useEffect(() => {
     const rafId = requestAnimationFrame(() => {
       void fetchStores();
       void fetchProducts();

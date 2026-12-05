@@ -36,15 +36,43 @@ export async function GET() {
 
   if (process.env.DATABASE_URL) {
     try {
-      // 1. Check Low Stock Items
-      const lowStockItems = await db.storeInventory.findMany({
-        where: { quantity: { lte: 5 } },
-        include: {
-          product: { select: { name: true } },
-          store: { select: { code: true } },
-        },
-        take: 5,
-      });
+      const [lowStockItems, pendingTransfers, pendingQuotes, openTickets] =
+        await Promise.all([
+          // 1. Check Low Stock Items
+          db.storeInventory.findMany({
+            where: { quantity: { lte: 5 } },
+            include: {
+              product: { select: { name: true } },
+              store: { select: { code: true } },
+            },
+            take: 5,
+          }),
+          // 2. Check Pending Transfers
+          db.stockTransfer.findMany({
+            where: { status: "PENDING" },
+            include: {
+              sourceStore: { select: { code: true } },
+              destinationStore: { select: { code: true } },
+            },
+            take: 5,
+          }),
+          // 3. Check Pending B2B Quotations
+          db.quotation
+            .findMany({
+              where: { status: "DRAFT" },
+              select: { id: true, quoteNumber: true },
+              take: 3,
+            })
+            .catch(() => []),
+          // 4. Check Open Support Tickets
+          db.supportTicket
+            .findMany({
+              where: { status: "OPEN" },
+              select: { id: true, ticketNumber: true, subject: true },
+              take: 4,
+            })
+            .catch(() => []),
+        ]);
 
       lowStockItems.forEach((item) => {
         notifications.push({
@@ -56,16 +84,6 @@ export async function GET() {
           link: "/admin/inventory",
           severity: item.quantity === 0 ? "critical" : "warning",
         });
-      });
-
-      // 2. Check Pending Transfers
-      const pendingTransfers = await db.stockTransfer.findMany({
-        where: { status: "PENDING" },
-        include: {
-          sourceStore: { select: { code: true } },
-          destinationStore: { select: { code: true } },
-        },
-        take: 5,
       });
 
       pendingTransfers.forEach((tr) => {
@@ -83,33 +101,17 @@ export async function GET() {
         });
       });
 
-      // 3. Check Pending B2B Quotations
-      const pendingQuotes = await db.quotation
-        .findMany({
-          where: { status: "DRAFT" },
-          take: 3,
-        })
-        .catch(() => []);
-
-      pendingQuotes.forEach((q: { id: string; quotationNumber?: string | null }) => {
+      pendingQuotes.forEach((q: { id: string; quoteNumber?: string | null }) => {
         notifications.push({
           id: `quote-${q.id}`,
           type: "B2B_QUOTATION",
-          title: `RFQ Quotation #${q.quotationNumber || q.id.slice(0, 6)}`,
+          title: `RFQ Quotation #${q.quoteNumber || q.id.slice(0, 6)}`,
           description: `B2B institutional quotation draft pending dispatch.`,
           timeAgo: "Action Needed",
           link: "/admin/quotations",
           severity: "info",
         });
       });
-
-      // 4. Check Open Support Tickets
-      const openTickets = await db.supportTicket
-        .findMany({
-          where: { status: "OPEN" },
-          take: 4,
-        })
-        .catch(() => []);
 
       openTickets.forEach((ticket: { id: string; ticketNumber?: string | null; subject?: string | null }) => {
         notifications.push({

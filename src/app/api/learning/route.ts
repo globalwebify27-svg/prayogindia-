@@ -38,27 +38,48 @@ export async function GET(request: Request) {
         ];
       }
 
-      const total = await db.learningContent.count({ where: whereClause });
+      const [total, items] = await Promise.all([
+        db.learningContent.count({ where: whereClause }),
+        db.learningContent.findMany({
+          where: whereClause,
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            category: true,
+            level: true,
+            readTime: true,
+            shortDescription: true,
+            bannerImage: true,
+            relatedProductIds: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+          orderBy: { createdAt: "desc" },
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+      ]);
       const totalPages = Math.ceil(total / limit) || 1;
 
-      const items = await db.learningContent.findMany({
-        where: whereClause,
-        orderBy: { createdAt: "desc" },
-        skip: (page - 1) * limit,
-        take: limit,
-      });
-
       if (items.length > 0) {
-        return NextResponse.json({
-          success: true,
-          data: {
-            items,
-            page,
-            limit,
-            total,
-            totalPages,
+        return NextResponse.json(
+          {
+            success: true,
+            data: {
+              items,
+              page,
+              limit,
+              total,
+              totalPages,
+            },
           },
-        });
+          {
+            headers: {
+              "Cache-Control": "public, max-age=60, s-maxage=120, stale-while-revalidate=300",
+            },
+          },
+        );
       }
     } catch (error) {
       console.warn(

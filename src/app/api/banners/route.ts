@@ -126,11 +126,14 @@ function saveBannersToDisk(banners: HeroBanner[]): boolean {
 }
 
 export async function GET(request: Request) {
-  const headers = getNoCacheHeaders();
   const { searchParams } = new URL(request.url);
   const activeOnly = searchParams.get("activeOnly") === "true";
 
-  // Always read fresh from disk — zero stale cache
+  // Public storefront banner requests can be cached briefly at CDN/browser; admin requests stay no-store
+  const headers = activeOnly
+    ? { "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=180" }
+    : getNoCacheHeaders();
+
   const banners = getBannersFromDisk();
   const list = activeOnly
     ? banners.filter((b) => b.isActive)

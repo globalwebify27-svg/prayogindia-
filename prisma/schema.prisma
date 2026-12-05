@@ -84,6 +84,8 @@ model StoreInventory {
   @@unique([storeId, productId])
   @@index([storeId])
   @@index([productId])
+  @@index([quantity])
+  @@index([status])
 }
 
 // ─────────────────────────────────────────────
@@ -178,6 +180,8 @@ model StockTransfer {
   @@index([transferNumber])
   @@index([sourceStoreId])
   @@index([destinationStoreId])
+  @@index([status])
+  @@index([createdAt])
 }
 
 model StockTransferItem {
@@ -315,6 +319,9 @@ model User {
 
   @@index([email])
   @@index([phone])
+  @@index([role])
+  @@index([customerType])
+  @@index([createdAt])
 }
 
 // 1.1 Customer OTP Verifications
@@ -397,6 +404,7 @@ model Category {
   products    Product[]
 
   @@index([slug])
+  @@index([parentId])
 }
 
 // 4. Products
@@ -441,6 +449,10 @@ model Product {
   @@index([slug])
   @@index([categoryId])
   @@index([brand])
+  @@index([inStock])
+  @@index([price])
+  @@index([rating])
+  @@index([createdAt])
 }
 
 // 5. Product Variants
@@ -458,6 +470,8 @@ model ProductVariant {
 
   cartItems  CartItem[]
   orderItems OrderItem[]
+
+  @@index([productId])
 }
 
 // 6. Product Images
@@ -468,6 +482,8 @@ model ProductImage {
   imageUrl  String
   altText   String?
   sortOrder Int      @default(0)
+
+  @@index([productId])
 }
 
 // 7. Cart & Cart Items
@@ -557,9 +573,12 @@ model Order {
   cancellation      OrderCancellation?
 
   @@index([userId])
+  @@index([userId, createdAt])
   @@index([status])
   @@index([paymentStatus])
   @@index([orderNumber])
+  @@index([customerType])
+  @@index([createdAt])
 }
 
 model OrderItem {
@@ -574,6 +593,9 @@ model OrderItem {
   productSku  String          // Historical Snapshot
   price       Float           // Purchase Price Snapshot
   quantity    Int
+
+  @@index([orderId])
+  @@index([productId])
 }
 
 // ─────────────────────────────────────────────
@@ -674,6 +696,7 @@ model LearningContent {
   updatedAt        DateTime @updatedAt
 
   @@index([slug])
+  @@index([createdAt])
 }
 
 // 13. Offers & Promotional Campaigns
@@ -693,6 +716,7 @@ model Offer {
   products            OfferProduct[]
 
   @@index([slug])
+  @@index([status])
 }
 
 model OfferProduct {
@@ -719,6 +743,8 @@ model SupportTicket {
   messages     SupportMessage[]
 
   @@index([userId])
+  @@index([status])
+  @@index([createdAt])
 }
 
 model SupportMessage {
@@ -728,6 +754,8 @@ model SupportMessage {
   sender    String        // Customer | Support Desk
   text      String
   createdAt DateTime      @default(now())
+
+  @@index([ticketId])
 }
 
 // 15. Customer Notifications
@@ -786,6 +814,7 @@ model Payment {
   @@index([utrNumber])
   @@index([status])
   @@index([method])
+  @@index([createdAt])
 }
 
 // 16b. Company Bank Details Configuration

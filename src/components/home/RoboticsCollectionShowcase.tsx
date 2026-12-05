@@ -94,9 +94,10 @@ export const RoboticsCollectionShowcase: React.FC<Props> = ({
                   alt={card.title}
                   width={600}
                   height={400}
+                  sizes="(max-width: 768px) 80vw, 25vw"
                   draggable={false}
                   className="card-zoom-img pointer-events-none select-none"
-                  loading={idx < 2 ? "eager" : "lazy"}
+                  loading="lazy"
                 />
 
                 {/* 2. Dark Gradient Overlay for Maximum Text Legibility */}

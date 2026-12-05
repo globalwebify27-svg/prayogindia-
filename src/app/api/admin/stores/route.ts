@@ -97,6 +97,8 @@ export async function GET() {
               select: { gatewayResponse: true },
             },
           },
+          orderBy: { createdAt: "desc" },
+          take: 1000,
         }),
       ]);
 

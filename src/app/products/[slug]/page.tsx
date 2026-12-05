@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { Metadata } from "next";
 import { db } from "@/lib/db";
 import { PRODUCTS, Product } from "@/data/mockData";
@@ -8,7 +9,7 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
-async function getProduct(rawSlug: string): Promise<Product | null> {
+const getProduct = cache(async function getProduct(rawSlug: string): Promise<Product | null> {
   const candidates = getCandidateSlugs(rawSlug);
   const mockFallback = findMockProduct(rawSlug);
 
@@ -213,7 +214,7 @@ async function getProduct(rawSlug: string): Promise<Product | null> {
   }
 
   return mockFallback || null;
-}
+});
 
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

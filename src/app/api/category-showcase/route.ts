@@ -37,7 +37,16 @@ export async function GET(request: Request) {
 
     items.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
-    return NextResponse.json({ success: true, data: items });
+    return NextResponse.json(
+      { success: true, data: items },
+      activeOnly
+        ? {
+            headers: {
+              "Cache-Control": "public, max-age=60, s-maxage=120, stale-while-revalidate=300",
+            },
+          }
+        : undefined,
+    );
   } catch (err: unknown) {
     return NextResponse.json(
       { success: false, message: (err instanceof Error ? err.message : undefined) || "Failed to load showcase categories." },

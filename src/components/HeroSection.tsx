@@ -84,13 +84,7 @@ export const HeroSection: React.FC<HeroProps> = ({
 
     async function loadBanners() {
       try {
-        const res = await fetch(`/api/banners?activeOnly=true&_t=${Date.now()}`, {
-          cache: "no-store",
-          headers: {
-            "Cache-Control": "no-cache",
-            Pragma: "no-cache",
-          },
-        });
+        const res = await fetch("/api/banners?activeOnly=true");
         if (!res.ok) return;
         const json = await res.json();
         if (isMounted && json?.success && Array.isArray(json.data) && json.data.length > 0) {
@@ -245,6 +239,7 @@ export const HeroSection: React.FC<HeroProps> = ({
                 alt={activeSlide.alt || "Prayog Banner"}
                 width={1920}
                 height={642}
+                sizes="100vw"
                 className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
                 draggable={false}
                 priority

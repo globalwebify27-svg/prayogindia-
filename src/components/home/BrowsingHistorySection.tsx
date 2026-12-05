@@ -11,6 +11,7 @@ import { useCartStore, useWishlistStore } from "@/store";
 import { haptic } from "@/utils/haptics";
 import { triggerFlyToCart } from "@/utils/flyToCart";
 import { getRecentlyViewedProducts, recordProductView } from "@/utils/recentProducts";
+import { fetchAndCacheLiveCatalog } from "@/lib/productCatalogCache";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 
 interface BrowsingHistorySectionProps {
@@ -44,11 +45,8 @@ export const BrowsingHistorySection: React.FC<BrowsingHistorySectionProps> = ({
     const loadProducts = async () => {
       let catalogProducts: Product[] = [];
       try {
-        const res = await fetch("/api/products?limit=50");
-        const json = await res.json();
-        if (json.success && Array.isArray(json.data)) {
-          catalogProducts = json.data;
-        }
+        const { products } = await fetchAndCacheLiveCatalog([]);
+        catalogProducts = products;
       } catch {
         // Fallback
       }

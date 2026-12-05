@@ -238,9 +238,7 @@ export const ShopByCategory: React.FC<Props> = ({ onSelectCategory }) => {
           }
         }
 
-        const res = await fetch("/api/category-showcase?activeOnly=true", {
-          cache: "no-store",
-        });
+        const res = await fetch("/api/category-showcase?activeOnly=true");
         if (!res.ok) return;
         const json = await res.json();
         if (

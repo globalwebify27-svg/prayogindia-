@@ -93,65 +93,92 @@ export async function GET(request: Request) {
           },
         },
         orderBy: { updatedAt: "desc" },
+        take: 200,
       });
 
-      // Enrich with live quote & order counts matching company name
-      const enriched = await Promise.all(
-        companies.map(async (comp) => {
-          const [quoteCount, orderList] = await Promise.all([
-            db.quotation.count({
-              where: {
-                OR: [
-                  { companyName: { equals: comp.name, mode: "insensitive" } },
-                  {
-                    customerEmail: comp.email
-                      ? { equals: comp.email, mode: "insensitive" }
-                      : undefined,
-                  },
-                ],
-              },
-            }),
-            db.order.findMany({
-              where: {
-                user: {
+      // Batch-fetch matching quotations and orders in 2 parallel queries instead of 2N per-company queries
+      const companyNames = companies.map((c) => c.name).filter(Boolean);
+      const companyEmails = companies
+        .map((c) => c.email)
+        .filter((e): e is string => Boolean(e));
+
+      const [allQuotes, allOrders] =
+        companies.length > 0
+          ? await Promise.all([
+              db.quotation.findMany({
+                where: {
                   OR: [
-                    { companyName: { equals: comp.name, mode: "insensitive" } },
-                    {
-                      email: comp.email
-                        ? { equals: comp.email, mode: "insensitive" }
-                        : undefined,
-                    },
+                    ...(companyNames.length > 0
+                      ? [{ companyName: { in: companyNames, mode: "insensitive" as const } }]
+                      : []),
+                    ...(companyEmails.length > 0
+                      ? [{ customerEmail: { in: companyEmails, mode: "insensitive" as const } }]
+                      : []),
                   ],
                 },
-              },
-              select: {
-                totalAmount: true,
-                status: true,
-                paymentStatus: true,
-                createdAt: true,
-              },
-              orderBy: { createdAt: "desc" },
-            }),
-          ]);
+                select: { companyName: true, customerEmail: true },
+              }),
+              db.order.findMany({
+                where: {
+                  user: {
+                    OR: [
+                      ...(companyNames.length > 0
+                        ? [{ companyName: { in: companyNames, mode: "insensitive" as const } }]
+                        : []),
+                      ...(companyEmails.length > 0
+                        ? [{ email: { in: companyEmails, mode: "insensitive" as const } }]
+                        : []),
+                    ],
+                  },
+                },
+                select: {
+                  totalAmount: true,
+                  paymentStatus: true,
+                  createdAt: true,
+                  user: { select: { companyName: true, email: true } },
+                },
+                orderBy: { createdAt: "desc" },
+              }),
+            ])
+          : [[], []];
 
-          const totalBusiness = orderList.reduce(
-            (sum, o) => sum + o.totalAmount,
-            0,
-          );
-          const outstanding = orderList
-            .filter((o) => o.paymentStatus === "PENDING")
-            .reduce((sum, o) => sum + o.totalAmount, 0);
+      const enriched = companies.map((comp) => {
+        const compNameLower = comp.name.toLowerCase();
+        const compEmailLower = comp.email?.toLowerCase() ?? null;
 
-          return {
-            ...comp,
-            quoteCount,
-            orderCount: orderList.length,
-            totalBusiness: Math.max(comp.totalBusiness, totalBusiness),
-            outstanding,
-            lastOrderDate: orderList[0]?.createdAt || null,
-          };
-        }),
-      );
+        let quoteCount = 0;
+        for (const q of allQuotes) {
+          if (
+            q.companyName?.toLowerCase() === compNameLower ||
+            (compEmailLower && q.customerEmail?.toLowerCase() === compEmailLower)
+          ) {
+            quoteCount += 1;
+          }
+        }
+
+        const orderList = allOrders.filter(
+          (o) =>
+            o.user.companyName?.toLowerCase() === compNameLower ||
+            (compEmailLower && o.user.email?.toLowerCase() === compEmailLower),
+        );
+
+        const totalBusiness = orderList.reduce(
+          (sum, o) => sum + o.totalAmount,
+          0,
+        );
+        const outstanding = orderList
+          .filter((o) => o.paymentStatus === "PENDING")
+          .reduce((sum, o) => sum + o.totalAmount, 0);
+
+        return {
+          ...comp,
+          quoteCount,
+          orderCount: orderList.length,
+          totalBusiness: Math.max(comp.totalBusiness, totalBusiness),
+          outstanding,
+          lastOrderDate: orderList[0]?.createdAt || null,
+        };
+      });
 
       return NextResponse.json({ success: true, data: enriched }, { headers });
     } catch (error: unknown) {

@@ -3,6 +3,10 @@ import { db } from "@/lib/db";
 import { CATEGORIES } from "@/data/mockData";
 import { buildCanonicalCategoryTree } from "@/lib/categoryResolver";
 
+const PUBLIC_CACHE_HEADERS = {
+  "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
+};
+
 // GET /api/categories - Public Customer Categories API (Top-Level Parent Categories + Subcategories)
 export async function GET() {
   try {
@@ -16,20 +20,26 @@ export async function GET() {
       });
       if (dbCategories.length > 0) {
         const tree = buildCanonicalCategoryTree(dbCategories);
-        return NextResponse.json({
-          success: true,
-          data: tree,
-          source: "database",
-        });
+        return NextResponse.json(
+          {
+            success: true,
+            data: tree,
+            source: "database",
+          },
+          { headers: PUBLIC_CACHE_HEADERS },
+        );
       }
     }
 
     const fallbackTree = buildCanonicalCategoryTree([]);
-    return NextResponse.json({
-      success: true,
-      data: fallbackTree.length > 0 ? fallbackTree : CATEGORIES,
-      source: "mock",
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        data: fallbackTree.length > 0 ? fallbackTree : CATEGORIES,
+        source: "mock",
+      },
+      { headers: PUBLIC_CACHE_HEADERS },
+    );
   } catch {
     return NextResponse.json(
       { success: false, message: "Failed to fetch categories" },

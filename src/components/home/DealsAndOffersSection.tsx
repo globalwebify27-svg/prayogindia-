@@ -122,6 +122,7 @@ export const DealsAndOffersSection: React.FC<Props> = ({ onShopDeals }) => {
                 src="/images/ecosystem/uavs-and-drones.jpg"
                 alt="STEM Robotics & UAV Deals"
                 fill
+                sizes="(max-width: 640px) 50vw, 25vw"
                 className="object-cover group-hover:scale-105 transition-transform duration-500 brightness-95"
               />
 
@@ -206,6 +207,7 @@ export const DealsAndOffersSection: React.FC<Props> = ({ onShopDeals }) => {
                 src="/images/pi_hero.jpg"
                 alt="Microcontrollers and Dev Boards"
                 fill
+                sizes="(max-width: 640px) 50vw, 25vw"
                 className="object-cover group-hover:scale-105 transition-transform duration-500 brightness-95"
               />
 
@@ -289,6 +291,7 @@ export const DealsAndOffersSection: React.FC<Props> = ({ onShopDeals }) => {
                 src="/images/categories/3d_printing.jpg"
                 alt="3D Printers and Filaments"
                 fill
+                sizes="(max-width: 640px) 50vw, 25vw"
                 className="object-cover group-hover:scale-105 transition-transform duration-500 brightness-95"
               />
 
@@ -372,6 +375,7 @@ export const DealsAndOffersSection: React.FC<Props> = ({ onShopDeals }) => {
                 src="/images/explore_products_banner.png"
                 alt="Pan India Fast Logistics Dispatch"
                 fill
+                sizes="(max-width: 640px) 50vw, 25vw"
                 className="object-cover group-hover:scale-105 transition-transform duration-500 brightness-95"
               />
 

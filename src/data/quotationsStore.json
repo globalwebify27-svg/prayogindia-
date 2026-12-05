@@ -219,7 +219,7 @@
     "gstin": null,
     "billingAddress": null,
     "shippingAddress": null,
-    "status": "SENT",
+    "status": "CONVERTED",
     "validUntil": "2026-12-19T11:08:11.202Z",
     "subtotal": 210700,
     "discountAmount": 0,
@@ -234,7 +234,7 @@
     "convertedAt": null,
     "createdByStaffId": null,
     "createdAt": "2026-11-19T11:08:11.203Z",
-    "updatedAt": "2026-11-19T11:18:14.110Z",
+    "updatedAt": "2026-12-05T07:19:34.382Z",
     "items": [
       {
         "id": "503e3827-7dc9-42d1-a3fd-e94b01df6444",

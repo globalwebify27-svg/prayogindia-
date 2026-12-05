@@ -46,13 +46,40 @@ import {
   saveSession,
   POS_BROADCAST_CHANNEL,
 } from "@/data/storeConfig";
+import dynamic from "next/dynamic";
 import { type Product } from "@/data/mockData";
-import { QuickViewModal } from "@/components/products/QuickViewModal";
-import { RoboticOrderSuccess } from "@/components/walk-in/RoboticOrderSuccess";
-import { SalesmanProfileDrawer } from "@/components/walk-in/SalesmanProfileDrawer";
 import { type StaffSessionUser } from "@/lib/staffAuth";
 import { OrderTruckButton } from "@/components/walk-in/OrderTruckButton";
-import { ProfessionalBillModal, type BillOrder } from "@/components/invoice/ProfessionalBillModal";
+import type { BillOrder } from "@/components/invoice/ProfessionalBillModal";
+
+const QuickViewModal = dynamic(
+  () =>
+    import("@/components/products/QuickViewModal").then(
+      (m) => m.QuickViewModal
+    ),
+  { ssr: false }
+);
+const RoboticOrderSuccess = dynamic(
+  () =>
+    import("@/components/walk-in/RoboticOrderSuccess").then(
+      (m) => m.RoboticOrderSuccess
+    ),
+  { ssr: false }
+);
+const SalesmanProfileDrawer = dynamic(
+  () =>
+    import("@/components/walk-in/SalesmanProfileDrawer").then(
+      (m) => m.SalesmanProfileDrawer
+    ),
+  { ssr: false }
+);
+const ProfessionalBillModal = dynamic(
+  () =>
+    import("@/components/invoice/ProfessionalBillModal").then(
+      (m) => m.ProfessionalBillModal
+    ),
+  { ssr: false }
+);
 import {
   buildCanonicalCategoryTree,
   resolveCanonicalCategoryPair,
