@@ -35,11 +35,14 @@ function createPosIdempotencyKey(): string {
 export default function StorePOSPage() {
   const [storeCode, setStoreCode] = useState("PATNA");
   const [storeName, setStoreName] = useState("Patna Branch");
-  const [inventoryList, setInventoryList] = useState<Array<Product & { localStock?: number; quantity?: number }>>([]);
+  const [inventoryList, setInventoryList] = useState<
+    Array<Product & { localStock?: number; availableQuantity?: number; quantity?: number }>
+  >([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedSubcategory, setSelectedSubcategory] = useState("All");
+  const [stockView, setStockView] = useState<"IN_STOCK" | "ALL">("IN_STOCK");
 
   // Customer & Bill Details
   const [customerName, setCustomerName] = useState("");
@@ -107,28 +110,45 @@ export default function StorePOSPage() {
       .finally(() => loadStoreData());
   }, []);
 
-  // Filter products by search, canonical parent category, and subcategory
-  const filteredProducts = inventoryList.filter((p) => {
-    const q = search.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      p.name?.toLowerCase().includes(q) ||
-      p.sku?.toLowerCase().includes(q) ||
-      p.category?.toLowerCase().includes(q) ||
-      p.subcategory?.toLowerCase().includes(q);
-    const matchesCat =
-      selectedCategory === "All" ||
-      p.category?.toLowerCase() === selectedCategory.toLowerCase();
-    const matchesSub =
-      selectedSubcategory === "All" ||
-      (p.subcategory || "").toLowerCase() === selectedSubcategory.toLowerCase();
-    return matchesSearch && matchesCat && matchesSub;
-  });
+  const getItemStock = (p: (typeof inventoryList)[number]) =>
+    p.localStock ?? p.availableQuantity ?? p.quantity ?? 0;
+
+  const inStockCount = inventoryList.filter((p) => getItemStock(p) > 0).length;
+
+  const baseStockList =
+    stockView === "IN_STOCK"
+      ? inventoryList.filter((p) => getItemStock(p) > 0)
+      : inventoryList;
+
+  // Filter products by store availability, search, canonical parent category, and subcategory
+  const filteredProducts = baseStockList
+    .filter((p) => {
+      const q = search.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        p.name?.toLowerCase().includes(q) ||
+        p.sku?.toLowerCase().includes(q) ||
+        p.category?.toLowerCase().includes(q) ||
+        p.subcategory?.toLowerCase().includes(q);
+      const matchesCat =
+        selectedCategory === "All" ||
+        p.category?.toLowerCase() === selectedCategory.toLowerCase();
+      const matchesSub =
+        selectedSubcategory === "All" ||
+        (p.subcategory || "").toLowerCase() === selectedSubcategory.toLowerCase();
+      return matchesSearch && matchesCat && matchesSub;
+    })
+    .sort((a, b) => {
+      const aStock = getItemStock(a);
+      const bStock = getItemStock(b);
+      if ((aStock > 0) !== (bStock > 0)) return bStock > 0 ? 1 : -1;
+      return (a.name || "").localeCompare(b.name || "");
+    });
 
   const categories = [
     "All",
     ...Array.from(
-      new Set(inventoryList.map((p) => p.category).filter((c): c is string => Boolean(c))),
+      new Set(baseStockList.map((p) => p.category).filter((c): c is string => Boolean(c))),
     ).sort((a, b) => a.localeCompare(b)),
   ];
 
@@ -291,7 +311,7 @@ export default function StorePOSPage() {
               <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
                 Store POS Billing Terminal
               </h1>
-              <span className="bg-[#2563EB] text-white text-[10px] font-black px-2 py-0.5 rounded-full uppercase">
+              <span className="bg-slate-100 text-slate-700 border border-slate-200/90 text-[10px] font-semibold px-2 py-0.5 rounded-md uppercase tracking-wider">
                 {storeCode}
               </span>
             </div>
@@ -317,17 +337,52 @@ export default function StorePOSPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left: Product Selector (7 cols) */}
         <div className="lg:col-span-7 bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xs">
-          {/* Search Bar & Categories */}
+          {/* Search Bar & Store Stock Filter */}
           <div className="space-y-3">
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Scan barcode, SKU, or search components (e.g. PRG-ARD-001)..."
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 pl-10 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#2563EB] transition-all font-mono"
-              />
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Scan barcode, SKU, or search components (e.g. PRG-ARD-001)..."
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 pl-10 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#2563EB] transition-all font-mono"
+                />
+              </div>
+
+              <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 shrink-0 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStockView("IN_STOCK");
+                    setSelectedCategory("All");
+                    setSelectedSubcategory("All");
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                    stockView === "IN_STOCK"
+                      ? "bg-white text-slate-900 shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  In Store ({inStockCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStockView("ALL");
+                    setSelectedCategory("All");
+                    setSelectedSubcategory("All");
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                    stockView === "ALL"
+                      ? "bg-white text-slate-900 shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  All Catalog ({inventoryList.length})
+                </button>
+              </div>
             </div>
 
             {/* Category & Subcategory Pills */}
@@ -381,9 +436,32 @@ export default function StorePOSPage() {
           </div>
 
           {/* Product Grid */}
+          {filteredProducts.length === 0 ? (
+            <div className="py-12 px-4 text-center space-y-2.5">
+              <p className="text-sm font-semibold text-slate-700">
+                {stockView === "IN_STOCK" && inStockCount === 0
+                  ? `No in-stock products mapped to ${storeCode} yet`
+                  : "No matching products found"}
+              </p>
+              <p className="text-xs text-slate-500">
+                {stockView === "IN_STOCK"
+                  ? "Transfer stock to this branch or switch to All Catalog to view unstocked SKUs."
+                  : "Try a different SKU, product name, or category."}
+              </p>
+              {stockView === "IN_STOCK" && inventoryList.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setStockView("ALL")}
+                  className="mt-1 inline-flex items-center px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                >
+                  View All Catalog ({inventoryList.length})
+                </button>
+              )}
+            </div>
+          ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[560px] overflow-y-auto pr-1">
             {filteredProducts.map((p) => {
-              const stock = p.localStock ?? p.quantity ?? 20;
+              const stock = getItemStock(p);
               const isOutOfStock = stock <= 0;
               const inCartItem = cart.find((i) => i.product.id === p.id);
 
@@ -441,6 +519,7 @@ export default function StorePOSPage() {
               );
             })}
           </div>
+          )}
         </div>
 
         {/* Right: Active POS Billing Register (5 cols) */}
