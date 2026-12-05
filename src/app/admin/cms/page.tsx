@@ -376,98 +376,76 @@ export default function AdminCMSPage() {
           </button>
         </div>
 
-        {/* Notifications Grid */}
-        <div className="space-y-3">
+        {/* Notifications List */}
+        <div className="divide-y divide-slate-100">
           {notifications.map((notif, index) => {
             const isLive = isNotificationLive(notif);
 
             return (
               <div
                 key={notif.id}
-                className={`p-4 rounded-2xl border transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
-                  isLive
-                    ? "bg-slate-50 border-slate-200 hover:border-slate-300"
-                    : "bg-slate-100/60 border-slate-200/80 opacity-75"
+                className={`py-3.5 first:pt-1 last:pb-1 flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition-opacity ${
+                  isLive ? "opacity-100" : "opacity-65"
                 }`}
               >
-                {/* Left: Tag, Text, Priority, Link */}
-                <div className="space-y-2 flex-1 min-w-0">
+                {/* Left: Tag, Status, Text, Link */}
+                <div className="space-y-1 flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    {/* Display Order Badge */}
-                    <span className="w-6 h-6 rounded-lg bg-slate-200 text-slate-700 text-xs font-mono font-black flex items-center justify-center">
+                    <span className="text-[11px] font-bold text-slate-400 tabular-nums">
                       #{notif.displayOrder}
                     </span>
 
-                    {/* Badge Tag */}
                     <span
-                      className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-md ${
+                      className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-md ${
                         notif.priority === "CRITICAL"
-                          ? "bg-red-100 text-red-800 border border-red-200"
+                          ? "bg-red-50 text-red-700 border border-red-200"
                           : notif.priority === "HIGH"
-                            ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                             : notif.priority === "MEDIUM"
-                              ? "bg-amber-100 text-amber-900 border border-amber-200"
-                              : "bg-blue-100 text-blue-800 border border-blue-200"
+                              ? "bg-amber-50 text-amber-800 border border-amber-200"
+                              : "bg-blue-50 text-blue-700 border border-blue-200"
                       }`}
                     >
                       {notif.badgeTag}
                     </span>
 
-                    {/* Priority Indicator */}
-                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded bg-slate-200 text-slate-700">
-                      Priority: {notif.priority}
-                    </span>
-
-                    {/* Live Status Indicator */}
                     {isLive ? (
-                      <span className="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        LIVE ON SITE
+                      <span className="text-[10px] font-bold text-emerald-700 flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        Live
                       </span>
                     ) : (
-                      <span className="text-[10px] font-bold text-slate-500 bg-slate-200/80 px-2 py-0.5 rounded-full">
-                        {!notif.isActive ? "DISABLED" : "SCHEDULED / EXPIRED"}
+                      <span className="text-[10px] font-semibold text-slate-400">
+                        {!notif.isActive ? "Off" : "Scheduled"}
                       </span>
                     )}
                   </div>
 
-                  {/* Announcement Text */}
-                  <h4 className="text-sm font-black text-slate-900 leading-snug">
+                  <p className="text-sm font-bold text-slate-900 leading-snug">
                     {notif.text}
-                  </h4>
+                  </p>
 
-                  {/* Metadata: Link & Scheduling Details */}
                   <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
                     <span className="flex items-center gap-1">
-                      <ExternalLink className="w-3 h-3 text-[#00AEEF]" />
-                      <span>Link:</span>
-                      <strong className="text-slate-700 font-mono">
-                        {notif.link}
-                      </strong>
+                      <ExternalLink className="w-3 h-3 text-[#2563EB]" />
+                      <span className="font-mono text-slate-600">{notif.link}</span>
                     </span>
 
                     {(notif.startDate || notif.endDate) && (
-                      <span className="flex items-center gap-1 font-mono text-[10px] bg-white px-2 py-0.5 rounded border border-slate-200">
-                        <Calendar className="w-3 h-3 text-slate-400" />
+                      <span className="flex items-center gap-1 text-[11px] text-slate-400">
+                        <Calendar className="w-3 h-3" />
                         <span>
-                          Schedule:{" "}
-                          {notif.startDate
-                            ? notif.startDate.replace("T", " ")
-                            : "Immediate"}{" "}
-                          →{" "}
-                          {notif.endDate
-                            ? notif.endDate.replace("T", " ")
-                            : "Indefinite"}
+                          {notif.startDate ? notif.startDate.split("T")[0] : "Now"} →{" "}
+                          {notif.endDate ? notif.endDate.split("T")[0] : "Ongoing"}
                         </span>
                       </span>
                     )}
                   </div>
                 </div>
 
-                {/* Right Action Controls: Order Shift, Enable/Disable, Edit, Delete */}
-                <div className="flex items-center gap-2 shrink-0 border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-200">
-                  {/* Order shift buttons */}
-                  <div className="flex items-center bg-white rounded-xl border border-slate-200 p-0.5">
+                {/* Right Action Controls */}
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center bg-slate-50 rounded-lg border border-slate-200 p-0.5">
                     <button
                       onClick={() => handleMoveOrder(index, "up")}
                       disabled={index === 0}
@@ -486,16 +464,15 @@ export default function AdminCMSPage() {
                     </button>
                   </div>
 
-                  {/* Enable / Disable Toggle Switch */}
                   <button
                     onClick={() => handleToggleActive(notif)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black uppercase transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       notif.isActive
                         ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                        : "bg-slate-200 text-slate-700 hover:bg-slate-300"
+                        : "bg-slate-200 text-slate-600 hover:bg-slate-300"
                     }`}
                   >
-                    {notif.isActive ? "Enabled" : "Disabled"}
+                    {notif.isActive ? "Active" : "Off"}
                   </button>
 
                   {/* Edit Button */}
