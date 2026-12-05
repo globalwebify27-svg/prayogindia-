@@ -332,42 +332,35 @@ export default function AdminLogisticsPage() {
   });
 
   return (
-    <div className="p-6 sm:p-8 space-y-8 animate-in fade-in duration-300">
-      {/* 1. Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="p-4 sm:p-6 space-y-5 animate-in fade-in duration-300">
+      {/* 1. Minimal Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#00AEEF] bg-[#E0F7FC] px-3.5 py-1 rounded-full border border-[#00AEEF]/20">
-              Section 28 · Dynamic Shipping Calculation &amp; Logistics Hub
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
-            Shipping Rates &amp; Carrier Dispatch
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+            Shipping &amp; Logistics
           </h1>
-          <p className="text-xs text-slate-500">
-            Calculate accurate shipping charges based on weight slabs (0–500g:
-            ₹80, 500g–1kg: ₹120, 1kg–2kg: ₹180), shipping zones, courier
-            partners, freight modes, and product restrictions.
+          <p className="text-xs text-slate-500 mt-0.5">
+            Manage shipping rates, estimate delivery fees, and dispatch courier shipments.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={fetchShipments}
             disabled={loading}
-            className="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+            className="px-3 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl font-semibold text-xs flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
             title="Reload Shipments"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            <span className="hidden sm:inline">Refresh</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
           </button>
 
           <button
             onClick={() => setShowManifestModal(true)}
-            className="bg-[#00AEEF] hover:bg-[#0096D6] text-white px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-md active:scale-95 cursor-pointer transition-all"
+            className="bg-[#0B0F6B] hover:bg-[#1E3A8A] text-white px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-1.5 shadow-xs active:scale-95 cursor-pointer transition-all whitespace-nowrap"
           >
             <Plus className="w-4 h-4 text-[#FFC20E]" />
-            <span>Create Shipment &amp; Generate AWB</span>
+            <span>New Shipment</span>
           </button>
         </div>
       </div>
@@ -390,55 +383,44 @@ export default function AdminLogisticsPage() {
         </div>
       )}
 
-      {/* 2. Section 28 Configurable Weight Slab Rate Table */}
-      <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-2xs space-y-4">
+      {/* 2. Weight Slab Rates */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <div>
-            <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-              <Scale className="w-4 h-4 text-[#00AEEF]" /> Section 28 Weight
-              Slab Rate Table (Configurable)
-            </h2>
-            <p className="text-xs text-slate-500">
-              Configurable base rates per gram slab, zone multipliers, and DGCA
-              battery handling charges.
-            </p>
-          </div>
-          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-            Free Shipping Threshold: ₹
-            {rateTable.freeShippingThreshold.toLocaleString()}
+          <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+            <Scale className="w-4 h-4 text-[#2563EB]" /> Weight Slab Rates
+          </h2>
+          <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full w-fit">
+            Free shipping over ₹{rateTable.freeShippingThreshold.toLocaleString()}
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {rateTable.slabs.map((slab) => (
             <div
               key={slab.id}
-              className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2 relative"
+              className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-3.5 space-y-2"
             >
               <div className="flex items-center justify-between">
-                <span className="font-extrabold text-slate-900 text-xs">
+                <span className="font-bold text-slate-700 text-xs">
                   {slab.label}
                 </span>
                 <button
                   onClick={() => setEditingSlab(slab)}
-                  className="p-1.5 hover:bg-white rounded-lg text-slate-500 hover:text-slate-900 transition-colors"
-                  title="Edit Slab Base Rate"
+                  className="p-1 hover:bg-white rounded-md text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
+                  title="Edit Rate"
                 >
                   <Edit2 className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              <div className="text-2xl font-black text-slate-900 flex items-baseline gap-1">
-                <span>₹{slab.baseRateRupees}</span>
-                <span className="text-[10px] text-slate-400 font-bold uppercase">
-                  Base Surcharge
-                </span>
+              <div className="text-xl font-black text-[#0B0F6B]">
+                ₹{slab.baseRateRupees}
               </div>
 
-              <div className="text-[10px] text-slate-500 space-y-0.5 border-t border-slate-200/80 pt-2">
+              <div className="text-[11px] text-slate-500 space-y-0.5 border-t border-slate-200/70 pt-2">
                 <div className="flex justify-between">
-                  <span>Within Ranchi:</span>
-                  <strong>
+                  <span>Ranchi</span>
+                  <strong className="text-slate-700">
                     ₹
                     {Math.round(
                       slab.baseRateRupees *
@@ -447,8 +429,8 @@ export default function AdminLogisticsPage() {
                   </strong>
                 </div>
                 <div className="flex justify-between">
-                  <span>Metro to Metro:</span>
-                  <strong>
+                  <span>Metro</span>
+                  <strong className="text-slate-700">
                     ₹
                     {Math.round(
                       slab.baseRateRupees *
@@ -457,8 +439,8 @@ export default function AdminLogisticsPage() {
                   </strong>
                 </div>
                 <div className="flex justify-between">
-                  <span>Rest of India:</span>
-                  <strong>
+                  <span>Rest of India</span>
+                  <strong className="text-slate-700">
                     ₹
                     {Math.round(
                       slab.baseRateRupees *
@@ -472,165 +454,136 @@ export default function AdminLogisticsPage() {
         </div>
       </div>
 
-      {/* 3. Section 28 Live Shipping Charge Calculator Simulator */}
-      <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-2xs space-y-4">
+      {/* 3. Shipping Calculator */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-            <Layers className="w-4 h-4 text-[#00AEEF]" /> Section 28 Live
-            Shipping Charge Calculator Simulator
+          <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+            <Layers className="w-4 h-4 text-[#2563EB]" /> Shipping Rate Estimator
           </h2>
-          <span className="text-xs text-slate-400 font-bold">
-            Multi-Parameter Dynamic Calculation
-          </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Weight (Grams)
+            <label className="block font-semibold text-slate-600 mb-1">
+              Weight (g)
             </label>
             <input
               type="number"
               value={simWeightGm}
               onChange={(e) => setSimWeightGm(Number(e.target.value))}
-              className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-900"
+              className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl font-semibold text-slate-900"
             />
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Destination PIN
+            <label className="block font-semibold text-slate-600 mb-1">
+              PIN Code
             </label>
             <input
               type="text"
               maxLength={6}
               value={simPin}
               onChange={(e) => setSimPin(e.target.value.replace(/\D/g, ""))}
-              className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono font-bold text-slate-900"
+              className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl font-mono font-semibold text-slate-900"
             />
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Destination City
+            <label className="block font-semibold text-slate-600 mb-1">
+              City
             </label>
             <input
               type="text"
               value={simCity}
               onChange={(e) => setSimCity(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-900"
+              className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl font-semibold text-slate-900"
             />
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Courier Partner
+            <label className="block font-semibold text-slate-600 mb-1">
+              Courier
             </label>
             <select
               value={simCourier}
               onChange={(e) => setSimCourier(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-900"
+              className="w-full bg-slate-50 border border-slate-200 px-2.5 py-2 rounded-xl font-semibold text-slate-900"
             >
-              <option value="DELHIVERY">Delhivery Express</option>
-              <option value="SHIPROCKET">Shiprocket Multi-Carrier</option>
+              <option value="DELHIVERY">Delhivery</option>
+              <option value="SHIPROCKET">Shiprocket</option>
               <option value="XPRESSBEES">Xpressbees</option>
-              <option value="BLUEDART">Blue Dart Aviation</option>
+              <option value="BLUEDART">Blue Dart</option>
             </select>
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Freight Mode
+            <label className="block font-semibold text-slate-600 mb-1">
+              Mode
             </label>
             <select
               value={simMode}
               onChange={(e) => setSimMode(e.target.value as "Surface Freight" | "Air Freight")}
-              className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-900"
+              className="w-full bg-slate-50 border border-slate-200 px-2.5 py-2 rounded-xl font-semibold text-slate-900"
             >
-              <option value="Surface Freight">Surface Freight (Ground)</option>
-              <option value="Air Freight">Air Freight (Express Flight)</option>
+              <option value="Surface Freight">Surface</option>
+              <option value="Air Freight">Air Express</option>
             </select>
           </div>
 
           <div>
-            <label className="block font-bold text-slate-700 mb-1">
-              Order Subtotal (₹)
+            <label className="block font-semibold text-slate-600 mb-1">
+              Subtotal (₹)
             </label>
             <input
               type="number"
               value={simSubtotal}
               onChange={(e) => setSimSubtotal(Number(e.target.value))}
-              className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-900"
+              className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl font-semibold text-slate-900"
             />
           </div>
         </div>
 
-        {/* Battery Restriction Toggle */}
-        <div className="flex items-center gap-2 pt-1">
-          <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={simIsBattery}
-              onChange={(e) => setSimIsBattery(e.target.checked)}
-              className="w-4 h-4 rounded text-amber-600 accent-amber-600"
-            />
-            <span>
-              Contains LiPo / Lithium Battery or Hazardous Item (+₹
-              {rateTable.hazardousSurcharge} Dangerous Goods Handling Fee)
-            </span>
-          </label>
-        </div>
-
-        {/* Simulation Output Card */}
-        <div className="bg-[#E0F7FC]/30 border border-[#00AEEF]/30 rounded-2xl p-4 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="space-y-1 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="font-black text-slate-900">
-                Computed Zone: {simResult.zone}
+        {/* Battery Restriction Toggle & Result Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3">
+          <div className="space-y-1">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={simIsBattery}
+                onChange={(e) => setSimIsBattery(e.target.checked)}
+                className="w-3.5 h-3.5 rounded accent-amber-600"
+              />
+              <span>
+                Battery / Hazardous item (+₹{rateTable.hazardousSurcharge} fee)
               </span>
-              <span className="text-[10px] bg-slate-100 px-2 py-0.5 rounded font-bold">
-                Weight Slab: {simResult.slabLabel}
-              </span>
+            </label>
+            <div className="text-[11px] text-slate-500">
+              Zone: <strong className="text-slate-700">{simResult.zone}</strong> • Slab: <strong className="text-slate-700">{simResult.slabLabel}</strong>
             </div>
-            <p className="text-slate-500">
-              Base: ₹{simResult.baseRate} × Zone Mult (
-              {simResult.zoneMultiplier}) × Courier (
-              {simResult.courierMultiplier}){" "}
-              {simResult.hazardousFee > 0 &&
-                `+ Hazardous Fee (₹${simResult.hazardousFee})`}
-            </p>
           </div>
 
-          <div className="text-right">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block">
-              Final Calculated Shipping Charge
+          <div className="flex items-baseline sm:flex-col sm:items-end justify-between gap-2 shrink-0">
+            <span className="text-[10px] uppercase font-bold text-slate-400">
+              Estimated Fee
             </span>
-            <div className="text-2xl font-black text-slate-900">
+            <div className="text-xl font-black text-[#0B0F6B]">
               {simResult.isFreeThresholdApplied ? (
-                <span className="text-emerald-600">
-                  FREE (Order &gt; ₹2,000)
-                </span>
+                <span className="text-emerald-600">FREE</span>
               ) : (
-                <span className="text-[#00AEEF]">
-                  ₹{simResult.chargeRupees}
-                </span>
+                <span>₹{simResult.chargeRupees}</span>
               )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* 4. Active Shipments & Manifest Table */}
-      <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-2xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+      {/* 4. Shipments Table */}
+      <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
-            <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-              <Box className="w-4 h-4 text-[#00AEEF]" /> Active Shipments &amp;
-              Live Manifests
+            <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+              <Box className="w-4 h-4 text-[#2563EB]" /> Active Shipments
             </h2>
-            <p className="text-xs text-slate-500">
-              Live courier tracking, AWB assignments, and shipping labels.
-            </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-3">
