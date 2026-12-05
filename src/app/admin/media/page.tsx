@@ -501,10 +501,10 @@ export default function MediaLibraryPage() {
             <button
               key={folder}
               onClick={() => setSelectedFolder(folder)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
                 selectedFolder === folder
-                  ? "bg-[#E0F7FC] text-[#00AEEF] border border-[#00AEEF]/40"
-                  : "text-slate-600 hover:bg-slate-100"
+                  ? "bg-[#E0F7FC] text-[#00AEEF] border-[#00AEEF]/40"
+                  : "border-transparent text-slate-600 hover:bg-slate-100"
               }`}
             >
               {folder} (
@@ -520,8 +520,9 @@ export default function MediaLibraryPage() {
       {/* ======================================================== */}
       {/* Media Assets Display: Grid or Table */}
       {/* ======================================================== */}
+      <div className="min-h-[480px]">
       {viewMode === "grid" ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 items-start">
           {filteredAssets.map((asset) => (
             <div
               key={asset.id}
@@ -721,6 +722,7 @@ export default function MediaLibraryPage() {
           </div>
         </div>
       )}
+      </div>
 
       {/* ======================================================== */}
       {/* Modal: Asset Detail & SEO Alt Text Manager */}
