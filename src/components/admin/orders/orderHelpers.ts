@@ -199,22 +199,22 @@ export const ORDER_STATUSES = [
 export function getStatusPillClasses(status: string): string {
   const s = (status || "").toUpperCase();
   if (s.includes("DELIVERED") || s.includes("CONFIRMED")) {
-    return "bg-emerald-50 text-emerald-700 border-emerald-300";
+    return "bg-emerald-50/70 text-emerald-700 border-emerald-200/80";
   }
   if (
     s.includes("SHIPPED") ||
     s.includes("PACKED") ||
     s.includes("OUT_FOR_DELIVERY")
   ) {
-    return "bg-sky-50 text-sky-700 border-sky-300";
+    return "bg-sky-50/70 text-sky-700 border-sky-200/80";
   }
   if (s.includes("PROCESSING")) {
-    return "bg-blue-50 text-blue-700 border-blue-300";
+    return "bg-blue-50/70 text-blue-700 border-blue-200/80";
   }
   if (s.includes("CANCEL")) {
-    return "bg-rose-50 text-rose-700 border-rose-300";
+    return "bg-rose-50/70 text-rose-700 border-rose-200/80";
   }
-  return "bg-amber-50 text-amber-800 border-amber-300";
+  return "bg-amber-50/70 text-amber-700 border-amber-200/80";
 }
 
 export function formatCustomerAddress(rawAddr?: string): string {

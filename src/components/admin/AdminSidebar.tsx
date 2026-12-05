@@ -310,29 +310,11 @@ const getNavIconColor = (href: string, isActive: boolean) => {
 };
 
 const getBadgeStyle = (badge: string, isActive: boolean) => {
+  void badge;
   if (isActive) {
-    return "bg-white/20 text-white border border-white/30 text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider";
+    return "bg-white/20 text-white border border-white/25 text-[9px] font-semibold px-1.5 py-0.5 rounded uppercase tracking-wider";
   }
-  const b = badge.toUpperCase();
-  if (b === "LIVE") {
-    return "bg-[#0084FF] text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider shadow-xs";
-  }
-  if (b.includes("NEFT") || b.includes("UPI")) {
-    return "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase";
-  }
-  if (b === "NEW") {
-    return "bg-[#10B981] text-slate-950 text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider";
-  }
-  if (b === "HOME") {
-    return "bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase";
-  }
-  if (b === "ABOUT") {
-    return "bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[9px] font-bold px-2 py-0.5 rounded-full uppercase";
-  }
-  if (b === "SUPER ADMIN") {
-    return "bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[8px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider";
-  }
-  return "bg-[#0084FF] text-white text-[9px] font-black px-2 py-0.5 rounded-full uppercase tracking-wider";
+  return "bg-white/10 text-blue-100/80 border border-white/15 text-[9px] font-semibold px-1.5 py-0.5 rounded uppercase tracking-wider";
 };
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({

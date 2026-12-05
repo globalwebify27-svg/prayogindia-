@@ -1055,7 +1055,7 @@ export default function AdminOrdersPage() {
                             onChange={(e) =>
                               handleStatusChange(ord.id || ord.orderNumber || "", e.target.value)
                             }
-                            className={`appearance-none font-bold text-[10px] pl-2.5 pr-5 py-1 rounded-full border cursor-pointer focus:outline-none transition-all shadow-2xs tracking-wide uppercase ${getStatusPillClasses(
+                            className={`appearance-none font-semibold text-[11px] pl-2.5 pr-6 py-1 rounded-md border cursor-pointer focus:outline-none transition-colors tracking-wide uppercase ${getStatusPillClasses(
                               ord.status || ""
                             )}`}
                           >
@@ -1181,11 +1181,11 @@ export default function AdminOrdersPage() {
 
                           <div className="mt-1 flex items-center gap-1 flex-wrap">
                             {ordChannel === "WEBSITE" ? (
-                              <span className="inline-flex items-center gap-1 bg-sky-50 text-[#005CA9] border border-sky-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
+                              <span className="inline-flex items-center gap-1 bg-slate-100 text-slate-700 border border-slate-200/80 px-1.5 py-0.5 rounded-md text-[10px] font-medium">
                                 Website Online
                               </span>
                             ) : ordChannel === "WALK_IN" ? (
-                              <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
+                              <span className="inline-flex items-center gap-1 bg-slate-100 text-slate-700 border border-slate-200/80 px-1.5 py-0.5 rounded-md text-[10px] font-medium">
                                 {formatStoreBranchLabel(
                                   ord.storeCode || extractOrderStoreCode(ord),
                                   ord.storeName,
@@ -1193,7 +1193,7 @@ export default function AdminOrdersPage() {
                                 Walk-in
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 bg-purple-50 text-purple-800 border border-purple-200/90 px-1.5 py-0.2 rounded text-[9px] font-bold uppercase tracking-wider">
+                              <span className="inline-flex items-center gap-1 bg-slate-100 text-slate-700 border border-slate-200/80 px-1.5 py-0.5 rounded-md text-[10px] font-medium">
                                 Mobile App
                               </span>
                             )}
@@ -1370,7 +1370,7 @@ export default function AdminOrdersPage() {
                               onChange={(e) =>
                                 handleStatusChange(ord.id || ord.orderNumber || "", e.target.value)
                               }
-                              className={`appearance-none font-bold text-[11px] pl-3 pr-6 py-1 rounded-full border cursor-pointer focus:outline-none transition-all shadow-2xs tracking-wide uppercase ${getStatusPillClasses(
+                              className={`appearance-none font-semibold text-[11px] pl-2.5 pr-6 py-1 rounded-md border cursor-pointer focus:outline-none transition-colors tracking-wide uppercase ${getStatusPillClasses(
                                 ord.status || ""
                               )}`}
                             >
