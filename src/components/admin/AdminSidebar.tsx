@@ -66,13 +66,18 @@ interface NavGroup {
 
 const NAV_GROUPS: NavGroup[] = [
   {
-    group: "ORDERS & SALES",
+    group: "SALES & ORDERS",
     items: [
       {
         label: "Order Management",
         href: "/admin/orders",
         icon: ShoppingBag,
         badge: "LIVE",
+      },
+      {
+        label: "Walk-in POS Desk",
+        href: "/admin/pos",
+        icon: Tablet,
       },
       {
         label: "Cancellation Desk",
@@ -86,16 +91,15 @@ const NAV_GROUPS: NavGroup[] = [
         icon: History,
       },
       {
-        label: "Walk-in POS Desk",
-        href: "/admin/pos",
-        icon: Tablet,
+        label: "Shipping & Logistics",
+        href: "/admin/logistics",
+        icon: PackageCheck,
       },
-      {
-        label: "Payment Management",
-        href: "/admin/payments",
-        icon: CreditCard,
-        badge: "NEFT",
-      },
+    ],
+  },
+  {
+    group: "B2B & ENQUIRIES",
+    items: [
       {
         label: "B2B Enquiries & Quotes",
         href: "/admin/quotations",
@@ -103,20 +107,35 @@ const NAV_GROUPS: NavGroup[] = [
         badge: "B2B",
       },
       {
+        label: "B2B Relationships",
+        href: "/admin/relationships",
+        icon: Handshake,
+      },
+      {
         label: "Service Enquiries",
         href: "/admin/services",
         icon: Wrench,
         badge: "NEW",
       },
+      {
+        label: "Support Desk",
+        href: "/admin/support",
+        icon: Headphones,
+      },
     ],
   },
   {
-    group: "INVENTORY & SUPPLY CHAIN",
+    group: "CATALOG & INVENTORY",
     items: [
       {
         label: "Products Catalog",
         href: "/admin/products",
         icon: Package,
+      },
+      {
+        label: "Categories Master",
+        href: "/admin/categories",
+        icon: Tag,
       },
       {
         label: "Multi-Location Stock",
@@ -140,63 +159,9 @@ const NAV_GROUPS: NavGroup[] = [
         icon: Truck,
       },
       {
-        label: "Shipping & Logistics",
-        href: "/admin/logistics",
-        icon: PackageCheck,
-      },
-    ],
-  },
-  {
-    group: "STOREFRONTS & CMS",
-    items: [
-      {
-        label: "Categories Master",
-        href: "/admin/categories",
-        icon: Tag,
-      },
-      {
-        label: "Category Showcase",
-        href: "/admin/category-showcase",
-        icon: LayoutGrid,
-        badge: "HOME",
-      },
-      {
         label: "Physical Store Branches",
         href: "/admin/stores",
         icon: Building2,
-      },
-      {
-        label: "Hero Banners",
-        href: "/admin/banners",
-        icon: ImageIcon,
-        badge: "LIVE",
-      },
-      {
-        label: "Announcements & CMS",
-        href: "/admin/cms",
-        icon: Megaphone,
-      },
-      {
-        label: "Media Library",
-        href: "/admin/media",
-        icon: FolderKanban,
-      },
-      {
-        label: "About Showcase",
-        href: "/admin/about-showcase",
-        icon: LayoutTemplate,
-        badge: "ABOUT",
-      },
-      {
-        label: "Careers & Jobs",
-        href: "/admin/careers",
-        icon: Briefcase,
-        badge: "JOBS",
-      },
-      {
-        label: "Learning Hub",
-        href: "/admin/learning",
-        icon: BookOpen,
       },
     ],
   },
@@ -207,11 +172,6 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Customer CRM",
         href: "/admin/customers",
         icon: Users,
-      },
-      {
-        label: "B2B Relationships",
-        href: "/admin/relationships",
-        icon: Handshake,
       },
       {
         label: "Offers & Coupons",
@@ -234,6 +194,65 @@ const NAV_GROUPS: NavGroup[] = [
         href: "/admin/whatsapp",
         icon: MessageCircle,
       },
+    ],
+  },
+  {
+    group: "STOREFRONT & CONTENT",
+    items: [
+      {
+        label: "Hero Banners",
+        href: "/admin/banners",
+        icon: ImageIcon,
+        badge: "LIVE",
+      },
+      {
+        label: "Category Showcase",
+        href: "/admin/category-showcase",
+        icon: LayoutGrid,
+        badge: "HOME",
+      },
+      {
+        label: "Announcements & CMS",
+        href: "/admin/cms",
+        icon: Megaphone,
+      },
+      {
+        label: "Media Library",
+        href: "/admin/media",
+        icon: FolderKanban,
+      },
+      {
+        label: "About Showcase",
+        href: "/admin/about-showcase",
+        icon: LayoutTemplate,
+        badge: "ABOUT",
+      },
+      {
+        label: "Learning Hub",
+        href: "/admin/learning",
+        icon: BookOpen,
+      },
+    ],
+  },
+  {
+    group: "FINANCE & REPORTS",
+    items: [
+      {
+        label: "Payment Management",
+        href: "/admin/payments",
+        icon: CreditCard,
+        badge: "NEFT",
+      },
+      {
+        label: "Order Profit & Margins",
+        href: "/admin/profit",
+        icon: Lock,
+      },
+      {
+        label: "Business Reports",
+        href: "/admin/reports",
+        icon: BarChart3,
+      },
       {
         label: "Executive Incentives",
         href: "/admin/incentives",
@@ -243,27 +262,18 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    group: "FINANCE & ADMINISTRATION",
+    group: "TEAM & SETTINGS",
     items: [
-      {
-        label: "Business Reports",
-        href: "/admin/reports",
-        icon: BarChart3,
-      },
-      {
-        label: "Order Profit & Margins",
-        href: "/admin/profit",
-        icon: Lock,
-      },
       {
         label: "Users & Roles",
         href: "/admin/staff",
         icon: UserCog,
       },
       {
-        label: "Support Desk",
-        href: "/admin/support",
-        icon: Headphones,
+        label: "Careers & Jobs",
+        href: "/admin/careers",
+        icon: Briefcase,
+        badge: "JOBS",
       },
       {
         label: "Settings",
