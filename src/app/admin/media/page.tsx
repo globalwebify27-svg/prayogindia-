@@ -337,36 +337,24 @@ export default function MediaLibraryPage() {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      {/* Top Banner Header */}
-      <div className="bg-[#0F172A] text-white p-6 sm:p-8 rounded-3xl border border-slate-800 shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      {/* Minimal Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="bg-[#00AEEF] text-white text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full">
-              PRAYOG MEDIA CDN &amp; ASSETS
-            </span>
-            <span className="text-xs text-slate-400 font-bold">
-              Cloudinary / AWS S3 Production Storage
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white mt-1">
-            Media Library Management
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+            Media Library
           </h1>
-          <p className="text-xs text-slate-400 max-w-2xl font-medium">
-            Centralized repository for hardware photography, component
-            schematics, PDF datasheets, and 3D CAD models with direct SKU
-            attribution and CDN links.
+          <p className="text-xs text-slate-500 mt-0.5">
+            Manage product photos, datasheets, and 3D models.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setIsUploadOpen(true)}
-            className="bg-[#00AEEF] hover:bg-[#0096D6] text-white text-xs font-black px-4 py-2.5 rounded-2xl flex items-center gap-1.5 shadow-md shadow-[#00AEEF]/20 transition-all active:scale-95 cursor-pointer"
-          >
-            <UploadCloud className="w-4 h-4" />
-            <span>Upload New Asset</span>
-          </button>
-        </div>
+        <button
+          onClick={() => setIsUploadOpen(true)}
+          className="bg-[#0B0F6B] hover:bg-[#1E3A8A] text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer self-start sm:self-auto whitespace-nowrap"
+        >
+          <UploadCloud className="w-4 h-4" />
+          <span>Upload Asset</span>
+        </button>
       </div>
 
       {/* Upload Success Alert */}
@@ -389,9 +377,6 @@ export default function MediaLibraryPage() {
           <div className="text-2xl font-black text-slate-900">
             {assets.length} Files
           </div>
-          <div className="text-[11px] text-slate-500 font-medium">
-            Across all hardware categories
-          </div>
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-1">
@@ -401,9 +386,6 @@ export default function MediaLibraryPage() {
           </div>
           <div className="text-2xl font-black text-slate-900">
             {totalStorageMb} MB
-          </div>
-          <div className="text-[11px] text-slate-500 font-medium">
-            of 5.0 GB CDN Quota (8.5%)
           </div>
         </div>
 
