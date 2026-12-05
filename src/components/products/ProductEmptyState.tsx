@@ -16,25 +16,25 @@ export const ProductEmptyState: React.FC<ProductEmptyStateProps> = ({
   buttonText = "Clear All Filters",
 }) => {
   return (
-    <div className="py-8 px-4 text-center bg-white border border-slate-200/90 rounded-3xl space-y-4 max-w-md mx-auto my-6 shadow-sm font-sans">
-      <div className="relative w-64 sm:w-72 aspect-[1024/682] mx-auto overflow-hidden">
+    <div className="py-8 px-4 text-center max-w-md mx-auto font-sans flex flex-col items-center">
+      <div className="relative w-60 sm:w-68 aspect-[1024/682] mx-auto overflow-hidden">
         <Image
           src="/images/no-products-robot.jpg"
           alt="No Products Available"
           fill
-          sizes="(max-width: 640px) 256px, 288px"
-          className="object-contain"
+          sizes="(max-width: 640px) 240px, 272px"
+          className="object-contain mix-blend-multiply"
           priority
         />
       </div>
 
-      <div className="space-y-1.5 -mt-2">
+      <div className="space-y-1.5 mt-1">
         {title && (
-          <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
             {title}
           </h3>
         )}
-        <p className="text-xs text-slate-500 max-w-xs mx-auto leading-relaxed">
+        <p className="text-xs sm:text-sm text-slate-500 max-w-xs mx-auto leading-relaxed">
           {description}
         </p>
       </div>
@@ -42,7 +42,7 @@ export const ProductEmptyState: React.FC<ProductEmptyStateProps> = ({
       <button
         type="button"
         onClick={onClearFilters}
-        className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-md shadow-blue-500/20 inline-flex items-center gap-2 cursor-pointer active:scale-95"
+        className="mt-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-5 py-2.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-2 cursor-pointer"
       >
         <FilterX className="w-4 h-4" />
         <span>{buttonText}</span>
