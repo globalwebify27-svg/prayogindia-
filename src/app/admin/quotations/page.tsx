@@ -401,16 +401,13 @@ export default function QuotationsPage() {
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="bg-[#0F172A] text-white p-6 rounded-3xl border border-slate-800 shadow-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="bg-[#00AEEF] text-white text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full">
-            B2B Quotations &amp; Institutional Proposals
-          </span>
-          <h1 className="text-2xl font-black text-white mt-1">
-            B2B Enquiries &amp; Quotations Desk
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            B2B Enquiries &amp; Quotations
           </h1>
-          <p className="text-xs text-slate-400">
-            Dedicated portal for incoming institutional B2B queries, quotation requests, custom lab pricing, and order conversions.
+          <p className="text-sm text-slate-500 mt-0.5">
+            Manage institutional enquiries, quotes, and order conversions.
           </p>
         </div>
 
@@ -419,10 +416,10 @@ export default function QuotationsPage() {
             setIsCreatingNew(true);
             setSelectedDoc(null);
           }}
-          className="bg-[#00AEEF] hover:bg-[#0096D6] text-white text-xs font-extrabold px-4 py-2.5 rounded-2xl flex items-center gap-2 shadow-md cursor-pointer transition-colors duration-150 active:scale-95"
+          className="bg-[#003E7E] hover:bg-[#002D5C] text-white text-xs font-semibold px-4 py-2.5 rounded-lg flex items-center gap-2 cursor-pointer transition-colors shrink-0"
         >
           <Plus className="w-4 h-4" />
-          <span>Generate New Quotation</span>
+          <span>New Quotation</span>
         </button>
       </div>
 
@@ -430,97 +427,64 @@ export default function QuotationsPage() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div
           onClick={() => setStatusFilter("all")}
-          className={`p-4 sm:p-5 rounded-2xl border transition-colors duration-150 cursor-pointer shadow-2xs ${
+          className={`p-4 rounded-xl border transition-colors duration-150 cursor-pointer ${
             statusFilter === "all"
-              ? "bg-white border-[#00AEEF] ring-2 ring-[#00AEEF]/20"
-              : "bg-white border-slate-200 hover:border-slate-300"
+              ? "bg-slate-50/80 border-[#003E7E] ring-1 ring-[#003E7E]/20"
+              : "bg-white border-slate-200/90 hover:border-slate-300"
           }`}
         >
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Total B2B Enquiries
           </span>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 mt-1">
+          <div className="text-2xl font-bold text-slate-900 mt-1">
             {totalCount}
           </div>
         </div>
 
         <div
           onClick={() => setStatusFilter("REQUESTED")}
-          className={`p-4 sm:p-5 rounded-2xl border transition-colors duration-150 cursor-pointer shadow-2xs ${
+          className={`p-4 rounded-xl border transition-colors duration-150 cursor-pointer ${
             statusFilter === "REQUESTED"
-              ? "bg-amber-500 text-white border-amber-600 ring-2 ring-amber-400/40"
-              : "bg-white border-slate-200 hover:border-amber-400"
+              ? "bg-slate-50/80 border-[#003E7E] ring-1 ring-[#003E7E]/20"
+              : "bg-white border-slate-200/90 hover:border-slate-300"
           }`}
         >
-          <div className="flex items-center justify-between">
-            <span
-              className={`text-[11px] font-bold uppercase tracking-wider ${
-                statusFilter === "REQUESTED" ? "text-amber-100" : "text-amber-600"
-              }`}
-            >
-              New User Inquiries
-            </span>
-            {requestedCount > 0 && (
-              <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-            )}
-          </div>
-          <div
-            className={`text-2xl sm:text-3xl font-black mt-1 ${
-              statusFilter === "REQUESTED" ? "text-white" : "text-amber-600"
-            }`}
-          >
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            New User Inquiries
+          </span>
+          <div className="text-2xl font-bold text-amber-600 mt-1">
             {requestedCount}
           </div>
         </div>
 
         <div
           onClick={() => setStatusFilter("SENT")}
-          className={`p-4 sm:p-5 rounded-2xl border transition-colors duration-150 cursor-pointer shadow-2xs ${
+          className={`p-4 rounded-xl border transition-colors duration-150 cursor-pointer ${
             statusFilter === "SENT"
-              ? "bg-blue-600 text-white border-blue-700 ring-2 ring-blue-400/40"
-              : "bg-white border-slate-200 hover:border-blue-400"
+              ? "bg-slate-50/80 border-[#003E7E] ring-1 ring-[#003E7E]/20"
+              : "bg-white border-slate-200/90 hover:border-slate-300"
           }`}
         >
-          <span
-            className={`text-[11px] font-bold uppercase tracking-wider ${
-              statusFilter === "SENT" ? "text-blue-100" : "text-blue-600"
-            }`}
-          >
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Proposals Sent
           </span>
-          <div
-            className={`text-2xl sm:text-3xl font-black mt-1 ${
-              statusFilter === "SENT" ? "text-white" : "text-blue-600"
-            }`}
-          >
+          <div className="text-2xl font-bold text-blue-600 mt-1">
             {sentCount}
           </div>
         </div>
 
         <div
           onClick={() => setStatusFilter("ACCEPTED")}
-          className={`p-4 sm:p-5 rounded-2xl border transition-colors duration-150 cursor-pointer shadow-2xs ${
+          className={`p-4 rounded-xl border transition-colors duration-150 cursor-pointer ${
             statusFilter === "ACCEPTED" || statusFilter === "CONVERTED"
-              ? "bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-400/40"
-              : "bg-white border-slate-200 hover:border-emerald-400"
+              ? "bg-slate-50/80 border-[#003E7E] ring-1 ring-[#003E7E]/20"
+              : "bg-white border-slate-200/90 hover:border-slate-300"
           }`}
         >
-          <span
-            className={`text-[11px] font-bold uppercase tracking-wider ${
-              statusFilter === "ACCEPTED" || statusFilter === "CONVERTED"
-                ? "text-emerald-100"
-                : "text-emerald-600"
-            }`}
-          >
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Won / Converted Orders
           </span>
-          <div
-            className={`text-2xl sm:text-3xl font-black mt-1 ${
-              statusFilter === "ACCEPTED" || statusFilter === "CONVERTED"
-                ? "text-white"
-                : "text-emerald-600"
-            }`}
-          >
+          <div className="text-2xl font-bold text-emerald-600 mt-1">
             {acceptedCount}
           </div>
         </div>
@@ -1233,24 +1197,20 @@ export default function QuotationsPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors duration-150 cursor-pointer shadow-2xs border ${
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer border ${
                     active
-                      ? tab.isHot
-                        ? "border-transparent bg-amber-500 text-white shadow-md shadow-amber-500/20 ring-2 ring-amber-400"
-                        : "border-transparent bg-[#00AEEF] text-white shadow-md shadow-[#00AEEF]/20 ring-2 ring-[#00AEEF]/30"
-                      : tab.isHot
-                        ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
-                        : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
+                      ? "border-[#003E7E] bg-[#003E7E] text-white"
+                      : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
                   }`}
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+                    className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
                       active
                         ? "bg-white/20 text-white"
                         : tab.isHot
-                          ? "bg-amber-200 text-amber-900"
-                          : "bg-slate-100 text-slate-700"
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-slate-100 text-slate-600"
                     }`}
                   >
                     {tab.count}
@@ -1260,23 +1220,23 @@ export default function QuotationsPage() {
             })}
           </div>
 
-          <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="bg-white p-3.5 rounded-xl border border-slate-200/90 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="relative w-full sm:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search quote #, company, contact..."
-                className="w-full bg-slate-50 border border-slate-200 pl-10 pr-4 py-2 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none"
+                className="w-full bg-slate-50 border border-slate-200 pl-9 pr-4 py-2 rounded-lg text-xs font-medium text-slate-900 focus:bg-white focus:outline-none"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="bg-slate-50 border border-slate-200 p-2 rounded-xl text-xs font-bold text-slate-700"
+                className="bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg text-xs font-medium text-slate-700"
               >
                 <option value="all">All Statuses</option>
                 <option value="REQUESTED">Requested (New Enquiry)</option>
@@ -1291,7 +1251,7 @@ export default function QuotationsPage() {
               <select
                 value={storeFilter}
                 onChange={(e) => setStoreFilter(e.target.value)}
-                className="bg-slate-50 border border-slate-200 p-2 rounded-xl text-xs font-bold text-slate-700"
+                className="bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg text-xs font-medium text-slate-700"
               >
                 <option value="all">All Stores</option>
                 <option value="ranchi">Ranchi Central Hub</option>
@@ -1302,29 +1262,29 @@ export default function QuotationsPage() {
 
               <button
                 onClick={fetchQuotations}
-                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden min-h-[420px] flex flex-col">
-            <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-              <h2 className="text-xs font-black uppercase text-slate-900">
+          <div className="bg-white rounded-xl border border-slate-200/90 overflow-hidden min-h-[420px] flex flex-col">
+            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
                 B2B Enquiries &amp; Quotations Pipeline
               </h2>
               <div className="flex items-center gap-3">
-                <span className="text-xs text-slate-400 font-bold">
+                <span className="text-xs text-slate-500 font-medium">
                   {filteredQuotes.length} records
                 </span>
                 {filteredQuotes.length > 0 && (
                   <button
                     onClick={handleDeleteAllQuotations}
-                    className="text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1 rounded-xl transition cursor-pointer flex items-center gap-1"
+                    className="text-xs font-medium text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-md transition cursor-pointer flex items-center gap-1"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Clear All Quotes</span>
+                    <span>Clear All</span>
                   </button>
                 )}
               </div>
@@ -1348,43 +1308,39 @@ export default function QuotationsPage() {
                     <div
                       key={doc.id}
                       onClick={() => setSelectedDoc(doc)}
-                      className={`p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-colors cursor-pointer ${
-                        doc.status === "REQUESTED"
-                          ? "bg-amber-50/60 hover:bg-amber-50 border-l-4 border-amber-500"
-                          : "hover:bg-slate-50"
-                      }`}
+                      className="p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-colors cursor-pointer hover:bg-slate-50/80"
                     >
                     <div className="space-y-1.5 max-w-2xl">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-black text-slate-900 text-xs">
+                        <span className="font-mono font-bold text-slate-900 text-xs">
                           {doc.quoteNumber}
                         </span>
                         {doc.status === "REQUESTED" ? (
-                          <span className="text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-500 text-white shadow-2xs inline-flex items-center gap-1">
-                            New Customer Enquiry
+                          <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/80 inline-flex items-center gap-1">
+                            New Enquiry
                           </span>
                         ) : (
                           <span
-                            className={`text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full ${
+                            className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md border ${
                               doc.status === "ACCEPTED" ||
                               doc.status === "CONVERTED"
-                                ? "bg-emerald-100 text-emerald-800"
+                                ? "bg-emerald-50/70 text-emerald-700 border-emerald-200/80"
                                 : doc.status === "NEGOTIATION"
-                                  ? "bg-amber-100 text-amber-800"
+                                  ? "bg-amber-50/70 text-amber-700 border-amber-200/80"
                                   : doc.status === "SENT"
-                                    ? "bg-blue-100 text-blue-800"
-                                    : "bg-slate-100 text-slate-700"
+                                    ? "bg-sky-50/70 text-sky-700 border-sky-200/80"
+                                    : "bg-slate-100 text-slate-700 border-slate-200/80"
                             }`}
                           >
                             {doc.status}
                           </span>
                         )}
-                        <span className="text-[9px] font-bold uppercase bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200">
+                        <span className="text-[10px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200/80">
                           {doc.institutionType || "Corporate"}
                         </span>
                         {doc.store && (
-                          <span className="text-[9px] font-bold text-slate-400">
-                            • Store: {doc.store.name}
+                          <span className="text-[11px] font-medium text-slate-500">
+                            • {doc.store.name}
                           </span>
                         )}
                       </div>
@@ -1448,7 +1404,7 @@ export default function QuotationsPage() {
                       <div className="flex items-center gap-1.5">
                         <button
                           onClick={() => setSelectedDoc(doc)}
-                          className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-[#00AEEF] text-white text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                           title="View / Process Quotation"
                         >
                           <Eye className="w-3.5 h-3.5" />
@@ -1462,7 +1418,7 @@ export default function QuotationsPage() {
                             e.stopPropagation();
                             handleDeleteQuotation(doc.id, doc.quoteNumber);
                           }}
-                          className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-400 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
+                          className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-400 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
                           title="Delete Quotation"
                         >
                           <Trash2 className="w-4 h-4" />
