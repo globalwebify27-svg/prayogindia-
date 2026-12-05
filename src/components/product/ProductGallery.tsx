@@ -72,6 +72,9 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
     height: 0,
   });
   const [isHovering, setIsHovering] = useState(false);
+  const [naturalSizes, setNaturalSizes] = useState<
+    Record<number, { w: number; h: number }>
+  >({});
 
   const handleContainerMouseEnter = (e: React.MouseEvent<HTMLDivElement>) => {
     if (isDragging || isPointerDownRef.current || currentIndex >= galleryImages.length) return;
@@ -344,7 +347,9 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
         onMouseLeave={handleContainerMouseLeave}
         onWheel={handleWheel}
         onDragStart={(e) => e.preventDefault()}
-        className="relative w-[calc(100%+2rem)] sm:w-full -mx-4 sm:mx-0 aspect-[4/3] rounded-none sm:rounded-2xl overflow-hidden bg-slate-100 border-b border-slate-200/60 sm:border-b-0 group flex items-center justify-center shrink-0 select-none touch-pan-y"
+        className={`relative w-[calc(100%+2rem)] sm:w-full -mx-4 sm:mx-0 aspect-[4/3] rounded-none sm:rounded-2xl overflow-hidden bg-slate-100 border-b border-slate-200/60 sm:border-b-0 group flex items-center justify-center shrink-0 select-none touch-pan-y ${
+          currentIndex < galleryImages.length ? "sm:cursor-crosshair" : ""
+        }`}
         style={{
           cursor: isDragging
             ? "grabbing"
@@ -446,6 +451,23 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
                   draggable={false}
                   sizes="(max-width: 768px) 100vw, 850px"
                   className="w-full h-full object-cover pointer-events-none select-none"
+                  onLoad={(e) => {
+                    const imgEl = e.currentTarget;
+                    if (imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+                      setNaturalSizes((prev) =>
+                        prev[idx]?.w === imgEl.naturalWidth &&
+                        prev[idx]?.h === imgEl.naturalHeight
+                          ? prev
+                          : {
+                              ...prev,
+                              [idx]: {
+                                w: imgEl.naturalWidth,
+                                h: imgEl.naturalHeight,
+                              },
+                            },
+                      );
+                    }
+                  }}
                 />
               </div>
             ))}
@@ -563,29 +585,52 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
         )}
 
         {/* ── Circular Magnifying Glass Loupe (Desktop Hover) ── */}
-        {isHovering && !isDragging && currentIndex < galleryImages.length && magnifierState.width > 0 && (
-          <div
-            aria-hidden="true"
-            className="absolute pointer-events-none z-25 rounded-full hidden sm:block overflow-hidden will-change-transform"
-            style={{
-              width: 160,
-              height: 160,
-              left: magnifierState.px,
-              top: magnifierState.py,
-              transform: "translate(-50%, -50%)",
-              backgroundImage: `url(${galleryImages[currentIndex]})`,
-              backgroundRepeat: "no-repeat",
-              backgroundSize: `${magnifierState.width * 2.5}px ${magnifierState.height * 2.5}px`,
-              backgroundPosition: `${-(magnifierState.px * 2.5 - 80)}px ${-(magnifierState.py * 2.5 - 80)}px`,
-              border: "3px solid #ffffff",
-              boxShadow:
-                "0 14px 35px -4px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.12), inset 0 0 16px rgba(0, 0, 0, 0.25)",
-            }}
-          >
-            {/* Realistic optical lens reflection sheen */}
-            <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-transparent via-white/10 to-white/30 pointer-events-none" />
-          </div>
-        )}
+        {isHovering && !isDragging && currentIndex < galleryImages.length && magnifierState.width > 0 && (() => {
+          const LENS_SIZE = 168;
+          const LENS_RADIUS = LENS_SIZE / 2;
+          const ZOOM = 2.4;
+          const cw = magnifierState.width;
+          const ch = magnifierState.height;
+          const nat = naturalSizes[currentIndex];
+          // Match exact object-cover geometry so zoomed pixels align 1:1 with cursor without aspect distortion
+          const scale =
+            nat && nat.w > 0 && nat.h > 0 ? Math.max(cw / nat.w, ch / nat.h) : 1;
+          const rw = nat && nat.w > 0 ? nat.w * scale : cw;
+          const rh = nat && nat.h > 0 ? nat.h * scale : ch;
+          const ox = (cw - rw) / 2;
+          const oy = (ch - rh) / 2;
+          const bgW = rw * ZOOM;
+          const bgH = rh * ZOOM;
+          const bgPosX = -((magnifierState.px - ox) * ZOOM - LENS_RADIUS);
+          const bgPosY = -((magnifierState.py - oy) * ZOOM - LENS_RADIUS);
+
+          return (
+            <div
+              aria-hidden="true"
+              className="absolute pointer-events-none z-25 rounded-full hidden sm:block overflow-hidden will-change-transform bg-white"
+              style={{
+                width: LENS_SIZE,
+                height: LENS_SIZE,
+                left: magnifierState.px,
+                top: magnifierState.py,
+                transform: "translate(-50%, -50%)",
+                backgroundImage: `url("${galleryImages[currentIndex]}")`,
+                backgroundRepeat: "no-repeat",
+                backgroundSize: `${bgW}px ${bgH}px`,
+                backgroundPosition: `${bgPosX}px ${bgPosY}px`,
+                border: "2.5px solid rgba(255, 255, 255, 0.96)",
+                boxShadow:
+                  "0 12px 30px -4px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(15, 23, 42, 0.14), inset 0 0 14px rgba(15, 23, 42, 0.14)",
+              }}
+            >
+              {/* Subtle precision optical center reticle */}
+              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-[1px] bg-slate-900/25 pointer-events-none" />
+              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[1px] h-3 bg-slate-900/25 pointer-events-none" />
+              {/* Realistic optical glass reflection sheen */}
+              <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-transparent via-white/5 to-white/25 pointer-events-none" />
+            </div>
+          );
+        })()}
 
         {/* Prev / Next Chevrons */}
         {totalSlides > 1 && (
