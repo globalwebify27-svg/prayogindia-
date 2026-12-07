@@ -517,9 +517,12 @@ export default function AdminRelationshipsPage() {
       return;
     }
     try {
-      const res = await fetch(`/api/admin/crm/companies/${companyId}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        `/api/admin/crm/companies/${encodeURIComponent(companyId)}`,
+        {
+          method: "DELETE",
+        },
+      );
       const text = await res.text();
       let data: { success?: boolean; message?: string } = {};
       try {
