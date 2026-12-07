@@ -423,7 +423,7 @@ function AdminCancellationsContent() {
         </button>
       </div>
 
-      {/* ── Tab Content: Refund Management Metrics vs Cancellation Analytics ── */}
+      {/* ── Summary Metrics (Stable across tabs to prevent layout shift) ── */}
       {activeTab === "refunds" ? (
         <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
           {/* Card 1: Eligible Prepaid Orders */}
@@ -770,16 +770,16 @@ function AdminCancellationsContent() {
             <table className="w-full text-left text-xs text-slate-700">
               <thead className="bg-slate-50/80 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-200/80">
                 <tr>
-                  <th className="px-4 py-3 whitespace-nowrap">Order &amp; Ref ID</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Product / SKU</th>
-                  <th className="px-4 py-3">{activeTab === "refunds" ? "Refund Amount" : "Amount"}</th>
-                  <th className="px-4 py-3">{activeTab === "refunds" ? "Original Payment" : "Payment"}</th>
-                  <th className="px-4 py-3">Cancellation Date</th>
-                  {activeTab === "cancellations" && <th className="px-4 py-3">Reason &amp; By</th>}
-                  {activeTab === "refunds" && <th className="px-4 py-3">Transaction / UTR</th>}
-                  <th className="px-4 py-3">Refund Status</th>
-                  <th className="px-4 py-3 text-right">Action</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Order &amp; Ref ID</th>
+                  <th className="px-3 py-2.5">Customer</th>
+                  <th className="px-3 py-2.5">Product / SKU</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">{activeTab === "refunds" ? "Refund Amount" : "Amount"}</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">{activeTab === "refunds" ? "Original Payment" : "Payment"}</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Cancellation Date</th>
+                  {activeTab === "cancellations" && <th className="px-3 py-2.5">Reason &amp; By</th>}
+                  {activeTab === "refunds" && <th className="px-3 py-2.5 whitespace-nowrap">Transaction / UTR</th>}
+                  <th className="px-3 py-2.5 whitespace-nowrap">Refund Status</th>
+                  <th className="px-3 py-2.5 text-right whitespace-nowrap">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
