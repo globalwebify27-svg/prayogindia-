@@ -383,3 +383,94 @@ export async function PATCH(
     );
   }
 }
+
+// DELETE /api/admin/stores/[id] — Delete an offline store (Super Admin only)
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const headers = getSecurityHeaders();
+  const staff = await getStaffOrAdminSession();
+  if (!staff || staff.role !== "SUPER_ADMIN") {
+    return NextResponse.json(
+      { success: false, message: "Only Super Admin can delete stores." },
+      { status: 403, headers },
+    );
+  }
+
+  try {
+    const { id } = await params;
+    const existingStore = await db.store.findUnique({
+      where: { id },
+    });
+
+    if (!existingStore) {
+      return NextResponse.json(
+        { success: false, message: "Store not found." },
+        { status: 404, headers },
+      );
+    }
+
+    if (
+      existingStore.isCentralHub ||
+      existingStore.code.toUpperCase() === "RANCHI"
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Central Hub (Ranchi) cannot be deleted.",
+        },
+        { status: 400, headers },
+      );
+    }
+
+    const poCount = await db.purchaseOrder.count({ where: { storeId: id } });
+    if (poCount > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Cannot delete store with existing purchase orders. Disable access instead.",
+        },
+        { status: 409, headers },
+      );
+    }
+
+    await db.$transaction(async (tx) => {
+      await tx.storeInventory.deleteMany({ where: { storeId: id } });
+      await tx.staffUser.deleteMany({ where: { storeId: id } });
+      await tx.store.delete({ where: { id } });
+    });
+
+    await recordAuditLog({
+      actionCategory: "STORE_MANAGEMENT",
+      action: "STORE_DELETED",
+      entityType: "Store",
+      entityId: existingStore.id,
+      description: `Deleted offline store ${existingStore.name} (${existingStore.code})`,
+      actor: staff,
+      storeId: existingStore.id,
+      previousValue: {
+        code: existingStore.code,
+        name: existingStore.name,
+        status: existingStore.status,
+      },
+      req: request,
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: `Store ${existingStore.name} (${existingStore.code}) deleted.`,
+      },
+      { headers },
+    );
+  } catch (error) {
+    const msg =
+      error instanceof Error ? error.message : "Failed to delete store.";
+    return NextResponse.json(
+      { success: false, message: msg },
+      { status: 500, headers },
+    );
+  }
+}

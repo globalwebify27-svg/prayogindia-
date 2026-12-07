@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   Lock,
   UserCheck,
+  Trash2,
 } from "lucide-react";
 import { PasswordGeneratorField } from "@/components/ui/PasswordGeneratorField";
 
@@ -67,6 +68,7 @@ export const StoreAccessManager: React.FC<StoreAccessManagerProps> = ({
   const [stores, setStores] = useState<ManagedStoreItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [banner, setBanner] = useState<{
     type: "success" | "error";
@@ -149,6 +151,41 @@ export const StoreAccessManager: React.FC<StoreAccessManagerProps> = ({
     setTimeout(() => {
       setCopiedKey((prev) => (prev === key ? null : prev));
     }, 2000);
+  };
+
+  const handleDeleteStore = async (store: ManagedStoreItem) => {
+    const confirmed = window.confirm(
+      `Delete offline store "${store.name}" (${store.code})? This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    setDeletingId(store.id);
+    setBanner(null);
+    try {
+      const res = await fetch(`/api/admin/stores/${store.id}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        setBanner({
+          type: "error",
+          message: json?.message || "Failed to delete store.",
+        });
+        return;
+      }
+      setBanner({
+        type: "success",
+        message: json?.message || `Store ${store.name} (${store.code}) deleted.`,
+      });
+      setStores((prev) => prev.filter((item) => item.id !== store.id));
+    } catch {
+      setBanner({
+        type: "error",
+        message: "Network error while deleting store.",
+      });
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   const handleToggleAccess = async (store: ManagedStoreItem) => {
@@ -598,19 +635,35 @@ export const StoreAccessManager: React.FC<StoreAccessManagerProps> = ({
                       </a>
                     </div>
 
-                    {st.assignedManager && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRotateTarget(st);
-                          setNewPassword("");
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-black text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <KeyRound className="w-3 h-3" />
-                        <span>Rotate Password</span>
-                      </button>
-                    )}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {st.assignedManager && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRotateTarget(st);
+                            setNewPassword("");
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-black text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <KeyRound className="w-3 h-3" />
+                          <span>Rotate Password</span>
+                        </button>
+                      )}
+
+                      {st.code.toUpperCase() !== "RANCHI" && (
+                          <button
+                            type="button"
+                            disabled={deletingId === st.id}
+                            onClick={() => void handleDeleteStore(st)}
+                            className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>
+                              {deletingId === st.id ? "Deleting..." : "Delete"}
+                            </span>
+                          </button>
+                        )}
+                    </div>
                   </div>
                 </div>
               </div>
