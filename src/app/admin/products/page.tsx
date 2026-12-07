@@ -121,6 +121,24 @@ export default function AdminProductsPage() {
     "general" | "media" | "specs" | "shipping" | "seo"
   >("general");
 
+  const [purchaseHistory, setPurchaseHistory] = useState<
+    Array<{
+      id: string;
+      date: string;
+      qty: number;
+      price: number;
+      totalCost: number;
+      poNumber: string;
+      invoiceNumber: string | null;
+      supplierName: string;
+      status: string;
+    }>
+  >([]);
+  const [purchaseHistoryLoading, setPurchaseHistoryLoading] = useState(false);
+  const [latestPurchasePrice, setLatestPurchasePrice] = useState<number | null>(
+    null,
+  );
+
   // Selection & UI Filters (Image 1 Specs)
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<"All" | "Active" | "Drafts" | "Archived">("All");
@@ -1055,6 +1073,23 @@ export default function AdminProductsPage() {
   const handleOpenEdit = (p: ProductItemRow) => {
     setModalMode("edit");
     setEditingProduct(p);
+    setPurchaseHistory([]);
+    setLatestPurchasePrice(null);
+    setPurchaseHistoryLoading(true);
+    fetch(`/api/admin/products/${encodeURIComponent(p.id)}/purchase-history`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.success) {
+          setPurchaseHistory(data.history || []);
+          setLatestPurchasePrice(
+            typeof data.latestPurchasePrice === "number"
+              ? data.latestPurchasePrice
+              : null,
+          );
+        }
+      })
+      .catch(() => {})
+      .finally(() => setPurchaseHistoryLoading(false));
     setNewName(p.name || "");
     setNewSku(p.sku || "");
     setNewBrand(p.brand || "Prayog India");
@@ -2376,6 +2411,142 @@ export default function AdminProductsPage() {
                         className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-blue-500 focus:ring-3 focus:ring-blue-500/10 rounded-xl p-3.5 text-sm text-slate-900 placeholder:text-slate-400 leading-relaxed transition-all shadow-2xs"
                       />
                     </div>
+
+                    {modalMode === "edit" && editingProduct && (
+                      <div className="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-5 space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h4 className="text-sm font-semibold text-slate-900">
+                              Purchase Price History &amp; Margin Analysis
+                            </h4>
+                            <p className="text-xs text-slate-500">
+                              Track supplier purchase cost changes over time and live profitability.
+                            </p>
+                          </div>
+                        </div>
+
+                        {(() => {
+                          const sellingPrice = parseFloat(newPrice) || 0;
+                          const purchasePrice = latestPurchasePrice ?? 0;
+                          const hasCost = latestPurchasePrice !== null;
+                          const profit = sellingPrice - purchasePrice;
+                          const margin =
+                            sellingPrice > 0 && hasCost
+                              ? (profit / sellingPrice) * 100
+                              : 0;
+                          return (
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                              <div className="bg-white border border-slate-200 rounded-xl p-3">
+                                <p className="text-[11px] font-medium text-slate-500">
+                                  Current Purchase Price
+                                </p>
+                                <p className="text-base font-bold text-slate-900 mt-0.5">
+                                  {hasCost ? `₹${purchasePrice.toLocaleString("en-IN")}` : "—"}
+                                </p>
+                              </div>
+                              <div className="bg-white border border-slate-200 rounded-xl p-3">
+                                <p className="text-[11px] font-medium text-slate-500">
+                                  Selling Price
+                                </p>
+                                <p className="text-base font-bold text-slate-900 mt-0.5">
+                                  ₹{sellingPrice.toLocaleString("en-IN")}
+                                </p>
+                              </div>
+                              <div className="bg-white border border-slate-200 rounded-xl p-3">
+                                <p className="text-[11px] font-medium text-slate-500">
+                                  Profit
+                                </p>
+                                <p
+                                  className={`text-base font-bold mt-0.5 ${
+                                    !hasCost
+                                      ? "text-slate-400"
+                                      : profit >= 0
+                                        ? "text-emerald-600"
+                                        : "text-rose-600"
+                                  }`}
+                                >
+                                  {hasCost ? `₹${profit.toLocaleString("en-IN")}` : "—"}
+                                </p>
+                              </div>
+                              <div className="bg-white border border-slate-200 rounded-xl p-3">
+                                <p className="text-[11px] font-medium text-slate-500">
+                                  Margin
+                                </p>
+                                <p
+                                  className={`text-base font-bold mt-0.5 ${
+                                    !hasCost
+                                      ? "text-slate-400"
+                                      : margin >= 0
+                                        ? "text-emerald-600"
+                                        : "text-rose-600"
+                                  }`}
+                                >
+                                  {hasCost ? `${margin.toFixed(2)}%` : "—"}
+                                </p>
+                              </div>
+                            </div>
+                          );
+                        })()}
+
+                        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                          <div className="px-4 py-2.5 bg-slate-100/70 border-b border-slate-200 flex items-center justify-between">
+                            <span className="text-xs font-semibold text-slate-700">
+                              Purchase Price History
+                            </span>
+                            <span className="text-[11px] text-slate-500">
+                              {purchaseHistory.length} record{purchaseHistory.length === 1 ? "" : "s"}
+                            </span>
+                          </div>
+                          {purchaseHistoryLoading ? (
+                            <div className="p-4 text-xs text-slate-500">
+                              Loading purchase history...
+                            </div>
+                          ) : purchaseHistory.length === 0 ? (
+                            <div className="p-4 text-xs text-slate-500">
+                              No purchase entries recorded for this product yet.
+                            </div>
+                          ) : (
+                            <div className="overflow-x-auto max-h-52">
+                              <table className="w-full text-left border-collapse text-xs">
+                                <thead>
+                                  <tr className="border-b border-slate-200 text-slate-500 bg-slate-50/50">
+                                    <th className="py-2 px-3 font-medium">Date</th>
+                                    <th className="py-2 px-3 font-medium">Qty</th>
+                                    <th className="py-2 px-3 font-medium">Price</th>
+                                    <th className="py-2 px-3 font-medium">Supplier / Ref</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {purchaseHistory.map((row) => (
+                                    <tr key={row.id} className="hover:bg-slate-50">
+                                      <td className="py-2 px-3 text-slate-700 whitespace-nowrap">
+                                        {new Date(row.date).toLocaleDateString("en-GB", {
+                                          day: "2-digit",
+                                          month: "short",
+                                          year: "2-digit",
+                                        })}
+                                      </td>
+                                      <td className="py-2 px-3 font-medium text-slate-900">
+                                        {row.qty}
+                                      </td>
+                                      <td className="py-2 px-3 font-semibold text-slate-900">
+                                        ₹{row.price.toLocaleString("en-IN")}
+                                      </td>
+                                      <td className="py-2 px-3 text-slate-600">
+                                        {row.supplierName}
+                                        {row.invoiceNumber
+                                          ? ` · Inv #${row.invoiceNumber}`
+                                          : ` · ${row.poNumber}`}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
