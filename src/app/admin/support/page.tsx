@@ -135,38 +135,81 @@ export default function AdminSupportPage() {
                 </span>
               </div>
 
-              {/* Conversation Messages */}
-              <div className="flex-1 space-y-4 overflow-y-auto max-h-[350px] pr-2">
-                {!activeTicket.messages ||
-                activeTicket.messages.length === 0 ? (
-                  <div className="text-xs text-slate-400 italic">
-                    No messages in thread
+              {/* Customer Inquiry Details */}
+              <div className="flex-1 space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      Customer
+                    </span>
+                    <span className="text-xs font-bold text-slate-900 mt-0.5 block">
+                      {activeTicket.user?.name || "—"}
+                    </span>
                   </div>
-                ) : (
-                  activeTicket.messages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`p-3.5 rounded-2xl max-w-xl text-xs ${
-                        msg.sender === "Support Desk"
-                          ? "ml-auto bg-[#00AEEF] text-white rounded-br-none"
-                          : "bg-slate-100 text-slate-800 rounded-bl-none"
-                      }`}
-                    >
-                      <div className="flex justify-between items-center mb-1 text-[10px] opacity-80 font-bold">
-                        <span>{msg.sender}</span>
-                        <span>
-                          {new Date(msg.createdAt).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </span>
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      Email
+                    </span>
+                    <span className="text-xs font-bold text-slate-900 mt-0.5 block truncate">
+                      {activeTicket.user?.email || "—"}
+                    </span>
+                  </div>
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      Mobile / Phone
+                    </span>
+                    <span className="text-xs font-bold text-slate-900 mt-0.5 block">
+                      {activeTicket.user?.phone || "—"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Customer Inquiry Message
+                    </span>
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                      {activeTicket.status}
+                    </span>
+                  </div>
+                  {(() => {
+                    const customerMsgs = (activeTicket.messages || []).filter(
+                      (m) => m.sender !== "Support Desk",
+                    );
+                    if (customerMsgs.length === 0) {
+                      return (
+                        <p className="text-xs text-slate-400 italic">
+                          No inquiry message provided.
+                        </p>
+                      );
+                    }
+                    return (
+                      <div className="space-y-2">
+                        {customerMsgs.map((msg) => (
+                          <div
+                            key={msg.id}
+                            className="bg-white border border-slate-200/70 rounded-xl p-3 text-xs text-slate-800"
+                          >
+                            <p className="whitespace-pre-wrap leading-relaxed font-medium">
+                              {msg.text || msg.message}
+                            </p>
+                            <span className="text-[10px] text-slate-400 mt-1.5 block">
+                              Submitted{" "}
+                              {new Date(msg.createdAt).toLocaleString([], {
+                                day: "2-digit",
+                                month: "short",
+                                year: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                          </div>
+                        ))}
                       </div>
-                      <p className="font-medium whitespace-pre-wrap">
-                        {msg.text}
-                      </p>
-                    </div>
-                  ))
-                )}
+                    );
+                  })()}
+                </div>
               </div>
 
               {/* External Reply Actions (WhatsApp & Email) */}
