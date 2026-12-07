@@ -586,46 +586,39 @@ export default function AdminRelationshipsPage() {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* ── Top Header ── */}
-      <div className="bg-[#0F172A] text-white p-6 rounded-3xl border border-slate-800 shadow-xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="bg-white border border-slate-200/80 p-5 rounded-2xl shadow-2xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="bg-[#00AEEF] text-white text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full">
-              B2B CRM &amp; Relationship Engine
-            </span>
-            <span className="text-[10px] text-slate-400 font-bold">
-              Multi-Store Account Management
-            </span>
-          </div>
-          <h1 className="text-2xl font-black text-white">
-            B2B Relationships &amp; CRM Console
+          <h1 className="text-xl font-black text-slate-900 tracking-tight">
+            B2B Relationships
           </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Manage enterprise &amp; institutional accounts, contacts, activity
-            logs, follow-ups, quotes, and lifetime business value.
+          <p className="text-xs text-slate-500 mt-0.5">
+            Manage business accounts, contacts, follow-ups, quotes, and product cross-selling.
           </p>
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex items-center gap-2 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-700/80">
+        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200/70">
           <button
+            type="button"
             onClick={() => setActiveTab("crm")}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
               activeTab === "crm"
-                ? "bg-[#00AEEF] text-white shadow-md shadow-[#00AEEF]/20"
-                : "text-slate-400 hover:text-white"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            B2B CRM Accounts
+            B2B Accounts
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("product-intelligence")}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
               activeTab === "product-intelligence"
-                ? "bg-[#00AEEF] text-white shadow-md shadow-[#00AEEF]/20"
-                : "text-slate-400 hover:text-white"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            Product Cross-Selling (Sec 13)
+            Product Cross-Selling
           </button>
         </div>
       </div>
