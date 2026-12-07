@@ -360,10 +360,12 @@ export async function DELETE(
 
   try {
     if (process.env.DATABASE_URL) {
-      await db.b2BActivity.deleteMany({ where: { companyId: id } });
-      await db.b2BFollowUp.deleteMany({ where: { companyId: id } });
-      await db.b2BContact.deleteMany({ where: { companyId: id } });
-      await db.b2BCompany.deleteMany({ where: { id } });
+      await db.$transaction(async (tx) => {
+        await tx.b2BActivity.deleteMany({ where: { companyId: id } });
+        await tx.b2BFollowUp.deleteMany({ where: { companyId: id } });
+        await tx.b2BContact.deleteMany({ where: { companyId: id } });
+        await tx.b2BCompany.deleteMany({ where: { id } });
+      });
 
       return NextResponse.json(
         { success: true, message: "B2B account deleted successfully." },
