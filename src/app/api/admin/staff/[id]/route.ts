@@ -28,7 +28,18 @@ export async function PATCH(
 
   const { id } = await params;
   const body = await request.json();
-  const { name, email, password, storeId, phone, status, sendPasswordReset } = body;
+  const {
+    name,
+    email,
+    password,
+    storeId,
+    phone,
+    employeeCode,
+    salesTarget,
+    incentiveRules,
+    status,
+    sendPasswordReset,
+  } = body;
 
   try {
     if (process.env.DATABASE_URL) {
@@ -85,6 +96,15 @@ export async function PATCH(
       if (email !== undefined)
         updateData.email = email ? normalizeEmail(String(email)) : null;
       if (phone !== undefined) updateData.phone = phone;
+      if (employeeCode !== undefined)
+        updateData.employeeCode = employeeCode ? String(employeeCode).trim() : null;
+      if (salesTarget !== undefined)
+        updateData.salesTarget =
+          salesTarget !== null && salesTarget !== "" ? Number(salesTarget) : null;
+      if (incentiveRules !== undefined)
+        updateData.incentiveRules = incentiveRules
+          ? String(incentiveRules).trim()
+          : null;
       if (storeId !== undefined) updateData.storeId = storeId || null;
       if (status && (status === "ACTIVE" || status === "SUSPENDED")) {
         updateData.status = status as StaffStatus;
@@ -102,6 +122,9 @@ export async function PATCH(
           username: true,
           role: true,
           storeId: true,
+          employeeCode: true,
+          salesTarget: true,
+          incentiveRules: true,
           status: true,
         },
       });

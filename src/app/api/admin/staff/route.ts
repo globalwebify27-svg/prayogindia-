@@ -57,6 +57,9 @@ export async function GET() {
           role: true,
           storeId: true,
           phone: true,
+          employeeCode: true,
+          salesTarget: true,
+          incentiveRules: true,
           status: true,
           passwordHash: true,
           createdAt: true,
@@ -80,6 +83,9 @@ export async function GET() {
         role: u.role,
         storeId: u.storeId,
         phone: u.phone,
+        employeeCode: u.employeeCode,
+        salesTarget: u.salesTarget,
+        incentiveRules: u.incentiveRules,
         status: u.status,
         setupPending: isStaffInvitedPending(u.passwordHash),
         createdAt: u.createdAt,
@@ -156,6 +162,9 @@ export async function POST(request: Request) {
       email,
       username,
       password,
+      employeeCode,
+      salesTarget,
+      incentiveRules,
       inviteOnly = !password,
       role,
       storeId: requestedStoreId,
@@ -288,6 +297,12 @@ export async function POST(request: Request) {
           role: staffRole,
           storeId: assignedStoreId,
           phone: phone ? String(phone).trim() : null,
+          employeeCode: employeeCode ? String(employeeCode).trim() : null,
+          salesTarget:
+            salesTarget !== undefined && salesTarget !== null && salesTarget !== ""
+              ? Number(salesTarget)
+              : null,
+          incentiveRules: incentiveRules ? String(incentiveRules).trim() : null,
           status: initialStatus,
         },
         include: {

@@ -208,12 +208,16 @@ model StaffUser {
   storeId      String?     // NULL for SUPER_ADMIN
   store        Store?      @relation(fields: [storeId], references: [id], onDelete: SetNull)
   phone        String?
+  employeeCode String?     @unique
+  salesTarget  Float?
+  incentiveRules String?
   status       StaffStatus @default(ACTIVE)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
   assignedCompanies B2BCompany[]
   assignedFollowUps B2BFollowUp[]
+  assignedOrders    Order[]     @relation("SalesExecutiveOrders")
 
   @@index([username])
   @@index([storeId])
@@ -560,6 +564,8 @@ model Order {
   refundStatus      String?       // INITIATED | PROCESSED | FAILED
   refundAmount      Float         @default(0)
   refundedAt        DateTime?
+  salesExecutiveId  String?
+  salesExecutive    StaffUser?    @relation("SalesExecutiveOrders", fields: [salesExecutiveId], references: [id], onDelete: SetNull)
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 

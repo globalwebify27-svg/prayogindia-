@@ -603,6 +603,9 @@ export async function POST(request: Request) {
           discountAmount: totalDiscount,
           totalAmount: grandTotal,
           shippingAddress: addressSnapshotString,
+          salesExecutiveId: body?.salesExecutiveId
+            ? String(body.salesExecutiveId)
+            : null,
           items: {
             create: orderItemsToCreate,
           },

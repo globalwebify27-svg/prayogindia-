@@ -31,6 +31,9 @@ interface AdminStaffMember {
   email?: string | null;
   username?: string;
   phone?: string | null;
+  employeeCode?: string | null;
+  salesTarget?: number | null;
+  incentiveRules?: string | null;
   role: string;
   status?: string;
   storeId?: string | null;
@@ -90,6 +93,9 @@ export default function AdminStaffManagementPage() {
   >("STORE_MANAGER");
   const [storeId, setStoreId] = useState("");
   const [phone, setPhone] = useState("");
+  const [employeeCode, setEmployeeCode] = useState("");
+  const [salesTarget, setSalesTarget] = useState("");
+  const [incentiveRules, setIncentiveRules] = useState("");
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [inviteBanner, setInviteBanner] = useState<{ message: string; url: string } | null>(null);
@@ -164,6 +170,9 @@ export default function AdminStaffManagementPage() {
           role,
           storeId: role === "SUPER_ADMIN" ? null : storeId,
           phone: phone.trim() || null,
+          employeeCode: employeeCode.trim() || null,
+          salesTarget: salesTarget.trim() ? Number(salesTarget) : null,
+          incentiveRules: incentiveRules.trim() || null,
         }),
       });
 
@@ -1328,6 +1337,47 @@ export default function AdminStaffManagementPage() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+91 94311 00000"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white transition-all font-medium"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1">
+                      Employee Code
+                    </label>
+                    <input
+                      type="text"
+                      value={employeeCode}
+                      onChange={(e) => setEmployeeCode(e.target.value)}
+                      placeholder="EMP-001"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white transition-all font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1">
+                      Sales Target (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={salesTarget}
+                      onChange={(e) => setSalesTarget(e.target.value)}
+                      placeholder="100000"
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white transition-all font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-black uppercase tracking-wider text-slate-700 mb-1">
+                    Incentive Rules
+                  </label>
+                  <input
+                    type="text"
+                    value={incentiveRules}
+                    onChange={(e) => setIncentiveRules(e.target.value)}
+                    placeholder="e.g., 2% commission above ₹50,000"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white transition-all font-medium"
                   />
                 </div>
