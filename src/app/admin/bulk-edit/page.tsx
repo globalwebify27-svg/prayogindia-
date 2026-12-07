@@ -109,6 +109,7 @@ function BulkEditContent() {
   const [stockOperation, setStockOperation] = useState<
     "INCREMENT" | "SET" | "LOW_THRESHOLD"
   >("INCREMENT");
+  const [stockReason, setStockReason] = useState<string>("Physical count correction");
   const [showApplyModal, setShowApplyModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
@@ -232,7 +233,7 @@ function BulkEditContent() {
             operation: stockOperation,
             value: numVal,
             productIds: selectedProductIds,
-            reason: `Admin Bulk Edit (${stockOperation} ${numVal})`,
+            reason: stockReason,
           }),
         });
 
@@ -726,6 +727,24 @@ function BulkEditContent() {
                       <option value="LOW_THRESHOLD">
                         Set Low-Stock Reorder Threshold
                       </option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">
+                      Adjustment Reason *
+                    </label>
+                    <select
+                      value={stockReason}
+                      onChange={(e) => setStockReason(e.target.value)}
+                      className="w-full bg-white border border-slate-200 p-2.5 rounded-xl font-bold text-slate-900 focus:outline-none"
+                    >
+                      <option value="Physical count correction">Physical count correction</option>
+                      <option value="Damaged goods">Damaged goods</option>
+                      <option value="Lost goods">Lost goods</option>
+                      <option value="Returns">Returns</option>
+                      <option value="Internal consumption">Internal consumption</option>
+                      <option value="Manual correction">Manual correction</option>
                     </select>
                   </div>
                 </div>

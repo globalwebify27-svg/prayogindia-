@@ -60,8 +60,29 @@ export default function StoreInventoryPage() {
   const [loading, setLoading] = useState(true);
 
   // Stock Adjustment Request Modal State
+  type StoreAdjReasonCode =
+    | "DAMAGED"
+    | "LOST"
+    | "DISCREPANCY"
+    | "FOUND"
+    | "RETURN"
+    | "INTERNAL"
+    | "MANUAL_DECREASE"
+    | "MANUAL_INCREASE";
+
+  const STORE_ADJ_REASON_LABELS: Record<StoreAdjReasonCode, string> = {
+    DAMAGED: "Damaged goods",
+    LOST: "Lost goods",
+    DISCREPANCY: "Physical count correction (-)",
+    FOUND: "Physical count correction (+)",
+    RETURN: "Returns",
+    INTERNAL: "Internal consumption",
+    MANUAL_DECREASE: "Manual correction (-)",
+    MANUAL_INCREASE: "Manual correction (+)",
+  };
+
   const [adjustmentItem, setAdjustmentItem] = useState<StoreInventoryRow | null>(null);
-  const [adjType, setAdjType] = useState<"DAMAGED" | "DISCREPANCY" | "FOUND">("DAMAGED");
+  const [adjType, setAdjType] = useState<StoreAdjReasonCode>("DAMAGED");
   const [adjQuantity, setAdjQuantity] = useState(1);
   const [adjReason, setAdjReason] = useState("");
   const [adjSuccess, setAdjSuccess] = useState("");
@@ -129,7 +150,13 @@ export default function StoreInventoryPage() {
     setAdjSuccess("");
     setAdjSubmitting(true);
 
-    const delta = adjType === "FOUND" ? adjQuantity : -adjQuantity;
+    const isIncrease =
+      adjType === "FOUND" || adjType === "RETURN" || adjType === "MANUAL_INCREASE";
+    const delta = isIncrease ? adjQuantity : -adjQuantity;
+    const baseLabel = STORE_ADJ_REASON_LABELS[adjType];
+    const fullReason = adjReason.trim()
+      ? `${baseLabel} — ${adjReason.trim()}`
+      : baseLabel;
     try {
       const res = await fetch("/api/store/inventory", {
         method: "POST",
@@ -138,7 +165,7 @@ export default function StoreInventoryPage() {
           productId: adjustmentItem.productId || adjustmentItem.id,
           quantityChange: delta,
           adjustmentType: adjType,
-          reason: adjReason,
+          reason: fullReason,
         }),
       });
       const data = await res.json();
@@ -430,12 +457,17 @@ export default function StoreInventoryPage() {
                 </label>
                 <select
                   value={adjType}
-                  onChange={(e) => setAdjType(e.target.value as "DAMAGED" | "DISCREPANCY" | "FOUND")}
+                  onChange={(e) => setAdjType(e.target.value as StoreAdjReasonCode)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#2563EB]"
                 >
-                  <option value="DAMAGED">Damaged / Defective Stock (- Units)</option>
-                  <option value="DISCREPANCY">Inventory Count Variance (- Units)</option>
-                  <option value="FOUND">Unrecorded Found Units (+ Units)</option>
+                  <option value="DAMAGED">Damaged goods (- Units)</option>
+                  <option value="LOST">Lost goods (- Units)</option>
+                  <option value="DISCREPANCY">Physical count correction (- Units)</option>
+                  <option value="FOUND">Physical count correction (+ Units)</option>
+                  <option value="RETURN">Returns (+ Units)</option>
+                  <option value="INTERNAL">Internal consumption (- Units)</option>
+                  <option value="MANUAL_DECREASE">Manual correction (- Units)</option>
+                  <option value="MANUAL_INCREASE">Manual correction (+ Units)</option>
                 </select>
               </div>
 
