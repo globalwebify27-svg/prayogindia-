@@ -42,6 +42,7 @@ import {
   Briefcase,
   Star,
   LogOut,
+  Headphones,
 } from "lucide-react";
 import { PrayogLogo } from "@/components/PrayogLogo";
 
@@ -115,6 +116,11 @@ const NAV_GROUPS: NavGroup[] = [
         href: "/admin/services",
         icon: Wrench,
         badge: "NEW",
+      },
+      {
+        label: "Support Desk",
+        href: "/admin/support",
+        icon: Headphones,
       },
     ],
   },
