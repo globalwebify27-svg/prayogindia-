@@ -24,7 +24,6 @@ import {
   UserCog,
   Settings,
   History,
-  Headphones,
   ChevronRight,
   X,
   XCircle,
@@ -116,11 +115,6 @@ const NAV_GROUPS: NavGroup[] = [
         href: "/admin/services",
         icon: Wrench,
         badge: "NEW",
-      },
-      {
-        label: "Support Desk",
-        href: "/admin/support",
-        icon: Headphones,
       },
     ],
   },
@@ -517,26 +511,8 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         ))}
       </nav>
 
-      {/* Footer Support & Log Out (Fixed at bottom of sidebar) */}
+      {/* Footer Log Out (Fixed at bottom of sidebar) */}
       <div className="p-3 border-t border-[#153573] shrink-0 space-y-2">
-        <Link
-          href="/admin/support"
-          onClick={onCloseMobile}
-          className="flex items-center gap-2.5 p-2.5 rounded-xl bg-[#102C66] hover:bg-[#15387E] border border-[#1A3F85] transition-all cursor-pointer group"
-        >
-          <div className="w-7 h-7 rounded-lg bg-[#183B7E] flex items-center justify-center text-[#00C2E0] group-hover:text-white transition-colors">
-            <Headphones className="w-3.5 h-3.5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <span className="text-xs font-bold text-white block truncate leading-tight">
-              Need Help?
-            </span>
-            <span className="text-[10px] text-slate-400 block leading-tight">
-              Contact Support Desk
-            </span>
-          </div>
-        </Link>
-
         <button
           type="button"
           onClick={handleLogout}

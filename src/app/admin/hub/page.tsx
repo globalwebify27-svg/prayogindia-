@@ -20,7 +20,6 @@ import {
   FileText,
   Printer,
   Layers,
-  Headphones,
   ArrowRight,
   UploadCloud,
   Loader2,
@@ -738,19 +737,6 @@ export default function UnifiedAdminHubPage() {
           </span>
         </button>
 
-        <button
-          onClick={() => setActiveTab("support")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${activeTab === "support"
-              ? "bg-[#005CA9] text-white shadow-md shadow-[#005CA9]/20"
-              : "text-slate-600 hover:bg-slate-100"
-            }`}
-        >
-          <Headphones className="w-4 h-4" />
-          <span>Support Desk</span>
-          <span className="ml-1 px-2 py-0.5 text-[10px] rounded-full bg-white/20">
-            {supportList.length}
-          </span>
-        </button>
       </div>
 
       {/* Global Filter & Search Bar */}
