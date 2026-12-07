@@ -19,6 +19,10 @@ import {
   PackageCheck,
   Pencil,
   Trash2,
+  BarChart3,
+  History,
+  PackagePlus,
+  ArrowRight,
 } from "lucide-react";
 
 // ─────────────────────────────────────────────
@@ -45,6 +49,7 @@ interface PurchaseCatalogProduct {
   name: string;
   sku: string;
   price: number;
+  stock?: number;
 }
 
 interface PurchaseStoreOption {
@@ -181,8 +186,26 @@ const PAYMENT_METHODS = [
 // ─────────────────────────────────────────────
 export default function PurchasesPage() {
   const [activeTab, setActiveTab] = useState<
-    "orders" | "suppliers" | "receive" | "payments"
-  >("orders");
+    "entries" | "history" | "suppliers" | "reports" | "orders" | "receive" | "payments"
+  >("entries");
+
+  // ── Direct Purchase Entry state ──
+  const [entryStoreId, setEntryStoreId] = useState("");
+  const [entryProductId, setEntryProductId] = useState("");
+  const [entryQty, setEntryQty] = useState<number>(1);
+  const [entryPrice, setEntryPrice] = useState<string>("");
+  const [entrySupplierId, setEntrySupplierId] = useState("");
+  const [entryInvoiceNo, setEntryInvoiceNo] = useState("");
+  const [entryDate, setEntryDate] = useState(() =>
+    new Date().toISOString().slice(0, 10),
+  );
+  const [entryNotes, setEntryNotes] = useState("");
+  const [entrySubmitting, setEntrySubmitting] = useState(false);
+  const [entryResultMsg, setEntryResultMsg] = useState("");
+  const [historySearch, setHistorySearch] = useState("");
+  const [inventoryMatrix, setInventoryMatrix] = useState<
+    Record<string, Record<string, number>>
+  >({});
 
   // ── Orders state ──
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
@@ -296,9 +319,30 @@ export default function PurchasesPage() {
 
   const fetchProducts = useCallback(async () => {
     try {
-      const res = await fetch("/api/products?limit=200");
-      const data = await res.json();
-      if (data.products) setProducts(data.products);
+      const [prodRes, invRes] = await Promise.all([
+        fetch("/api/products?limit=250"),
+        fetch("/api/admin/inventory").catch(() => null),
+      ]);
+      const data = await prodRes.json();
+      const prodList = data.data || data.products || [];
+      if (Array.isArray(prodList)) setProducts(prodList);
+
+      if (invRes && invRes.ok) {
+        const invData = await invRes.json();
+        const matrixRows = invData.data?.matrix || [];
+        const map: Record<string, Record<string, number>> = {};
+        for (const row of matrixRows) {
+          if (!row?.productId || !row?.storeStocks) continue;
+          const byStore: Record<string, number> = {};
+          for (const [sKey, sVal] of Object.entries(
+            row.storeStocks as Record<string, { stock?: number }>,
+          )) {
+            byStore[sKey.toLowerCase()] = Number(sVal?.stock ?? 0);
+          }
+          map[row.productId] = byStore;
+        }
+        setInventoryMatrix(map);
+      }
     } catch {}
   }, []);
 
@@ -344,6 +388,76 @@ export default function PurchasesPage() {
     if (o.status !== "RECEIVED") return false;
     return new Date(o.orderDate).getMonth() === new Date().getMonth();
   }).length;
+
+  const selectedEntryStore =
+    stores.find((s) => s.id === entryStoreId) ||
+    stores.find((s) => s.code.toUpperCase() === "RANCHI") ||
+    stores[0];
+  const selectedEntryProduct = products.find((p) => p.id === entryProductId);
+  const currentEntryStock = (() => {
+    if (!entryProductId) return 0;
+    const sCode = selectedEntryStore?.code?.toLowerCase() || "ranchi";
+    const fromMatrix = inventoryMatrix[entryProductId]?.[sCode];
+    if (typeof fromMatrix === "number") return fromMatrix;
+    return selectedEntryProduct?.stock ?? 0;
+  })();
+  const finalEntryStock = currentEntryStock + Math.max(0, Number(entryQty) || 0);
+
+  const handleDirectPurchaseEntry = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetStoreId = entryStoreId || selectedEntryStore?.id;
+    if (!targetStoreId || !entryProductId || !entrySupplierId || entryQty <= 0) {
+      alert("Please select Store, Product, Supplier, and a valid Purchase Quantity.");
+      return;
+    }
+
+    setEntrySubmitting(true);
+    setEntryResultMsg("");
+    try {
+      const unitPrice =
+        entryPrice !== ""
+          ? Number(entryPrice)
+          : selectedEntryProduct?.price || 0;
+      const res = await fetch("/api/admin/purchases", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storeId: targetStoreId,
+          supplierId: entrySupplierId,
+          orderDate: entryDate,
+          invoiceNumber: entryInvoiceNo.trim() || undefined,
+          notes: entryNotes.trim() || "Direct Purchase Stock Entry",
+          directStockUpdate: true,
+          items: [
+            {
+              productId: entryProductId,
+              qty: Number(entryQty),
+              unitPrice,
+            },
+          ],
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        const upd = data.stockUpdates?.[0];
+        setEntryResultMsg(
+          upd
+            ? `Stock updated for ${upd.productName}: ${upd.previousStock} + ${upd.purchaseQty} = ${upd.finalStock}`
+            : "Stock updated and purchase history recorded.",
+        );
+        setEntryQty(1);
+        setEntryInvoiceNo("");
+        setEntryNotes("");
+        await Promise.all([fetchOrders(), fetchSuppliers(), fetchProducts()]);
+      } else {
+        alert(data.message || "Failed to record purchase entry.");
+      }
+    } catch {
+      alert("Network error recording purchase entry.");
+    } finally {
+      setEntrySubmitting(false);
+    }
+  };
 
   // ─── Create PO ───
   const handleCreatePO = async (e: React.FormEvent) => {
@@ -686,29 +800,394 @@ export default function PurchasesPage() {
       </div>
 
       {/* ─── Tab Navigation ─── */}
-      <div className="flex gap-1 bg-slate-100 rounded-2xl p-1">
+      <div className="flex flex-wrap gap-1 bg-slate-100 rounded-2xl p-1">
         {(
           [
+            { key: "entries", label: "Purchase Entries", icon: PackagePlus },
+            { key: "history", label: "Purchase History", icon: History },
+            { key: "suppliers", label: "Suppliers", icon: Building2 },
+            { key: "reports", label: "Supplier Reports", icon: BarChart3 },
             { key: "orders", label: "Purchase Orders", icon: FileText },
             { key: "receive", label: "Receive Stock", icon: PackageCheck },
-            { key: "suppliers", label: "Suppliers", icon: Building2 },
             { key: "payments", label: "Payments", icon: CreditCard },
           ] as const
         ).map(({ key, label, icon: Icon }) => (
           <button
             key={key}
             onClick={() => setActiveTab(key)}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`flex-1 min-w-[110px] flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
               activeTab === key
                 ? "bg-white text-[#0B132B] shadow-sm"
                 : "text-slate-500 hover:text-slate-800"
             }`}
           >
-            <Icon className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{label}</span>
+            <Icon className="w-3.5 h-3.5 shrink-0" />
+            <span>{label}</span>
           </button>
         ))}
       </div>
+
+      {/* ══════════════════════════════════════════════
+          TAB 0A: PURCHASE ENTRIES (Direct Stock Inward)
+      ══════════════════════════════════════════════ */}
+      {activeTab === "entries" && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
+            <div>
+              <h2 className="text-base font-black text-slate-900">
+                New Purchase Entry &amp; Stock Update
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Record a supplier purchase to update store stock immediately and log a purchase-history record.
+              </p>
+            </div>
+          </div>
+
+          {entryResultMsg && (
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>{entryResultMsg}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleDirectPurchaseEntry} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Target Store *
+                </label>
+                <select
+                  value={entryStoreId || selectedEntryStore?.id || ""}
+                  onChange={(e) => setEntryStoreId(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-[#00AEEF]"
+                >
+                  {stores.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Product Name *
+                </label>
+                <select
+                  required
+                  value={entryProductId}
+                  onChange={(e) => {
+                    const pid = e.target.value;
+                    setEntryProductId(pid);
+                    const found = products.find((p) => p.id === pid);
+                    if (found && entryPrice === "") {
+                      setEntryPrice(String(found.price));
+                    }
+                  }}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-[#00AEEF]"
+                >
+                  <option value="">Select product...</option>
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.sku})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Current Stock
+                </label>
+                <div className="w-full bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-mono font-bold text-slate-700">
+                  {entryProductId ? `${currentEntryStock} units` : "Select a product"}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Purchase Quantity *
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={entryQty}
+                  onChange={(e) => setEntryQty(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-mono font-bold text-slate-900 focus:bg-white focus:outline-none focus:border-[#00AEEF]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Purchase Price (₹ / unit) *
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  required
+                  value={entryPrice}
+                  onChange={(e) => setEntryPrice(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-mono font-bold text-slate-900 focus:bg-white focus:outline-none focus:border-[#00AEEF]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Supplier *
+                </label>
+                <select
+                  required
+                  value={entrySupplierId}
+                  onChange={(e) => setEntrySupplierId(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-[#00AEEF]"
+                >
+                  <option value="">Select supplier...</option>
+                  {suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Invoice No.
+                </label>
+                <input
+                  type="text"
+                  value={entryInvoiceNo}
+                  onChange={(e) => setEntryInvoiceNo(e.target.value)}
+                  placeholder="e.g. SUP-INV-2026-014"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-mono text-slate-900 focus:bg-white focus:outline-none focus:border-[#00AEEF]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Purchase Date *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={entryDate}
+                  onChange={(e) => setEntryDate(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-mono text-slate-900 focus:bg-white focus:outline-none focus:border-[#00AEEF]"
+                />
+              </div>
+            </div>
+
+            {entryProductId && (
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-3 font-mono">
+                  <span className="text-slate-600">
+                    Current Stock: <strong className="text-slate-900">{currentEntryStock}</strong>
+                  </span>
+                  <span className="text-slate-400">+</span>
+                  <span className="text-emerald-700">
+                    Purchase Qty: <strong>+{entryQty}</strong>
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                  <span className="text-[#003E7E] font-bold">
+                    Final Stock: {finalEntryStock}
+                  </span>
+                </div>
+                <div className="font-mono font-bold text-slate-800">
+                  Total Purchase Value: ₹
+                  {((Number(entryPrice) || 0) * (Number(entryQty) || 0)).toLocaleString("en-IN")}
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="submit"
+                disabled={entrySubmitting}
+                className="px-5 py-2.5 rounded-xl bg-[#003E7E] hover:bg-[#002D5C] text-white text-xs font-bold flex items-center gap-2 cursor-pointer transition-colors disabled:opacity-60"
+              >
+                <PackagePlus className="w-4 h-4" />
+                <span>{entrySubmitting ? "Updating Stock..." : "Update Stock"}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════
+          TAB 0B: PURCHASE HISTORY
+      ══════════════════════════════════════════════ */}
+      {activeTab === "history" && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                placeholder="Search invoice #, PO #, supplier, product..."
+                className="pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold focus:outline-none focus:border-[#00AEEF] w-72"
+              />
+            </div>
+            <span className="text-xs text-slate-500 font-medium">
+              Showing {orders.length} purchase records
+            </span>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] border-b border-slate-200">
+                  <tr>
+                    <th className="p-3.5">Date</th>
+                    <th className="p-3.5">PO / Invoice #</th>
+                    <th className="p-3.5">Supplier</th>
+                    <th className="p-3.5">Store</th>
+                    <th className="p-3.5">Products &amp; Qty</th>
+                    <th className="p-3.5 text-right">Total Value</th>
+                    <th className="p-3.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {orders
+                    .filter((o) => {
+                      const q = historySearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        o.poNumber.toLowerCase().includes(q) ||
+                        (o.invoiceNumber || "").toLowerCase().includes(q) ||
+                        (o.supplier?.name || "").toLowerCase().includes(q) ||
+                        (o.items || []).some((it) =>
+                          it.productName.toLowerCase().includes(q),
+                        )
+                      );
+                    })
+                    .map((order) => {
+                      const st = PO_STATUS[order.status] || PO_STATUS.DRAFT;
+                      return (
+                        <tr key={order.id} className="hover:bg-slate-50/70">
+                          <td className="p-3.5 font-mono text-slate-600 whitespace-nowrap">
+                            {new Date(order.orderDate).toLocaleDateString("en-IN")}
+                          </td>
+                          <td className="p-3.5">
+                            <div className="font-mono font-bold text-slate-900">
+                              {order.poNumber}
+                            </div>
+                            {order.invoiceNumber && (
+                              <div className="text-[10px] text-slate-500 font-mono">
+                                Inv: {order.invoiceNumber}
+                              </div>
+                            )}
+                          </td>
+                          <td className="p-3.5 font-semibold text-slate-800">
+                            {order.supplier?.name || "—"}
+                          </td>
+                          <td className="p-3.5 text-slate-600 font-medium">
+                            {order.store?.code || "—"}
+                          </td>
+                          <td className="p-3.5 text-slate-700">
+                            {(order.items || []).map((it) => (
+                              <div key={it.id} className="text-[11px]">
+                                <span className="font-semibold">{it.productName}</span>{" "}
+                                <span className="font-mono text-slate-500">
+                                  ({it.orderedQty} × ₹{it.unitPrice.toLocaleString("en-IN")})
+                                </span>
+                              </div>
+                            ))}
+                          </td>
+                          <td className="p-3.5 text-right font-mono font-bold text-slate-900">
+                            ₹{order.totalAmount.toLocaleString("en-IN")}
+                          </td>
+                          <td className="p-3.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${st.color}`}
+                            >
+                              {st.label}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════
+          TAB 0C: SUPPLIER REPORTS
+      ══════════════════════════════════════════════ */}
+      {activeTab === "reports" && (
+        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
+          <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              Supplier-Wise Purchase &amp; Ledger Report
+            </h2>
+            <span className="text-xs text-slate-500 font-medium">
+              {suppliers.length} suppliers
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] border-b border-slate-200">
+                <tr>
+                  <th className="p-3.5">Supplier</th>
+                  <th className="p-3.5">GSTIN / Phone</th>
+                  <th className="p-3.5 text-center">Orders</th>
+                  <th className="p-3.5 text-center">Units Purchased</th>
+                  <th className="p-3.5 text-right">Total Spend</th>
+                  <th className="p-3.5 text-right">Paid</th>
+                  <th className="p-3.5 text-right">Outstanding</th>
+                  <th className="p-3.5">Last Purchase</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {suppliers.map((sup) => {
+                  const supOrders = orders.filter((o) => o.supplierId === sup.id);
+                  const totalUnits = supOrders.reduce(
+                    (sum, o) =>
+                      sum +
+                      (o.items || []).reduce((s, it) => s + (it.orderedQty || 0), 0),
+                    0,
+                  );
+                  const totalSpend = supOrders.reduce((s, o) => s + o.totalAmount, 0);
+                  const totalPaid = supOrders.reduce((s, o) => s + o.amountPaid, 0);
+                  const totalDue = supOrders.reduce((s, o) => s + o.amountDue, 0);
+                  const lastDate = supOrders[0]?.orderDate
+                    ? new Date(supOrders[0].orderDate).toLocaleDateString("en-IN")
+                    : "—";
+                  return (
+                    <tr key={sup.id} className="hover:bg-slate-50/70">
+                      <td className="p-3.5 font-bold text-slate-900">{sup.name}</td>
+                      <td className="p-3.5 font-mono text-[11px] text-slate-600">
+                        {sup.gstin || sup.phone}
+                      </td>
+                      <td className="p-3.5 text-center font-mono font-bold">
+                        {supOrders.length || sup._count?.purchaseOrders || 0}
+                      </td>
+                      <td className="p-3.5 text-center font-mono">{totalUnits}</td>
+                      <td className="p-3.5 text-right font-mono font-bold text-slate-900">
+                        ₹{Math.max(sup.totalPurchases, totalSpend).toLocaleString("en-IN")}
+                      </td>
+                      <td className="p-3.5 text-right font-mono text-emerald-700 font-semibold">
+                        ₹{totalPaid.toLocaleString("en-IN")}
+                      </td>
+                      <td className="p-3.5 text-right font-mono text-rose-700 font-bold">
+                        ₹{Math.max(sup.outstandingAmount, totalDue).toLocaleString("en-IN")}
+                      </td>
+                      <td className="p-3.5 font-mono text-slate-500">{lastDate}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* ══════════════════════════════════════════════
           TAB 1: PURCHASE ORDERS

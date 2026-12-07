@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getSecurityHeaders } from "@/lib/security";
+import { recordAuditLog } from "@/lib/auditLogger";
 import type { Prisma } from "@prisma/client";
 
 // GET /api/admin/purchases — List all purchase orders with filters
@@ -132,10 +133,12 @@ export async function POST(request: Request) {
       storeId,
       supplierId,
       expectedDelivery,
+      orderDate,
       invoiceNumber,
       notes,
       items,
       shippingCost = 0,
+      directStockUpdate = false,
     } = body;
 
     if (!storeId || !supplierId || !items?.length) {
@@ -203,6 +206,179 @@ export async function POST(request: Request) {
       }
 
       const totalAmount = subtotal + taxAmount + shippingCost;
+      const resolvedOrderDate = orderDate ? new Date(orderDate) : new Date();
+
+      if (directStockUpdate) {
+        const result = await db.$transaction(async (tx) => {
+          const targetStore = await tx.store.findUnique({
+            where: { id: storeId },
+            select: { id: true, code: true, name: true, isCentralHub: true },
+          });
+
+          const po = await tx.purchaseOrder.create({
+            data: {
+              poNumber,
+              storeId,
+              supplierId,
+              status: "RECEIVED",
+              orderDate: resolvedOrderDate,
+              expectedDelivery: expectedDelivery
+                ? new Date(expectedDelivery)
+                : resolvedOrderDate,
+              invoiceNumber: invoiceNumber || null,
+              notes: notes || null,
+              subtotal,
+              taxAmount,
+              shippingCost,
+              totalAmount,
+              amountDue: totalAmount,
+              paymentStatus: "UNPAID",
+              createdByStaffId: staff.id,
+              items: {
+                create: enrichedItems.map((it) => ({
+                  ...it,
+                  receivedQty: it.orderedQty,
+                  pendingQty: 0,
+                })),
+              },
+            },
+            include: {
+              store: true,
+              supplier: true,
+              items: true,
+            },
+          });
+
+          const receiptNumber = `GRN-${new Date().getFullYear()}-${String(count + 1).padStart(4, "0")}`;
+          await tx.goodsReceipt.create({
+            data: {
+              receiptNumber,
+              purchaseOrderId: po.id,
+              receivedByStaffId: staff.id,
+              notes: invoiceNumber
+                ? `Direct Purchase Entry · Invoice #${invoiceNumber}`
+                : "Direct Purchase Entry",
+              items: {
+                create: po.items.map((poItem) => ({
+                  purchaseOrderItemId: poItem.id,
+                  receivedQty: poItem.orderedQty,
+                })),
+              },
+            },
+          });
+
+          const stockUpdates: Array<{
+            productId: string;
+            productName: string;
+            previousStock: number;
+            purchaseQty: number;
+            finalStock: number;
+          }> = [];
+
+          for (const poItem of po.items) {
+            const existingInv = await tx.storeInventory.findUnique({
+              where: {
+                storeId_productId: {
+                  storeId,
+                  productId: poItem.productId,
+                },
+              },
+            });
+
+            const previousStock = existingInv?.quantity ?? 0;
+            const purchaseQty = poItem.orderedQty;
+            const finalStock = previousStock + purchaseQty;
+            const reserved = existingInv?.reservedQuantity ?? 0;
+            const available = Math.max(0, finalStock - reserved);
+            const lowThreshold = existingInv?.lowStockThreshold ?? 5;
+            const newStatus =
+              finalStock === 0
+                ? "OUT_OF_STOCK"
+                : finalStock <= lowThreshold
+                  ? "LOW_STOCK"
+                  : "IN_STOCK";
+
+            await tx.storeInventory.upsert({
+              where: {
+                storeId_productId: {
+                  storeId,
+                  productId: poItem.productId,
+                },
+              },
+              update: {
+                quantity: finalStock,
+                availableQuantity: available,
+                status: newStatus,
+              },
+              create: {
+                storeId,
+                productId: poItem.productId,
+                quantity: finalStock,
+                availableQuantity: available,
+                reservedQuantity: 0,
+                status: newStatus,
+              },
+            });
+
+            if (
+              targetStore &&
+              (targetStore.isCentralHub || targetStore.code.toUpperCase() === "RANCHI")
+            ) {
+              await tx.product.update({
+                where: { id: poItem.productId },
+                data: {
+                  stock: finalStock,
+                  inStock: finalStock > 0,
+                },
+              });
+            }
+
+            await tx.inventoryTransaction.create({
+              data: {
+                storeId,
+                productId: poItem.productId,
+                transactionType: "RESTOCK",
+                quantityBefore: previousStock,
+                quantityChange: purchaseQty,
+                quantityAfter: finalStock,
+                referenceId: po.id,
+                userId: staff.id,
+                notes: `Purchase Entry ${poNumber}${invoiceNumber ? ` · Invoice #${invoiceNumber}` : ""}`,
+              },
+            });
+
+            stockUpdates.push({
+              productId: poItem.productId,
+              productName: poItem.productName,
+              previousStock,
+              purchaseQty,
+              finalStock,
+            });
+          }
+
+          return { po, stockUpdates };
+        });
+
+        await recordAuditLog({
+          actionCategory: "INVENTORY",
+          action: "PURCHASE_DIRECT_STOCK_UPDATE",
+          entityType: "PurchaseOrder",
+          entityId: result.po.id,
+          description: `Purchase entry ${result.po.poNumber} updated stock directly (${result.stockUpdates.map((u) => `${u.productName}: ${u.previousStock} → ${u.finalStock}`).join(", ")})`,
+          actor: staff,
+          storeId,
+          metadata: {
+            invoiceNumber: invoiceNumber || null,
+            supplierId,
+            stockUpdates: result.stockUpdates,
+          },
+        });
+
+        return NextResponse.json(
+          { success: true, data: result.po, stockUpdates: result.stockUpdates },
+          { status: 201, headers },
+        );
+      }
 
       const po = await db.purchaseOrder.create({
         data: {
@@ -210,6 +386,7 @@ export async function POST(request: Request) {
           storeId,
           supplierId,
           status: "DRAFT",
+          orderDate: resolvedOrderDate,
           expectedDelivery: expectedDelivery
             ? new Date(expectedDelivery)
             : null,
