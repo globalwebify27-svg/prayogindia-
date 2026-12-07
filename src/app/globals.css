@@ -830,8 +830,8 @@ div[data-nextjs-dev-overlay-container] {
 
 /* Print Optimization for Tax Invoices & POS Thermal Receipts */
 @media print {
-  /* Isolate print job so background portal, orders list, layout, and nav are never printed */
-  body > *:not(#invoice-portal-root):not(#bill-print-frame) {
+  /* Isolate print job when invoice modal portal is open, while allowing iframe #printable-bill-document and normal receipt printing */
+  body:has(#invoice-portal-root > *) > *:not(#invoice-portal-root):not(#bill-print-frame):not(#printable-bill-document) {
     display: none !important;
   }
 

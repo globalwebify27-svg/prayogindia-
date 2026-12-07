@@ -7,6 +7,7 @@ import {
   Download,
   Printer,
   MessageCircle,
+  Mail,
 } from "lucide-react";
 import { STORES, StoreId } from "@/data/storeConfig";
 import { numberToIndianWords } from "@/lib/numberToWords";
@@ -39,12 +40,16 @@ export interface BillOrder {
   customerEmail?: string;
   customerAddress?: string;
   shippingAddress?: string;
+  companyName?: string;
   customerGstin?: string;
   storeCode?: string;
   storeLocation?: string;
   storeName?: string;
   storeAddress?: string;
   storePhone?: string;
+  salesExecutiveName?: string;
+  staffName?: string;
+  createdByStaffName?: string;
   gstin?: string;
   items?: BillItem[];
   cartItems?: BillItem[];
@@ -55,8 +60,14 @@ export interface BillOrder {
   discount?: number;
   discountPercent?: number;
   receivedAmount?: number;
-  paymentMode?: "CASH" | "UPI" | "CARD" | string;
+  paymentMode?: "CASH" | "UPI" | "CARD" | "SPLIT" | string;
   paymentMethod?: string;
+  splitDetails?: {
+    cash?: number;
+    upi?: number;
+    card?: number;
+    bankTransfer?: number;
+  };
   status?: string;
   isPaid?: boolean;
   notes?: string;
@@ -64,6 +75,8 @@ export interface BillOrder {
     name?: string;
     phone?: string;
     email?: string;
+    companyName?: string;
+    gstin?: string;
   };
 }
 
@@ -129,16 +142,23 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
 
   // Resolve Customer Info
   const customerName =
-    order.customerName || order.user?.name || "ओम कुमार";
+    order.customerName || order.user?.name || "Walk-in Customer";
   const customerPhone =
-    order.customerPhone || order.user?.phone || "8709789641";
+    order.customerPhone || order.user?.phone || "";
+  const customerEmail = order.customerEmail || order.user?.email || "";
+  const customerCompany = order.companyName || order.user?.companyName || "";
+  const customerGstin = order.customerGstin || order.user?.gstin || "";
+  const salesExecutive =
+    order.salesExecutiveName || order.staffName || order.createdByStaffName || "";
+  const displayStoreName = order.storeName || storeConfig.name;
 
   // Resolve Order Identifier & Timestamp
   const rawId = order.id || order.orderNumber || "1764";
-  const invoiceNo =
+  const invoiceNo = String(
     order.invoiceNo ||
-    order.billNo ||
-    (rawId.includes("WI-") ? rawId : `WI-${rawId}`);
+      order.billNo ||
+      (rawId.includes("WI-") || rawId.includes("INV-") ? rawId : `WI-${rawId}`),
+  );
   const shortBillNo = rawId.replace(/\D/g, "").slice(-4) || "1764";
 
   const orderDate = new Date(order.createdAt || order.date || fallbackTs);
@@ -187,16 +207,16 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
     0
   );
   // Calculate discount & taxable subtotal
-  const discountAmount = order.discount || (totalAmount > 1000 ? 13 : 0);
+  const discountAmount = order.discount ?? 0;
   const calculatedShipping = Math.max(0, totalAmount - itemsSubtotal + discountAmount);
   const discountPercent =
-    order.discountPercent ||
-    (discountAmount > 0
-      ? Number(((discountAmount / (totalAmount + discountAmount)) * 100).toFixed(2))
-      : 1.07);
+    order.discountPercent ??
+    (discountAmount > 0 && itemsSubtotal > 0
+      ? Number(((discountAmount / itemsSubtotal) * 100).toFixed(2))
+      : 0);
   const taxableSubtotal = Math.round(totalAmount / 1.18);
   const subTotalWithoutTax = totalAmount > 0 ? taxableSubtotal : 0;
-  const gstAmount = totalAmount - taxableSubtotal;
+  const gstAmount = order.tax ?? (totalAmount - taxableSubtotal);
 
   const rawPaymentMode = (
     order.paymentMode ||
@@ -272,7 +292,8 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
               @page { size: ${pageSize}; margin: ${isThermal ? "2mm" : "8mm"}; }
               body { margin: 0; padding: ${isThermal ? "0" : "10px"
         }; background: white !important; color: #000 !important; font-family: Inter, system-ui, -apple-system, sans-serif; }
-              #printable-bill-document { width: 100% !important; max-width: 100% !important; min-height: auto !important; margin: 0 !important; box-shadow: none !important; border: none !important; padding: 0 !important; }
+              #printable-bill-document { display: block !important; width: 100% !important; max-width: 100% !important; min-height: auto !important; margin: 0 !important; box-shadow: none !important; border: none !important; padding: 0 !important; }
+              @media print { body > #printable-bill-document { display: block !important; } }
               .no-print { display: none !important; }
             </style>
           </head>
@@ -304,9 +325,29 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
     const cleanPhone = customerPhone.replace(/\D/g, "");
     const targetPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
     const msg = encodeURIComponent(
-      `Hello ${customerName}!\n\nThank you for shopping with Prayog India.\n\nTax Invoice: #${invoiceNo}\nTotal Items: ${totalItemsCount} (${totalQuantity} Units)\nTotal Amount: ₹${totalAmount.toLocaleString("en-IN")}\nTxn Mode: ${paymentMode.toUpperCase()} (${isOrderPaid ? "PAID" : "DUE ON DELIVERY"})\n\nPrayog India - The World of Robotics\nSupport: +91 ${phone}`
+      `Hello ${customerName}!\n\nThank you for shopping with Prayog India (${displayStoreName}).\n\nTax Invoice: #${invoiceNo}\nDate: ${fullCreatedOn}\nTotal Items: ${totalItemsCount} (${totalQuantity} Units)\nTotal Amount: ₹${totalAmount.toLocaleString("en-IN")}\nPayment: ${paymentMode.toUpperCase()} (${isOrderPaid ? "PAID" : "DUE ON DELIVERY"})\n\nPrayog India - The World of Robotics\nSupport: +91 ${phone}`
     );
-    window.open(`https://wa.me/${targetPhone}?text=${msg}`, "_blank");
+    window.open(
+      targetPhone ? `https://wa.me/${targetPhone}?text=${msg}` : `https://wa.me/?text=${msg}`,
+      "_blank",
+    );
+  };
+
+  // Email Invoice Action
+  const handleEmail = () => {
+    const subject = encodeURIComponent(`Prayog India Tax Invoice #${invoiceNo}`);
+    const itemLines = items
+      .map(
+        (it, i) =>
+          `${i + 1}. ${it.name || it.product?.name} x ${it.quantity || 1} — ₹${(
+            it.total || (it.rate || it.price || it.unitPrice || 0) * (it.quantity || 1)
+          ).toLocaleString("en-IN")}`,
+      )
+      .join("\n");
+    const body = encodeURIComponent(
+      `Dear ${customerName},\n\nThank you for shopping at Prayog India (${displayStoreName}).\n\nInvoice Number: ${invoiceNo}\nDate: ${fullCreatedOn}\nStore: ${displayStoreName}\n${salesExecutive ? `Sales Executive: ${salesExecutive}\n` : ""}\nItems:\n${itemLines}\n\n${discountAmount > 0 ? `Discount: -₹${discountAmount.toLocaleString("en-IN")}\n` : ""}GST (18% Included): ₹${gstAmount.toLocaleString("en-IN")}\nTotal Amount: ₹${totalAmount.toLocaleString("en-IN")}\nPayment Method: ${paymentMode.toUpperCase()} (${isOrderPaid ? "PAID" : "DUE"})\n\nRegards,\nPrayog India\nSupport: +91 ${phone}`,
+    );
+    window.open(`mailto:${encodeURIComponent(customerEmail)}?subject=${subject}&body=${body}`, "_blank");
   };
 
   if (!mounted) return null;
@@ -415,7 +456,7 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                 </h2>
               </div>
 
-              {/* Metadata: Bill To (Left) & Invoice No / Created On (Right) */}
+              {/* Metadata: Bill To (Left) & Invoice No / Date / Store / Sales Executive (Right) */}
               <div className="grid grid-cols-2 gap-4 text-xs sm:text-sm pt-1">
                 <div className="space-y-0.5">
                   <div className="text-xs font-bold text-slate-900 uppercase">
@@ -424,9 +465,19 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                   <div className="font-black text-slate-900 text-sm">
                     {customerName}
                   </div>
+                  {customerCompany && (
+                    <div className="text-slate-800 font-semibold text-xs">
+                      {customerCompany}
+                    </div>
+                  )}
                   {customerPhone && !customerPhone.includes("000000") && (
                     <div className="text-slate-700 font-mono text-xs">
-                      {customerPhone}
+                      Mobile: {customerPhone}
+                    </div>
+                  )}
+                  {customerGstin && (
+                    <div className="text-slate-700 font-mono text-xs font-semibold">
+                      GSTIN: {customerGstin}
                     </div>
                   )}
                 </div>
@@ -435,15 +486,29 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                   <div>
                     <span className="font-bold text-slate-700">Invoice No : </span>
                     <span className="font-mono text-slate-900 font-semibold">
-                      {shortBillNo}
+                      {invoiceNo}
                     </span>
                   </div>
                   <div>
-                    <span className="font-bold text-slate-700">Created On : </span>
+                    <span className="font-bold text-slate-700">Date : </span>
                     <span className="font-mono text-slate-800">
                       {fullCreatedOn}
                     </span>
                   </div>
+                  <div>
+                    <span className="font-bold text-slate-700">Store : </span>
+                    <span className="text-slate-800 font-medium">
+                      {displayStoreName} ({resolvedStoreCode.toUpperCase()})
+                    </span>
+                  </div>
+                  {salesExecutive && (
+                    <div>
+                      <span className="font-bold text-slate-700">Sales Executive : </span>
+                      <span className="text-slate-800 font-medium">
+                        {salesExecutive}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -612,11 +677,33 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                   {/* Payment Breakdown Card */}
                   <div className="pt-2 border-t border-slate-200 space-y-1.5">
                     <div className="flex justify-between items-center text-slate-700">
-                      <span className="font-medium">Txn Mode :</span>
+                      <span className="font-medium">Payment Method :</span>
                       <span className="font-mono font-bold uppercase text-slate-900">
                         {paymentMode}
                       </span>
                     </div>
+
+                    {order.splitDetails && (
+                      <div className="text-[11px] text-slate-600 bg-white border border-slate-200/80 rounded-md px-2.5 py-1.5 space-y-0.5">
+                        <div className="font-semibold text-slate-700 text-[10px] uppercase tracking-wider">
+                          Split Payment Details
+                        </div>
+                        <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono">
+                          {(order.splitDetails.cash ?? 0) > 0 && (
+                            <span>Cash: ₹{order.splitDetails.cash!.toLocaleString("en-IN")}</span>
+                          )}
+                          {(order.splitDetails.upi ?? 0) > 0 && (
+                            <span>UPI: ₹{order.splitDetails.upi!.toLocaleString("en-IN")}</span>
+                          )}
+                          {(order.splitDetails.card ?? 0) > 0 && (
+                            <span>Card: ₹{order.splitDetails.card!.toLocaleString("en-IN")}</span>
+                          )}
+                          {(order.splitDetails.bankTransfer ?? 0) > 0 && (
+                            <span>Bank: ₹{order.splitDetails.bankTransfer!.toLocaleString("en-IN")}</span>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     <div className="flex justify-between items-center text-slate-700">
                       <span className="font-medium">Payment Status :</span>
@@ -824,40 +911,50 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
             <span>Invoice: <strong className="text-[#0084FF] font-mono">{invoiceNo}</strong></span>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            {/* Download PDF (Green Pill Button) */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Download Invoice */}
             <button
               onClick={handlePrint}
               disabled={isPrinting}
-              className="flex items-center gap-1.5 bg-[#00C292] hover:bg-[#00ad82] text-white text-xs font-bold px-4 py-2 rounded-full transition-all shadow-xs cursor-pointer active:scale-95"
+              className="flex items-center gap-1.5 bg-[#00C292] hover:bg-[#00ad82] text-white text-xs font-bold px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer active:scale-95"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Download PDF</span>
+              <span>Download Invoice</span>
             </button>
 
-            {/* Print (Blue / Purple Pill Button) */}
+            {/* Print Invoice */}
             <button
               onClick={handlePrint}
               disabled={isPrinting}
-              className="flex items-center gap-1.5 bg-[#3B50DF] hover:bg-[#3244c4] text-white text-xs font-bold px-4 py-2 rounded-full transition-all shadow-xs cursor-pointer active:scale-95"
+              className="flex items-center gap-1.5 bg-[#3B50DF] hover:bg-[#3244c4] text-white text-xs font-bold px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer active:scale-95"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>Print</span>
+              <span>Print Invoice</span>
             </button>
 
-            {/* WhatsApp (Green Pill Button) */}
+            {/* WhatsApp Invoice */}
             <button
               onClick={handleWhatsApp}
-              className="flex items-center gap-1.5 bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-bold px-3.5 py-2 rounded-full transition-all shadow-xs cursor-pointer active:scale-95"
+              className="flex items-center gap-1.5 bg-[#25D366] hover:bg-[#20ba59] text-white text-xs font-bold px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer active:scale-95"
               title="Share via WhatsApp"
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">WhatsApp</span>
+              <span>WhatsApp Invoice</span>
+            </button>
+
+            {/* Email Invoice */}
+            <button
+              onClick={handleEmail}
+              className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition-all shadow-xs cursor-pointer active:scale-95"
+              title="Send Invoice via Email"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>Email Invoice</span>
             </button>
 
             <button
               onClick={onClose}
-              className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2 rounded-full transition-all cursor-pointer"
+              className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-lg transition-all cursor-pointer"
             >
               Close
             </button>

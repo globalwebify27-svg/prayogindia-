@@ -795,7 +795,12 @@ export default function StoreKioskPage() {
       };
 
       setCompletedSession(session);
-      setCompletedBillOrder(serverOrder);
+      setCompletedBillOrder({
+        ...serverOrder,
+        storeName: store.name,
+        storeCode: rawStoreId.toUpperCase(),
+        salesExecutiveName: staffUser?.name || serverOrder.salesExecutiveName,
+      });
 
       try {
         saveSession(session);
