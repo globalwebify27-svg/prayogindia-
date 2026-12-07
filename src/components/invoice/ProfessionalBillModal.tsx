@@ -44,6 +44,8 @@ export interface BillOrder {
   shippingAddress?: string;
   companyName?: string;
   customerGstin?: string;
+  channel?: string;
+  customerType?: string;
   storeCode?: string;
   storeLocation?: string;
   storeName?: string;
@@ -150,6 +152,26 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
   const salesExecutive =
     order.salesExecutiveName || order.staffName || order.createdByStaffName || "";
   const displayStoreName = order.storeName || storeConfig.name;
+  const rawChannel = (order.channel || "").toUpperCase();
+  const ordNumUpper = String(order.orderNumber || order.invoiceNo || "").toUpperCase();
+  const resolvedChannelLabel =
+    rawChannel === "WALK_IN" ||
+    order.customerType === "WALK_IN" ||
+    ordNumUpper.startsWith("POS-") ||
+    ordNumUpper.startsWith("WI-") ||
+    ordNumUpper.startsWith("INV-PATN") ||
+    ordNumUpper.startsWith("INV-RANC") ||
+    ordNumUpper.startsWith("INV-DELH") ||
+    ordNumUpper.startsWith("INV-MUMB")
+      ? "Walk-in Store"
+      : rawChannel === "APP" || rawChannel === "MOBILE_APP" || ordNumUpper.startsWith("APP-")
+        ? "Mobile App"
+        : "Website";
+  const rawAddress = (order.shippingAddress || order.customerAddress || "").trim();
+  const displayAddress =
+    rawAddress && !rawAddress.startsWith("[") && !rawAddress.toLowerCase().includes("walk-in counter")
+      ? rawAddress
+      : "";
 
   // Resolve Order Identifier & Timestamp
   const rawId = order.id || order.orderNumber || "1764";
@@ -505,11 +527,20 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                       GSTIN: {customerGstin}
                     </div>
                   )}
+                  {displayAddress && (
+                    <div className="text-slate-600 text-[11px] leading-snug pt-0.5 max-w-xs">
+                      {displayAddress}
+                    </div>
+                  )}
                 </div>
 
                 <div className="sm:text-right space-y-1 text-xs">
                   <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                     Store &amp; Supply Details
+                  </div>
+                  <div className="text-slate-600">
+                    <span className="font-medium text-slate-500">Channel: </span>
+                    <span className="font-semibold text-slate-900">{resolvedChannelLabel}</span>
                   </div>
                   <div className="text-slate-900 font-semibold">
                     {displayStoreName} ({resolvedStoreCode.toUpperCase()})
