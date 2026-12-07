@@ -31,7 +31,6 @@ import {
 } from "lucide-react";
 import {
   AboutShowcaseItem,
-  DEFAULT_ABOUT_SHOWCASE,
   ShowcaseIconType,
   ShowcaseBubbleColor,
   BUBBLE_COLOR_MAP,
@@ -57,8 +56,8 @@ const COLOR_OPTIONS: { id: ShowcaseBubbleColor; label: string; colorClass: strin
 ];
 
 export default function AdminAboutShowcasePage() {
-  const [items, setItems] = useState<AboutShowcaseItem[]>(DEFAULT_ABOUT_SHOWCASE);
-  const [loading, setLoading] = useState(false);
+  const [items, setItems] = useState<AboutShowcaseItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Modal State
@@ -420,7 +419,24 @@ export default function AdminAboutShowcasePage() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {loading && items.length === 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {[1, 2, 3].map((n) => (
+              <div
+                key={n}
+                className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs animate-pulse"
+              >
+                <div className="aspect-[10/9] bg-slate-200/80" />
+                <div className="p-4 space-y-2.5">
+                  <div className="h-3 w-24 bg-slate-200 rounded" />
+                  <div className="h-4 w-3/4 bg-slate-200 rounded" />
+                  <div className="h-3 w-full bg-slate-100 rounded" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {sortShowcaseItems(items).map((item, idx) => {
             const IconComp =
               ICON_OPTIONS.find((o) => o.id === item.iconType)?.icon || Users;
@@ -555,6 +571,7 @@ export default function AdminAboutShowcasePage() {
             );
           })}
         </div>
+        )}
       </div>
 
       {/* Modal: Add / Edit Showcase Picture */}
