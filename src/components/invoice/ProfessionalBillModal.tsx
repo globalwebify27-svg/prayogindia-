@@ -239,16 +239,6 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
   const taxableSubtotal = Math.round(totalAmount / 1.18);
   const subTotalWithoutTax = totalAmount > 0 ? taxableSubtotal : 0;
   const gstAmount = order.tax ?? (totalAmount - taxableSubtotal);
-  const cgstAmount = Number((gstAmount / 2).toFixed(2));
-  const sgstAmount = Number((gstAmount - cgstAmount).toFixed(2));
-
-  const placeOfSupplyMap: Record<string, string> = {
-    patna: "Bihar (10)",
-    ranchi: "Jharkhand (20)",
-    delhi: "Delhi (07)",
-    mumbai: "Maharashtra (27)",
-  };
-  const placeOfSupply = placeOfSupplyMap[resolvedStoreCode] || "India";
 
   const rawPaymentMode = (
     order.paymentMode ||
@@ -463,45 +453,35 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
               }}
             >
 
-              {/* Header: Company Details (Left) & TAX INVOICE Title Block (Right) */}
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b-2 border-slate-900 pb-4">
+              {/* Header: Company Details */}
+              <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 pb-1">
                     <PrayogLogo size="md" showSubtitle={false} />
                   </div>
-                  <div className="text-[11px] text-slate-600 font-medium max-w-md uppercase leading-snug">
+                  <div className="text-xs text-slate-700 font-medium max-w-md uppercase leading-snug">
                     {storeAddress}
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[11px] text-slate-800 font-mono pt-0.5">
-                    <span><strong className="text-slate-600 font-sans">Phone:</strong> +91 {phone}</span>
-                    <span><strong className="text-slate-600 font-sans">GSTIN:</strong> {gstin}</span>
+                  <div className="text-xs text-slate-800 font-semibold font-mono">
+                    +91 {phone}
                   </div>
-                </div>
-
-                <div className="sm:text-right space-y-1 shrink-0">
-                  <div className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight uppercase">
-                    Tax Invoice
-                  </div>
-                  <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
-                    Original for Recipient
-                  </div>
-                  <div className="pt-1 space-y-0.5 text-xs">
-                    <div>
-                      <span className="font-semibold text-slate-500">Invoice No: </span>
-                      <span className="font-mono text-slate-900 font-bold">{invoiceNo}</span>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-slate-500">Date: </span>
-                      <span className="font-mono text-slate-800">{fullCreatedOn}</span>
-                    </div>
+                  <div className="text-xs font-bold text-slate-900 font-mono tracking-wider pt-0.5">
+                    GSTIN: {gstin}
                   </div>
                 </div>
               </div>
 
-              {/* Metadata Strip: Bill To (Left) & Store / Supply / Executive (Right) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50/70 border border-slate-200/80 rounded-lg p-3.5 text-xs">
-                <div className="space-y-1">
-                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+              {/* Title: Invoice (Centered, Blue) */}
+              <div className="text-center py-1">
+                <h2 className="text-base sm:text-lg font-bold text-[#0084FF] tracking-wide">
+                  Invoice
+                </h2>
+              </div>
+
+              {/* Metadata: Bill To (Left) & Invoice No / Created On / Store / Sales Exec (Right) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm pt-1">
+                <div className="space-y-0.5">
+                  <div className="text-xs font-bold text-slate-900">
                     Bill To
                   </div>
                   <div className="font-bold text-slate-900 text-sm">
@@ -513,86 +493,74 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                     </div>
                   )}
                   {customerPhone && !customerPhone.includes("000000") && (
-                    <div className="text-slate-700 font-mono text-xs">
-                      Mobile: {customerPhone}
-                    </div>
-                  )}
-                  {customerEmail && (
-                    <div className="text-slate-600 text-xs">
-                      Email: {customerEmail}
+                    <div className="text-slate-800 font-mono text-xs">
+                      {customerPhone}
                     </div>
                   )}
                   {customerGstin && (
-                    <div className="text-slate-800 font-mono text-xs font-semibold">
+                    <div className="text-slate-700 font-mono text-xs">
                       GSTIN: {customerGstin}
                     </div>
                   )}
                   {displayAddress && (
-                    <div className="text-slate-600 text-[11px] leading-snug pt-0.5 max-w-xs">
+                    <div className="text-slate-600 text-[11px] leading-snug max-w-xs">
                       {displayAddress}
                     </div>
                   )}
                 </div>
 
-                <div className="sm:text-right space-y-1 text-xs">
-                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                    Store &amp; Supply Details
+                <div className="sm:text-right space-y-0.5 text-xs">
+                  <div className="flex sm:justify-end gap-4">
+                    <span className="font-bold text-slate-800">Invoice No :</span>
+                    <span className="font-mono text-slate-900 font-semibold">{invoiceNo}</span>
                   </div>
-                  <div className="text-slate-600">
-                    <span className="font-medium text-slate-500">Channel: </span>
-                    <span className="font-semibold text-slate-900">{resolvedChannelLabel}</span>
+                  <div className="flex sm:justify-end gap-4">
+                    <span className="font-bold text-slate-800">Created On :</span>
+                    <span className="font-mono text-slate-800">{fullCreatedOn}</span>
                   </div>
-                  <div className="text-slate-900 font-semibold">
-                    {displayStoreName} ({resolvedStoreCode.toUpperCase()})
+                  <div className="flex sm:justify-end gap-4">
+                    <span className="font-bold text-slate-800">Store :</span>
+                    <span className="text-slate-800">{displayStoreName} ({resolvedStoreCode.toUpperCase()})</span>
                   </div>
-                  <div className="text-slate-600">
-                    <span className="font-medium text-slate-500">Place of Supply: </span>
-                    <span className="font-semibold text-slate-800">{placeOfSupply}</span>
+                  <div className="flex sm:justify-end gap-4">
+                    <span className="font-bold text-slate-800">Channel :</span>
+                    <span className="text-slate-800">{resolvedChannelLabel}</span>
                   </div>
                   {salesExecutive && (
-                    <div className="text-slate-600">
-                      <span className="font-medium text-slate-500">Sales Executive: </span>
-                      <span className="font-semibold text-slate-800">{salesExecutive}</span>
-                    </div>
-                  )}
-                  {order.orderNumber && order.orderNumber !== invoiceNo && (
-                    <div className="text-slate-600 font-mono text-[11px]">
-                      <span className="font-sans font-medium text-slate-500">Order Ref: </span>
-                      {order.orderNumber}
+                    <div className="flex sm:justify-end gap-4">
+                      <span className="font-bold text-slate-800">Sales Executive :</span>
+                      <span className="text-slate-800">{salesExecutive}</span>
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* Crisp Accounting Table with Corporate Slate Header & Grid Lines */}
-              <div className="border border-slate-300 rounded-md overflow-hidden mt-2">
+              {/* Crisp Accounting Table with Solid Blue Header (#0084FF) & Grid Lines */}
+              <div className="border border-slate-400 overflow-hidden mt-2">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-[#0F172A] text-white font-semibold text-[11px] uppercase tracking-wider">
-                      <th className="py-2 px-2.5 border-r border-white/15 text-center w-8">
+                    <tr className="bg-[#0084FF] text-white font-bold text-xs">
+                      <th className="py-1.5 px-2.5 border-r border-white/25 text-center w-9">
                         #
                       </th>
-                      <th className="py-2 px-3 border-r border-white/15">
-                        Item Description
+                      <th className="py-1.5 px-3 border-r border-white/25">
+                        ITEM NAMES
                       </th>
-                      <th className="py-2 px-2.5 border-r border-white/15 text-center w-16">
-                        HSN
+                      <th className="py-1.5 px-2.5 border-r border-white/25 text-center w-20">
+                        QTY
                       </th>
-                      <th className="py-2 px-2.5 border-r border-white/15 text-center w-20">
-                        Qty
+                      <th className="py-1.5 px-3 border-r border-white/25 text-right w-20">
+                        RATE
                       </th>
-                      <th className="py-2 px-3 border-r border-white/15 text-right w-20">
-                        Rate
+                      <th className="py-1.5 px-3 border-r border-white/25 text-right w-24">
+                        DISC
                       </th>
-                      <th className="py-2 px-3 border-r border-white/15 text-right w-24">
-                        Discount
-                      </th>
-                      <th className="py-2 px-3 text-right w-24">
-                        Total
+                      <th className="py-1.5 px-3 text-right w-24">
+                        TOTAL
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 text-slate-900 font-medium">
+                  <tbody className="divide-y divide-slate-300 text-slate-900 font-medium">
                     {items.map((item, idx) => {
                       const rate = item.rate || item.price || item.unitPrice || 0;
                       const qty = item.quantity || 1;
@@ -602,63 +570,56 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                           ? Number(((itTotal / itemsSubtotal) * discountAmount).toFixed(2))
                           : 0;
                       const itemDiscVal = item.discount ?? proportionalDisc;
+                      const itemSku =
+                        item.sku && item.sku.length > 1 && !item.sku.match(/^\d+$/)
+                          ? `[${item.sku}] `
+                          : "";
 
                       return (
-                        <tr key={idx} className="border-b border-slate-200">
-                          <td className="py-2.5 px-2.5 border-r border-slate-200 text-center text-slate-500 font-mono text-xs">
+                        <tr key={idx} className="border-b border-slate-300">
+                          <td className="py-2 px-2.5 border-r border-slate-300 text-center text-slate-800 font-mono text-xs align-top">
                             {idx + 1}
                           </td>
-                          <td className="py-2.5 px-3 border-r border-slate-200">
-                            <span className="font-semibold text-slate-900">
-                              {item.name || item.product?.name}
+                          <td className="py-2 px-3 border-r border-slate-300 align-top">
+                            <span className="text-slate-900">
+                              {itemSku}{item.name || item.product?.name}
                             </span>
-                            {item.sku && item.sku.length > 2 && !item.sku.match(/^\d+$/) && (
-                              <span className="text-slate-500 font-mono text-[10px] block mt-0.5">
-                                SKU: {item.sku}
-                              </span>
-                            )}
                           </td>
-                          <td className="py-2.5 px-2.5 border-r border-slate-200 text-center font-mono text-[11px] text-slate-600">
-                            {item.hsn || "8542"}
-                          </td>
-                          <td className="py-2.5 px-2.5 border-r border-slate-200 text-center font-mono whitespace-nowrap">
+                          <td className="py-2 px-2.5 border-r border-slate-300 text-center font-mono whitespace-nowrap align-top">
                             {qty} NOS
                           </td>
-                          <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono">
-                            ₹{rate.toLocaleString("en-IN")}
+                          <td className="py-2 px-3 border-r border-slate-300 text-right font-mono align-top">
+                            {rate.toLocaleString("en-IN")}
                           </td>
-                          <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-xs leading-tight">
-                            <div className={itemDiscVal > 0 ? "text-emerald-700 font-semibold" : "text-slate-500"}>
-                              {itemDiscVal > 0 ? `-₹${itemDiscVal.toLocaleString("en-IN")}` : "₹0.00"}
-                            </div>
+                          <td className="py-2 px-3 border-r border-slate-300 text-right font-mono text-xs leading-tight align-top">
+                            <div>{itemDiscVal > 0 ? itemDiscVal.toFixed(2) : "0.00"}</div>
                             {discountPercent > 0 && (
-                              <div className="text-[10px] text-slate-500">
+                              <div className="text-[11px] text-slate-600">
                                 ({discountPercent}%)
                               </div>
                             )}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
-                            ₹{itTotal.toLocaleString("en-IN")}
+                          <td className="py-2 px-3 text-right font-mono text-slate-900 align-top">
+                            {itTotal.toLocaleString("en-IN")}
                           </td>
                         </tr>
                       );
                     })}
 
                     {/* Footer Subtotal Row */}
-                    <tr className="border-t-2 border-slate-300 font-bold bg-slate-50/70">
-                      <td className="py-2 px-2.5 border-r border-slate-200" />
-                      <td className="py-2 px-3 border-r border-slate-200 font-bold text-slate-900">
+                    <tr className="border-t border-slate-400 font-bold bg-white">
+                      <td className="py-1.5 px-2.5 border-r border-slate-300" />
+                      <td className="py-1.5 px-3 border-r border-slate-300 font-bold text-slate-900">
                         Total
                       </td>
-                      <td className="py-2 px-2.5 border-r border-slate-200" />
-                      <td className="py-2 px-2.5 border-r border-slate-200 text-center font-mono font-bold">
-                        {totalQuantity} NOS
+                      <td className="py-1.5 px-2.5 border-r border-slate-300 text-center font-mono font-bold">
+                        {totalQuantity}
                       </td>
-                      <td className="py-2 px-3 border-r border-slate-200" />
-                      <td className="py-2 px-3 border-r border-slate-200 text-right font-mono font-bold text-emerald-700">
-                        {discountAmount > 0 ? `-₹${discountAmount.toLocaleString("en-IN")}` : "₹0"}
+                      <td className="py-1.5 px-3 border-r border-slate-300" />
+                      <td className="py-1.5 px-3 border-r border-slate-300 text-right font-mono font-bold text-slate-900">
+                        ₹{discountAmount.toLocaleString("en-IN")}
                       </td>
-                      <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
+                      <td className="py-1.5 px-3 text-right font-mono font-bold text-slate-900">
                         ₹{itemsSubtotal.toLocaleString("en-IN")}
                       </td>
                     </tr>
@@ -666,148 +627,88 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                 </table>
               </div>
 
-              {/* Bottom Summary: Words & Terms on Left, Financials on Right */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-3 border-t border-slate-200/90 text-xs">
-
-                {/* Left: Invoice Amount in Words, Terms & Authorized Signatory */}
-                <div className="space-y-4">
-                  <div>
-                    <div className="font-bold text-slate-500 text-[10px] uppercase tracking-wider">
-                      Invoice Amount In Words
-                    </div>
-                    <div className="text-slate-900 font-bold text-xs sm:text-sm mt-1 capitalize leading-snug">
-                      {amountInWords}
-                    </div>
+              {/* Clean 2-Column Bottom Summary (Matches reference layout) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-3 text-xs">
+                {/* Left: Invoice Amount in Words */}
+                <div className="space-y-1">
+                  <div className="font-bold text-slate-900">
+                    Invoice Amount In Words
                   </div>
-
-                  <div className="pt-2 border-t border-slate-100 space-y-1">
-                    <div className="font-bold text-slate-500 text-[10px] uppercase tracking-wider">
-                      Terms &amp; Declaration
-                    </div>
-                    <ul className="text-[10px] text-slate-500 space-y-0.5 leading-relaxed list-disc pl-3.5">
-                      <li>Goods once sold can be exchanged within 7 days in original sealed condition.</li>
-                      <li>All hardware components carry standard manufacturer / store warranty as applicable.</li>
-                      <li>This is an official computer-generated GST tax invoice.</li>
-                    </ul>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100">
-                    <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
-                      For Prayog India Mechatronics Pvt Ltd
-                    </div>
-                    <div className="text-[11px] font-medium text-slate-700 mt-3">
-                      Authorized Signatory
-                    </div>
+                  <div className="text-slate-800 capitalize leading-snug">
+                    {amountInWords}
                   </div>
                 </div>
 
-                {/* Right: Structured Financial & Payment Box */}
-                <div className="bg-slate-50/80 border border-slate-200/90 rounded-xl p-4 space-y-2 text-xs">
-                  <div className="flex justify-between text-slate-700">
-                    <span>Items Subtotal</span>
-                    <span className="font-mono text-slate-900 font-semibold">
-                      ₹{itemsSubtotal.toLocaleString("en-IN")}
+                {/* Right: Clean Financial & Txn Summary */}
+                <div className="space-y-1.5 text-xs">
+                  <div className="flex justify-between text-slate-800">
+                    <span>
+                      Sub Total <span className="text-[10px] text-slate-500">without Tax</span>
+                    </span>
+                    <span className="font-mono text-slate-900">
+                      ₹{subTotalWithoutTax.toLocaleString("en-IN")}
                     </span>
                   </div>
 
                   {calculatedShipping > 0 && (
-                    <div className="flex justify-between text-slate-700">
+                    <div className="flex justify-between text-slate-800">
                       <span>Shipping &amp; Delivery</span>
-                      <span className="font-mono text-slate-900 font-semibold">
+                      <span className="font-mono text-slate-900">
                         ₹{calculatedShipping.toLocaleString("en-IN")}
                       </span>
                     </div>
                   )}
 
-                  <div className="flex justify-between text-slate-700">
-                    <span>Discount {discountPercent > 0 ? `(${discountPercent}%)` : ""}</span>
-                    <span className={`font-mono font-semibold ${discountAmount > 0 ? "text-emerald-700" : "text-slate-500"}`}>
-                      {discountAmount > 0 ? `-₹${discountAmount.toLocaleString("en-IN")}` : "₹0.00"}
+                  <div className="flex justify-between text-slate-800">
+                    <span>Cash Discount</span>
+                    <span className="font-mono text-slate-900">
+                      ₹{discountAmount.toLocaleString("en-IN")}
+                      {discountPercent > 0 ? ` (${discountPercent}%)` : ""}
                     </span>
                   </div>
 
-                  <div className="pt-1.5 border-t border-slate-200 space-y-1 text-[11px] text-slate-600">
-                    <div className="flex justify-between">
-                      <span>Taxable Value</span>
-                      <span className="font-mono text-slate-800">₹{subTotalWithoutTax.toLocaleString("en-IN")}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>CGST (9%)</span>
-                      <span className="font-mono text-slate-800">₹{cgstAmount.toLocaleString("en-IN")}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>SGST (9%)</span>
-                      <span className="font-mono text-slate-800">₹{sgstAmount.toLocaleString("en-IN")}</span>
-                    </div>
+                  <div className="flex justify-between text-slate-600 text-[11px]">
+                    <span>GST (18% Included)</span>
+                    <span className="font-mono">
+                      ₹{gstAmount.toLocaleString("en-IN")}
+                    </span>
                   </div>
 
-                  <div className="flex justify-between font-black text-slate-950 text-sm sm:text-base pt-2 border-t-2 border-slate-300">
-                    <span>GRAND TOTAL</span>
+                  <div className="flex justify-between font-black text-slate-950 text-sm pt-1">
+                    <span>TOTAL AMOUNT</span>
                     <span className="font-mono text-slate-950">
                       ₹{totalAmount.toLocaleString("en-IN")}
                     </span>
                   </div>
 
-                  {/* Payment Breakdown Card */}
-                  <div className="pt-2 border-t border-slate-200 space-y-1.5">
-                    <div className="flex justify-between items-center text-slate-700">
-                      <span className="font-medium">Payment Method :</span>
-                      <span className="font-mono font-bold uppercase text-slate-900">
-                        {paymentMode}
-                      </span>
-                    </div>
-
-                    {order.splitDetails && (
-                      <div className="text-[11px] text-slate-600 bg-white border border-slate-200/80 rounded-md px-2.5 py-1.5 space-y-0.5">
-                        <div className="font-semibold text-slate-700 text-[10px] uppercase tracking-wider">
-                          Split Payment Details
-                        </div>
-                        <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono">
-                          {(order.splitDetails.cash ?? 0) > 0 && (
-                            <span>Cash: ₹{order.splitDetails.cash!.toLocaleString("en-IN")}</span>
-                          )}
-                          {(order.splitDetails.upi ?? 0) > 0 && (
-                            <span>UPI: ₹{order.splitDetails.upi!.toLocaleString("en-IN")}</span>
-                          )}
-                          {(order.splitDetails.card ?? 0) > 0 && (
-                            <span>Card: ₹{order.splitDetails.card!.toLocaleString("en-IN")}</span>
-                          )}
-                          {(order.splitDetails.bankTransfer ?? 0) > 0 && (
-                            <span>Bank: ₹{order.splitDetails.bankTransfer!.toLocaleString("en-IN")}</span>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex justify-between items-center text-slate-700">
-                      <span className="font-medium">Payment Status :</span>
-                      <span
-                        className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded tracking-wide ${isOrderPaid
-                          ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                          : "bg-amber-100 text-amber-800 border border-amber-200"
-                          }`}
-                      >
-                        {isOrderPaid ? "PAID" : "PENDING (COD)"}
-                      </span>
-                    </div>
-
-                    <div className="flex justify-between items-center pt-0.5">
-                      <span className="font-medium text-slate-700">
-                        {isOrderPaid ? "Received Amount :" : "Amount Due on Delivery :"}
-                      </span>
-                      <span
-                        className={`font-mono font-bold text-xs sm:text-sm ${isOrderPaid ? "text-emerald-700" : "text-amber-800"
-                          }`}
-                      >
-                        ₹{totalAmount.toLocaleString("en-IN")}
-                      </span>
-                    </div>
+                  <div className="flex justify-between text-slate-800 pt-1">
+                    <span>{isOrderPaid ? "Received Amount" : "Amount Due"}</span>
+                    <span className="font-mono text-slate-900">
+                      ₹{totalAmount.toLocaleString("en-IN")}
+                    </span>
                   </div>
 
-                  {discountAmount > 0 && (
-                    <div className="flex justify-between font-bold text-emerald-700 pt-1 border-t border-slate-200 text-[11px]">
-                      <span>TOTAL SAVINGS</span>
-                      <span className="font-mono">₹{discountAmount}</span>
+                  <div className="flex justify-between text-slate-800">
+                    <span>Txn Mode :</span>
+                    <span className="font-mono uppercase text-slate-900">
+                      {paymentMode}
+                    </span>
+                  </div>
+
+                  {order.splitDetails && (
+                    <div className="text-[11px] text-slate-600 pt-0.5 flex flex-wrap justify-end gap-x-3 font-mono">
+                      {(order.splitDetails.cash ?? 0) > 0 && (
+                        <span>Cash: ₹{order.splitDetails.cash!.toLocaleString("en-IN")}</span>
+                      )}
+                      {(order.splitDetails.upi ?? 0) > 0 && (
+                        <span>UPI: ₹{order.splitDetails.upi!.toLocaleString("en-IN")}</span>
+                      )}
+                      {(order.splitDetails.card ?? 0) > 0 && (
+                        <span>Card: ₹{order.splitDetails.card!.toLocaleString("en-IN")}</span>
+                      )}
+                      {(order.splitDetails.bankTransfer ?? 0) > 0 && (
+                        <span>Bank: ₹{order.splitDetails.bankTransfer!.toLocaleString("en-IN")}</span>
+                      )}
                     </div>
                   )}
                 </div>
