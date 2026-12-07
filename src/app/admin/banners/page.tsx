@@ -513,9 +513,8 @@ export default function AdminHeroBannersPage() {
               {banners.length} Slides ({activeBanners.length} Live)
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-2xl leading-relaxed">
-            Manage the main homepage showcase banners. All headlines, badges, descriptions,
-            and CTA buttons are rendered as <strong>real dynamic HTML text and interactive buttons</strong> over the banner artwork.
+          <p className="text-xs text-slate-500 mt-1">
+            Manage homepage hero banners and slides.
           </p>
         </div>
 
@@ -570,7 +569,7 @@ export default function AdminHeroBannersPage() {
           <div className="flex items-center gap-2">
             <Eye className="w-4 h-4 text-[#0062E0]" />
             <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-              Live Banner Canvas Preview (How Customers See It)
+              Live Preview
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-xs text-slate-500">
@@ -681,11 +680,11 @@ export default function AdminHeroBannersPage() {
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-slate-500" />
             <h3 className="text-sm font-bold text-slate-800">
-              Active Showcase Banners Queue ({banners.length})
+              Banners ({banners.length})
             </h3>
           </div>
           <span className="text-xs text-slate-400">
-            Drag or use arrows to change rotation sequence
+            Reorder slides
           </span>
         </div>
 
