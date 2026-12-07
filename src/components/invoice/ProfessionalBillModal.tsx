@@ -19,9 +19,11 @@ export interface BillItem {
   id?: string;
   name: string;
   sku?: string;
+  hsn?: string;
   quantity: number;
   rate?: number;
   price?: number;
+  mrp?: number;
   unitPrice?: number;
   discount?: number;
   total?: number;
@@ -58,6 +60,8 @@ export interface BillOrder {
   subtotal?: number;
   tax?: number;
   discount?: number;
+  discountAmount?: number;
+  couponDiscount?: number;
   discountPercent?: number;
   receivedAmount?: number;
   paymentMode?: "CASH" | "UPI" | "CARD" | "SPLIT" | string;
@@ -202,7 +206,8 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
     0
   );
   // Calculate discount & taxable subtotal
-  const discountAmount = order.discount ?? 0;
+  const discountAmount =
+    order.discount ?? order.discountAmount ?? order.couponDiscount ?? 0;
   const calculatedShipping = Math.max(0, totalAmount - itemsSubtotal + discountAmount);
   const discountPercent =
     order.discountPercent ??
@@ -212,6 +217,16 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
   const taxableSubtotal = Math.round(totalAmount / 1.18);
   const subTotalWithoutTax = totalAmount > 0 ? taxableSubtotal : 0;
   const gstAmount = order.tax ?? (totalAmount - taxableSubtotal);
+  const cgstAmount = Number((gstAmount / 2).toFixed(2));
+  const sgstAmount = Number((gstAmount - cgstAmount).toFixed(2));
+
+  const placeOfSupplyMap: Record<string, string> = {
+    patna: "Bihar (10)",
+    ranchi: "Jharkhand (20)",
+    delhi: "Delhi (07)",
+    mumbai: "Maharashtra (27)",
+  };
+  const placeOfSupply = placeOfSupplyMap[resolvedStoreCode] || "India";
 
   const rawPaymentMode = (
     order.paymentMode ||
@@ -426,38 +441,48 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
               }}
             >
 
-              {/* Header: Company Details & A4 Tax Invoice Tag */}
-              <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
+              {/* Header: Company Details (Left) & TAX INVOICE Title Block (Right) */}
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b-2 border-slate-900 pb-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 pb-1">
                     <PrayogLogo size="md" showSubtitle={false} />
                   </div>
-                  <div className="text-xs text-slate-700 font-medium max-w-md uppercase leading-snug">
+                  <div className="text-[11px] text-slate-600 font-medium max-w-md uppercase leading-snug">
                     {storeAddress}
                   </div>
-                  <div className="text-xs text-slate-800 font-semibold font-mono">
-                    {phone}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[11px] text-slate-800 font-mono pt-0.5">
+                    <span><strong className="text-slate-600 font-sans">Phone:</strong> +91 {phone}</span>
+                    <span><strong className="text-slate-600 font-sans">GSTIN:</strong> {gstin}</span>
                   </div>
-                  <div className="text-xs font-bold text-slate-900 font-mono tracking-wider pt-0.5">
-                    {gstin}
+                </div>
+
+                <div className="sm:text-right space-y-1 shrink-0">
+                  <div className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight uppercase">
+                    Tax Invoice
+                  </div>
+                  <div className="text-[10px] font-semibold uppercase tracking-widest text-slate-500">
+                    Original for Recipient
+                  </div>
+                  <div className="pt-1 space-y-0.5 text-xs">
+                    <div>
+                      <span className="font-semibold text-slate-500">Invoice No: </span>
+                      <span className="font-mono text-slate-900 font-bold">{invoiceNo}</span>
+                    </div>
+                    <div>
+                      <span className="font-semibold text-slate-500">Date: </span>
+                      <span className="font-mono text-slate-800">{fullCreatedOn}</span>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Title: INVOICE (Centered, Blue) */}
-              <div className="text-center py-1">
-                <h2 className="text-base sm:text-lg font-bold text-[#0084FF] tracking-wide">
-                  Invoice
-                </h2>
-              </div>
-
-              {/* Metadata: Bill To (Left) & Invoice No / Date / Store / Sales Executive (Right) */}
-              <div className="grid grid-cols-2 gap-4 text-xs sm:text-sm pt-1">
-                <div className="space-y-0.5">
-                  <div className="text-xs font-bold text-slate-900 uppercase">
+              {/* Metadata Strip: Bill To (Left) & Store / Supply / Executive (Right) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50/70 border border-slate-200/80 rounded-lg p-3.5 text-xs">
+                <div className="space-y-1">
+                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                     Bill To
                   </div>
-                  <div className="font-black text-slate-900 text-sm">
+                  <div className="font-bold text-slate-900 text-sm">
                     {customerName}
                   </div>
                   {customerCompany && (
@@ -470,129 +495,139 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                       Mobile: {customerPhone}
                     </div>
                   )}
+                  {customerEmail && (
+                    <div className="text-slate-600 text-xs">
+                      Email: {customerEmail}
+                    </div>
+                  )}
                   {customerGstin && (
-                    <div className="text-slate-700 font-mono text-xs font-semibold">
+                    <div className="text-slate-800 font-mono text-xs font-semibold">
                       GSTIN: {customerGstin}
                     </div>
                   )}
                 </div>
 
-                <div className="text-right space-y-1 text-xs">
-                  <div>
-                    <span className="font-bold text-slate-700">Invoice No : </span>
-                    <span className="font-mono text-slate-900 font-semibold">
-                      {invoiceNo}
-                    </span>
+                <div className="sm:text-right space-y-1 text-xs">
+                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                    Store &amp; Supply Details
                   </div>
-                  <div>
-                    <span className="font-bold text-slate-700">Date : </span>
-                    <span className="font-mono text-slate-800">
-                      {fullCreatedOn}
-                    </span>
+                  <div className="text-slate-900 font-semibold">
+                    {displayStoreName} ({resolvedStoreCode.toUpperCase()})
                   </div>
-                  <div>
-                    <span className="font-bold text-slate-700">Store : </span>
-                    <span className="text-slate-800 font-medium">
-                      {displayStoreName} ({resolvedStoreCode.toUpperCase()})
-                    </span>
+                  <div className="text-slate-600">
+                    <span className="font-medium text-slate-500">Place of Supply: </span>
+                    <span className="font-semibold text-slate-800">{placeOfSupply}</span>
                   </div>
                   {salesExecutive && (
-                    <div>
-                      <span className="font-bold text-slate-700">Sales Executive : </span>
-                      <span className="text-slate-800 font-medium">
-                        {salesExecutive}
-                      </span>
+                    <div className="text-slate-600">
+                      <span className="font-medium text-slate-500">Sales Executive: </span>
+                      <span className="font-semibold text-slate-800">{salesExecutive}</span>
+                    </div>
+                  )}
+                  {order.orderNumber && order.orderNumber !== invoiceNo && (
+                    <div className="text-slate-600 font-mono text-[11px]">
+                      <span className="font-sans font-medium text-slate-500">Order Ref: </span>
+                      {order.orderNumber}
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* Crisp Accounting Table with Solid Blue Header & Grid Lines */}
-              <div className="border border-slate-300 rounded-xs overflow-hidden mt-2">
+              {/* Crisp Accounting Table with Corporate Slate Header & Grid Lines */}
+              <div className="border border-slate-300 rounded-md overflow-hidden mt-2">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-[#0084FF] text-white font-bold text-xs">
-                      <th className="py-1.5 px-2.5 border-r border-white/20 text-center w-8">
+                    <tr className="bg-[#0F172A] text-white font-semibold text-[11px] uppercase tracking-wider">
+                      <th className="py-2 px-2.5 border-r border-white/15 text-center w-8">
                         #
                       </th>
-                      <th className="py-1.5 px-3 border-r border-white/20">
-                        ITEM NAMES
+                      <th className="py-2 px-3 border-r border-white/15">
+                        Item Description
                       </th>
-                      <th className="py-1.5 px-2.5 border-r border-white/20 text-center w-20">
-                        QTY
+                      <th className="py-2 px-2.5 border-r border-white/15 text-center w-16">
+                        HSN
                       </th>
-                      <th className="py-1.5 px-3 border-r border-white/20 text-right w-20">
-                        RATE
+                      <th className="py-2 px-2.5 border-r border-white/15 text-center w-20">
+                        Qty
                       </th>
-                      <th className="py-1.5 px-3 border-r border-white/20 text-right w-24">
-                        DISC
+                      <th className="py-2 px-3 border-r border-white/15 text-right w-20">
+                        Rate
                       </th>
-                      <th className="py-1.5 px-3 text-right w-24">
-                        TOTAL
+                      <th className="py-2 px-3 border-r border-white/15 text-right w-24">
+                        Discount
+                      </th>
+                      <th className="py-2 px-3 text-right w-24">
+                        Total
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-300 text-slate-900 font-medium">
+                  <tbody className="divide-y divide-slate-200 text-slate-900 font-medium">
                     {items.map((item, idx) => {
                       const rate = item.rate || item.price || item.unitPrice || 0;
                       const qty = item.quantity || 1;
                       const itTotal = item.total || rate * qty;
-                      const itemDiscVal =
-                        item.discount ||
-                        (discountPercent > 0
-                          ? Number(((itTotal * discountPercent) / 100).toFixed(2))
-                          : 0);
+                      const proportionalDisc =
+                        discountAmount > 0 && itemsSubtotal > 0
+                          ? Number(((itTotal / itemsSubtotal) * discountAmount).toFixed(2))
+                          : 0;
+                      const itemDiscVal = item.discount ?? proportionalDisc;
 
                       return (
-                        <tr key={idx} className="border-b border-slate-300">
-                          <td className="py-2 px-2.5 border-r border-slate-300 text-center text-slate-600 font-mono text-xs">
+                        <tr key={idx} className="border-b border-slate-200">
+                          <td className="py-2.5 px-2.5 border-r border-slate-200 text-center text-slate-500 font-mono text-xs">
                             {idx + 1}
                           </td>
-                          <td className="py-2 px-3 border-r border-slate-300">
-                            <span className="font-bold text-slate-900">
+                          <td className="py-2.5 px-3 border-r border-slate-200">
+                            <span className="font-semibold text-slate-900">
                               {item.name || item.product?.name}
                             </span>
                             {item.sku && item.sku.length > 2 && !item.sku.match(/^\d+$/) && (
-                              <span className="text-slate-500 font-mono text-[11px] block mt-0.5">
+                              <span className="text-slate-500 font-mono text-[10px] block mt-0.5">
                                 SKU: {item.sku}
                               </span>
                             )}
                           </td>
-                          <td className="py-2 px-2.5 border-r border-slate-300 text-center font-mono whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 border-r border-slate-200 text-center font-mono text-[11px] text-slate-600">
+                            {item.hsn || "8542"}
+                          </td>
+                          <td className="py-2.5 px-2.5 border-r border-slate-200 text-center font-mono whitespace-nowrap">
                             {qty} NOS
                           </td>
-                          <td className="py-2 px-3 border-r border-slate-300 text-right font-mono">
-                            {rate.toLocaleString("en-IN")}
+                          <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono">
+                            ₹{rate.toLocaleString("en-IN")}
                           </td>
-                          <td className="py-2 px-3 border-r border-slate-300 text-right font-mono text-xs leading-tight">
-                            <div>{itemDiscVal > 0 ? itemDiscVal : "0.00"}</div>
+                          <td className="py-2.5 px-3 border-r border-slate-200 text-right font-mono text-xs leading-tight">
+                            <div className={itemDiscVal > 0 ? "text-emerald-700 font-semibold" : "text-slate-500"}>
+                              {itemDiscVal > 0 ? `-₹${itemDiscVal.toLocaleString("en-IN")}` : "₹0.00"}
+                            </div>
                             {discountPercent > 0 && (
                               <div className="text-[10px] text-slate-500">
                                 ({discountPercent}%)
                               </div>
                             )}
                           </td>
-                          <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
-                            {itTotal.toLocaleString("en-IN")}
+                          <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
+                            ₹{itTotal.toLocaleString("en-IN")}
                           </td>
                         </tr>
                       );
                     })}
 
                     {/* Footer Subtotal Row */}
-                    <tr className="border-t-2 border-slate-400 font-bold bg-white">
-                      <td className="py-1.5 px-2.5 border-r border-slate-300" />
-                      <td className="py-1.5 px-3 border-r border-slate-300 font-bold text-slate-900">
+                    <tr className="border-t-2 border-slate-300 font-bold bg-slate-50/70">
+                      <td className="py-2 px-2.5 border-r border-slate-200" />
+                      <td className="py-2 px-3 border-r border-slate-200 font-bold text-slate-900">
                         Total
                       </td>
-                      <td className="py-1.5 px-2.5 border-r border-slate-300 text-center font-mono font-bold">
-                        {totalQuantity}
+                      <td className="py-2 px-2.5 border-r border-slate-200" />
+                      <td className="py-2 px-2.5 border-r border-slate-200 text-center font-mono font-bold">
+                        {totalQuantity} NOS
                       </td>
-                      <td className="py-1.5 px-3 border-r border-slate-300" />
-                      <td className="py-1.5 px-3 border-r border-slate-300 text-right font-mono font-bold text-slate-900">
-                        ₹{discountAmount.toLocaleString("en-IN")}
+                      <td className="py-2 px-3 border-r border-slate-200" />
+                      <td className="py-2 px-3 border-r border-slate-200 text-right font-mono font-bold text-emerald-700">
+                        {discountAmount > 0 ? `-₹${discountAmount.toLocaleString("en-IN")}` : "₹0"}
                       </td>
-                      <td className="py-1.5 px-3 text-right font-mono font-bold text-slate-900">
+                      <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
                         ₹{itemsSubtotal.toLocaleString("en-IN")}
                       </td>
                     </tr>
@@ -600,10 +635,10 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                 </table>
               </div>
 
-              {/* Bottom Summary: Words & Bank on Left, Financials on Right */}
+              {/* Bottom Summary: Words & Terms on Left, Financials on Right */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-3 border-t border-slate-200/90 text-xs">
 
-                {/* Left: Invoice Amount in Words & Company Payment Details (Read-only) */}
+                {/* Left: Invoice Amount in Words, Terms & Authorized Signatory */}
                 <div className="space-y-4">
                   <div>
                     <div className="font-bold text-slate-500 text-[10px] uppercase tracking-wider">
@@ -614,13 +649,29 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="text-[10px] text-slate-400 leading-tight pt-1">
-                    * This is an official computer-generated GST tax invoice. No signature required.
+                  <div className="pt-2 border-t border-slate-100 space-y-1">
+                    <div className="font-bold text-slate-500 text-[10px] uppercase tracking-wider">
+                      Terms &amp; Declaration
+                    </div>
+                    <ul className="text-[10px] text-slate-500 space-y-0.5 leading-relaxed list-disc pl-3.5">
+                      <li>Goods once sold can be exchanged within 7 days in original sealed condition.</li>
+                      <li>All hardware components carry standard manufacturer / store warranty as applicable.</li>
+                      <li>This is an official computer-generated GST tax invoice.</li>
+                    </ul>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100">
+                    <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+                      For Prayog India Mechatronics Pvt Ltd
+                    </div>
+                    <div className="text-[11px] font-medium text-slate-700 mt-3">
+                      Authorized Signatory
+                    </div>
                   </div>
                 </div>
 
                 {/* Right: Structured Financial & Payment Box */}
-                <div className="bg-slate-50/80 border border-slate-200/90 rounded-xl p-3.5 space-y-2 text-xs">
+                <div className="bg-slate-50/80 border border-slate-200/90 rounded-xl p-4 space-y-2 text-xs">
                   <div className="flex justify-between text-slate-700">
                     <span>Items Subtotal</span>
                     <span className="font-mono text-slate-900 font-semibold">
@@ -637,22 +688,30 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                     </div>
                   )}
 
-                  {discountAmount > 0 && (
-                    <div className="flex justify-between text-emerald-700 font-medium">
-                      <span>Cash Discount</span>
-                      <span className="font-mono font-semibold">
-                        -₹{discountAmount.toLocaleString("en-IN")} ({discountPercent}%)
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="flex justify-between text-slate-500 text-[10px] pt-1 border-t border-slate-200">
-                    <span>Taxable: ₹{subTotalWithoutTax.toLocaleString("en-IN")}</span>
-                    <span>GST (18% Included): ₹{gstAmount.toLocaleString("en-IN")}</span>
+                  <div className="flex justify-between text-slate-700">
+                    <span>Discount {discountPercent > 0 ? `(${discountPercent}%)` : ""}</span>
+                    <span className={`font-mono font-semibold ${discountAmount > 0 ? "text-emerald-700" : "text-slate-500"}`}>
+                      {discountAmount > 0 ? `-₹${discountAmount.toLocaleString("en-IN")}` : "₹0.00"}
+                    </span>
                   </div>
 
-                  <div className="flex justify-between font-black text-slate-950 text-sm sm:text-base pt-1 border-t-2 border-slate-300">
-                    <span>TOTAL AMOUNT</span>
+                  <div className="pt-1.5 border-t border-slate-200 space-y-1 text-[11px] text-slate-600">
+                    <div className="flex justify-between">
+                      <span>Taxable Value</span>
+                      <span className="font-mono text-slate-800">₹{subTotalWithoutTax.toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>CGST (9%)</span>
+                      <span className="font-mono text-slate-800">₹{cgstAmount.toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>SGST (9%)</span>
+                      <span className="font-mono text-slate-800">₹{sgstAmount.toLocaleString("en-IN")}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-between font-black text-slate-950 text-sm sm:text-base pt-2 border-t-2 border-slate-300">
+                    <span>GRAND TOTAL</span>
                     <span className="font-mono text-slate-950">
                       ₹{totalAmount.toLocaleString("en-IN")}
                     </span>
