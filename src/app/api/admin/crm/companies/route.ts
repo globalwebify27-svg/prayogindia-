@@ -426,3 +426,61 @@ export async function POST(request: Request) {
     );
   }
 }
+
+// DELETE /api/admin/crm/companies?id=... — Delete a B2B Company
+export async function DELETE(request: Request) {
+  const headers = getSecurityHeaders();
+  const staff = await getAuthenticatedStaff();
+
+  if (
+    !staff ||
+    (staff.role !== "SUPER_ADMIN" &&
+      staff.role !== "REGIONAL_MANAGER" &&
+      staff.role !== "STORE_MANAGER")
+  ) {
+    return NextResponse.json(
+      { success: false, message: "Forbidden" },
+      { status: 403, headers },
+    );
+  }
+
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id")?.trim();
+  if (!id) {
+    return NextResponse.json(
+      { success: false, message: "Company ID is required" },
+      { status: 400, headers },
+    );
+  }
+
+  try {
+    if (process.env.DATABASE_URL) {
+      await db.$transaction(async (tx) => {
+        await tx.b2BActivity.deleteMany({ where: { companyId: id } });
+        await tx.b2BFollowUp.deleteMany({ where: { companyId: id } });
+        await tx.b2BContact.deleteMany({ where: { companyId: id } });
+        await tx.b2BCompany.deleteMany({ where: { id } });
+      });
+
+      return NextResponse.json(
+        { success: true, message: "B2B account deleted successfully." },
+        { headers },
+      );
+    }
+
+    return NextResponse.json(
+      { success: true, message: "B2B account deleted (Mock Mode)." },
+      { headers },
+    );
+  } catch (error: unknown) {
+    return NextResponse.json(
+      {
+        success: false,
+        message:
+          (error instanceof Error ? error.message : String(error)) ||
+          "Failed to delete account",
+      },
+      { status: 500, headers },
+    );
+  }
+}

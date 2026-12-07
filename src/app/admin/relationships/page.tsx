@@ -518,7 +518,7 @@ export default function AdminRelationshipsPage() {
     }
     try {
       const res = await fetch(
-        `/api/admin/crm/companies/${encodeURIComponent(companyId)}`,
+        `/api/admin/crm/companies?id=${encodeURIComponent(companyId)}`,
         {
           method: "DELETE",
         },
