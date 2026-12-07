@@ -4,7 +4,7 @@ import { getAuthenticatedStaff } from "@/lib/staffAuth";
 
 export async function GET(
   _req: NextRequest,
-  context: { params: Promise<{ id: string }> },
+  context: { params: Promise<{ slug: string }> },
 ) {
   const staff = await getAuthenticatedStaff();
   if (!staff) {
@@ -15,7 +15,7 @@ export async function GET(
   }
 
   try {
-    const { id } = await context.params;
+    const { slug: id } = await context.params;
     if (!id) {
       return NextResponse.json(
         { success: false, message: "Product ID is required" },
