@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Headset, Send } from "lucide-react";
+import { Headset, MessageCircle, Mail, ExternalLink } from "lucide-react";
 
 interface AdminTicketMessage {
   id: string;
@@ -18,7 +18,7 @@ interface AdminSupportTicket {
   status: string;
   category?: string;
   priority?: string;
-  user?: { id?: string; name?: string; email?: string };
+  user?: { id?: string; name?: string; email?: string; phone?: string | null };
   messages?: AdminTicketMessage[];
   updatedAt?: string;
 }
@@ -27,24 +27,6 @@ export default function AdminSupportPage() {
   const [tickets, setTickets] = useState<AdminSupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTicket, setActiveTicket] = useState<AdminSupportTicket | null>(null);
-  const [replyText, setReplyText] = useState("");
-  const [replying, setReplying] = useState(false);
-
-  const fetchTickets = () => {
-    setLoading(true);
-    fetch("/api/admin/support/tickets")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.data) {
-          setTickets(data.data);
-          if (data.data.length > 0 && !activeTicket) {
-            setActiveTicket(data.data[0]);
-          }
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  };
 
   useEffect(() => {
     const rafId = requestAnimationFrame(() => {
@@ -65,31 +47,6 @@ export default function AdminSupportPage() {
     });
     return () => cancelAnimationFrame(rafId);
   }, []);
-
-  const handleSendReply = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeTicket || !replyText.trim()) return;
-    setReplying(true);
-
-    try {
-      const res = await fetch(`/api/admin/support/${activeTicket.id}/reply`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: replyText.trim() }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setReplyText("");
-        fetchTickets();
-      } else {
-        alert(data.message || "Failed to post reply");
-      }
-    } catch {
-      alert("Network error posting reply");
-    } finally {
-      setReplying(false);
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -212,33 +169,65 @@ export default function AdminSupportPage() {
                 )}
               </div>
 
-              {/* Admin Reply Box */}
-              <form
-                onSubmit={handleSendReply}
-                className="pt-4 border-t border-slate-100 space-y-3"
-              >
-                <textarea
-                  rows={3}
-                  required
-                  value={replyText}
-                  onChange={(e) => setReplyText(e.target.value)}
-                  placeholder="Type support desk response..."
-                  className="w-full border border-slate-300 rounded-xl p-3 text-xs text-slate-900 focus:outline-none focus:border-[#00AEEF]"
-                />
-                <div className="flex justify-between items-center">
-                  <span className="text-[11px] text-slate-400">
-                    Replies trigger instant notification to customer
-                  </span>
-                  <button
-                    type="submit"
-                    disabled={replying}
-                    className="bg-[#00AEEF] hover:bg-[#0096D6] text-white px-5 py-2.5 rounded-xl font-extrabold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>{replying ? "Sending..." : "Post Reply"}</span>
-                  </button>
+              {/* External Reply Actions (WhatsApp & Email) */}
+              <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span className="text-xs text-slate-500 font-medium">
+                  Respond directly to {activeTicket.user?.name || "customer"} via WhatsApp or Email:
+                </span>
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  {(() => {
+                    const rawPhone = (activeTicket.user?.phone || "").replace(/\D/g, "");
+                    const waPhone =
+                      rawPhone.length === 10 ? `91${rawPhone}` : rawPhone;
+                    const ticketRef = activeTicket.ticketNumber || activeTicket.id;
+                    const waText = encodeURIComponent(
+                      `Hello ${activeTicket.user?.name || ""}, regarding your Prayog India support ticket #${ticketRef} (${activeTicket.subject}): `,
+                    );
+                    const waUrl = waPhone
+                      ? `https://wa.me/${waPhone}?text=${waText}`
+                      : `https://wa.me/?text=${waText}`;
+                    const emailSubject = encodeURIComponent(
+                      `Re: Support Ticket #${ticketRef} - ${activeTicket.subject}`,
+                    );
+                    const emailBody = encodeURIComponent(
+                      `Hello ${activeTicket.user?.name || ""},\n\nRegarding your support ticket #${ticketRef} (${activeTicket.subject}):\n\n`,
+                    );
+                    const mailtoUrl = activeTicket.user?.email
+                      ? `mailto:${activeTicket.user.email}?subject=${emailSubject}&body=${emailBody}`
+                      : "";
+
+                    return (
+                      <>
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>Reply via WhatsApp</span>
+                          <ExternalLink className="w-3 h-3 opacity-80" />
+                        </a>
+                        {mailtoUrl ? (
+                          <a
+                            href={mailtoUrl}
+                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#005CA9] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors"
+                          >
+                            <Mail className="w-3.5 h-3.5" />
+                            <span>Reply via Email</span>
+                            <ExternalLink className="w-3 h-3 opacity-80" />
+                          </a>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold cursor-not-allowed">
+                            <Mail className="w-3.5 h-3.5" />
+                            <span>No Email Available</span>
+                          </span>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
-              </form>
+              </div>
             </>
           )}
         </div>

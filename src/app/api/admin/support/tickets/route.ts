@@ -24,7 +24,7 @@ export async function GET(request: Request) {
       const tickets = await db.supportTicket.findMany({
         where,
         include: {
-          user: { select: { id: true, name: true, email: true } },
+          user: { select: { id: true, name: true, email: true, phone: true } },
           messages: { orderBy: { createdAt: "asc" } },
         },
         orderBy: { updatedAt: "desc" },
