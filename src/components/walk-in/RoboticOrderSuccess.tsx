@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Check, Copy, Store, Printer, RotateCcw, Banknote, QrCode, FileText } from "lucide-react";
+import { Check, Copy, Store, Printer, RotateCcw, Banknote, QrCode, FileText, Users, CheckCircle2 } from "lucide-react";
 import { WalkInSession, StoreConfig } from "@/data/storeConfig";
 import { OrderTruckButton } from "./OrderTruckButton";
 
@@ -24,6 +24,10 @@ export function RoboticOrderSuccess({
   const [truckKey, setTruckKey] = useState(0); // To allow replaying the truck animation
   const [autoResetTimer, setAutoResetTimer] = useState(90);
   const [isTimerPaused, setIsTimerPaused] = useState(false);
+  const [communityOptedIn, setCommunityOptedIn] = useState(false);
+  const [communityLoading, setCommunityLoading] = useState(false);
+  const [communityDismissed, setCommunityDismissed] = useState(false);
+  const [communityError, setCommunityError] = useState("");
 
   const sessionId =
     session?.id || `WI-${store.id.slice(0, 3).toUpperCase()}-ORDER`;
@@ -69,6 +73,37 @@ export function RoboticOrderSuccess({
     }
     if (typeof window !== "undefined") {
       window.print();
+    }
+  };
+
+  const handleCommunityOptIn = async () => {
+    if (communityLoading || communityOptedIn) return;
+    setCommunityLoading(true);
+    setCommunityError("");
+    setIsTimerPaused(true);
+    try {
+      const res = await fetch("/api/community/opt-in", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: customerName,
+          phone: customerPhone,
+          email: session?.customerEmail || undefined,
+          storeCode: store.id?.toUpperCase() || store.shortName,
+          source: "WALK_IN",
+          orderNumber: sessionId,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setCommunityOptedIn(true);
+      } else {
+        setCommunityError(json.message || "Could not join right now.");
+      }
+    } catch {
+      setCommunityError("Network error. Please try again.");
+    } finally {
+      setCommunityLoading(false);
     }
   };
 
@@ -268,6 +303,56 @@ export function RoboticOrderSuccess({
               </p>
             </div>
           </div>
+
+          {/* PRAYOG INDIA Community Opt-In (Consent-Based) */}
+          {!communityDismissed && (
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              {communityOptedIn ? (
+                <div className="flex items-center gap-2 text-emerald-700 text-xs font-semibold">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>
+                    Welcome to <strong>PRAYOG INDIA Community</strong>! You&apos;ll receive updates on internships, workshops, new launches, drone training &amp; Learning Hub.
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-200/70 flex items-center justify-center shrink-0 mt-0.5">
+                      <Users className="w-3.5 h-3.5 text-[#005CA9]" />
+                    </div>
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-xs font-bold text-slate-900">
+                        Would you like to join PRAYOG INDIA Community?
+                      </div>
+                      <p className="text-[10px] text-slate-500 leading-snug">
+                        Opt in for internship &amp; workshop updates, new product launches, drone training announcements, Learning Hub updates &amp; approved offers.
+                      </p>
+                      {communityError && (
+                        <p className="text-[10px] text-rose-600 font-medium">{communityError}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                    <button
+                      type="button"
+                      onClick={handleCommunityOptIn}
+                      disabled={communityLoading}
+                      className="px-4 py-1.5 rounded-lg bg-[#003E7E] hover:bg-[#002D5C] text-white text-xs font-semibold cursor-pointer transition-colors disabled:opacity-60"
+                    >
+                      {communityLoading ? "Joining..." : "Yes"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCommunityDismissed(true)}
+                      className="px-2.5 py-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-200/60 text-xs font-medium cursor-pointer transition-colors"
+                    >
+                      No thanks
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         {/* 4. Action Buttons Strip (Always In View) */}

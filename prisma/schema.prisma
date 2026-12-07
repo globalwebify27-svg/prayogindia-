@@ -1364,3 +1364,27 @@ model AuditLog {
   @@index([createdAt])
 }
 
+// ─────────────────────────────────────────────
+// PRAYOG INDIA Community Consent Opt-In
+// ─────────────────────────────────────────────
+model CommunitySubscriber {
+  id          String   @id @default(uuid())
+  name        String
+  phone       String?
+  email       String?
+  storeCode   String?
+  source      String   @default("WALK_IN")
+  orderNumber String?
+  optedIn     Boolean  @default(true)
+  topics      String[]
+  consentedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([phone])
+  @@index([email])
+  @@index([storeCode])
+  @@index([optedIn])
+  @@index([createdAt])
+}
+
