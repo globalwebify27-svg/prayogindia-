@@ -571,6 +571,7 @@ export default function WalkInPOSPage() {
 
   // 6.1 Authorized Tablet Security Mode State
   const [isDeviceAuthorized, setIsDeviceAuthorized] = useState<boolean>(false);
+  const [isCheckingDeviceAuth, setIsCheckingDeviceAuth] = useState<boolean>(true);
   const [deviceId, setDeviceId] = useState<string>("TAB-RNC-01");
   const [authError, setAuthError] = useState<string | null>(null);
   const [activationKey, setActivationKey] = useState<string>("");
@@ -691,6 +692,8 @@ export default function WalkInPOSPage() {
         }
       } catch {
         // Continue in unauthorized state until activation key entered
+      } finally {
+        setIsCheckingDeviceAuth(false);
       }
     }
     async function loadStores() {
@@ -1115,6 +1118,17 @@ export default function WalkInPOSPage() {
   // -------------------------------------------------------------
   // 6.1 UNAUTHENTICATED DEVICE GATEWAY SCREEN
   // -------------------------------------------------------------
+  if (isCheckingDeviceAuth) {
+    return (
+      <div className="max-w-xl mx-auto py-20 px-4 text-center">
+        <div className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-slate-200 shadow-xs text-xs font-semibold text-slate-600">
+          <div className="w-4 h-4 border-2 border-[#005CA9] border-t-transparent rounded-full animate-spin" />
+          <span>Verifying POS terminal session...</span>
+        </div>
+      </div>
+    );
+  }
+
   if (!isDeviceAuthorized) {
     return (
       <div className="max-w-xl mx-auto py-12 px-4 space-y-6 animate-in fade-in duration-300">
