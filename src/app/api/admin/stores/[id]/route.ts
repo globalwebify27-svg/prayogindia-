@@ -437,6 +437,18 @@ export async function DELETE(
     }
 
     await db.$transaction(async (tx) => {
+      await tx.stockTransferItem.deleteMany({
+        where: {
+          transfer: {
+            OR: [{ sourceStoreId: id }, { destinationStoreId: id }],
+          },
+        },
+      });
+      await tx.stockTransfer.deleteMany({
+        where: { OR: [{ sourceStoreId: id }, { destinationStoreId: id }] },
+      });
+      await tx.inventoryTransaction.deleteMany({ where: { storeId: id } });
+      await tx.device.deleteMany({ where: { storeId: id } });
       await tx.storeInventory.deleteMany({ where: { storeId: id } });
       await tx.staffUser.deleteMany({ where: { storeId: id } });
       await tx.store.delete({ where: { id } });
