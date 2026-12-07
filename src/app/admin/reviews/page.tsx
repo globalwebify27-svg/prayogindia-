@@ -15,7 +15,6 @@ import {
   Play,
   X,
   Check,
-  Sparkles,
 } from "lucide-react";
 import { INITIAL_ADMIN_REVIEWS } from "@/lib/reviewsStore";
 
@@ -625,7 +624,6 @@ export default function AdminReviewsPage() {
                         )}
                         {review.isFeatured && (
                           <span className="inline-flex items-center gap-1 text-[10px] font-black text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded-md">
-                            <Sparkles className="w-3 h-3 text-amber-500 fill-amber-500" />
                             <span>Featured</span>
                           </span>
                         )}
@@ -751,7 +749,6 @@ export default function AdminReviewsPage() {
                       }`}
                       title="Feature on Product Landing Page"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
                       <span>{review.isFeatured ? "Featured" : "Feature Review"}</span>
                     </button>
                   </div>
