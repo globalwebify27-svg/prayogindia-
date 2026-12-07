@@ -98,6 +98,31 @@ export default function AdminStaffManagementPage() {
   const [incentiveRules, setIncentiveRules] = useState("");
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [deletingStoreId, setDeletingStoreId] = useState<string | null>(null);
+
+  const handleDeleteStore = async (store: { id: string; code: string; name: string }) => {
+    const confirmed = window.confirm(
+      `Delete store "${store.name}" (${store.code})? This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    setDeletingStoreId(store.id);
+    try {
+      const res = await fetch(`/api/admin/stores/${store.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        alert(data.message || "Failed to delete store.");
+        return;
+      }
+      setStores((prev) => prev.filter((s) => s.id !== store.id));
+    } catch {
+      alert("Network error while deleting store.");
+    } finally {
+      setDeletingStoreId(null);
+    }
+  };
   const [inviteBanner, setInviteBanner] = useState<{ message: string; url: string } | null>(null);
 
   const [isSuperAdmin, setIsSuperAdmin] = useState(true);
@@ -657,6 +682,21 @@ export default function AdminStaffManagementPage() {
                       <Plus className="w-3.5 h-3.5" />
                       <span>Add to {store.code}</span>
                     </button>
+
+                    {store.code.toUpperCase() !== "RANCHI" && (
+                      <button
+                        type="button"
+                        disabled={deletingStoreId === store.id}
+                        onClick={() => void handleDeleteStore(store)}
+                        className="flex items-center gap-1 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-rose-200 shadow-2xs transition-all cursor-pointer whitespace-nowrap disabled:opacity-50"
+                        title={`Delete ${store.name}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>
+                          {deletingStoreId === store.id ? "Deleting..." : "Delete"}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
 
