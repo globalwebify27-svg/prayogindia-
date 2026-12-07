@@ -50,166 +50,160 @@ export default function AdminSupportPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header Bar */}
-      <div className="border-b border-slate-200 pb-4">
+      <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs">
         <h1 className="text-xl font-black text-slate-900 tracking-tight">
-          Customer Support Operations Desk
+          Support Inquiries
         </h1>
-        <p className="text-xs text-slate-500 font-medium">
-          Respond to customer technical support inquiries and hardware lab
-          tickets
+        <p className="text-xs text-slate-500 mt-0.5">
+          View customer inquiries and reply directly via WhatsApp or Email.
         </p>
       </div>
 
       {/* Desk Interface Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Ticket List Queue */}
-        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
-          <div className="p-4 bg-slate-50 border-b border-slate-200 font-extrabold text-xs text-slate-800 uppercase tracking-wider flex items-center gap-2">
-            <Headset className="w-4 h-4 text-[#00AEEF]" /> Support Ticket Queue
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Inquiry Queue */}
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-2xs">
+          <div className="px-4 py-3 bg-slate-50/70 border-b border-slate-200/80 font-bold text-xs text-slate-700 flex items-center justify-between">
+            <span className="inline-flex items-center gap-2">
+              <Headset className="w-4 h-4 text-[#005CA9]" />
+              Support Inquiries
+            </span>
+            <span className="text-[11px] font-semibold text-slate-500">
+              {tickets.length}
+            </span>
           </div>
-          <div className="divide-y divide-slate-100 max-h-[600px] overflow-y-auto">
+          <div className="divide-y divide-slate-100 max-h-[540px] overflow-y-auto">
             {loading ? (
-              <div className="py-8 text-center text-xs text-slate-400">
-                Loading support desk tickets...
+              <div className="py-10 text-center text-xs text-slate-400">
+                Loading inquiries...
               </div>
             ) : tickets.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400">
-                No support tickets found
+              <div className="py-10 text-center text-xs text-slate-400">
+                No inquiries yet
               </div>
             ) : (
               tickets.map((tkt) => (
-                <div
+                <button
                   key={tkt.id}
+                  type="button"
                   onClick={() => setActiveTicket(tkt)}
-                  className={`p-4 cursor-pointer transition-colors ${
+                  className={`w-full text-left p-4 cursor-pointer transition-colors ${
                     activeTicket?.id === tkt.id
-                      ? "bg-[#E0F7FC] border-l-4 border-[#00AEEF]"
+                      ? "bg-blue-50/70 border-l-4 border-[#005CA9]"
                       : "hover:bg-slate-50"
                   }`}
                 >
-                  <div className="flex justify-between items-start mb-1">
-                    <span className="font-extrabold text-xs text-slate-900">
-                      {tkt.ticketNumber || tkt.id}
+                  <div className="flex justify-between items-center gap-2 mb-1">
+                    <span className="font-bold text-xs text-slate-900">
+                      #{tkt.ticketNumber || tkt.id}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-blue-100 text-blue-800">
-                      {tkt.status}
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
+                      {tkt.status.replaceAll("_", " ")}
                     </span>
                   </div>
-                  <h4 className="text-xs font-bold text-slate-800 truncate mb-1">
+                  <p className="text-xs font-semibold text-slate-800 truncate">
                     {tkt.subject}
-                  </h4>
-                  <span className="text-[10px] text-slate-500 font-semibold">
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
                     {tkt.user?.name || "Customer"}
-                  </span>
-                </div>
+                  </p>
+                </button>
               ))
             )}
           </div>
         </div>
 
-        {/* Active Conversation Detail Panel */}
-        <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-6 min-h-[500px] flex flex-col">
+        {/* Selected Inquiry Details */}
+        <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/80 p-6 shadow-2xs space-y-5 flex flex-col">
           {!activeTicket ? (
-            <div className="flex-1 flex items-center justify-center text-xs text-slate-400">
-              Select a ticket from the queue to view thread details
+            <div className="py-20 text-center text-xs text-slate-400">
+              Select an inquiry from the list to view details.
             </div>
           ) : (
             <>
-              {/* Thread Header */}
-              <div className="border-b border-slate-100 pb-4 flex justify-between items-start">
+              {/* Header */}
+              <div className="border-b border-slate-100 pb-4 flex flex-wrap justify-between items-start gap-3">
                 <div>
-                  <span className="text-[10px] font-extrabold uppercase text-[#00AEEF] tracking-wider block">
-                    {activeTicket.category || "TECHNICAL_SUPPORT"}
-                  </span>
-                  <h2 className="text-base font-extrabold text-slate-900">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-[11px] font-bold text-[#005CA9]">
+                      {(activeTicket.category || "Support").replaceAll("_", " ")}
+                    </span>
+                    <span className="text-slate-300">•</span>
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {activeTicket.status.replaceAll("_", " ")}
+                    </span>
+                  </div>
+                  <h2 className="text-lg font-bold text-slate-900">
                     {activeTicket.subject}
                   </h2>
-                  <span className="text-xs text-slate-500 font-semibold">
-                    Customer: {activeTicket.user?.name} (
-                    {activeTicket.user?.email})
-                  </span>
                 </div>
-                <span className="px-3 py-1 bg-slate-100 text-slate-800 font-extrabold text-xs rounded-full">
+                <span className="px-3 py-1 bg-slate-100 text-slate-700 font-bold text-xs rounded-full">
                   #{activeTicket.ticketNumber || activeTicket.id}
                 </span>
               </div>
 
-              {/* Customer Inquiry Details */}
-              <div className="flex-1 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                      Customer
-                    </span>
-                    <span className="text-xs font-bold text-slate-900 mt-0.5 block">
-                      {activeTicket.user?.name || "—"}
-                    </span>
-                  </div>
-                  <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                      Email
-                    </span>
-                    <span className="text-xs font-bold text-slate-900 mt-0.5 block truncate">
-                      {activeTicket.user?.email || "—"}
-                    </span>
-                  </div>
-                  <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                      Mobile / Phone
-                    </span>
-                    <span className="text-xs font-bold text-slate-900 mt-0.5 block">
-                      {activeTicket.user?.phone || "—"}
-                    </span>
-                  </div>
+              {/* Customer Contact Info */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="bg-slate-50/70 border border-slate-200/70 rounded-xl p-3">
+                  <span className="text-[11px] text-slate-500 block">Name</span>
+                  <span className="font-bold text-slate-900 mt-0.5 block">
+                    {activeTicket.user?.name || "—"}
+                  </span>
                 </div>
+                <div className="bg-slate-50/70 border border-slate-200/70 rounded-xl p-3">
+                  <span className="text-[11px] text-slate-500 block">Phone</span>
+                  <span className="font-bold text-slate-900 mt-0.5 block">
+                    {activeTicket.user?.phone || "—"}
+                  </span>
+                </div>
+                <div className="bg-slate-50/70 border border-slate-200/70 rounded-xl p-3">
+                  <span className="text-[11px] text-slate-500 block">Email</span>
+                  <span className="font-bold text-slate-900 mt-0.5 block truncate">
+                    {activeTicket.user?.email || "—"}
+                  </span>
+                </div>
+              </div>
 
-                <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-4 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      Customer Inquiry Message
-                    </span>
-                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                      {activeTicket.status}
-                    </span>
-                  </div>
-                  {(() => {
-                    const customerMsgs = (activeTicket.messages || []).filter(
-                      (m) => m.sender !== "Support Desk",
-                    );
-                    if (customerMsgs.length === 0) {
-                      return (
-                        <p className="text-xs text-slate-400 italic">
-                          No inquiry message provided.
-                        </p>
-                      );
-                    }
+              {/* Customer Message */}
+              <div className="space-y-2">
+                <span className="text-xs font-bold text-slate-700 block">
+                  Customer Message
+                </span>
+                {(() => {
+                  const customerMsgs = (activeTicket.messages || []).filter(
+                    (m) => m.sender !== "Support Desk",
+                  );
+                  if (customerMsgs.length === 0) {
                     return (
-                      <div className="space-y-2">
-                        {customerMsgs.map((msg) => (
-                          <div
-                            key={msg.id}
-                            className="bg-white border border-slate-200/70 rounded-xl p-3 text-xs text-slate-800"
-                          >
-                            <p className="whitespace-pre-wrap leading-relaxed font-medium">
-                              {msg.text || msg.message}
-                            </p>
-                            <span className="text-[10px] text-slate-400 mt-1.5 block">
-                              Submitted{" "}
-                              {new Date(msg.createdAt).toLocaleString([], {
-                                day: "2-digit",
-                                month: "short",
-                                year: "numeric",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
+                      <p className="text-xs text-slate-400 italic bg-slate-50 rounded-xl p-4">
+                        No inquiry message provided.
+                      </p>
                     );
-                  })()}
-                </div>
+                  }
+                  return (
+                    <div className="space-y-2">
+                      {customerMsgs.map((msg) => (
+                        <div
+                          key={msg.id}
+                          className="bg-slate-50/70 border border-slate-200/70 rounded-xl p-4 text-xs text-slate-800"
+                        >
+                          <p className="whitespace-pre-wrap leading-relaxed">
+                            {msg.text || msg.message}
+                          </p>
+                          <span className="text-[11px] text-slate-400 mt-2 block">
+                            {new Date(msg.createdAt).toLocaleString([], {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* External Reply Actions (WhatsApp & Email) */}
