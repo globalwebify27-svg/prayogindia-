@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useTransition, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   XCircle,
   Search,
@@ -68,16 +68,20 @@ interface AnalyticsMetrics {
 }
 
 function AdminCancellationsContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const activeTab = tabParam === "refunds" ? "refunds" : "cancellations";
+  const [activeTab, setActiveTab] = useState<"cancellations" | "refunds">(
+    tabParam === "refunds" ? "refunds" : "cancellations",
+  );
 
   const handleTabChange = (tab: "cancellations" | "refunds") => {
-    if (tab === "refunds") {
-      router.push("/admin/cancellations?tab=refunds", { scroll: false });
-    } else {
-      router.push("/admin/cancellations", { scroll: false });
+    setActiveTab(tab);
+    if (typeof window !== "undefined") {
+      const nextUrl =
+        tab === "refunds"
+          ? "/admin/cancellations?tab=refunds"
+          : "/admin/cancellations";
+      window.history.replaceState(null, "", nextUrl);
     }
   };
 
@@ -304,7 +308,7 @@ function AdminCancellationsContent() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300 pb-16">
+    <div className="space-y-6 pb-16">
       {/* ── Page Header ── */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-xs">
         <div>
@@ -766,7 +770,7 @@ function AdminCancellationsContent() {
             <table className="w-full text-left text-xs text-slate-700">
               <thead className="bg-slate-50/80 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-200/80">
                 <tr>
-                  <th className="px-4 py-3">Order &amp; Ref ID</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Order &amp; Ref ID</th>
                   <th className="px-4 py-3">Customer</th>
                   <th className="px-4 py-3">Product / SKU</th>
                   <th className="px-4 py-3">{activeTab === "refunds" ? "Refund Amount" : "Amount"}</th>
