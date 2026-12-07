@@ -63,6 +63,10 @@ export function RoboticOrderSuccess({
   };
 
   const handlePrint = () => {
+    if (onViewInvoice) {
+      onViewInvoice();
+      return;
+    }
     if (typeof window !== "undefined") {
       window.print();
     }

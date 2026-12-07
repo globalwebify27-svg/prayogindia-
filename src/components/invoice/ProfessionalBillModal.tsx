@@ -100,11 +100,6 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
   );
   const [fallbackTs] = useState<number>(() => Date.now());
   const [activeFormat, setActiveFormat] = useState<BillFormat>(defaultFormat);
-  const [bankDetails] = useState({
-    bankName: "HDFC Bank / State Bank of India",
-    accountName: "Prayog India Mechatronics Pvt Ltd",
-    upiId: "8409498926@icici",
-  });
   const [isPrinting, setIsPrinting] = useState(false);
 
   useEffect(() => {
@@ -616,17 +611,6 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                     </div>
                     <div className="text-slate-900 font-bold text-xs sm:text-sm mt-1 capitalize leading-snug">
                       {amountInWords}
-                    </div>
-                  </div>
-
-                  <div className="pt-2 border-t border-slate-100 space-y-1">
-                    <div className="font-bold text-slate-500 text-[10px] uppercase tracking-wider">
-                      Company Payment Details
-                    </div>
-                    <div className="text-[11px] text-slate-700 space-y-0.5 pt-0.5">
-                      <div><span className="font-semibold text-slate-600">Bank:</span> {bankDetails.bankName}</div>
-                      <div><span className="font-semibold text-slate-600">A/c Name:</span> {bankDetails.accountName}</div>
-                      <div><span className="font-semibold text-slate-600">UPI ID:</span> {bankDetails.upiId}</div>
                     </div>
                   </div>
 
