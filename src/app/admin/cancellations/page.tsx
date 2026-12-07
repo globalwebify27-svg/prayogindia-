@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect, useMemo, useTransition, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import { CancellationIcon } from "@/components/ui/CancellationIcon";
 import {
-  XCircle,
   Search,
   Download,
   RefreshCw,
@@ -323,7 +323,7 @@ function AdminCancellationsContent() {
               {activeTab === "refunds" ? (
                 <RotateCcw className="w-5 h-5" />
               ) : (
-                <XCircle className="w-5 h-5" />
+                <CancellationIcon className="w-7 h-7" />
               )}
             </div>
             <div>
@@ -375,7 +375,7 @@ function AdminCancellationsContent() {
               : "bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80"
           }`}
         >
-          <XCircle className="w-4 h-4" />
+          <CancellationIcon className="w-4 h-4" />
           <span>Cancellation Desk</span>
           <span
             className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
@@ -759,7 +759,7 @@ function AdminCancellationsContent() {
               </>
             ) : (
               <>
-                <XCircle className="w-8 h-8 mx-auto text-slate-300" />
+                <CancellationIcon className="w-9 h-9 mx-auto opacity-80" />
                 <p className="font-semibold text-slate-600 text-sm">No Cancelled Orders Found</p>
                 <p>No orders match the selected filters or search query.</p>
               </>
@@ -958,7 +958,7 @@ function AdminCancellationsContent() {
             <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center border border-rose-200">
-                  <XCircle className="w-5 h-5" />
+                  <CancellationIcon className="w-7 h-7" />
                 </div>
                 <div>
                   <h2 className="text-base font-black text-slate-900 tracking-tight">
