@@ -264,7 +264,6 @@ export const BrowsingHistorySection: React.FC<BrowsingHistorySectionProps> = ({
                         className="object-cover w-full h-full transition-transform duration-300 hover:scale-105"
                       />
                     </Link>
-                    <div className="price">₹{displayPrice.toLocaleString("en-IN")}</div>
                   </div>
 
                   {/* Floating Favorite Wishlist Heart */}
