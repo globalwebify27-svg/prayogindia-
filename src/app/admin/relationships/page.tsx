@@ -520,18 +520,24 @@ export default function AdminRelationshipsPage() {
       const res = await fetch(`/api/admin/crm/companies/${companyId}`, {
         method: "DELETE",
       });
-      const data = await res.json();
-      if (data.success) {
+      const text = await res.text();
+      let data: { success?: boolean; message?: string } = {};
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        data = { success: false, message: `Server error (${res.status})` };
+      }
+      if (res.ok && data.success) {
         if (selectedCompanyId === companyId) {
           setSelectedCompanyId(null);
           setSelectedCompanyProfile(null);
         }
         fetchCompanies();
       } else {
-        alert(data.message || "Failed to delete account");
+        alert(data.message || `Failed to delete account (${res.status})`);
       }
-    } catch {
-      alert("Error deleting account");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Error deleting account");
     }
   };
 
