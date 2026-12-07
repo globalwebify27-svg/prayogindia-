@@ -22,6 +22,7 @@ import {
   UserCheck,
   LayoutGrid,
   List,
+  Pencil,
 } from "lucide-react";
 import { INITIAL_STORES } from "@/data/storesData";
 
@@ -99,6 +100,96 @@ export default function AdminStaffManagementPage() {
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [deletingStoreId, setDeletingStoreId] = useState<string | null>(null);
+  const [editingStaff, setEditingStaff] = useState<AdminStaffMember | null>(null);
+  const [editForm, setEditForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    employeeCode: "",
+    storeId: "",
+    salesTarget: "",
+    incentiveRules: "",
+    status: "ACTIVE",
+    password: "",
+  });
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editError, setEditError] = useState("");
+
+  const openEditStaffModal = (user: AdminStaffMember) => {
+    setEditingStaff(user);
+    setEditError("");
+    setEditForm({
+      name: user.name || "",
+      email: user.email || "",
+      phone: user.phone || "",
+      employeeCode: user.employeeCode || "",
+      storeId: user.storeId || "",
+      salesTarget:
+        user.salesTarget !== null && user.salesTarget !== undefined
+          ? String(user.salesTarget)
+          : "",
+      incentiveRules: user.incentiveRules || "",
+      status: user.status || "ACTIVE",
+      password: "",
+    });
+  };
+
+  const handleUpdateStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStaff) return;
+    setEditSubmitting(true);
+    setEditError("");
+    try {
+      const res = await fetch(`/api/admin/staff/${editingStaff.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editForm.name.trim(),
+          email: editForm.email.trim() || null,
+          phone: editForm.phone.trim() || null,
+          employeeCode: editForm.employeeCode.trim() || null,
+          storeId: editForm.storeId || null,
+          salesTarget: editForm.salesTarget.trim()
+            ? Number(editForm.salesTarget)
+            : null,
+          incentiveRules: editForm.incentiveRules.trim() || null,
+          status: editForm.status,
+          ...(editForm.password.trim().length >= 8
+            ? { password: editForm.password.trim() }
+            : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setEditError(data.message || "Failed to update staff account.");
+        return;
+      }
+      setStaffList((prev) =>
+        prev.map((item) =>
+          item.id === editingStaff.id
+            ? {
+                ...item,
+                name: editForm.name.trim(),
+                email: editForm.email.trim() || null,
+                phone: editForm.phone.trim() || null,
+                employeeCode: editForm.employeeCode.trim() || null,
+                storeId: editForm.storeId || null,
+                salesTarget: editForm.salesTarget.trim()
+                  ? Number(editForm.salesTarget)
+                  : null,
+                incentiveRules: editForm.incentiveRules.trim() || null,
+                status: editForm.status,
+              }
+            : item,
+        ),
+      );
+      setEditingStaff(null);
+    } catch {
+      setEditError("Network error while updating staff.");
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
 
   const handleDeleteStore = async (store: { id: string; code: string; name: string }) => {
     const confirmed = window.confirm(
@@ -823,15 +914,25 @@ export default function AdminStaffManagementPage() {
                                 </button>
                               </td>
 
-                              <td className="pl-2 pr-4 py-2.5 text-right">
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteStaff(user.id)}
-                                  className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
-                                  title="Delete Account"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
+                              <td className="pl-2 pr-4 py-2.5 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditStaffModal(user)}
+                                    className="p-1.5 text-slate-400 hover:text-[#005CA9] hover:bg-blue-50 rounded-lg transition-all cursor-pointer"
+                                    title="Edit Account"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteStaff(user.id)}
+                                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
+                                    title="Delete Account"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           );
@@ -1448,6 +1549,214 @@ export default function AdminStaffManagementPage() {
                       <span>Provision Staff Member</span>
                     </>
                   )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {editingStaff && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+              <div>
+                <h3 className="text-sm font-black text-slate-900">
+                  Edit Staff / Sales Executive
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  @{editingStaff.username} · {editingStaff.role}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingStaff(null)}
+                className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdateStaff} className="p-6 space-y-4">
+              {editError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+                  {editError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Full Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editForm.name}
+                    onChange={(e) =>
+                      setEditForm((prev) => ({ ...prev, name: e.target.value }))
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Employee Code
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.employeeCode}
+                    onChange={(e) =>
+                      setEditForm((prev) => ({
+                        ...prev,
+                        employeeCode: e.target.value,
+                      }))
+                    }
+                    placeholder="EMP-001"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    value={editForm.email}
+                    onChange={(e) =>
+                      setEditForm((prev) => ({ ...prev, email: e.target.value }))
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Mobile / Phone
+                  </label>
+                  <input
+                    type="tel"
+                    value={editForm.phone}
+                    onChange={(e) =>
+                      setEditForm((prev) => ({ ...prev, phone: e.target.value }))
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Store Location
+                  </label>
+                  <select
+                    value={editForm.storeId}
+                    onChange={(e) =>
+                      setEditForm((prev) => ({
+                        ...prev,
+                        storeId: e.target.value,
+                      }))
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white"
+                  >
+                    <option value="">Unassigned / Central</option>
+                    {stores.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.name} ({st.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Status
+                  </label>
+                  <select
+                    value={editForm.status}
+                    onChange={(e) =>
+                      setEditForm((prev) => ({ ...prev, status: e.target.value }))
+                    }
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white"
+                  >
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="SUSPENDED">SUSPENDED</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Sales Target (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editForm.salesTarget}
+                    onChange={(e) =>
+                      setEditForm((prev) => ({
+                        ...prev,
+                        salesTarget: e.target.value,
+                      }))
+                    }
+                    placeholder="100000"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    New Password (Optional)
+                  </label>
+                  <input
+                    type="password"
+                    value={editForm.password}
+                    onChange={(e) =>
+                      setEditForm((prev) => ({
+                        ...prev,
+                        password: e.target.value,
+                      }))
+                    }
+                    placeholder="Min 8 chars to reset"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Incentive Rules
+                </label>
+                <input
+                  type="text"
+                  value={editForm.incentiveRules}
+                  onChange={(e) =>
+                    setEditForm((prev) => ({
+                      ...prev,
+                      incentiveRules: e.target.value,
+                    }))
+                  }
+                  placeholder="e.g., 2% commission above ₹50,000"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingStaff(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSubmitting}
+                  className="px-5 py-2 text-xs font-bold text-white bg-[#005CA9] hover:bg-blue-700 rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
+                >
+                  {editSubmitting ? "Saving..." : "Save Changes"}
                 </button>
               </div>
             </form>
