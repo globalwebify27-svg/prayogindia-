@@ -1394,3 +1394,24 @@ model CommunitySubscriber {
   @@index([createdAt])
 }
 
+// ─────────────────────────────────────────────
+// WhatsApp Enquiry Records (All Channels)
+// ─────────────────────────────────────────────
+model WhatsAppEnquiry {
+  id             String   @id @default(uuid())
+  channel        String   @default("WEBSITE")
+  customerName   String
+  mobileNumber   String
+  productName    String
+  productSku     String?
+  enquiryMessage String
+  status         String   @default("NEW")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([channel])
+  @@index([status])
+  @@index([mobileNumber])
+  @@index([createdAt])
+}
+

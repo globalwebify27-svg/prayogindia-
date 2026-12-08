@@ -146,6 +146,49 @@ export default function AdminWhatsAppPage() {
         }
       })
       .catch(() => {});
+
+    fetch("/api/whatsapp-enquiries")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!json?.success || !Array.isArray(json.data) || json.data.length === 0) {
+          return;
+        }
+        const mapped: WhatsAppEnquiry[] = json.data.map(
+          (row: {
+            id: string;
+            channel?: string;
+            customerName: string;
+            mobileNumber: string;
+            productName: string;
+            productSku?: string | null;
+            enquiryMessage: string;
+            status: string;
+            createdAt: string;
+          }) => ({
+            id: row.id,
+            customerName: `${row.customerName}${row.channel ? ` (${row.channel})` : ""}`,
+            mobileNumber: row.mobileNumber,
+            productName: row.productName,
+            sku: row.productSku || "—",
+            timestamp: new Date(row.createdAt).toLocaleString("en-IN", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            status:
+              row.status === "CONTACTED"
+                ? "Replied"
+                : row.status === "RESOLVED" || row.status === "CLOSED"
+                  ? "Closed"
+                  : "New Enquiry",
+            messageText: row.enquiryMessage,
+          }),
+        );
+        setEnquiries(mapped);
+      })
+      .catch(() => {});
   }, []);
 
   const handleUpdateStatus = async (
@@ -153,8 +196,19 @@ export default function AdminWhatsAppPage() {
     newStatus: WhatsAppEnquiry["status"],
   ) => {
     setEnquiries((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, status: newStatus } : e)),
+      prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item)),
     );
+    const apiStatus =
+      newStatus === "Replied" || newStatus === "Quotation Sent"
+        ? "CONTACTED"
+        : newStatus === "Closed"
+          ? "CLOSED"
+          : "NEW";
+    fetch("/api/whatsapp-enquiries", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status: apiStatus }),
+    }).catch(() => {});
     try {
       await fetch("/api/admin/whatsapp", {
         method: "PATCH",
