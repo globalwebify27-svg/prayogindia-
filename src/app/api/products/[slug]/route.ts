@@ -12,16 +12,23 @@ export async function GET(request: Request, { params }: Props) {
     const { slug } = await params;
 
     if (process.env.DATABASE_URL) {
-      const dbProduct = await db.product.findFirst({
-        where: {
-          OR: [{ slug }, { id: slug }, { sku: slug }],
-        },
-        include: {
-          category: true,
-          images: true,
-          variants: true,
-        },
+      const productInclude = {
+        category: true,
+        images: { orderBy: { sortOrder: "asc" as const } },
+        variants: true,
+      };
+      let dbProduct = await db.product.findUnique({
+        where: { slug },
+        include: productInclude,
       });
+      if (!dbProduct) {
+        dbProduct = await db.product.findFirst({
+          where: {
+            OR: [{ id: slug }, { sku: slug }],
+          },
+          include: productInclude,
+        });
+      }
 
       if (dbProduct) {
         // Retrieve Related Products in Same Category
@@ -73,6 +80,10 @@ export async function GET(request: Request, { params }: Props) {
             relatedProducts: related,
           },
           source: "database",
+        }, {
+          headers: {
+            "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+          },
         });
       }
     }

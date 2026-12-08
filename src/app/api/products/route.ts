@@ -114,7 +114,7 @@ export async function GET(request: Request) {
                 parent: { select: { id: true, name: true, slug: true, image: true } },
               },
             },
-            images: true,
+            images: { orderBy: { sortOrder: "asc" }, take: 2 },
             variants: true,
             storeInventory: {
               where: {
@@ -195,6 +195,10 @@ export async function GET(request: Request) {
             ) || 1,
         },
         source: "database",
+      }, {
+        headers: {
+          "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+        },
       });
     }
 
