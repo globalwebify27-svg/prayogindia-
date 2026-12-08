@@ -907,10 +907,19 @@ export async function POST(request: Request) {
       },
     });
   } catch (error: unknown) {
+    console.error("ORDER CREATE ERROR:", error);
+    const rawMsg = getErrMsg(error, "Failed to process order creation.");
+    const cleanMsg = rawMsg.includes("Invalid `prisma.")
+      ? rawMsg
+          .split("\n")
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .pop() || rawMsg
+      : rawMsg;
     return NextResponse.json(
       {
         success: false,
-        message: getErrMsg(error, "Failed to process order creation."),
+        message: cleanMsg,
       },
       { status: 500 },
     );
