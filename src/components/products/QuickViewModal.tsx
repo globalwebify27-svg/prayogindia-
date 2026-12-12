@@ -382,9 +382,18 @@ const QuickViewModalContent: React.FC<{
       )
       .map(([key, val]) => [key, String(val)]);
 
+    React.useEffect(() => {
+      if (!isOpen) return;
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = prevOverflow;
+      };
+    }, [isOpen]);
+
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200"
+        className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200 overscroll-contain"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
@@ -547,7 +556,7 @@ const QuickViewModalContent: React.FC<{
 
             {/* Right Column — Comprehensive Product Details Panel (Independently Scrollable with Stable Scrollbar) */}
             <div
-              className="lg:w-[56%] p-5 sm:p-6 overflow-y-auto min-h-0 space-y-3.5"
+              className="lg:w-[56%] p-5 sm:p-6 overflow-y-auto overscroll-contain min-h-0 space-y-3.5"
               style={{ scrollbarGutter: "stable" }}
             >
               {/* Badges & Meta */}

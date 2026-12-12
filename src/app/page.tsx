@@ -5,24 +5,47 @@ import dynamic from "next/dynamic";
 import type { TabType } from "@/components/Header";
 import { HeroSection } from "@/components/HeroSection";
 import { StatsSection } from "@/components/StatsSection";
+import { LazySection } from "@/components/LazySection";
 
-// Phase 1 Component Imports
-import { ShopByCategory } from "@/components/home/ShopByCategory";
-import { FeaturedCategories } from "@/components/home/FeaturedCategories";
+// Phase 1 Component Imports (Above-the-fold eager, below-the-fold code-split)
+const ShopByCategory = dynamic(
+  () => import("@/components/home/ShopByCategory").then((m) => m.ShopByCategory),
+);
+const FeaturedCategories = dynamic(
+  () => import("@/components/home/FeaturedCategories").then((m) => m.FeaturedCategories),
+);
 import { CATEGORIES_DATA, matchCategory } from "@/data/categories";
-import { ProductGridSection } from "@/components/ProductGridSection";
-import { DealsAndOffersSection } from "@/components/home/DealsAndOffersSection";
-import { BrowsingHistorySection } from "@/components/home/BrowsingHistorySection";
-import { RoboticsCollectionShowcase } from "@/components/home/RoboticsCollectionShowcase";
-import { WhyChoosePrayog } from "@/components/home/WhyChoosePrayog";
-import { BrandPartners } from "@/components/home/BrandPartners";
-import { KnowledgeCenterSection } from "@/components/home/KnowledgeCenterSection";
+const ProductGridSection = dynamic(
+  () => import("@/components/ProductGridSection").then((m) => m.ProductGridSection),
+);
+const DealsAndOffersSection = dynamic(
+  () => import("@/components/home/DealsAndOffersSection").then((m) => m.DealsAndOffersSection),
+);
+const BrowsingHistorySection = dynamic(
+  () => import("@/components/home/BrowsingHistorySection").then((m) => m.BrowsingHistorySection),
+);
+const RoboticsCollectionShowcase = dynamic(
+  () => import("@/components/home/RoboticsCollectionShowcase").then((m) => m.RoboticsCollectionShowcase),
+);
+const WhyChoosePrayog = dynamic(
+  () => import("@/components/home/WhyChoosePrayog").then((m) => m.WhyChoosePrayog),
+);
+const BrandPartners = dynamic(
+  () => import("@/components/home/BrandPartners").then((m) => m.BrandPartners),
+);
+const KnowledgeCenterSection = dynamic(
+  () => import("@/components/home/KnowledgeCenterSection").then((m) => m.KnowledgeCenterSection),
+);
 
-import {
-  B2BSection,
-  TestimonialsSection,
-} from "@/components/AdditionalSections";
-import { ServicesSection } from "@/components/CompanySections";
+const B2BSection = dynamic(
+  () => import("@/components/AdditionalSections").then((m) => m.B2BSection),
+);
+const TestimonialsSection = dynamic(
+  () => import("@/components/AdditionalSections").then((m) => m.TestimonialsSection),
+);
+const ServicesSection = dynamic(
+  () => import("@/components/CompanySections").then((m) => m.ServicesSection),
+);
 import type { Product } from "@/data/mockData";
 
 const QuickViewModal = dynamic(
@@ -222,34 +245,44 @@ export default function Home() {
             />
 
             {/* 3. Trending Products / Category Sliders */}
-            <ProductGridSection
-              onAddToCart={handleAddToCart}
-              onToggleWishlist={handleToggleWishlist}
-              onQuickView={(prod) => setSelectedQuickView(prod)}
-              wishlistIds={wishlistIds}
-              onSeeAll={handleCategoryNavigation}
-            />
+            <LazySection minHeight={420}>
+              <ProductGridSection
+                onAddToCart={handleAddToCart}
+                onToggleWishlist={handleToggleWishlist}
+                onQuickView={(prod) => setSelectedQuickView(prod)}
+                wishlistIds={wishlistIds}
+                onSeeAll={handleCategoryNavigation}
+              />
+            </LazySection>
 
             {/* 6. Deals & Offers */}
-            <DealsAndOffersSection
-              onShopDeals={() => handleTabChange("products")}
-            />
+            <LazySection minHeight={360}>
+              <DealsAndOffersSection
+                onShopDeals={() => handleTabChange("products")}
+              />
+            </LazySection>
 
             {/* 6.5 Recent View Carousel */}
-            <BrowsingHistorySection
-              title="Recent View"
-              onAddToCart={handleAddToCart}
-              onToggleWishlist={handleToggleWishlist}
-              onQuickView={(prod) => setSelectedQuickView(prod)}
-            />
+            <LazySection minHeight={320}>
+              <BrowsingHistorySection
+                title="Recent View"
+                onAddToCart={handleAddToCart}
+                onToggleWishlist={handleToggleWishlist}
+                onQuickView={(prod) => setSelectedQuickView(prod)}
+              />
+            </LazySection>
 
             {/* 7. Robotics Collection Showcase */}
-            <RoboticsCollectionShowcase
-              onExploreCollection={handleCategoryNavigation}
-            />
+            <LazySection minHeight={360}>
+              <RoboticsCollectionShowcase
+                onExploreCollection={handleCategoryNavigation}
+              />
+            </LazySection>
 
             {/* 9. Services Preview */}
-            <ServicesSection onOpenB2BModal={openB2BModal} />
+            <LazySection minHeight={320}>
+              <ServicesSection onOpenB2BModal={openB2BModal} />
+            </LazySection>
 
             {/* 10. Why Choose Prayog India */}
             <WhyChoosePrayog />

@@ -302,7 +302,7 @@ export const CategoryDetailView: React.FC<CategoryDetailProps> = ({
 
       {/* 2. Subcategories: 4-Column Cards on Desktop (>= sm); on mobile (< sm) shown directly inside the Filter Toolbar */}
       {category.subcategories && category.subcategories.length > 0 && (
-        <div className="hidden sm:grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 py-1">
+        <div className="hidden sm:grid sm:grid-cols-3 lg:grid-cols-5 gap-2.5 py-0.5">
           {category.subcategories.map((sub) => {
             const isSelected = selectedSubcategory === sub.name;
             return (

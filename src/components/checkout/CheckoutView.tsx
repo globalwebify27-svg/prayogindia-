@@ -2833,7 +2833,21 @@ export const CheckoutView: React.FC = () => {
                         required
                         maxLength={6}
                         value={addrFormPincode}
-                        onChange={(e) => setAddrFormPincode(e.target.value.replace(/\D/g, ""))}
+                        onChange={(e) => {
+                          const pin = e.target.value.replace(/\D/g, "");
+                          setAddrFormPincode(pin);
+                          if (pin.length === 6) {
+                            fetch(`/api/pincode?code=${pin}`)
+                              .then((r) => r.json())
+                              .then((res) => {
+                                if (res?.success && res.city) {
+                                  setAddrFormCity(res.city);
+                                  if (res.state) setAddrFormState(res.state);
+                                }
+                              })
+                              .catch(() => {});
+                          }
+                        }}
                         placeholder="6-digit PIN"
                         className="w-full bg-slate-50/60 focus:bg-white border border-slate-200 focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/10 rounded-lg sm:rounded-xl px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs sm:text-sm font-medium text-slate-900 outline-none transition-all placeholder:text-slate-400 placeholder:font-normal shadow-2xs"
                       />

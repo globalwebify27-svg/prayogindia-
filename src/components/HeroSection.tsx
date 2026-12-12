@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
   ChevronLeft,
@@ -20,42 +19,22 @@ interface HeroProps {
   onExploreSolutions?: () => void;
 }
 
-// Direction-aware horizontal swipe variants
-const slideVariants = {
-  enter: (direction: number) => ({
-    x: direction > 0 ? "100%" : "-100%",
-    opacity: 0.85,
-  }),
-  center: {
-    x: 0,
-    opacity: 1,
-  },
-  exit: (direction: number) => ({
-    x: direction > 0 ? "-100%" : "100%",
-    opacity: 0.85,
-  }),
-};
-
 export const HeroSection: React.FC<HeroProps> = ({
   onExploreProducts,
   onExploreSolutions,
 }) => {
   const router = useRouter();
-  const prefersReducedMotion = useReducedMotion();
   const [slides, setSlides] = useState<HeroBanner[]>(DEFAULT_HERO_BANNERS);
   const [currentSlide, setCurrentSlide] = useState(0);
-  const [direction, setDirection] = useState(1);
   const [isPaused, setIsPaused] = useState(false);
   const slideCount = slides.length;
 
   const paginate = (newDirection: number) => {
-    setDirection(newDirection);
     setCurrentSlide((prev) => (prev + newDirection + slideCount) % slideCount);
   };
 
   const goToSlide = (idx: number) => {
     if (idx === currentSlide) return;
-    setDirection(idx > currentSlide ? 1 : -1);
     setCurrentSlide(idx);
   };
 
@@ -114,7 +93,6 @@ export const HeroSection: React.FC<HeroProps> = ({
   useEffect(() => {
     if (slideCount <= 1 || isPaused) return;
     const timer = setInterval(() => {
-      setDirection(1);
       setCurrentSlide((prev) => (prev + 1 + slideCount) % slideCount);
     }, 6500);
     return () => clearInterval(timer);
@@ -188,51 +166,36 @@ export const HeroSection: React.FC<HeroProps> = ({
         className="relative w-full rounded-none overflow-hidden aspect-[1920/600] sm:aspect-[1920/520] max-h-[430px] flex items-center bg-slate-950 group"
         aria-label="Prayog India Featured Robotics Showcase Banner"
       >
-        {/* Swipeable Animated Carousel Track */}
+        {/* Swipeable Carousel Track */}
         <div className="absolute inset-0 w-full h-full overflow-hidden">
-          <AnimatePresence initial={false} custom={direction} mode="popLayout">
-            <motion.div
-              key={activeSlide.id || currentSlide}
-              custom={direction}
-              variants={slideVariants}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{
-                x: { type: "tween", ease: [0.16, 1, 0.3, 1], duration: 0.95 },
-                opacity: { duration: 0.6 },
-              }}
-              drag="x"
-              dragConstraints={{ left: 0, right: 0 }}
-              dragElastic={0.15}
-              onDragStart={(_, info) => {
-                dragStartPos.current = { x: info.point.x, y: info.point.y };
+          <div
+            key={activeSlide.id || currentSlide}
+            onTouchStart={(e) => {
+              const t = e.touches[0];
+              if (t) {
+                dragStartPos.current = { x: t.clientX, y: t.clientY };
                 isDraggingRef.current = false;
-              }}
-              onDrag={(_, info) => {
-                const dx = Math.abs(info.point.x - dragStartPos.current.x);
-                if (dx > 8) {
-                  isDraggingRef.current = true;
-                }
-              }}
-              onDragEnd={(_, info) => {
+              }
+            }}
+            onTouchEnd={(e) => {
+              const t = e.changedTouches[0];
+              if (!t) return;
+              const dx = t.clientX - dragStartPos.current.x;
+              if (Math.abs(dx) > 45) {
+                isDraggingRef.current = true;
+                paginate(dx < 0 ? 1 : -1);
                 setTimeout(() => {
                   isDraggingRef.current = false;
                 }, 80);
-                const swipeThreshold = 45;
-                if (info.offset.x < -swipeThreshold || info.velocity.x < -350) {
-                  paginate(1);
-                } else if (info.offset.x > swipeThreshold || info.velocity.x > 350) {
-                  paginate(-1);
-                }
-              }}
-              onClick={() => {
-                if (isDraggingRef.current) return;
-                handlePrimaryClick();
-              }}
-              className="absolute inset-0 w-full h-full flex items-center cursor-pointer select-none touch-pan-y"
-              title={`Click to open ${activeSlide.primaryButtonText || "Products"}`}
-            >
+              }
+            }}
+            onClick={() => {
+              if (isDraggingRef.current) return;
+              handlePrimaryClick();
+            }}
+            className="absolute inset-0 w-full h-full flex items-center cursor-pointer select-none touch-pan-y transition-opacity duration-300"
+            title={`Click to open ${activeSlide.primaryButtonText || "Products"}`}
+          >
               {/* Full-Bleed Background Image (Exact 1920x642 aspect preserves entire banner without cropping) */}
               <Image
                 src={activeSlide.image}
@@ -243,6 +206,7 @@ export const HeroSection: React.FC<HeroProps> = ({
                 className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
                 draggable={false}
                 priority
+                fetchPriority="high"
               />
 
               {/* Only render HTML Content Layer on desktop/tablets if hasTextOverlay is enabled (on mobile, banner is shown 100% full and clean) */}
@@ -251,32 +215,18 @@ export const HeroSection: React.FC<HeroProps> = ({
                   <div className="w-full max-w-xl lg:max-w-2xl flex flex-col justify-center text-left space-y-2 sm:space-y-3 lg:space-y-4 py-2 sm:py-4 relative z-10">
                     {/* 1. Main Headline First (~3x body text size) */}
                     {(activeSlide.titlePrefix || activeSlide.titleHighlight) && (
-                      <motion.h1
-                        initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.35, ease: "easeOut" }}
-                        className="text-2xl sm:text-3xl lg:text-[44px] font-extrabold tracking-tight leading-tight text-slate-950 font-sans"
-                      >
+                      <h1 className="text-2xl sm:text-3xl lg:text-[44px] font-extrabold tracking-tight leading-tight text-slate-950 font-sans">
                         {activeSlide.titlePrefix}{" "}
                         {activeSlide.titleHighlight && (
                           <span className="text-[#2563EB] block sm:inline">
                             {activeSlide.titleHighlight}
                           </span>
                         )}
-                      </motion.h1>
+                      </h1>
                     )}
 
                     {/* 2. Supporting text immediately after headline */}
-                    <motion.div
-                      initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        duration: 0.35,
-                        delay: prefersReducedMotion ? 0 : 0.08,
-                        ease: "easeOut",
-                      }}
-                      className="space-y-1 sm:space-y-2"
-                    >
+                    <div className="space-y-1 sm:space-y-2">
                       {/* Subtitle with Separators */}
                       {activeSlide.subtitle && (
                         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-bold text-slate-700 tracking-wide">
@@ -309,19 +259,10 @@ export const HeroSection: React.FC<HeroProps> = ({
                           {activeSlide.description}
                         </p>
                       )}
-                    </motion.div>
+                    </div>
 
-                    {/* 3. CTA Action Buttons animated after supporting text */}
-                    <motion.div
-                      initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        duration: 0.35,
-                        delay: prefersReducedMotion ? 0 : 0.16,
-                        ease: "easeOut",
-                      }}
-                      className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1 z-20"
-                    >
+                    {/* 3. CTA Action Buttons */}
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1 z-20">
                       {activeSlide.primaryButtonText && (
                         <button
                           type="button"
@@ -348,12 +289,11 @@ export const HeroSection: React.FC<HeroProps> = ({
                           <span>{activeSlide.secondaryButtonText}</span>
                         </button>
                       )}
-                    </motion.div>
+                    </div>
                   </div>
                 </div>
               )}
-            </motion.div>
-          </AnimatePresence>
+          </div>
         </div>
 
         {/* Hover Navigation Arrows (Desktop) */}

@@ -1,11 +1,14 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Header } from "@/components/Header";
-import { FooterSection } from "@/components/FooterSection";
 import { SuccessToast } from "@/components/SuccessToast";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
+
+const FooterSection = dynamic(
+  () => import("@/components/FooterSection").then((m) => m.FooterSection),
+);
 
 const CartDrawer = dynamic(
   () => import("@/components/CartDrawer").then((m) => m.CartDrawer),
@@ -37,6 +40,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const pathname = usePathname();
   const router = useRouter();
+  const [showFloatingWidget, setShowFloatingWidget] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowFloatingWidget(true), 3000);
+    return () => clearTimeout(timer);
+  }, []);
 
   // ── Fine-grained Zustand store subscriptions
   const cart = useCartStore((s) => s.cart);
@@ -100,7 +109,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({
 
       <FooterSection />
 
-      {pathname !== "/checkout" && <FloatingWhatsAppWidget />}
+      {showFloatingWidget && pathname !== "/checkout" && (
+        <FloatingWhatsAppWidget />
+      )}
 
       {isCartOpen && (
         <CartDrawer
