@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
+
+const QuickViewModal = dynamic(
+  () => import("@/components/Modals").then((m) => m.QuickViewModal),
+  { ssr: false }
+);
 import { motion, AnimatePresence } from "framer-motion";
 import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
 import { ProductCard } from "@/components/products/ProductCard";
@@ -153,6 +159,7 @@ export const CategoryDetailView: React.FC<CategoryDetailProps> = ({
   const [columns, setColumns] = useState<GridColumns>(4);
   const [itemsPerPage, setItemsPerPage] = useState<number>(20);
   const [visibleCount, setVisibleCount] = useState<number>(20);
+  const [selectedQuickView, setSelectedQuickView] = useState<Product | null>(null);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(true);
@@ -437,7 +444,11 @@ export const CategoryDetailView: React.FC<CategoryDetailProps> = ({
           ) : (
             <div className={getGridColsClass()}>
               {filteredProducts.slice(0, visibleCount).map((prod) => (
-                <ProductCard key={prod.id} product={prod} />
+                <ProductCard
+                  key={prod.id}
+                  product={prod}
+                  onQuickView={(p) => setSelectedQuickView(p)}
+                />
               ))}
             </div>
           )}
@@ -564,6 +575,13 @@ export const CategoryDetailView: React.FC<CategoryDetailProps> = ({
           </div>
         )}
       </AnimatePresence>
+
+      {selectedQuickView && (
+        <QuickViewModal
+          product={selectedQuickView}
+          onClose={() => setSelectedQuickView(null)}
+        />
+      )}
     </div>
   );
 };

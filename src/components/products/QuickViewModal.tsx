@@ -183,6 +183,15 @@ const QuickViewModalContent: React.FC<{
     const displayMrp = activeVariant?.mrp ?? fullProduct.mrp;
 
     const [quantity, setQuantity] = useState(1);
+
+  React.useEffect(() => {
+    if (!product) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [product]);
     const [topStockPopup, setTopStockPopup] = useState<{
       visible: boolean;
       limit: number;
@@ -381,15 +390,6 @@ const QuickViewModalContent: React.FC<{
           typeof val !== "object"
       )
       .map(([key, val]) => [key, String(val)]);
-
-    React.useEffect(() => {
-      if (!isOpen) return;
-      const prevOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.overflow = prevOverflow;
-      };
-    }, [isOpen]);
 
     return (
       <div

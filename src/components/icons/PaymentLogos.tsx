@@ -99,7 +99,7 @@ export const NetBankingLogo: React.FC<PaymentLogoProps> = ({ className = "h-4 w-
     <text
       x="24"
       y="18"
-      fontFamily="var(--font-inter), Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+      fontFamily="var(--font-roboto), 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif"
       fontWeight="800"
       fontSize="13"
       fill="#1E293B"

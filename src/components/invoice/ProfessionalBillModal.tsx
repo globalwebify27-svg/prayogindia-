@@ -313,7 +313,7 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
               * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; box-sizing: border-box; }
               @page { size: ${pageSize}; margin: ${isThermal ? "2mm" : "8mm"}; }
               body { margin: 0; padding: ${isThermal ? "0" : "10px"
-        }; background: white !important; color: #000 !important; font-family: Inter, system-ui, -apple-system, sans-serif; }
+        }; background: white !important; color: #000 !important; font-family: var(--font-roboto), 'Roboto', system-ui, -apple-system, sans-serif; }
               #printable-bill-document { display: block !important; width: 100% !important; max-width: 100% !important; min-height: auto !important; margin: 0 !important; box-shadow: none !important; border: none !important; padding: 0 !important; }
               @media print { body > #printable-bill-document { display: block !important; } }
               .no-print { display: none !important; }

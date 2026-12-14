@@ -202,7 +202,7 @@ export function renderEmailTemplate(
       return {
         subject: `Order Confirmation #${orderNumber} - Prayog India`,
         html: `
-          <div style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 20px; color: #333;">
+          <div style="font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; padding: 20px; color: #333;">
             <h2 style="color: #2563EB;">Thank you for your order!</h2>
             <p>Your order <strong>#${orderNumber}</strong> has been received and logged in our system.</p>
             <p><strong>Grand Total:</strong> ₹${formattedAmount}</p>
@@ -222,7 +222,7 @@ export function renderEmailTemplate(
       return {
         subject: `New Reply on Support Ticket #${ticketNumber} - Prayog India`,
         html: `
-          <div style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 20px; color: #333;">
+          <div style="font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; padding: 20px; color: #333;">
             <h3 style="color: #2563EB;">Support Ticket Update</h3>
             <p>There is a new reply on your ticket <strong>#${ticketNumber}</strong> ("${subject}"):</p>
             <blockquote style="background: #f9f9f9; border-left: 4px solid #2563EB; padding: 10px; font-style: italic;">
@@ -241,7 +241,7 @@ export function renderEmailTemplate(
       return {
         subject: `Service Enquiry Received - Prayog India`,
         html: `
-          <div style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 20px; color: #333;">
+          <div style="font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; padding: 20px; color: #333;">
             <h3 style="color: #2563EB;">Institutional Service Enquiry Received</h3>
             <p>Dear ${name},</p>
             <p>We have received your enquiry for <strong>"${serviceName}"</strong>.</p>
@@ -261,7 +261,7 @@ export function renderEmailTemplate(
       return {
         subject: `Activate Your ${storeName} ${roleLabel} Account`,
         html: `
-          <div style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 24px; color: #1e293b;">
+          <div style="font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; padding: 24px; color: #1e293b;">
             <h2 style="color: #2563EB;">Welcome to Prayog India Operations</h2>
             <p>Hello <strong>${name}</strong>,</p>
             <p>You have been invited as <strong>${roleLabel}</strong> for <strong>${storeName}</strong> (Username: <code>${username}</code>).</p>
@@ -282,7 +282,7 @@ export function renderEmailTemplate(
       return {
         subject: `Password Reset Request - Prayog India Staff Portal`,
         html: `
-          <div style="font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 24px; color: #1e293b;">
+          <div style="font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; padding: 24px; color: #1e293b;">
             <h2 style="color: #2563EB;">Staff Password Reset</h2>
             <p>Hello <strong>${name}</strong>,</p>
             <p>Use this secure single-use link to reset your password (expires in 1 hour):</p>

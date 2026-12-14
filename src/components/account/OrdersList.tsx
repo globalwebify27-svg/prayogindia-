@@ -117,8 +117,8 @@ export const OrdersList: React.FC = () => {
   useEffect(() => {
     let isMounted = true;
 
-    async function loadOrders() {
-      setLoading(true);
+    async function loadOrders(silent = false) {
+      if (!silent) setLoading(true);
       let mapped: CustomerOrder[] = [];
 
       try {
@@ -390,22 +390,39 @@ export const OrdersList: React.FC = () => {
 
     const handleSync = () => {
       if (isLoggedIn) {
-        void loadOrders();
+        void loadOrders(true);
       }
     };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible" && isLoggedIn) {
+        void loadOrders(true);
+      }
+    };
+
+    const pollTimer = isLoggedIn
+      ? setInterval(() => {
+          if (typeof document === "undefined" || document.visibilityState === "visible") {
+            void loadOrders(true);
+          }
+        }, 5000)
+      : null;
 
     if (typeof window !== "undefined") {
       window.addEventListener("storage", handleSync);
       window.addEventListener("prayog_orders_updated", handleSync);
       window.addEventListener("focus", handleSync);
+      document.addEventListener("visibilitychange", handleVisibility);
     }
 
     return () => {
       isMounted = false;
+      if (pollTimer) clearInterval(pollTimer);
       if (typeof window !== "undefined") {
         window.removeEventListener("storage", handleSync);
         window.removeEventListener("prayog_orders_updated", handleSync);
         window.removeEventListener("focus", handleSync);
+        document.removeEventListener("visibilitychange", handleVisibility);
       }
     };
   }, [router, isLoggedIn, user]);

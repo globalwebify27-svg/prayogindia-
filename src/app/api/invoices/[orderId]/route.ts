@@ -327,7 +327,7 @@ export async function GET(
   <title>Invoice - ${invoiceData.invoiceNumber}</title>
   <style>
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 28px auto; max-width: 820px; padding: 0 20px; color: #1e293b; line-height: 1.4; font-size: 12px; background: #fff; }
+    body { font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; margin: 28px auto; max-width: 820px; padding: 0 20px; color: #1e293b; line-height: 1.4; font-size: 12px; background: #fff; }
     .header { border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; }
     .logo-container { position: relative; display: inline-block; height: 42px; margin-bottom: 4px; }
     .logo-container .pill-bg { position: absolute; background: #0F172A; border-radius: 9999px; left: 17.0%; top: 68.2%; width: 67.2%; height: 23.9%; pointer-events: none; }

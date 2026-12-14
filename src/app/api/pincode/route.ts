@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import pincodesData from "@/data/pincodes.json";
 
-const pincodes = pincodesData as Record<string, [string, string]>;
+const pincodes = pincodesData as unknown as Record<string, string[]>;
 
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code")?.trim() || "";

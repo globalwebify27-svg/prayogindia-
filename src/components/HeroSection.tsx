@@ -58,7 +58,7 @@ export const HeroSection: React.FC<HeroProps> = ({
             if (active.length > 0) setSlides(sortHeroBanners(active));
           }
         }
-      } catch {}
+      } catch { }
     });
 
     async function loadBanners() {
@@ -74,7 +74,7 @@ export const HeroSection: React.FC<HeroProps> = ({
               const deletedList: string[] = JSON.parse(deletedRaw);
               clean = clean.filter((b: HeroBanner) => !deletedList.includes(b.id));
             }
-          } catch {}
+          } catch { }
           if (clean.length > 0) {
             setSlides(sortHeroBanners(clean));
           }
@@ -196,103 +196,103 @@ export const HeroSection: React.FC<HeroProps> = ({
             className="absolute inset-0 w-full h-full flex items-center cursor-pointer select-none touch-pan-y transition-opacity duration-300"
             title={`Click to open ${activeSlide.primaryButtonText || "Products"}`}
           >
-              {/* Full-Bleed Background Image (Exact 1920x642 aspect preserves entire banner without cropping) */}
-              <Image
-                src={activeSlide.image}
-                alt={activeSlide.alt || "Prayog Banner"}
-                width={1920}
-                height={642}
-                sizes="100vw"
-                className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
-                draggable={false}
-                priority
-                fetchPriority="high"
-              />
+            {/* Full-Bleed Background Image (Exact 1920x642 aspect preserves entire banner without cropping) */}
+            <Image
+              src={activeSlide.image}
+              alt={activeSlide.alt || "Prayog Banner"}
+              width={1920}
+              height={642}
+              sizes="100vw"
+              className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
+              draggable={false}
+              priority
+              fetchPriority="high"
+            />
 
-              {/* Only render HTML Content Layer on desktop/tablets if hasTextOverlay is enabled (on mobile, banner is shown 100% full and clean) */}
-              {hasTextOverlay && (
-                <div className="hidden sm:flex relative z-10 w-full h-full max-w-7xl mx-auto px-6 sm:px-10 lg:px-14 items-center pointer-events-auto">
-                  <div className="w-full max-w-xl lg:max-w-2xl flex flex-col justify-center text-left space-y-2 sm:space-y-3 lg:space-y-4 py-2 sm:py-4 relative z-10">
-                    {/* 1. Main Headline First (~3x body text size) */}
-                    {(activeSlide.titlePrefix || activeSlide.titleHighlight) && (
-                      <h1 className="text-2xl sm:text-3xl lg:text-[44px] font-extrabold tracking-tight leading-tight text-slate-950 font-sans">
-                        {activeSlide.titlePrefix}{" "}
-                        {activeSlide.titleHighlight && (
-                          <span className="text-[#2563EB] block sm:inline">
-                            {activeSlide.titleHighlight}
-                          </span>
-                        )}
-                      </h1>
+            {/* Only render HTML Content Layer on desktop/tablets if hasTextOverlay is enabled (on mobile, banner is shown 100% full and clean) */}
+            {hasTextOverlay && (
+              <div className="hidden sm:flex relative z-10 w-full h-full max-w-7xl mx-auto px-6 sm:px-10 lg:px-14 items-center pointer-events-auto">
+                <div className="w-full max-w-xl lg:max-w-2xl flex flex-col justify-center text-left space-y-2 sm:space-y-3 lg:space-y-4 py-2 sm:py-4 relative z-10">
+                  {/* 1. Main Headline First (~3x body text size) */}
+                  {(activeSlide.titlePrefix || activeSlide.titleHighlight) && (
+                    <h1 className="text-2xl sm:text-3xl lg:text-[44px] font-extrabold tracking-tight leading-tight text-slate-950 font-sans">
+                      {activeSlide.titlePrefix}{" "}
+                      {activeSlide.titleHighlight && (
+                        <span className="text-[#2563EB] block sm:inline">
+                          {activeSlide.titleHighlight}
+                        </span>
+                      )}
+                    </h1>
+                  )}
+
+                  {/* 2. Supporting text immediately after headline */}
+                  <div className="space-y-1 sm:space-y-2">
+                    {/* Subtitle with Separators */}
+                    {activeSlide.subtitle && (
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-bold text-slate-700 tracking-wide">
+                        {activeSlide.subtitle
+                          .split("|")
+                          .map((p) => p.trim())
+                          .filter(Boolean)
+                          .map((word, idx, arr) => (
+                            <React.Fragment key={idx}>
+                              <span
+                                className={
+                                  idx === arr.length - 1
+                                    ? "text-[#2563EB]"
+                                    : "text-slate-800"
+                                }
+                              >
+                                {word}
+                              </span>
+                              {idx < arr.length - 1 && (
+                                <span className="text-slate-300 font-light">•</span>
+                              )}
+                            </React.Fragment>
+                          ))}
+                      </div>
                     )}
 
-                    {/* 2. Supporting text immediately after headline */}
-                    <div className="space-y-1 sm:space-y-2">
-                      {/* Subtitle with Separators */}
-                      {activeSlide.subtitle && (
-                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-bold text-slate-700 tracking-wide">
-                          {activeSlide.subtitle
-                            .split("|")
-                            .map((p) => p.trim())
-                            .filter(Boolean)
-                            .map((word, idx, arr) => (
-                              <React.Fragment key={idx}>
-                                <span
-                                  className={
-                                    idx === arr.length - 1
-                                      ? "text-[#2563EB]"
-                                      : "text-slate-800"
-                                  }
-                                >
-                                  {word}
-                                </span>
-                                {idx < arr.length - 1 && (
-                                  <span className="text-slate-300 font-light">•</span>
-                                )}
-                              </React.Fragment>
-                            ))}
-                        </div>
-                      )}
+                    {/* Description */}
+                    {activeSlide.description && !isTextEmpty(activeSlide.description) && (
+                      <p className="text-slate-600 text-xs sm:text-sm leading-relaxed max-w-xl line-clamp-2 sm:line-clamp-3">
+                        {activeSlide.description}
+                      </p>
+                    )}
+                  </div>
 
-                      {/* Description */}
-                      {activeSlide.description && !isTextEmpty(activeSlide.description) && (
-                        <p className="text-slate-600 text-xs sm:text-sm leading-relaxed max-w-xl line-clamp-2 sm:line-clamp-3">
-                          {activeSlide.description}
-                        </p>
-                      )}
-                    </div>
+                  {/* 3. CTA Action Buttons */}
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1 z-20">
+                    {activeSlide.primaryButtonText && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handlePrimaryClick();
+                        }}
+                        className="bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.98] text-white font-bold px-5 sm:px-6 lg:px-8 py-2 sm:py-2.5 lg:py-3 rounded-xl text-xs sm:text-sm uppercase tracking-wider transition-all duration-150 flex items-center gap-2 shadow-sm hover:shadow-md cursor-pointer select-none group"
+                      >
+                        <span>{activeSlide.primaryButtonText}</span>
+                        <ArrowRight className="w-3.5 h-3.5 stroke-[2.5] text-white transition-transform group-hover:translate-x-0.5" />
+                      </button>
+                    )}
 
-                    {/* 3. CTA Action Buttons */}
-                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1 z-20">
-                      {activeSlide.primaryButtonText && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handlePrimaryClick();
-                          }}
-                          className="bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.98] text-white font-bold px-5 sm:px-6 lg:px-8 py-2 sm:py-2.5 lg:py-3 rounded-xl text-xs sm:text-sm uppercase tracking-wider transition-all duration-150 flex items-center gap-2 shadow-sm hover:shadow-md cursor-pointer select-none group"
-                        >
-                          <span>{activeSlide.primaryButtonText}</span>
-                          <ArrowRight className="w-3.5 h-3.5 stroke-[2.5] text-white transition-transform group-hover:translate-x-0.5" />
-                        </button>
-                      )}
-
-                      {activeSlide.secondaryButtonText && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleSecondaryClick();
-                          }}
-                          className="bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-800 font-semibold px-4 sm:px-5 lg:px-7 py-2 sm:py-2.5 lg:py-3 rounded-xl text-xs sm:text-sm border border-slate-200/90 hover:border-slate-300 transition-all duration-150 flex items-center gap-2 shadow-2xs cursor-pointer select-none"
-                        >
-                          <span>{activeSlide.secondaryButtonText}</span>
-                        </button>
-                      )}
-                    </div>
+                    {activeSlide.secondaryButtonText && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSecondaryClick();
+                        }}
+                        className="bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-800 font-semibold px-4 sm:px-5 lg:px-7 py-2 sm:py-2.5 lg:py-3 rounded-xl text-xs sm:text-sm border border-slate-200/90 hover:border-slate-300 transition-all duration-150 flex items-center gap-2 shadow-2xs cursor-pointer select-none"
+                      >
+                        <span>{activeSlide.secondaryButtonText}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
-              )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -334,11 +334,10 @@ export const HeroSection: React.FC<HeroProps> = ({
                   e.stopPropagation();
                   goToSlide(idx);
                 }}
-                className={`transition-all duration-300 rounded-full cursor-pointer ${
-                  currentSlide === idx
-                    ? "w-2.5 sm:w-5 h-1 sm:h-1.5 bg-[#2563EB]"
-                    : "w-1 sm:w-1.5 h-1 sm:h-1.5 bg-slate-300 hover:bg-slate-400"
-                }`}
+                className={`transition-all duration-300 rounded-full cursor-pointer ${currentSlide === idx
+                  ? "w-2.5 sm:w-5 h-1 sm:h-1.5 bg-[#2563EB]"
+                  : "w-1 sm:w-1.5 h-1 sm:h-1.5 bg-slate-300 hover:bg-slate-400"
+                  }`}
                 aria-label={`Slide ${idx + 1}`}
               />
             ))}

@@ -149,7 +149,7 @@ export default function AdminOrdersPage() {
               box-sizing: border-box;
               margin: 0;
               padding: 0;
-              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+              font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
             }
             body {
               width: 4in;

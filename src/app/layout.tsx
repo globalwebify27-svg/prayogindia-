@@ -1,7 +1,15 @@
 import type { Metadata, Viewport } from "next";
+import { Roboto } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "@/context/StoreContext";
 import { AppShell } from "@/components/AppShell";
+
+const roboto = Roboto({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-roboto",
+  display: "swap",
+});
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "https://prayogindia.com";
 
@@ -112,7 +120,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className="antialiased overflow-x-clip w-full max-w-full"
+      className={`${roboto.variable} antialiased overflow-x-clip w-full max-w-full`}
     >
       <head>
         <script
