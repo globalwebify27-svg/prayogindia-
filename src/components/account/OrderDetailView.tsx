@@ -526,16 +526,6 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setShowInvoiceModal(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200/90 text-[#2563EB] text-xs font-bold transition-all shadow-2xs active:scale-95 cursor-pointer"
-              title="View and download GST Tax Invoice"
-            >
-              <Download className="w-3.5 h-3.5 text-[#2563EB]" />
-              <span>Download Invoice</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() =>
                 window.open(
                   `/api/invoices/${order.id}?format=html&print=true`,
