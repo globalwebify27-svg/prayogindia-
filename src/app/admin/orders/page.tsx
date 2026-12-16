@@ -49,6 +49,7 @@ import {
   type OrderDateFilterType,
   matchesDateFilter,
   ORDER_STATUSES,
+  STORE_PICKUP_STATUS_OPTIONS,
   getStatusPillClasses,
   formatCustomerAddress,
   getOrderChannel,
@@ -1161,11 +1162,17 @@ export default function AdminOrdersPage() {
                               ord.status || ""
                             )}`}
                           >
-                            {ORDER_STATUSES.map((st) => (
-                              <option key={st} value={st}>
-                                {st.replace(/_/g, " ")}
-                              </option>
-                            ))}
+                            {isStorePickupOrder(ord)
+                              ? STORE_PICKUP_STATUS_OPTIONS.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </option>
+                                ))
+                              : ORDER_STATUSES.map((st) => (
+                                  <option key={st} value={st}>
+                                    {st.replace(/_/g, " ")}
+                                  </option>
+                                ))}
                           </select>
                           <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 text-[8px]">
                             ▼
@@ -1486,11 +1493,17 @@ export default function AdminOrdersPage() {
                                 ord.status || ""
                               )}`}
                             >
-                              {ORDER_STATUSES.map((st) => (
-                                <option key={st} value={st}>
-                                  {st.replace(/_/g, " ")}
-                                </option>
-                              ))}
+                              {isStorePickupOrder(ord)
+                                ? STORE_PICKUP_STATUS_OPTIONS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </option>
+                                  ))
+                                : ORDER_STATUSES.map((st) => (
+                                    <option key={st} value={st}>
+                                      {st.replace(/_/g, " ")}
+                                    </option>
+                                  ))}
                             </select>
                             <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-[9px]">
                               ▼

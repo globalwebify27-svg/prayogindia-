@@ -40,7 +40,8 @@ function formatOrderStatus(status: string): CustomerOrder["status"] {
   if (norm.includes("DELIVER") || norm.includes("ARRIV")) return "Delivered";
   if (norm.includes("SHIP") || norm.includes("TRANSIT") || norm.includes("OUT_FOR_DELIVERY")) return "Shipped";
   if (norm.includes("CANCEL")) return "Order Placed";
-  if (norm.includes("PROCESS") || norm.includes("PACK")) return "Processing";
+  if (norm.includes("PACK")) return "Packed";
+  if (norm.includes("PROCESS")) return "Processing";
   if (norm.includes("CONFIRM") || norm.includes("PAID")) return "Payment Confirmed";
   if (norm.includes("PLACE")) return "Order Placed";
   return "Order Placed";
@@ -409,8 +410,8 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
     const s = (status || "").toLowerCase();
     if (isStorePickup) {
       if (s.includes("deliver") || s.includes("pick")) return 4;
-      if (s.includes("ready") || s.includes("shipped")) return 3;
-      if (s.includes("process") || s.includes("pack")) return 2;
+      if (s.includes("ready") || s.includes("pack") || s.includes("shipped")) return 3;
+      if (s.includes("process")) return 2;
       if (s.includes("confirm") || s.includes("paid")) return 1;
       return 0;
     }

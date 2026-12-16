@@ -381,6 +381,15 @@ export function matchesOrder(ord: AdminOrderRecord, rawQuery: string): boolean {
   return false;
 }
 
+export const STORE_PICKUP_STATUS_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: "ORDER_PLACED", label: "ORDER PLACED" },
+  { value: "PAYMENT_CONFIRMED", label: "PAYMENT CONFIRMED" },
+  { value: "PROCESSING", label: "PREPARING AT STORE" },
+  { value: "PACKED", label: "READY FOR PICKUP" },
+  { value: "DELIVERED", label: "PICKED UP" },
+  { value: "CANCELLED", label: "CANCELLED" },
+];
+
 export function isStorePickupOrder(ord: AdminOrderRecord): boolean {
   const code = (ord.courierCode || "").toUpperCase();
   const provider = (ord.courierProvider || "").toLowerCase();
