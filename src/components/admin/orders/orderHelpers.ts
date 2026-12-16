@@ -391,6 +391,14 @@ export const STORE_PICKUP_STATUS_OPTIONS: Array<{ value: string; label: string }
   { value: "CANCELLED", label: "CANCELLED" },
 ];
 
+export const WALK_IN_STATUS_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: "ORDER_PLACED", label: "ORDER PLACED" },
+  { value: "PAYMENT_CONFIRMED", label: "PAYMENT CONFIRMED" },
+  { value: "PROCESSING", label: "PREPARING" },
+  { value: "DELIVERED", label: "COMPLETED" },
+  { value: "CANCELLED", label: "CANCELLED" },
+];
+
 export function isStorePickupOrder(ord: AdminOrderRecord): boolean {
   const code = (ord.courierCode || "").toUpperCase();
   const provider = (ord.courierProvider || "").toLowerCase();
