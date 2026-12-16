@@ -162,7 +162,7 @@ export default function StoreKioskPage() {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(null);
-  const [stockFilterMode, setStockFilterMode] = useState<"IN_STOCK" | "ALL">("IN_STOCK");
+  const [stockFilterMode, setStockFilterMode] = useState<"IN_STOCK" | "ALL">("ALL");
   const [productsList, setProductsList] = useState<Product[]>([]);
   const [apiCategories, setApiCategories] = useState<string[]>([]);
   const [apiCategoryTree, setApiCategoryTree] = useState<CategoryTreeItem[]>([]);
@@ -621,35 +621,41 @@ export default function StoreKioskPage() {
   // Derived filtered products (respects per-store availability filter, parent category, subcategory, and search)
   const filteredProducts = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return productsList.filter((p) => {
-      if (stockFilterMode === "IN_STOCK" && Number(p.stock ?? 0) <= 0) {
-        return false;
-      }
-      const rawCat = typeof p.category === "object" ? (p.category as { name?: string })?.name : p.category;
-      const pCat = String(rawCat || "").toLowerCase();
-      const pSub = String(p.subcategory || "").toLowerCase();
-      const pName = String(p.name || "").toLowerCase();
-      const pSku = String(p.sku || "").toLowerCase();
-      const pBrand = String(p.brand || "").toLowerCase();
+    return productsList
+      .filter((p) => {
+        if (stockFilterMode === "IN_STOCK" && Number(p.stock ?? 0) <= 0) {
+          return false;
+        }
+        const rawCat = typeof p.category === "object" ? (p.category as { name?: string })?.name : p.category;
+        const pCat = String(rawCat || "").toLowerCase();
+        const pSub = String(p.subcategory || "").toLowerCase();
+        const pName = String(p.name || "").toLowerCase();
+        const pSku = String(p.sku || "").toLowerCase();
+        const pBrand = String(p.brand || "").toLowerCase();
 
-      const matchesSearch =
-        term === "" ||
-        pName.includes(term) ||
-        pSku.includes(term) ||
-        pCat.includes(term) ||
-        pSub.includes(term) ||
-        pBrand.includes(term);
+        const matchesSearch =
+          term === "" ||
+          pName.includes(term) ||
+          pSku.includes(term) ||
+          pCat.includes(term) ||
+          pSub.includes(term) ||
+          pBrand.includes(term);
 
-      if (!matchesSearch) return false;
-      if (selectedCategory === "All" || selectedCategory === "All Products") return true;
+        if (!matchesSearch) return false;
+        if (selectedCategory === "All" || selectedCategory === "All Products") return true;
 
-      if (pCat !== selectedCategory.trim().toLowerCase()) return false;
+        if (pCat !== selectedCategory.trim().toLowerCase()) return false;
 
-      if (selectedSubcategory) {
-        return pSub === selectedSubcategory.trim().toLowerCase();
-      }
-      return true;
-    });
+        if (selectedSubcategory) {
+          return pSub === selectedSubcategory.trim().toLowerCase();
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const aIn = Number(a.stock ?? 0) > 0 ? 1 : 0;
+        const bIn = Number(b.stock ?? 0) > 0 ? 1 : 0;
+        return bIn - aIn;
+      });
   }, [productsList, search, selectedCategory, selectedSubcategory, stockFilterMode]);
 
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);

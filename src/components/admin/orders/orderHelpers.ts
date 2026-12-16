@@ -257,7 +257,8 @@ export function getOrderChannel(ord: AdminOrderRecord | null | undefined): Order
     src.includes("POS") ||
     cType === "WALK_IN" ||
     addr.includes("WALK-IN") ||
-    addr.includes("STORE") ||
+    addr.includes("[POS:") ||
+    (addr.includes("STORE") && !addr.includes("STORE PICKUP")) ||
     ord.isLiveWalkIn
   ) {
     return "WALK_IN";

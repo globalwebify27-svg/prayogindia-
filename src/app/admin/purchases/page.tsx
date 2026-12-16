@@ -194,7 +194,7 @@ export default function PurchasesPage() {
   const [entryProductId, setEntryProductId] = useState("");
   const [entryQty, setEntryQty] = useState<number>(1);
   const [entryPrice, setEntryPrice] = useState<string>("");
-  const [entrySupplierId, setEntrySupplierId] = useState("");
+  const [entrySupplierInput, setEntrySupplierInput] = useState("");
   const [entryInvoiceNo, setEntryInvoiceNo] = useState("");
   const [entryDate, setEntryDate] = useState(() =>
     new Date().toISOString().slice(0, 10),
@@ -406,10 +406,15 @@ export default function PurchasesPage() {
   const handleDirectPurchaseEntry = async (e: React.FormEvent) => {
     e.preventDefault();
     const targetStoreId = entryStoreId || selectedEntryStore?.id;
-    if (!targetStoreId || !entryProductId || !entrySupplierId || entryQty <= 0) {
+    const cleanSupplierText = entrySupplierInput.trim();
+    if (!targetStoreId || !entryProductId || !cleanSupplierText || entryQty <= 0) {
       alert("Please select Store, Product, Supplier, and a valid Purchase Quantity.");
       return;
     }
+
+    const matchedSupplier = suppliers.find(
+      (s) => s.name.trim().toLowerCase() === cleanSupplierText.toLowerCase(),
+    );
 
     setEntrySubmitting(true);
     setEntryResultMsg("");
@@ -423,7 +428,9 @@ export default function PurchasesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           storeId: targetStoreId,
-          supplierId: entrySupplierId,
+          ...(matchedSupplier
+            ? { supplierId: matchedSupplier.id }
+            : { supplierName: cleanSupplierText }),
           orderDate: entryDate,
           invoiceNumber: entryInvoiceNo.trim() || undefined,
           notes: entryNotes.trim() || "Direct Purchase Stock Entry",
@@ -938,19 +945,20 @@ export default function PurchasesPage() {
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
                   Supplier *
                 </label>
-                <select
+                <input
+                  type="text"
                   required
-                  value={entrySupplierId}
-                  onChange={(e) => setEntrySupplierId(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-[#00AEEF]"
-                >
-                  <option value="">Select supplier...</option>
+                  list="purchase-entry-suppliers-list"
+                  value={entrySupplierInput}
+                  onChange={(e) => setEntrySupplierInput(e.target.value)}
+                  placeholder="Select or type supplier name..."
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#00AEEF]"
+                />
+                <datalist id="purchase-entry-suppliers-list">
                   {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
+                    <option key={s.id} value={s.name} />
                   ))}
-                </select>
+                </datalist>
               </div>
 
               <div>
@@ -1057,11 +1065,11 @@ export default function PurchasesPage() {
                       const q = historySearch.trim().toLowerCase();
                       if (!q) return true;
                       return (
-                        o.poNumber.toLowerCase().includes(q) ||
+                        (o.poNumber || "").toLowerCase().includes(q) ||
                         (o.invoiceNumber || "").toLowerCase().includes(q) ||
                         (o.supplier?.name || "").toLowerCase().includes(q) ||
                         (o.items || []).some((it) =>
-                          it.productName.toLowerCase().includes(q),
+                          (it.productName || "").toLowerCase().includes(q),
                         )
                       );
                     })
@@ -1070,7 +1078,9 @@ export default function PurchasesPage() {
                       return (
                         <tr key={order.id} className="hover:bg-slate-50/70">
                           <td className="p-3.5 font-mono text-slate-600 whitespace-nowrap">
-                            {new Date(order.orderDate).toLocaleDateString("en-IN")}
+                            {order.orderDate
+                              ? new Date(order.orderDate).toLocaleDateString("en-IN")
+                              : "—"}
                           </td>
                           <td className="p-3.5">
                             <div className="font-mono font-bold text-slate-900">
@@ -1091,15 +1101,18 @@ export default function PurchasesPage() {
                           <td className="p-3.5 text-slate-700">
                             {(order.items || []).map((it) => (
                               <div key={it.id} className="text-[11px]">
-                                <span className="font-semibold">{it.productName}</span>{" "}
+                                <span className="font-semibold">
+                                  {it.productName || "Product"}
+                                </span>{" "}
                                 <span className="font-mono text-slate-500">
-                                  ({it.orderedQty} × ₹{it.unitPrice.toLocaleString("en-IN")})
+                                  ({it.orderedQty ?? 0} × ₹
+                                  {Number(it.unitPrice ?? 0).toLocaleString("en-IN")})
                                 </span>
                               </div>
                             ))}
                           </td>
                           <td className="p-3.5 text-right font-mono font-bold text-slate-900">
-                            ₹{order.totalAmount.toLocaleString("en-IN")}
+                            ₹{Number(order.totalAmount ?? 0).toLocaleString("en-IN")}
                           </td>
                           <td className="p-3.5">
                             <span

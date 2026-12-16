@@ -69,6 +69,9 @@ export async function GET(request: Request) {
             items: {
               select: {
                 id: true,
+                productName: true,
+                productSku: true,
+                unitPrice: true,
                 orderedQty: true,
                 receivedQty: true,
                 pendingQty: true,
@@ -132,6 +135,7 @@ export async function POST(request: Request) {
     const {
       storeId,
       supplierId,
+      supplierName,
       expectedDelivery,
       orderDate,
       invoiceNumber,
@@ -141,11 +145,14 @@ export async function POST(request: Request) {
       directStockUpdate = false,
     } = body;
 
-    if (!storeId || !supplierId || !items?.length) {
+    const cleanSupplierName =
+      typeof supplierName === "string" ? supplierName.trim() : "";
+
+    if (!storeId || (!supplierId && !cleanSupplierName) || !items?.length) {
       return NextResponse.json(
         {
           success: false,
-          message: "storeId, supplierId, and at least one item are required",
+          message: "storeId, supplier (or supplierName), and at least one item are required",
         },
         { status: 400, headers },
       );
@@ -167,6 +174,34 @@ export async function POST(request: Request) {
     }
 
     if (process.env.DATABASE_URL) {
+      let resolvedSupplierId = supplierId as string | undefined;
+      if (!resolvedSupplierId && cleanSupplierName) {
+        const existingSupplier = await db.supplier.findFirst({
+          where: { name: { equals: cleanSupplierName, mode: "insensitive" } },
+          select: { id: true },
+        });
+        if (existingSupplier) {
+          resolvedSupplierId = existingSupplier.id;
+        } else {
+          const createdSupplier = await db.supplier.create({
+            data: {
+              name: cleanSupplierName,
+              phone: "N/A",
+              status: "Active",
+            },
+            select: { id: true },
+          });
+          resolvedSupplierId = createdSupplier.id;
+        }
+      }
+
+      if (!resolvedSupplierId) {
+        return NextResponse.json(
+          { success: false, message: "Valid supplier is required" },
+          { status: 400, headers },
+        );
+      }
+
       // Generate PO number
       const count = await db.purchaseOrder.count();
       const poNumber = `PO-${new Date().getFullYear()}-${String(count + 1).padStart(4, "0")}`;
@@ -219,7 +254,7 @@ export async function POST(request: Request) {
             data: {
               poNumber,
               storeId,
-              supplierId,
+              supplierId: resolvedSupplierId,
               status: "RECEIVED",
               orderDate: resolvedOrderDate,
               expectedDelivery: expectedDelivery
@@ -369,7 +404,7 @@ export async function POST(request: Request) {
           storeId,
           metadata: {
             invoiceNumber: invoiceNumber || null,
-            supplierId,
+            supplierId: resolvedSupplierId,
             stockUpdates: result.stockUpdates,
           },
         });
@@ -384,7 +419,7 @@ export async function POST(request: Request) {
         data: {
           poNumber,
           storeId,
-          supplierId,
+          supplierId: resolvedSupplierId,
           status: "DRAFT",
           orderDate: resolvedOrderDate,
           expectedDelivery: expectedDelivery
