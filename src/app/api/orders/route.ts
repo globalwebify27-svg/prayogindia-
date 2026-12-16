@@ -7,7 +7,8 @@ import { UserDB } from "@/lib/userDB";
 import { getAuthenticatedCustomer, AuthSessionUser } from "@/lib/authUtils";
 import { NotificationService } from "@/lib/notifications";
 import { CustomerType, OrderStatus, PaymentStatus, Prisma } from "@prisma/client";
-import { INITIAL_PROMO_COUPONS, evaluatePromoCoupon } from "@/data/promoData";
+import { evaluatePromoCoupon } from "@/data/promoData";
+import { findPromoCouponByCode } from "@/lib/couponLookup";
 import {
   calculateEarnedRewards,
   getCustomerTypeCode,
@@ -138,7 +139,16 @@ export async function POST(request: Request) {
     const phone10 = (effectivePhone || "").replace(/\D/g, "").slice(-10);
     let dbUser: OrderUserRow | null = null;
 
-    if (phone10.length === 10) {
+    // 1. Always bind authenticated user's order to their own session user.id first
+    if (!isGuestCheckout && user.id && user.id !== "usr-guest-checkout") {
+      try {
+        dbUser = await db.user.findUnique({
+          where: { id: user.id },
+        });
+      } catch {}
+    }
+
+    if (!dbUser && phone10.length === 10) {
       try {
         dbUser = await db.user.findFirst({
           where: {
@@ -477,9 +487,7 @@ export async function POST(request: Request) {
 
     if (couponCode && typeof couponCode === "string") {
       const normalizedCoupon = couponCode.toUpperCase().trim();
-      const matchedCoupon = INITIAL_PROMO_COUPONS.find(
-        (c) => c.code.toUpperCase() === normalizedCoupon,
-      );
+      const matchedCoupon = await findPromoCouponByCode(normalizedCoupon);
       if (matchedCoupon) {
         const userOrdersCount = await db.order.count({
           where: { userId: dbUser.id, paymentStatus: "PAID" },
@@ -626,6 +634,12 @@ export async function POST(request: Request) {
             orderId: order.id,
           },
         });
+        await tx.coupon
+          .update({
+            where: { code: validCouponCode },
+            data: { usageCount: { increment: 1 } },
+          })
+          .catch(() => {});
       }
 
       // 4d. Store Inventory online fulfillment & rewards credit
@@ -989,6 +1003,7 @@ export async function GET(request: Request) {
     if (cleanDigits.length >= 10) {
       baseUserWhere = {
         OR: [
+          { userId: user.id },
           { shippingAddress: { contains: cleanDigits } },
           { user: { phone: { contains: cleanDigits } } },
           { invoice: { customerPhone: { contains: cleanDigits } } },

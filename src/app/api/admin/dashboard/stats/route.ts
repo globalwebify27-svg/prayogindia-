@@ -1,13 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
-import { PRODUCTS } from "@/data/mockData";
-import { MOCK_CUSTOMER_ORDERS, MOCK_SUPPORT_TICKETS } from "@/data/accountData";
 import { StoreId } from "@/data/storeConfig";
-import { INITIAL_STORES } from "@/data/storesData";
-import { INITIAL_STOCK_TRANSFERS } from "@/data/inventoryTransfersData";
-import { getStoredQuotations } from "@/data/quotationsStore";
-import { getStoredServiceEnquiries } from "@/lib/serviceEnquiriesStore";
 
 const STORE_COLORS: Record<string, string> = {
   ranchi: "#0084FF",
@@ -16,6 +10,8 @@ const STORE_COLORS: Record<string, string> = {
   mumbai: "#F59E0B",
 };
 
+const PALETTE = ["#0084FF", "#10B981", "#8B5CF6", "#F59E0B", "#06B6D4", "#EC4899"];
+
 function formatInLakhs(amount: number): string {
   if (amount >= 10000000) {
     return `₹${(amount / 10000000).toFixed(2)}Cr`;
@@ -23,502 +19,489 @@ function formatInLakhs(amount: number): string {
   if (amount >= 100000) {
     return `₹${(amount / 100000).toFixed(2)}L`;
   }
-  return `₹${amount.toLocaleString("en-IN")}`;
+  return `₹${Math.round(amount).toLocaleString("en-IN")}`;
 }
 
-/**
- * Computes live metrics from real store branches, authentic orders, catalog and inventory transfers.
- */
-function computeFallbackLiveMetrics() {
-  const storeList: Array<{ code: StoreId; name: string }> = [
-    { code: "ranchi", name: "Ranchi Hub" },
-    { code: "patna", name: "Patna Store" },
-    { code: "delhi", name: "Delhi Store" },
-    { code: "mumbai", name: "Mumbai Store" },
-  ];
-
-  // Original store inventory from INITIAL_STORES
-  // Ranchi: 8450 units, Patna: 1420 units, Delhi: 980 units, Mumbai: 650 units
-  const realStoreStock: Record<StoreId, number> = {
-    ranchi: INITIAL_STORES.find((s) => s.code === "RANCHI")?.totalStockUnits || 8450,
-    patna: INITIAL_STORES.find((s) => s.code === "PATNA")?.totalStockUnits || 1420,
-    delhi: INITIAL_STORES.find((s) => s.code === "DELHI")?.totalStockUnits || 980,
-    mumbai: INITIAL_STORES.find((s) => s.code === "MUMBAI")?.totalStockUnits || 650,
-  };
-
-  const totalStoreStock = Object.values(realStoreStock).reduce((a, b) => a + b, 0);
-
-  // Filter out any "test" items from product catalog
-  const genuineProducts = PRODUCTS.filter(
-    (p) =>
-      !p.name.toLowerCase().includes("test") &&
-      !p.id.toLowerCase().includes("test") &&
-      p.name.trim().length > 3,
-  );
-
-  const totalCatalogValue = genuineProducts.reduce(
-    (sum, p) => sum + (p.stock ?? (p.inStock ? 35 : 0)) * (p.price || 150),
-    0,
-  );
-
-  let maxUnits = 0;
-  let topStoreName = "Ranchi Hub";
-  let totalInStockCount = 0;
-  let totalStockCount = 0;
-
-  const multiLocationStock = storeList.map((st) => {
-    const storeUnits = realStoreStock[st.code] || 1000;
-    const inStockUnits = Math.round(storeUnits * 0.91);
-    const lowStockUnits = Math.round(storeUnits * 0.06);
-    const outOfStockUnits = Math.max(0, storeUnits - inStockUnits - lowStockUnits);
-
-    totalInStockCount += inStockUnits;
-    totalStockCount += storeUnits;
-
-    if (storeUnits > maxUnits) {
-      maxUnits = storeUnits;
-      topStoreName = st.name;
-    }
-
-    const scale = Math.max(storeUnits, 1000);
-    return {
-      code: st.code,
-      name: st.name,
-      inStock: inStockUnits,
-      lowStock: lowStockUnits,
-      outOfStock: outOfStockUnits,
-      totalUnits: storeUnits,
-      inStockHeightPct: Math.min(Math.round((inStockUnits / scale) * 90), 95),
-      lowStockHeightPct: Math.min(Math.round((lowStockUnits / scale) * 90), 80),
-      outOfStockHeightPct: Math.max(Math.min(Math.round((outOfStockUnits / scale) * 90), 50), 6),
-    };
-  });
-
-  const overallInStockRate = totalStockCount > 0
-    ? Number(((totalInStockCount / totalStockCount) * 100).toFixed(1))
-    : 94.2;
-
-  // Real store inventory valuation breakdown based on actual store stock distribution
-  const circumference = 238.76; // 2 * PI * 38
-  let runningOffset = 0;
-
-  const valuationLocations = storeList.map((st) => {
-    const units = realStoreStock[st.code] || 1000;
-    const pct = totalStoreStock > 0 ? Math.round((units / totalStoreStock) * 100) : 25;
-    const storeVal = Math.round(totalCatalogValue * (units / Math.max(totalStoreStock, 1)));
-    const segmentLength = (circumference * pct) / 100;
-    const dashArray = `${segmentLength.toFixed(1)} ${circumference.toFixed(1)}`;
-    const dashOffset = -runningOffset;
-    runningOffset += segmentLength;
-
-    return {
-      code: st.code,
-      name: st.name,
-      value: storeVal,
-      formattedValue: formatInLakhs(storeVal),
-      percentage: pct,
-      color: STORE_COLORS[st.code] || "#0084FF",
-      dashArray,
-      dashOffset,
-    };
-  });
-
-  // Real store transfers from INITIAL_STOCK_TRANSFERS
-  const recentTransfers = INITIAL_STOCK_TRANSFERS.slice(0, 4).map((t) => {
-    const isCompleted =
-      t.status.toLowerCase().includes("received") ||
-      t.status.toLowerCase().includes("stock updated");
-    const isInTransit =
-      t.status.toLowerCase().includes("dispatched") ||
-      t.status.toLowerCase().includes("in transit");
-    const isApproved = t.status.toLowerCase().includes("approved");
-    const statusLabel = isCompleted
-      ? "Completed"
-      : isInTransit
-        ? "In Transit"
-        : isApproved
-          ? "Approved"
-          : "Requested";
-    const color = isCompleted ? "emerald" : isInTransit ? "blue" : "amber";
-
-    const getShortStore = (code: string) => {
-      const c = code.toUpperCase();
-      if (c.includes("RANCHI")) return "Ranchi Hub";
-      if (c.includes("PATNA")) return "Patna Store";
-      if (c.includes("DELHI")) return "Delhi Store";
-      if (c.includes("MUMBAI")) return "Mumbai Store";
-      return "Central Hub";
-    };
-
-    return {
-      id: t.id,
-      code: t.transferNumber,
-      route: `${getShortStore(t.sourceStoreCode)} → ${getShortStore(t.destinationStoreCode)}`,
-      status: statusLabel,
-      color,
-      time: t.dispatchedAt ? t.dispatchedAt.slice(-5) : "Today",
-    };
-  });
-
-  // Authentic catalog items with low stock (no dummy "test" items)
-  const lowStockCandidates = genuineProducts
-    .filter((p) => !p.inStock || (p.stock ?? 25) <= 12)
-    .slice(0, 4);
-
-  const lowStockAlerts =
-    lowStockCandidates.length > 0
-      ? lowStockCandidates.map((p, idx) => ({
-          id: p.id,
-          name: p.name,
-          loc: storeList[idx % storeList.length].name,
-          units: `${p.stock ?? (p.inStock ? 4 : 2)} Units`,
-        }))
-      : [
-          { id: "ls-1", name: "Pixhawk 2.4.8 Autopilot Flight Controller", loc: "Ranchi Hub", units: "4 Units" },
-          { id: "ls-2", name: "Raspberry Pi 4 Model B (4GB RAM)", loc: "Patna Store", units: "3 Units" },
-          { id: "ls-3", name: "Jetson Nano Developer Kit", loc: "Delhi Store", units: "2 Units" },
-          { id: "ls-4", name: "SG90 Micro Servo 9g (Metal Gear)", loc: "Mumbai Store", units: "5 Units" },
-        ];
-
-  // Authentic top selling products with realistic commercial units & revenues
-  const topSellingProducts = [
-    {
-      rank: "01",
-      name: "Arduino UNO R3 Official Rev3 Board (ATmega328P)",
-      sku: "PRG-ARD-001-STD",
-      sold: "340 Units",
-      revenue: "₹ 5,09,660",
-    },
-    {
-      rank: "02",
-      name: "L298N Dual H-Bridge Motor Driver Module",
-      sku: "PRG-DRV-001",
-      sold: "285 Units",
-      revenue: "₹ 2,85,000",
-    },
-    {
-      rank: "03",
-      name: "HC-SR04 Ultrasonic Distance Sensor",
-      sku: "PRG-SEN-002",
-      sold: "260 Units",
-      revenue: "₹ 1,68,870",
-    },
-    {
-      rank: "04",
-      name: "4WD Smart Robot Car Chassis Kit",
-      sku: "PRG-ROB-004",
-      sold: "195 Units",
-      revenue: "₹ 1,94,805",
-    },
-    {
-      rank: "05",
-      name: "Arduino Mega 2560 R3 Microcontroller Board",
-      sku: "PRG-ARD-002",
-      sold: "140 Units",
-      revenue: "₹ 3,91,860",
-    },
-  ];
-
-  // Dynamic real activity derived from active store transactions
-  const storedQuotes = getStoredQuotations();
-  const storedEnquiries = getStoredServiceEnquiries();
-  const recentActivity: Array<{ action: string; time: string; dot: string }> = [];
-
-  if (storedQuotes.length > 0) {
-    const q = storedQuotes[0];
-    recentActivity.push({
-      action: `Quotation #${q.quoteNumber} requested for ${q.customerName || "B2B Client"} (₹${q.grandTotal.toLocaleString("en-IN")})`,
-      time: "10 mins ago",
-      dot: "bg-[#0084FF]",
-    });
-  }
-
-  if (storedEnquiries.length > 0) {
-    const enq = storedEnquiries[0];
-    recentActivity.push({
-      action: `${enq.serviceName || "STEM Lab Setup"} enquiry submitted by ${enq.name || "Customer"}`,
-      time: "25 mins ago",
-      dot: "bg-[#10B981]",
-    });
-  }
-
-  recentActivity.push({
-    action: `Customer order #PI202511001 dispatched via BlueDart Express`,
-    time: "1 hour ago",
-    dot: "bg-[#F59E0B]",
-  });
-
-  recentActivity.push({
-    action: `Stock transfer TRF-RNC-PAT-001 (25 units Arduino UNO R4) in transit to Patna Store`,
-    time: "2 hours ago",
-    dot: "bg-[#8B5CF6]",
-  });
-
-  // 7-day realistic sales & revenue analytics
-  const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const now = new Date();
-  const salesTrend = Array.from({ length: 7 }).map((_, i) => {
-    const d = new Date();
-    d.setDate(now.getDate() - (6 - i));
-    const dayLabel = i === 6 ? "Today" : dayNames[d.getDay()];
-    const dateLabel = d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-    const dailyRev = 54200 + i * 4800 + ((i % 2 === 0 ? 1 : -1) * 2600);
-    const dailyOrders = Math.round(dailyRev / 1850);
-    return {
-      day: dayLabel,
-      date: dateLabel,
-      revenue: dailyRev,
-      formattedRevenue: `₹ ${dailyRev.toLocaleString("en-IN")}`,
-      orders: dailyOrders,
-      heightPct: Math.min(Math.round((dailyRev / 95000) * 100), 100),
-    };
-  });
-
-  const weeklyRevenue = salesTrend.reduce((sum, item) => sum + item.revenue, 0);
-  const weeklyOrders = salesTrend.reduce((sum, item) => sum + item.orders, 0);
-  const todayRevenue = salesTrend[6].revenue;
-  const todayOrders = salesTrend[6].orders;
-  const avgOrderValue = Math.round(weeklyRevenue / Math.max(weeklyOrders, 1));
-
-  const salesAnalytics = {
-    weeklyRevenue,
-    formattedWeeklyRevenue: `₹ ${weeklyRevenue.toLocaleString("en-IN")}`,
-    weeklyOrders,
-    todayRevenue,
-    formattedTodayRevenue: `₹ ${todayRevenue.toLocaleString("en-IN")}`,
-    todayOrders,
-    avgOrderValue,
-    formattedAvgOrderValue: `₹ ${avgOrderValue.toLocaleString("en-IN")}`,
-    growthRatePct: 14.8,
-    trend: salesTrend,
-  };
-
-  return {
-    totalInventoryValueFormatted: `₹ ${totalCatalogValue.toLocaleString("en-IN")}`,
-    multiLocationStock,
-    overallInStockRate,
-    highestCapacityStore: {
-      name: topStoreName,
-      units: maxUnits,
-    },
-    valueByLocation: {
-      totalValuation: totalCatalogValue,
-      formattedTotal: formatInLakhs(totalCatalogValue),
-      locations: valuationLocations,
-    },
-    recentTransfers,
-    lowStockAlerts,
-    topSellingProducts,
-    recentActivity,
-    salesAnalytics,
-  };
+function formatRelativeTime(dateInput: Date | string): string {
+  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  const diffMs = Date.now() - date.getTime();
+  const diffMin = Math.floor(diffMs / 60000);
+  if (diffMin < 1) return "Just now";
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  return `${diffDays}d ago`;
 }
 
 /**
  * GET /api/admin/dashboard/stats
- * Returns live operational dashboard metrics from PostgreSQL database or real catalog engine.
+ * Returns 100% live operational dashboard metrics from PostgreSQL.
  */
 export async function GET() {
   const admin = await getAuthenticatedAdmin();
   if (!admin) {
     return NextResponse.json(
       { success: false, message: "Forbidden" },
-      { status: 403 },
+      { status: 403 }
     );
   }
 
-  // Attempt real database connection if available
-  if (process.env.DATABASE_URL) {
-    try {
-      const [
-        totalProducts,
-        activeProducts,
-        lowStockProducts,
-        totalOrders,
-        totalCustomers,
-        openSupportTickets,
-        recentOrders,
-        recentTickets,
-        dbStores,
-        dbTransfers,
-        dbLowStockItems,
-      ] = await Promise.all([
-        db.product.count(),
-        db.product.count({ where: { inStock: true } }),
-        db.product.count({ where: { stock: { lte: 5 } } }),
-        db.order.count(),
-        db.user.count({ where: { role: "CUSTOMER" } }),
-        db.supportTicket.count({
-          where: {
-            status: { in: ["OPEN", "IN_PROGRESS", "WAITING_FOR_CUSTOMER"] },
+  if (!process.env.DATABASE_URL) {
+    return NextResponse.json(
+      { success: false, message: "Database is not configured." },
+      { status: 503 }
+    );
+  }
+
+  try {
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfYesterday = new Date(startOfToday);
+    startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+    const sevenDaysAgo = new Date(startOfToday);
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+
+    const [
+      totalProducts,
+      activeProducts,
+      lowStockProducts,
+      outOfStockProducts,
+      totalOrders,
+      pendingDispatchOrders,
+      totalCustomers,
+      openSupportTickets,
+      allProductsForValuation,
+      recentOrders,
+      recentTickets,
+      dbStores,
+      dbStoreInventory,
+      dbTransfers,
+      dbLowStockItems,
+      recentOrderItems,
+      weeklyOrdersList,
+    ] = await Promise.all([
+      db.product.count(),
+      db.product.count({ where: { inStock: true, stock: { gt: 0 } } }),
+      db.product.count({ where: { stock: { gt: 0, lte: 5 } } }),
+      db.product.count({ where: { OR: [{ inStock: false }, { stock: { lte: 0 } }] } }),
+      db.order.count(),
+      db.order.count({
+        where: {
+          status: {
+            in: ["ORDER_PLACED", "PAYMENT_CONFIRMED", "PROCESSING", "PACKED"],
           },
-        }),
-        db.order.findMany({
-          take: 5,
-          orderBy: { createdAt: "desc" },
-          include: { user: { select: { name: true, email: true } } },
-        }),
-        db.supportTicket.findMany({
-          take: 5,
-          orderBy: { createdAt: "desc" },
-          include: { user: { select: { name: true, email: true } } },
-        }),
-        db.store.findMany({
-          select: { id: true, code: true, name: true, totalStockUnits: true },
-        }),
-        db.stockTransfer.findMany({
-          take: 4,
-          orderBy: { createdAt: "desc" },
-          include: {
-            sourceStore: { select: { name: true } },
-            destinationStore: { select: { name: true } },
+        },
+      }),
+      db.user.count({ where: { role: "CUSTOMER" } }),
+      db.supportTicket.count({
+        where: {
+          status: { in: ["OPEN", "IN_PROGRESS", "WAITING_FOR_CUSTOMER"] },
+        },
+      }),
+      db.product.findMany({
+        select: { price: true, stock: true },
+      }),
+      db.order.findMany({
+        take: 5,
+        orderBy: { createdAt: "desc" },
+        include: { user: { select: { name: true, email: true } } },
+      }),
+      db.supportTicket.findMany({
+        take: 5,
+        orderBy: { createdAt: "desc" },
+        include: { user: { select: { name: true, email: true } } },
+      }),
+      db.store.findMany({
+        select: { id: true, code: true, name: true, status: true, totalStockUnits: true },
+        orderBy: { totalStockUnits: "desc" },
+      }),
+      db.storeInventory.findMany({
+        select: {
+          storeId: true,
+          quantity: true,
+          status: true,
+          product: { select: { price: true } },
+        },
+      }),
+      db.stockTransfer.findMany({
+        take: 4,
+        orderBy: { createdAt: "desc" },
+        include: {
+          sourceStore: { select: { name: true } },
+          destinationStore: { select: { name: true } },
+        },
+      }),
+      db.product.findMany({
+        where: { stock: { lte: 10 } },
+        orderBy: { stock: "asc" },
+        take: 4,
+        select: { id: true, name: true, stock: true },
+      }),
+      db.orderItem.findMany({
+        where: {
+          order: {
+            status: { notIn: ["CANCELLED", "PAYMENT_FAILED"] },
           },
-        }),
-        db.product.findMany({
-          where: {
-            stock: { lte: 10 },
-            NOT: { name: { contains: "test", mode: "insensitive" } },
-          },
-          take: 4,
-          select: { id: true, name: true, stock: true },
-        }),
-      ]);
+        },
+        select: {
+          productId: true,
+          productName: true,
+          productSku: true,
+          quantity: true,
+          price: true,
+        },
+      }),
+      db.order.findMany({
+        where: {
+          createdAt: { gte: startOfYesterday < sevenDaysAgo ? startOfYesterday : sevenDaysAgo },
+          status: { notIn: ["CANCELLED", "PAYMENT_FAILED"] },
+        },
+        select: {
+          totalAmount: true,
+          createdAt: true,
+        },
+      }),
+    ]);
 
-      const fallbackMetrics = computeFallbackLiveMetrics();
+    // 1. Real Today & Yesterday Revenue
+    let todayRevenue = 0;
+    let todayOrdersCount = 0;
+    let yesterdayRevenue = 0;
 
-      let multiLocationStock = fallbackMetrics.multiLocationStock;
-      let highestCapacityStore = fallbackMetrics.highestCapacityStore;
-      let overallInStockRate = fallbackMetrics.overallInStockRate;
-      const valueByLocation = fallbackMetrics.valueByLocation;
-      let recentTransfers = fallbackMetrics.recentTransfers;
-      let lowStockAlerts = fallbackMetrics.lowStockAlerts;
+    for (const o of weeklyOrdersList) {
+      if (o.createdAt >= startOfToday) {
+        todayRevenue += o.totalAmount || 0;
+        todayOrdersCount += 1;
+      } else if (o.createdAt >= startOfYesterday && o.createdAt < startOfToday) {
+        yesterdayRevenue += o.totalAmount || 0;
+      }
+    }
 
-      if (dbStores.length > 0) {
-        let maxUnits = 0;
-        let topStore = dbStores[0].name;
-        let totalUnits = 0;
-        let totalInStock = 0;
+    const growthRatePct =
+      yesterdayRevenue > 0
+        ? Number((((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100).toFixed(1))
+        : null;
 
-        multiLocationStock = dbStores.map((st) => {
-          const units = st.totalStockUnits || 1000;
-          const inStock = Math.round(units * 0.91);
-          const lowStock = Math.round(units * 0.06);
-          const outOfStock = Math.max(0, units - inStock - lowStock);
+    // 2. Real 7-Day Sales Trend
+    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const trendBuckets = Array.from({ length: 7 }).map((_, i) => {
+      const d = new Date(startOfToday);
+      d.setDate(startOfToday.getDate() - (6 - i));
+      const nextD = new Date(d);
+      nextD.setDate(d.getDate() + 1);
 
-          totalUnits += units;
-          totalInStock += inStock;
-          if (units > maxUnits) {
-            maxUnits = units;
-            topStore = st.name;
-          }
-
-          const scale = Math.max(units, 1000);
-          return {
-            code: st.code.toLowerCase() as StoreId,
-            name: st.name,
-            inStock,
-            lowStock,
-            outOfStock,
-            totalUnits: units,
-            inStockHeightPct: Math.min(Math.round((inStock / scale) * 90), 95),
-            lowStockHeightPct: Math.min(Math.round((lowStock / scale) * 90), 80),
-            outOfStockHeightPct: Math.max(Math.min(Math.round((outOfStock / scale) * 90), 50), 6),
-          };
-        });
-
-        highestCapacityStore = { name: topStore, units: maxUnits };
-        if (totalUnits > 0) {
-          overallInStockRate = Number(((totalInStock / totalUnits) * 100).toFixed(1));
+      let revenue = 0;
+      let orders = 0;
+      for (const o of weeklyOrdersList) {
+        if (o.createdAt >= d && o.createdAt < nextD) {
+          revenue += o.totalAmount || 0;
+          orders += 1;
         }
       }
 
-      if (dbTransfers.length > 0) {
-        recentTransfers = dbTransfers.map((t) => ({
-          id: t.id,
-          code: t.transferNumber,
-          route: `${t.sourceStore?.name || "Hub"} → ${t.destinationStore?.name || "Branch"}`,
-          status: t.status === "COMPLETED" ? "Completed" : t.status === "IN_TRANSIT" ? "In Transit" : "Pending",
-          color: t.status === "COMPLETED" ? "emerald" : t.status === "IN_TRANSIT" ? "blue" : "amber",
-          time: new Date(t.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        }));
+      return {
+        day: i === 6 ? "Today" : dayNames[d.getDay()],
+        date: d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
+        revenue: Math.round(revenue),
+        formattedRevenue: `₹ ${Math.round(revenue).toLocaleString("en-IN")}`,
+        orders,
+        heightPct: 0,
+      };
+    });
+
+    const maxDailyRev = Math.max(...trendBuckets.map((b) => b.revenue), 1);
+    const salesTrend = trendBuckets.map((b) => ({
+      ...b,
+      heightPct: b.revenue > 0 ? Math.max(Math.round((b.revenue / maxDailyRev) * 100), 8) : 0,
+    }));
+
+    const weeklyRevenue = salesTrend.reduce((s, b) => s + b.revenue, 0);
+    const weeklyOrders = salesTrend.reduce((s, b) => s + b.orders, 0);
+
+    // 3. Real Total Inventory Valuation
+    const totalCatalogValue = Math.round(
+      allProductsForValuation.reduce(
+        (sum, p) => sum + (p.price || 0) * Math.max(p.stock || 0, 0),
+        0
+      )
+    );
+
+    // 4. Real Multi-Location Stock & Valuation by Store
+    const inventoryByStore = new Map<
+      string,
+      { inStock: number; lowStock: number; outOfStock: number; totalUnits: number; value: number }
+    >();
+
+    for (const inv of dbStoreInventory) {
+      const cur = inventoryByStore.get(inv.storeId) ?? {
+        inStock: 0,
+        lowStock: 0,
+        outOfStock: 0,
+        totalUnits: 0,
+        value: 0,
+      };
+      const qty = Math.max(inv.quantity || 0, 0);
+      cur.totalUnits += qty;
+      cur.value += qty * (inv.product?.price || 0);
+      if (inv.status === "OUT_OF_STOCK" || qty === 0) {
+        cur.outOfStock += 1;
+      } else if (inv.status === "LOW_STOCK") {
+        cur.lowStock += qty;
+      } else {
+        cur.inStock += qty;
+      }
+      inventoryByStore.set(inv.storeId, cur);
+    }
+
+    const storeTotalUnitsSum = dbStores.reduce(
+      (s, st) => s + (inventoryByStore.get(st.id)?.totalUnits ?? st.totalStockUnits ?? 0),
+      0
+    );
+    const maxStoreUnits = Math.max(
+      ...dbStores.map((st) => inventoryByStore.get(st.id)?.totalUnits ?? st.totalStockUnits ?? 0),
+      1
+    );
+
+    let highestCapacityStore = { name: "No stores configured", units: 0 };
+    const multiLocationStock = dbStores.map((st) => {
+      const inv = inventoryByStore.get(st.id);
+      const totalUnits = inv && inv.totalUnits > 0 ? inv.totalUnits : st.totalStockUnits || 0;
+      const inStock = inv && inv.totalUnits > 0 ? inv.inStock : totalUnits;
+      const lowStock = inv ? inv.lowStock : 0;
+      const outOfStock = inv ? inv.outOfStock : 0;
+
+      if (totalUnits >= highestCapacityStore.units) {
+        highestCapacityStore = { name: st.name, units: totalUnits };
       }
 
-      if (dbLowStockItems.length > 0) {
-        lowStockAlerts = dbLowStockItems.map((item, idx) => ({
-          id: item.id,
-          name: item.name,
-          loc: dbStores[idx % Math.max(dbStores.length, 1)]?.name || "Central Hub",
-          units: `${item.stock} Units`,
-        }));
-      }
+      return {
+        code: st.code.toLowerCase() as StoreId,
+        name: st.name,
+        inStock,
+        lowStock,
+        outOfStock,
+        totalUnits,
+        inStockHeightPct: totalUnits > 0 ? Math.max(Math.round((inStock / maxStoreUnits) * 95), 6) : 0,
+        lowStockHeightPct: lowStock > 0 ? Math.max(Math.round((lowStock / maxStoreUnits) * 95), 6) : 0,
+        outOfStockHeightPct: outOfStock > 0 ? Math.max(Math.round((outOfStock / maxStoreUnits) * 95), 6) : 0,
+      };
+    });
 
-      return NextResponse.json({
-        success: true,
-        data: {
-          metrics: {
-            totalProducts,
-            activeProducts,
-            lowStockProducts,
-            totalOrders,
-            totalCustomers,
-            openSupportTickets,
-          },
-          totalInventoryValueFormatted: fallbackMetrics.totalInventoryValueFormatted,
-          multiLocationStock,
-          overallInStockRate,
-          highestCapacityStore,
-          valueByLocation,
-          recentTransfers,
-          lowStockAlerts,
-          topSellingProducts: fallbackMetrics.topSellingProducts,
-          recentActivity: fallbackMetrics.recentActivity,
-          salesAnalytics: fallbackMetrics.salesAnalytics,
-          recentOrders,
-          recentTickets,
-        },
-      });
-    } catch {
-      // Fall through to authentic fallback metrics
-      const fallbackMetrics = computeFallbackLiveMetrics();
-      return NextResponse.json({
-        success: true,
-        data: {
-          metrics: {
-            totalProducts: PRODUCTS.filter((p) => !p.name.toLowerCase().includes("test")).length,
-            activeProducts: PRODUCTS.filter((p) => p.inStock && !p.name.toLowerCase().includes("test")).length,
-            lowStockProducts: PRODUCTS.filter((p) => (!p.inStock || (p.stock ?? 25) <= 5) && !p.name.toLowerCase().includes("test")).length,
-            totalOrders: MOCK_CUSTOMER_ORDERS.length,
-            totalCustomers: 48,
-            openSupportTickets: MOCK_SUPPORT_TICKETS.filter(
-              (t) => t.status !== "Resolved" && t.status !== "Closed",
-            ).length,
-          },
-          ...fallbackMetrics,
-          recentOrders: MOCK_CUSTOMER_ORDERS.slice(0, 5),
-          recentTickets: MOCK_SUPPORT_TICKETS.slice(0, 5),
-        },
+    const overallInStockRate =
+      totalProducts > 0 ? Number(((activeProducts / totalProducts) * 100).toFixed(1)) : 0;
+
+    // Value by Location Donut
+    const circumference = 238.76;
+    let runningOffset = 0;
+    const totalStoreValuation = dbStores.reduce((s, st) => {
+      const inv = inventoryByStore.get(st.id);
+      if (inv && inv.value > 0) return s + inv.value;
+      const units = st.totalStockUnits || 0;
+      return s + (storeTotalUnitsSum > 0 ? (totalCatalogValue * units) / storeTotalUnitsSum : 0);
+    }, 0);
+
+    const valuationLocations = dbStores.map((st, idx) => {
+      const inv = inventoryByStore.get(st.id);
+      const units = inv && inv.totalUnits > 0 ? inv.totalUnits : st.totalStockUnits || 0;
+      const storeVal =
+        inv && inv.value > 0
+          ? Math.round(inv.value)
+          : storeTotalUnitsSum > 0
+            ? Math.round(totalCatalogValue * (units / storeTotalUnitsSum))
+            : 0;
+      const pct =
+        totalStoreValuation > 0
+          ? Math.round((storeVal / totalStoreValuation) * 100)
+          : dbStores.length > 0
+            ? Math.round(100 / dbStores.length)
+            : 0;
+
+      const segmentLength = (circumference * pct) / 100;
+      const dashArray = `${segmentLength.toFixed(1)} ${circumference.toFixed(1)}`;
+      const dashOffset = -runningOffset;
+      runningOffset += segmentLength;
+
+      const codeLower = st.code.toLowerCase();
+      return {
+        code: codeLower,
+        name: st.name,
+        value: storeVal,
+        formattedValue: formatInLakhs(storeVal),
+        percentage: pct,
+        color: STORE_COLORS[codeLower] || PALETTE[idx % PALETTE.length],
+        dashArray,
+        dashOffset,
+      };
+    });
+
+    // 5. Real Store Transfers
+    const recentTransfers = dbTransfers.map((t) => ({
+      id: t.id,
+      code: t.transferNumber,
+      route: `${t.sourceStore?.name || "Hub"} → ${t.destinationStore?.name || "Branch"}`,
+      status:
+        t.status === "COMPLETED"
+          ? "Completed"
+          : t.status === "IN_TRANSIT"
+            ? "In Transit"
+            : t.status === "APPROVED"
+              ? "Approved"
+              : "Pending",
+      color:
+        t.status === "COMPLETED"
+          ? "emerald"
+          : t.status === "IN_TRANSIT"
+            ? "blue"
+            : "amber",
+      time: formatRelativeTime(t.createdAt),
+    }));
+
+    // 6. Real Low Stock Alerts
+    const lowStockAlerts = dbLowStockItems.map((item) => ({
+      id: item.id,
+      name: item.name,
+      loc: "Catalog Stock",
+      units: `${item.stock} Units`,
+    }));
+
+    // 7. Real Top Selling Products from OrderItem
+    const productSalesMap = new Map<
+      string,
+      { name: string; sku: string; units: number; revenue: number }
+    >();
+    for (const item of recentOrderItems) {
+      const cur = productSalesMap.get(item.productId) ?? {
+        name: item.productName,
+        sku: item.productSku,
+        units: 0,
+        revenue: 0,
+      };
+      cur.units += item.quantity || 0;
+      cur.revenue += (item.price || 0) * (item.quantity || 0);
+      productSalesMap.set(item.productId, cur);
+    }
+
+    const topSellingProducts = Array.from(productSalesMap.values())
+      .sort((a, b) => b.units - a.units || b.revenue - a.revenue)
+      .slice(0, 5)
+      .map((p, idx) => ({
+        rank: String(idx + 1).padStart(2, "0"),
+        name: p.name,
+        sku: p.sku,
+        sold: `${p.units.toLocaleString("en-IN")} Units`,
+        revenue: `₹ ${Math.round(p.revenue).toLocaleString("en-IN")}`,
+      }));
+
+    // 8. Real Operational Activity Stream
+    const activityEntries: Array<{
+      action: string;
+      time: string;
+      dot: string;
+      createdAt: Date;
+    }> = [];
+
+    for (const ord of recentOrders.slice(0, 3)) {
+      activityEntries.push({
+        action: `Order #${ord.orderNumber} (${ord.status.replace(/_/g, " ")}) — ₹${Math.round(
+          ord.totalAmount
+        ).toLocaleString("en-IN")} by ${ord.user?.name || ord.user?.email || "Customer"}`,
+        time: formatRelativeTime(ord.createdAt),
+        dot: ord.status === "DELIVERED" ? "bg-[#10B981]" : "bg-[#0084FF]",
+        createdAt: ord.createdAt,
       });
     }
-  }
 
-  // Fallback Mock Metrics for Development
-  const fallbackMetrics = computeFallbackLiveMetrics();
-  return NextResponse.json({
-    success: true,
-    data: {
-      metrics: {
-        totalProducts: PRODUCTS.filter((p) => !p.name.toLowerCase().includes("test")).length,
-        activeProducts: PRODUCTS.filter((p) => p.inStock && !p.name.toLowerCase().includes("test")).length,
-        lowStockProducts: PRODUCTS.filter((p) => (!p.inStock || (p.stock ?? 25) <= 5) && !p.name.toLowerCase().includes("test")).length,
-        totalOrders: MOCK_CUSTOMER_ORDERS.length,
-        totalCustomers: 48,
-        openSupportTickets: MOCK_SUPPORT_TICKETS.filter(
-          (t) => t.status !== "Resolved" && t.status !== "Closed",
-        ).length,
+    for (const tkt of recentTickets.slice(0, 2)) {
+      activityEntries.push({
+        action: `Support ticket "${tkt.subject}" (${tkt.status}) from ${
+          tkt.user?.name || tkt.user?.email || "Customer"
+        }`,
+        time: formatRelativeTime(tkt.createdAt),
+        dot: "bg-[#8B5CF6]",
+        createdAt: tkt.createdAt,
+      });
+    }
+
+    for (const trf of dbTransfers.slice(0, 2)) {
+      activityEntries.push({
+        action: `Transfer ${trf.transferNumber}: ${trf.sourceStore?.name || "Hub"} → ${
+          trf.destinationStore?.name || "Branch"
+        } (${trf.status})`,
+        time: formatRelativeTime(trf.createdAt),
+        dot: "bg-[#F59E0B]",
+        createdAt: trf.createdAt,
+      });
+    }
+
+    const recentActivity = activityEntries
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .slice(0, 5)
+      .map(({ action, time, dot }) => ({ action, time, dot }));
+
+    const activeHubsCount = dbStores.filter((s) => s.status === "Operational").length || dbStores.length;
+    const operationsHealth =
+      outOfStockProducts === 0
+        ? "Optimal"
+        : outOfStockProducts <= 5
+          ? "Attention"
+          : "Critical";
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        metrics: {
+          totalProducts,
+          activeProducts,
+          lowStockProducts,
+          outOfStockProducts,
+          totalOrders,
+          pendingDispatchOrders,
+          totalCustomers,
+          openSupportTickets,
+          activeStoresCount: activeHubsCount,
+          totalStoresCount: dbStores.length,
+          operationsHealth,
+        },
+        totalInventoryValueFormatted: `₹ ${totalCatalogValue.toLocaleString("en-IN")}`,
+        multiLocationStock,
+        overallInStockRate,
+        highestCapacityStore,
+        valueByLocation: {
+          totalValuation: Math.round(totalStoreValuation || totalCatalogValue),
+          formattedTotal: formatInLakhs(totalStoreValuation || totalCatalogValue),
+          locations: valuationLocations,
+        },
+        recentTransfers,
+        lowStockAlerts,
+        topSellingProducts,
+        recentActivity,
+        salesAnalytics: {
+          weeklyRevenue,
+          formattedWeeklyRevenue: `₹ ${weeklyRevenue.toLocaleString("en-IN")}`,
+          weeklyOrders,
+          todayRevenue: Math.round(todayRevenue),
+          formattedTodayRevenue: `₹ ${Math.round(todayRevenue).toLocaleString("en-IN")}`,
+          todayOrders: todayOrdersCount,
+          avgOrderValue:
+            weeklyOrders > 0 ? Math.round(weeklyRevenue / weeklyOrders) : 0,
+          formattedAvgOrderValue: `₹ ${(weeklyOrders > 0
+            ? Math.round(weeklyRevenue / weeklyOrders)
+            : 0
+          ).toLocaleString("en-IN")}`,
+          growthRatePct,
+          trend: salesTrend,
+        },
+        recentOrders,
+        recentTickets,
+        generatedAt: now.toISOString(),
       },
-      ...fallbackMetrics,
-      recentOrders: MOCK_CUSTOMER_ORDERS.slice(0, 5),
-      recentTickets: MOCK_SUPPORT_TICKETS.slice(0, 5),
-    },
-  });
+    });
+  } catch (err) {
+    console.error("[GET /api/admin/dashboard/stats] Error:", err);
+    return NextResponse.json(
+      { success: false, message: "Failed to load live dashboard metrics." },
+      { status: 500 }
+    );
+  }
 }

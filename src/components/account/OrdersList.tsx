@@ -267,9 +267,13 @@ export const OrdersList: React.FC = () => {
                 .replace(/\D/g, "")
                 .slice(-10);
 
-              // If customer is authenticated with a phone number, strictly isolate by phone!
-              if (currentPhone && currentPhone.length >= 10) {
-                return orderPhone.length >= 10 && (orderPhone === currentPhone || orderPhone.endsWith(currentPhone));
+              if (
+                currentPhone &&
+                currentPhone.length >= 10 &&
+                orderPhone.length >= 10 &&
+                (orderPhone === currentPhone || orderPhone.endsWith(currentPhone))
+              ) {
+                return true;
               }
 
               // Match by email
@@ -368,6 +372,26 @@ export const OrdersList: React.FC = () => {
       } catch (cacheErr) {
         console.warn("Failed to load local orders cache:", cacheErr);
       }
+
+      // Reconcile with prayog_order_status_map for instant cross-view status sync
+      try {
+        const mapRaw =
+          typeof window !== "undefined"
+            ? localStorage.getItem("prayog_order_status_map")
+            : null;
+        if (mapRaw) {
+          const statusMap = JSON.parse(mapRaw) as Record<string, string>;
+          mapped = mapped.map((ord) => {
+            const cleanNum = (ord.orderNumber || "").replace(/^ord-/, "").trim();
+            const override =
+              statusMap[ord.id] ||
+              statusMap[ord.orderNumber] ||
+              statusMap[cleanNum] ||
+              statusMap[`ord-${cleanNum}`];
+            return override ? { ...ord, status: formatStatus(override) } : ord;
+          });
+        }
+      } catch {}
 
       // Chronological sort: strictly latest order at the top, then second latest, etc.
       mapped.sort((a, b) => getOrderTimestamp(b) - getOrderTimestamp(a));

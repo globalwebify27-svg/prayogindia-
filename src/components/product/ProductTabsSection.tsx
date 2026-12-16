@@ -238,7 +238,7 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
             {/* Product Overview Text */}
             <div className="space-y-3">
               <h3 className="text-lg sm:text-xl font-extrabold text-slate-900">
-                Product Overview
+                Description
               </h3>
               <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
                 {product.description ||

@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedCustomer } from "@/lib/authUtils";
 import { getSecurityHeaders, checkRateLimit } from "@/lib/security";
-import { INITIAL_PROMO_COUPONS, evaluatePromoCoupon } from "@/data/promoData";
+import { evaluatePromoCoupon } from "@/data/promoData";
+import { findPromoCouponByCode } from "@/lib/couponLookup";
 import { couponValidateSchema } from "@/lib/validations";
 
 /**
@@ -48,10 +49,8 @@ export async function POST(request: Request) {
     const normalizedCode = code.toUpperCase().trim();
     const cartTotal = subtotal;
 
-    // 1. Find the coupon in data store
-    const coupon = INITIAL_PROMO_COUPONS.find(
-      (c) => c.code.toUpperCase() === normalizedCode,
-    );
+    // 1. Find the coupon in PostgreSQL (or unseeded fallback)
+    const coupon = await findPromoCouponByCode(normalizedCode);
 
     if (!coupon) {
       return NextResponse.json(

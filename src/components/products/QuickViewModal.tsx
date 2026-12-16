@@ -869,7 +869,7 @@ const QuickViewModalContent: React.FC<{
                 <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl text-xs text-slate-700 leading-relaxed space-y-1">
                   <div className="flex items-center gap-1.5 font-bold text-slate-900 text-[11px] uppercase tracking-wider">
                     <Info className="w-3.5 h-3.5 text-[#2563EB]" />
-                    <span>Product Overview</span>
+                    <span>Description</span>
                   </div>
                   <p className="text-slate-600">{fullProduct.description}</p>
                 </div>

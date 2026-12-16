@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/context/StoreContext";
 import { CustomerOrder } from "@/data/accountData";
+import { readLocalStorageArrays } from "@/lib/localOrders";
 import {
   Truck,
   CheckCircle2,
@@ -20,6 +21,10 @@ import {
   Printer,
   Tag,
   Coins,
+  MapPin,
+  Store,
+  Clock,
+  Navigation,
 } from "lucide-react";
 import { ProfessionalBillModal } from "@/components/invoice/ProfessionalBillModal";
 import { RateAndReviewModal } from "@/components/reviews/RateAndReviewModal";
@@ -58,6 +63,8 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
   } | null>(null);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
 
+  const isLocalOnlyOrderIdRef = React.useRef(false);
+
   // Fetch live order details with strict authorization check
   useEffect(() => {
     let isMounted = true;
@@ -65,13 +72,14 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
     async function loadLiveOrder() {
       let resolved: CustomerOrder | null = null;
 
-      try {
-        const res = await fetch(`/api/orders/${orderId}`);
-        if (res.status === 401) {
-          router.replace("/login");
-          return;
-        }
-        if (res.ok) {
+      if (!isLocalOnlyOrderIdRef.current) {
+        try {
+          const res = await fetch(`/api/orders/${orderId}`, { cache: "no-store" });
+          if (res.status === 401) {
+            router.replace("/login");
+            return;
+          }
+          if (res.ok) {
           const json = await res.json();
           if (json.success && json.data) {
             const d = json.data;
@@ -87,6 +95,7 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
               subtotal: d.subtotal,
               gstAmount: d.gstAmount,
               discountAmount: d.discountAmount,
+              shippingCost: Number(d.shippingCost ?? 0),
               status: formatOrderStatus(d.status),
               itemsCount: d.items?.length || 1,
               shippingAddress: d.shippingAddress,
@@ -96,7 +105,7 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
               isPaid: d.paymentStatus === "PAID" || d.isPaid,
               courierName: d.shipment?.courierName || "Delhivery Surface Cargo",
               courierCode: d.shipment?.courierCode || "DELHIVERY",
-              trackingNumber: d.shipment?.trackingNumber || "DEL-99228811IN",
+              trackingNumber: d.shipment?.trackingNumber || "",
               trackingUrl:
                 d.shipment?.trackingUrl || "https://www.delhivery.com",
               labelUrl: d.shipment?.labelUrl,
@@ -126,21 +135,25 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
             };
           }
         }
-      } catch (err) {
-        console.warn("Could not load order details from API:", err);
+        } catch (err) {
+          console.warn("Could not load order details from API:", err);
+        }
       }
 
       // Check local storage orders cache ONLY if order belongs to currently logged-in user
       if (!resolved && user) {
         try {
-          const stored =
+          const parsed =
             typeof window !== "undefined"
-              ? localStorage.getItem("prayog_placed_orders")
-              : null;
-          if (stored) {
-            const parsed = JSON.parse(stored);
+              ? readLocalStorageArrays([
+                  "prayog_placed_orders",
+                  "prayog_walkin_orders",
+                ])
+              : [];
+          if (parsed.length > 0) {
             const currentEmail = (user.email || "").toLowerCase().trim();
             const currentUserId = user.id ? String(user.id) : "";
+            const currentPhone = (user.phone || "").replace(/\D/g, "").slice(-10);
 
             interface LocalDetailOrder {
               id?: string;
@@ -148,12 +161,21 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
               userId?: string;
               user_id?: string;
               customerEmail?: string;
-              user?: { id?: string; email?: string };
+              customerMobile?: string;
+              customerPhone?: string;
+              user?: { id?: string; email?: string; phone?: string };
               createdAt?: string;
-              totalAmount: number;
+              totalAmount?: number;
               subtotal?: number;
+              shippingCost?: number;
               status?: string;
               shippingAddress?: string;
+              courierCode?: string;
+              courierName?: string;
+              paymentMethod?: string;
+              paymentMode?: string;
+              paymentStatus?: string;
+              isPaid?: boolean;
               items?: Array<{
                 id?: string;
                 name?: string;
@@ -164,8 +186,14 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
                 image?: string;
               }>;
             }
-            const found = (parsed as LocalDetailOrder[]).find((o) => {
-              if (o.id !== orderId && o.orderNumber !== orderId) return false;
+            const matches = (parsed as unknown as LocalDetailOrder[]).filter((o) => {
+              const cleanOrderId = orderId.replace(/^ord-/, "");
+              const matchesId =
+                o.id === orderId ||
+                o.orderNumber === orderId ||
+                o.orderNumber === cleanOrderId ||
+                `ord-${o.orderNumber}` === orderId;
+              if (!matchesId) return false;
               const orderUserId = o.userId || o.user_id || o.user?.id;
               const orderUserEmail = (
                 o.customerEmail ||
@@ -174,7 +202,18 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
               )
                 .toLowerCase()
                 .trim();
+              const orderPhone = (
+                o.customerMobile ||
+                o.customerPhone ||
+                o.user?.phone ||
+                ""
+              )
+                .replace(/\D/g, "")
+                .slice(-10);
 
+              if (currentPhone && currentPhone.length >= 10 && orderPhone === currentPhone) {
+                return true;
+              }
               if (currentUserId && orderUserId && String(orderUserId) === currentUserId) {
                 return true;
               }
@@ -184,7 +223,36 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
               return false;
             });
 
+            // Pick the match with the most advanced status if duplicates exist across keys
+            const statusRank = (s?: string) => {
+              const u = (s || "").toUpperCase();
+              if (u.includes("DELIVER")) return 6;
+              if (u.includes("OUT_FOR_DELIVERY")) return 5;
+              if (u.includes("SHIP")) return 4;
+              if (u.includes("PACK")) return 3;
+              if (u.includes("PROCESS")) return 2;
+              if (u.includes("CONFIRM") || u.includes("PAID")) return 1;
+              return 0;
+            };
+            const found =
+              matches.sort((a, b) => statusRank(b.status) - statusRank(a.status))[0] ||
+              null;
+
+            let overrideStatus: string | undefined;
+            try {
+              const mapRaw = localStorage.getItem("prayog_order_status_map");
+              if (mapRaw) {
+                const statusMap = JSON.parse(mapRaw) as Record<string, string>;
+                const cleanOrderId = orderId.replace(/^ord-/, "");
+                overrideStatus =
+                  statusMap[orderId] ||
+                  statusMap[cleanOrderId] ||
+                  (found?.orderNumber ? statusMap[found.orderNumber] : undefined);
+              }
+            } catch {}
+
             if (found) {
+              const effectiveRawStatus = overrideStatus || found.status || "ORDER_PLACED";
               resolved = {
                 id: found.id || found.orderNumber || "local-order",
                 orderNumber: found.orderNumber || found.id || "PRG-ORDER",
@@ -195,16 +263,22 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
                       year: "numeric",
                     })
                   : "Today",
-                totalAmount: found.totalAmount,
-                subtotal: found.subtotal || found.totalAmount,
-                status: formatOrderStatus(found.status || "ORDER_PLACED"),
+                totalAmount: Number(found.totalAmount ?? 0),
+                subtotal: Number(found.subtotal ?? found.totalAmount ?? 0),
+                shippingCost: Number(found.shippingCost ?? 0),
+                paymentMethod: found.paymentMethod,
+                paymentMode: found.paymentMode || found.paymentMethod,
+                paymentStatus: found.paymentStatus,
+                isPaid: found.isPaid,
+                status: formatOrderStatus(effectiveRawStatus),
                 itemsCount: found.items?.length || 1,
                 shippingAddress: found.shippingAddress || "Delivery Address",
-                courierName: "Delhivery Surface Cargo",
-                trackingNumber: "DEL-99228811IN",
+                courierCode: found.courierCode || "DELHIVERY",
+                courierName: found.courierName || "Delhivery Surface Cargo",
+                trackingNumber: found.courierCode === "STORE_PICKUP" ? "Counter Handover" : "DEL-99228811IN",
                 trackingUrl: "https://www.delhivery.com",
-                isCancelable: true,
-                isReturnable: false,
+                isCancelable: formatOrderStatus(effectiveRawStatus) !== "Delivered",
+                isReturnable: formatOrderStatus(effectiveRawStatus) === "Delivered",
                 items: (found.items || []).map((i) => ({
                   id: i.id || "item-1",
                   name: i.name || "Hardware Component",
@@ -232,18 +306,33 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
       loadLiveOrder();
     };
 
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        loadLiveOrder();
+      }
+    };
+
+    const pollInterval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadLiveOrder();
+      }
+    }, 5000);
+
     if (typeof window !== "undefined") {
       window.addEventListener("storage", handleSync);
       window.addEventListener("prayog_orders_updated", handleSync);
       window.addEventListener("focus", handleSync);
+      document.addEventListener("visibilitychange", handleVisibility);
     }
 
     return () => {
       isMounted = false;
+      clearInterval(pollInterval);
       if (typeof window !== "undefined") {
         window.removeEventListener("storage", handleSync);
         window.removeEventListener("prayog_orders_updated", handleSync);
         window.removeEventListener("focus", handleSync);
+        document.removeEventListener("visibilitychange", handleVisibility);
       }
     };
   }, [orderId, user, router]);
@@ -262,21 +351,69 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
 
   // Section 21 Exact Order Timeline Flow:
   // Order Placed -> Payment Confirmed -> Processing -> Packed -> Shipped. Out for Delivery -> Delivered
-  const timelineSteps: Array<{ key: string; label: string; sub: string }> = [
-    { key: "placed", label: "Order Placed", sub: "Order recorded" },
-    { key: "payment", label: "Payment Confirmed", sub: "UPI/Card Verified" },
-    { key: "processing", label: "Processing", sub: "Warehouse QA" },
-    { key: "packed", label: "Packed", sub: "Tamper-proof Box" },
-    {
-      key: "shipped_out",
-      label: "Shipped · Out for Delivery",
-      sub: "Surface/Air Courier",
-    },
-    { key: "delivered", label: "Delivered", sub: "Doorstep Handover" },
-  ];
+  const isStorePickup = Boolean(
+    order &&
+      ((order.courierCode || "").toUpperCase() === "STORE_PICKUP" ||
+        (order.courierName || "").toLowerCase().includes("store pickup") ||
+        (order.courierName || "").toLowerCase().includes("in-store pickup") ||
+        (order.shippingAddress || "").toLowerCase().includes("store pickup") ||
+        (order.shippingAddress || "")
+          .toLowerCase()
+          .includes("prayog india experience center") ||
+        (order.shippingAddress || "").toLowerCase().includes("city centre"))
+  );
+
+  const timelineSteps: Array<{ key: string; label: string; sub: string }> =
+    isStorePickup
+      ? [
+          {
+            key: "placed",
+            label: "Order Placed",
+            sub: "Store pickup order recorded",
+          },
+          {
+            key: "payment",
+            label: "Payment Confirmed",
+            sub: "UPI/Card Verified",
+          },
+          {
+            key: "processing",
+            label: "Preparing at Store",
+            sub: "Items picked & QA checked at store",
+          },
+          {
+            key: "ready_pickup",
+            label: "Ready for Pickup",
+            sub: "Ready at counter (Show Order #)",
+          },
+          {
+            key: "delivered",
+            label: "Picked Up",
+            sub: "Collected from Prayog Store",
+          },
+        ]
+      : [
+          { key: "placed", label: "Order Placed", sub: "Order recorded" },
+          { key: "payment", label: "Payment Confirmed", sub: "UPI/Card Verified" },
+          { key: "processing", label: "Processing", sub: "Warehouse QA" },
+          { key: "packed", label: "Packed", sub: "Tamper-proof Box" },
+          {
+            key: "shipped_out",
+            label: "Shipped · Out for Delivery",
+            sub: "Surface/Air Courier",
+          },
+          { key: "delivered", label: "Delivered", sub: "Doorstep Handover" },
+        ];
 
   const getStepIndex = (status: CustomerOrder["status"]) => {
     const s = (status || "").toLowerCase();
+    if (isStorePickup) {
+      if (s.includes("deliver") || s.includes("pick")) return 4;
+      if (s.includes("ready") || s.includes("shipped")) return 3;
+      if (s.includes("process") || s.includes("pack")) return 2;
+      if (s.includes("confirm") || s.includes("paid")) return 1;
+      return 0;
+    }
     if (s.includes("deliver") || s.includes("arriv")) return 5;
     if (s.includes("out for delivery") || s.includes("shipped") || s.includes("transit")) return 4;
     if (s.includes("pack")) return 3;
@@ -525,7 +662,9 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
         {!isCancelled && (
           <div className="mt-4 pt-3.5 border-t border-slate-200/80 -mx-4 sm:-mx-6 lg:-mx-7 font-sans">
             <p className="px-4 sm:px-6 lg:px-7 pb-3 text-xs sm:text-sm text-slate-600 font-medium tracking-tight">
-              Delivery partner information will be shared after your order is dispatched for delivery.
+              {isStorePickup
+                ? `Your order will be ready for counter pickup at Prayog India Experience Center, Ranchi. Please present Order #${order.orderNumber} at the pickup desk.`
+                : "Delivery partner information will be shared after your order is dispatched for delivery."}
             </p>
             <div
               className={`border-t border-slate-200 grid ${
@@ -619,35 +758,89 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
 
       {/* 4. Delivery & Payment Details (Clean 2-Column Overview) */}
       <div className="py-2 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-5 text-xs">
-        {/* Shipping & Delivery */}
-        <div className="space-y-2">
-          <h4 className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
-            Delivery Information
-          </h4>
-          <p className="text-slate-800 leading-relaxed font-medium">
-            {order.shippingAddress}
-          </p>
-          <div className="pt-1 text-[11px] text-slate-600 space-y-0.5">
-            <div className="flex items-center gap-1.5">
-              <Truck className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span>{order.courierName || "Delhivery Surface Cargo"}</span>
+        {/* Shipping & Delivery OR Store Pickup Details + Map */}
+        {isStorePickup ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
+                Pickup Store Details
+              </h4>
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                <Store className="w-3 h-3" />
+                In-Store Pickup
+              </span>
             </div>
-            {order.trackingNumber && (
-              <div className="flex items-center gap-2 pl-5">
-                <span className="font-mono text-slate-500">AWB: {order.trackingNumber}</span>
+
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 space-y-2">
+              <div className="flex items-start gap-2">
+                <MapPin className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="font-bold text-slate-900 text-xs">
+                    Prayog India Experience Center &amp; Main Hub
+                  </p>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    1st Floor, City Centre Mall, Club Road, Ranchi, Jharkhand - 834001
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-600">
+                <span className="inline-flex items-center gap-1 font-medium">
+                  <Clock className="w-3.5 h-3.5 text-emerald-600" />
+                  Ready in 2 Hours • 10:00 AM – 8:00 PM
+                </span>
                 <a
-                  href={order.trackingUrl || "https://www.delhivery.com"}
+                  href="https://www.google.com/maps/search/?api=1&query=City+Centre+Mall+Club+Road+Ranchi+Jharkhand+834001"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-0.5 text-[#2563EB] hover:underline font-semibold"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] hover:underline"
                 >
-                  <span>Track</span>
-                  <ExternalLink className="w-2.5 h-2.5" />
+                  <Navigation className="w-3 h-3" />
+                  <span>Get Directions</span>
                 </a>
               </div>
-            )}
+
+              <div className="rounded-lg overflow-hidden border border-slate-200 bg-slate-100 h-36">
+                <iframe
+                  title="Prayog India Store Location Map"
+                  src="https://maps.google.com/maps?q=City+Centre+Mall+Club+Road+Ranchi+834001&t=&z=15&ie=UTF8&iwloc=&output=embed"
+                  className="w-full h-full border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="space-y-2">
+            <h4 className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
+              Delivery Information
+            </h4>
+            <p className="text-slate-800 leading-relaxed font-medium">
+              {order.shippingAddress}
+            </p>
+            <div className="pt-1 text-[11px] text-slate-600 space-y-0.5">
+              <div className="flex items-center gap-1.5">
+                <Truck className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span>{order.courierName || "Delhivery Surface Cargo"}</span>
+              </div>
+              {order.trackingNumber && (
+                <div className="flex items-center gap-2 pl-5">
+                  <span className="font-mono text-slate-500">AWB: {order.trackingNumber}</span>
+                  <a
+                    href={order.trackingUrl || "https://www.delhivery.com"}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 text-[#2563EB] hover:underline font-semibold"
+                  >
+                    <span>Track</span>
+                    <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Payment Summary */}
         {(() => {
@@ -731,9 +924,30 @@ export const OrderDetailView: React.FC<OrderDetailProps> = ({ orderId }) => {
                   <span>GST (18%):</span>
                   <span>Included</span>
                 </div>
-                <div className="flex justify-between text-emerald-600">
+                <div className="flex justify-between">
                   <span>Shipping:</span>
-                  <span>FREE Express</span>
+                  {(() => {
+                    const shipFee = Number(
+                      (order as CustomerOrder & { shippingCost?: number }).shippingCost ?? 0
+                    );
+                    if (isStorePickup && shipFee === 0) {
+                      return (
+                        <span className="text-emerald-600 font-semibold">
+                          Store Pickup (FREE)
+                        </span>
+                      );
+                    }
+                    if (shipFee > 0) {
+                      return (
+                        <span className="text-slate-900 font-semibold">
+                          ₹{shipFee.toLocaleString("en-IN")}
+                        </span>
+                      );
+                    }
+                    return (
+                      <span className="text-emerald-600 font-semibold">FREE</span>
+                    );
+                  })()}
                 </div>
                 <div className="flex justify-between text-slate-900 font-bold text-sm pt-1.5 border-t border-slate-100">
                   <span>{(order.paymentMethod || order.paymentMode || "").toLowerCase().includes("cod") || (order.paymentMethod || order.paymentMode || "").toLowerCase().includes("cash on delivery") ? "Total Payable (Due on Delivery):" : "Total Paid:"}</span>

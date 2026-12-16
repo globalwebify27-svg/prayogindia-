@@ -61,6 +61,7 @@ export interface AdminOrderRecord {
   awbNumber?: string;
   trackingNumber?: string;
   courierName?: string;
+  courierCode?: string;
   courierProvider?: string;
   freightMode?: string;
   hasRestrictedItem?: boolean;
@@ -378,6 +379,24 @@ export function matchesOrder(ord: AdminOrderRecord, rawQuery: string): boolean {
   }
 
   return false;
+}
+
+export function isStorePickupOrder(ord: AdminOrderRecord): boolean {
+  const code = (ord.courierCode || "").toUpperCase();
+  const provider = (ord.courierProvider || "").toLowerCase();
+  const name = (ord.courierName || "").toLowerCase();
+  const addr = (ord.shippingAddress || "").toLowerCase();
+  const tracking = (ord.trackingNumber || "").toLowerCase();
+
+  return (
+    code === "STORE_PICKUP" ||
+    provider.includes("in-store pickup") ||
+    provider.includes("store pickup") ||
+    name.includes("in-store pickup") ||
+    name.includes("store pickup") ||
+    addr.includes("store pickup") ||
+    tracking.includes("counter handover")
+  );
 }
 
 export function getPageNumbers(currentPage: number, totalPages: number): (number | string)[] {

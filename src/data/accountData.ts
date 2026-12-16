@@ -18,6 +18,7 @@ export interface CustomerOrder {
   subtotal?: number;
   gstAmount?: number;
   discountAmount?: number;
+  shippingCost?: number;
   paymentMethod?: string;
   paymentMode?: string;
   paymentStatus?: string;

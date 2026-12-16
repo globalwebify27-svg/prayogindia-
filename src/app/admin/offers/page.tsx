@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState, useEffect } from "react";
 import {
-  INITIAL_PROMO_COUPONS,
   PromoCoupon,
   CustomerTypeScope,
   DiscountType,
@@ -45,16 +44,6 @@ const SCOPE_BADGE: Record<CustomerTypeScope, { label: string; classes: string }>
   },
 };
 
-interface ApiOfferRow {
-  id: string;
-  couponCode?: string | null;
-  shortDescription?: string | null;
-  title: string;
-  customerEligibility?: string | null;
-  endDate?: string | null;
-  status?: string | null;
-}
-
 const DEFAULT_COUPON_FORM: Omit<PromoCoupon, "id" | "usageCount"> = {
   code: "",
   description: "",
@@ -72,36 +61,19 @@ const DEFAULT_COUPON_FORM: Omit<PromoCoupon, "id" | "usageCount"> = {
 };
 
 export default function AdminOffersPage() {
-  const [coupons, setCoupons] = useState<PromoCoupon[]>(INITIAL_PROMO_COUPONS);
+  const [coupons, setCoupons] = useState<PromoCoupon[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterScope, setFilterScope] = useState<string>("All");
 
   useEffect(() => {
-    fetch("/api/admin/offers")
+    fetch("/api/admin/offers", { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
-        if (data.success && Array.isArray(data.data) && data.data.length > 0) {
-          const apiCoupons: PromoCoupon[] = data.data.map((offer: ApiOfferRow) => ({
-            id: offer.id,
-            code: offer.couponCode || `OFFER-${offer.id.slice(0, 6).toUpperCase()}`,
-            description: offer.shortDescription || offer.title,
-            discountType: "percentage" as DiscountType,
-            discountValue: 10,
-            minOrderValue: 0,
-            maxDiscountAmount: 999999,
-            customerTypeScope: (offer.customerEligibility || "All") as CustomerTypeScope,
-            applicableCategory: "All",
-            usageLimitGlobal: 500,
-            usageLimitPerUser: 1,
-            usageCount: 0,
-            restrictedUserEmails: [],
-            expiryDate:
-              offer.endDate ||
-              new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
-            isActive: offer.status === "Active",
-          }));
-          setCoupons(apiCoupons);
+        if (data.success && Array.isArray(data.data)) {
+          setCoupons(data.data);
         }
       })
       .catch(() => {})
@@ -118,6 +90,7 @@ export default function AdminOffersPage() {
 
   const openNewModal = () => {
     setEditingId(null);
+    setFormError(null);
     setFormData({
       ...DEFAULT_COUPON_FORM,
       expiryDate: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
@@ -128,6 +101,7 @@ export default function AdminOffersPage() {
 
   const openEditModal = (coupon: PromoCoupon) => {
     setEditingId(coupon.id);
+    setFormError(null);
     setFormData({
       code: coupon.code,
       description: coupon.description,
@@ -149,51 +123,94 @@ export default function AdminOffersPage() {
     setShowModal(true);
   };
 
-  const handleSaveCoupon = (e: React.FormEvent) => {
+  const handleSaveCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.code.trim()) return;
+    if (!formData.code.trim() || saving) return;
+
+    setSaving(true);
+    setFormError(null);
 
     const emailsArray = restrictedEmailInput
       .split(",")
-      .map((email) => email.trim())
+      .map((email) => email.trim().toLowerCase())
       .filter(Boolean);
 
-    if (editingId) {
-      setCoupons((prev) =>
-        prev.map((c) =>
-          c.id === editingId
-            ? {
-                ...c,
-                ...formData,
-                code: formData.code.toUpperCase().trim(),
-                restrictedUserEmails: emailsArray,
-              }
-            : c,
-        ),
-      );
-    } else {
-      const newCoupon: PromoCoupon = {
-        ...formData,
-        id: `coup-${Date.now()}`,
-        code: formData.code.toUpperCase().trim(),
-        usageCount: 0,
-        restrictedUserEmails: emailsArray,
-      };
-      setCoupons((prev) => [newCoupon, ...prev]);
+    const payload = {
+      ...(editingId ? { id: editingId } : {}),
+      ...formData,
+      code: formData.code.toUpperCase().trim(),
+      restrictedUserEmails: emailsArray,
+    };
+
+    try {
+      const res = await fetch("/api/admin/offers", {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setFormError(data.message || "Failed to save coupon.");
+        return;
+      }
+
+      const saved: PromoCoupon = data.data;
+      if (editingId) {
+        setCoupons((prev) => prev.map((c) => (c.id === editingId ? saved : c)));
+      } else {
+        setCoupons((prev) => [saved, ...prev]);
+      }
+      setShowModal(false);
+    } catch {
+      setFormError("Network error while saving coupon.");
+    } finally {
+      setSaving(false);
     }
-    setShowModal(false);
   };
 
-  const handleDeleteCoupon = (id: string) => {
-    if (confirm("Delete this coupon?")) {
-      setCoupons((prev) => prev.filter((c) => c.id !== id));
+  const handleDeleteCoupon = async (id: string) => {
+    if (!confirm("Delete this coupon?")) return;
+    try {
+      const res = await fetch("/api/admin/offers", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setCoupons((prev) => prev.filter((c) => c.id !== id));
+      }
+    } catch {
+      // Ignore
     }
   };
 
-  const toggleCouponStatus = (id: string) => {
+  const toggleCouponStatus = async (id: string) => {
+    const target = coupons.find((c) => c.id === id);
+    if (!target) return;
+    const nextStatus = !target.isActive;
+
     setCoupons((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, isActive: !c.isActive } : c)),
+      prev.map((c) => (c.id === id ? { ...c, isActive: nextStatus } : c)),
     );
+
+    try {
+      const res = await fetch("/api/admin/offers", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, isActive: nextStatus }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setCoupons((prev) =>
+          prev.map((c) => (c.id === id ? { ...c, isActive: !nextStatus } : c)),
+        );
+      }
+    } catch {
+      setCoupons((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, isActive: !nextStatus } : c)),
+      );
+    }
   };
 
   const activeCount = useMemo(() => coupons.filter((c) => c.isActive).length, [coupons]);
@@ -611,19 +628,31 @@ export default function AdminOffersPage() {
                 </div>
               </div>
 
+              {formError && (
+                <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold px-3 py-2 rounded-xl">
+                  {formError}
+                </div>
+              )}
+
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                  disabled={saving}
+                  className="px-4 py-2 font-semibold text-slate-600 hover:text-slate-900 cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-5 py-2 rounded-xl font-semibold cursor-pointer"
+                  disabled={saving}
+                  className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-5 py-2 rounded-xl font-semibold cursor-pointer disabled:opacity-60"
                 >
-                  {editingId ? "Update Coupon" : "Create Coupon"}
+                  {saving
+                    ? "Saving..."
+                    : editingId
+                      ? "Update Coupon"
+                      : "Create Coupon"}
                 </button>
               </div>
             </form>

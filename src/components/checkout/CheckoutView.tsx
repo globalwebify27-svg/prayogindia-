@@ -1239,7 +1239,12 @@ export const CheckoutView: React.FC = () => {
         };
       });
 
-      const res = await createCustomerOrder(fullAddressStr, selectedAddr.id, {
+      const effectiveOrderAddress =
+        selectedDeliveryMethod === "store_pickup"
+          ? "STORE PICKUP: Prayog India Experience Center & Main Hub, 1st Floor, City Centre Mall, Club Road, Ranchi, Jharkhand - 834001"
+          : fullAddressStr;
+
+      const res = await createCustomerOrder(effectiveOrderAddress, selectedAddr.id, {
         couponCode: appliedCoupon ? couponCode : undefined,
         rewardPointsUsed: useRewardPoints ? rewardPointsAvailable : 0,
         paymentMethod,
@@ -1427,7 +1432,12 @@ export const CheckoutView: React.FC = () => {
         rewardDiscount: useRewardPoints ? rewardDiscount : 0,
         discountAmount: (couponDiscount || 0) + (useRewardPoints ? rewardDiscount : 0),
         shippingCost: shippingFee,
-        shippingAddress: `${selectedAddr.name}, ${selectedAddr.street}, ${selectedAddr.city}, ${selectedAddr.state} - ${selectedAddr.pincode}`,
+        courierCode: selectedDeliveryMethod === "store_pickup" ? "STORE_PICKUP" : undefined,
+        courierName: selectedDeliveryMethod === "store_pickup" ? "In-Store Pickup (Prayog Hub)" : undefined,
+        shippingAddress:
+          selectedDeliveryMethod === "store_pickup"
+            ? "STORE PICKUP: Prayog India Experience Center & Main Hub, 1st Floor, City Centre Mall, Club Road, Ranchi, Jharkhand - 834001"
+            : `${selectedAddr.name}, ${selectedAddr.street}, ${selectedAddr.city}, ${selectedAddr.state} - ${selectedAddr.pincode}`,
         status: "ORDER_PLACED",
         orderSource: "WEBSITE",
         channelName: "Prayog Website Store",

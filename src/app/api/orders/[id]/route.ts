@@ -39,10 +39,16 @@ export async function GET(
   }
 
   try {
-    // Query order either by primary key UUID or public orderNumber
+    const cleanOrderId = orderId.replace(/^ord-/, "").trim();
+    // Query order either by primary key UUID or public orderNumber (with or without ord- prefix)
     const order = await db.order.findFirst({
       where: {
-        OR: [{ id: orderId }, { orderNumber: orderId }],
+        OR: [
+          { id: orderId },
+          { id: cleanOrderId },
+          { orderNumber: orderId },
+          { orderNumber: cleanOrderId },
+        ],
       },
       include: {
         items: {
@@ -72,12 +78,24 @@ export async function GET(
 
     // STRICT CUSTOMER ISOLATION REQUIREMENT:
     // Verify user authorization: if order belongs to another customer, deny access (404)
+    const cleanUserPhone = user.phone ? user.phone.replace(/\D/g, "").slice(-10) : "";
+    const orderUserPhone = order.user?.phone ? order.user.phone.replace(/\D/g, "").slice(-10) : "";
+    const invoicePhone = order.invoice?.customerPhone
+      ? order.invoice.customerPhone.replace(/\D/g, "").slice(-10)
+      : "";
+
     const isAuthorized =
       order.userId === user.id ||
       Boolean(
         order.user?.email &&
           user.email &&
           order.user.email.toLowerCase().trim() === user.email.toLowerCase().trim(),
+      ) ||
+      Boolean(
+        cleanUserPhone.length >= 10 &&
+          (orderUserPhone === cleanUserPhone ||
+            invoicePhone === cleanUserPhone ||
+            (order.shippingAddress || "").includes(cleanUserPhone)),
       );
 
     if (!isAuthorized) {

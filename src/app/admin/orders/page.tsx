@@ -39,6 +39,7 @@ import {
   Sparkles,
   Edit,
   Box,
+  Store,
 } from "lucide-react";
 
 import {
@@ -51,6 +52,7 @@ import {
   getStatusPillClasses,
   formatCustomerAddress,
   getOrderChannel,
+  isStorePickupOrder,
   matchesOrder,
   getPageNumbers,
 } from "@/components/admin/orders/orderHelpers";
@@ -427,6 +429,27 @@ export default function AdminOrdersPage() {
           : items;
 
         setOrders(strictlyFiltered);
+        if (typeof window !== "undefined") {
+          try {
+            const mapRaw = localStorage.getItem("prayog_order_status_map");
+            const statusMap: Record<string, string> = mapRaw ? JSON.parse(mapRaw) : {};
+            let mapChanged = false;
+            for (const o of items) {
+              if (o.orderNumber && o.status) {
+                const cleanNum = o.orderNumber.replace(/^ord-/, "").trim();
+                if (statusMap[cleanNum] !== o.status) {
+                  statusMap[cleanNum] = o.status;
+                  statusMap[`ord-${cleanNum}`] = o.status;
+                  mapChanged = true;
+                }
+              }
+            }
+            if (mapChanged) {
+              localStorage.setItem("prayog_order_status_map", JSON.stringify(statusMap));
+              window.dispatchEvent(new Event("prayog_orders_updated"));
+            }
+          } catch {}
+        }
         if (!cleanSearch && currentStatusFilter === "all" && typeof window !== "undefined") {
           try {
             sessionStorage.setItem(
@@ -475,6 +498,15 @@ export default function AdminOrdersPage() {
 
   const handleStatusChange = async (orderId: string, newStatus: string) => {
     const cleanId = orderId.replace(/^ord-/, "").trim();
+    const matchedOrder = orders.find(
+      (o) =>
+        o.id === orderId ||
+        o.id === cleanId ||
+        o.orderNumber === orderId ||
+        o.orderNumber === cleanId,
+    );
+    const targetOrderNumber = matchedOrder?.orderNumber || "";
+    const cleanOrderNumber = targetOrderNumber.replace(/^ord-/, "").trim();
 
     // 1. Update in-memory state
     setOrders((prev) =>
@@ -499,12 +531,14 @@ export default function AdminOrdersPage() {
               if (Array.isArray(list)) {
                 let changed = false;
                 const updatedList = list.map((item: AdminOrderRecord) => {
+                  const itemNum = (item.orderNumber || "").replace(/^ord-/, "").trim();
                   const match =
                     item.id === orderId ||
                     item.id === cleanId ||
                     item.orderNumber === orderId ||
                     item.orderNumber === cleanId ||
-                    item.orderNumber?.replace(/^ord-/, "") === cleanId;
+                    itemNum === cleanId ||
+                    (cleanOrderNumber && (itemNum === cleanOrderNumber || item.id === `ord-${cleanOrderNumber}`));
                   if (match) {
                     changed = true;
                     return { ...item, status: newStatus };
@@ -518,6 +552,20 @@ export default function AdminOrdersPage() {
             } catch {}
           }
         });
+
+        // Also record in prayog_order_status_map for instant cross-view sync
+        try {
+          const mapRaw = localStorage.getItem("prayog_order_status_map");
+          const statusMap: Record<string, string> = mapRaw ? JSON.parse(mapRaw) : {};
+          statusMap[orderId] = newStatus;
+          statusMap[cleanId] = newStatus;
+          statusMap[`ord-${cleanId}`] = newStatus;
+          if (cleanOrderNumber) {
+            statusMap[cleanOrderNumber] = newStatus;
+            statusMap[`ord-${cleanOrderNumber}`] = newStatus;
+          }
+          localStorage.setItem("prayog_order_status_map", JSON.stringify(statusMap));
+        } catch {}
 
         // Broadcast cross-tab and in-tab sync events
         window.dispatchEvent(new Event("storage"));
@@ -585,7 +633,11 @@ export default function AdminOrdersPage() {
     return orders.filter((ord) => {
       const ordChannel = getOrderChannel(ord);
       const matchesChannel =
-        channelFilter === "all" || ordChannel === channelFilter;
+        channelFilter === "all"
+          ? true
+          : channelFilter === "STORE_PICKUP"
+            ? isStorePickupOrder(ord)
+            : ordChannel === channelFilter;
       if (!matchesChannel) return false;
 
       // Status filter: instantly filter without screen jitter or full layout unmount
@@ -662,6 +714,12 @@ export default function AdminOrdersPage() {
             label: "Store Walk-ins",
             count: searchFilteredOrders.filter((o) => getOrderChannel(o) === "WALK_IN").length,
           },
+          {
+            id: "STORE_PICKUP",
+            label: "Store Pickup",
+            icon: Store,
+            count: searchFilteredOrders.filter((o) => isStorePickupOrder(o)).length,
+          },
         ].map((tab) => {
           const active = channelFilter === tab.id;
           return (
@@ -688,6 +746,50 @@ export default function AdminOrdersPage() {
           );
         })}
       </div>
+
+      {/* Dedicated Store Pickup Summary Banner when filtering by Store Pickup */}
+      {channelFilter === "STORE_PICKUP" && (
+        <div className="bg-gradient-to-r from-purple-50 via-white to-blue-50 border border-purple-200/80 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 border border-purple-200 flex items-center justify-center shrink-0">
+              <Store className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Store Pickup Counter Queue
+              </h2>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Orders marked for in-store counter handover at Prayog India Experience Center, Ranchi.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-xs font-bold px-3 py-1 rounded-lg bg-white border border-purple-200 text-purple-800">
+              {filteredOrders.length} Total Pickup
+            </span>
+            <span className="text-xs font-bold px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
+              {
+                filteredOrders.filter(
+                  (o) =>
+                    !["DELIVERED", "CANCELLED"].includes(
+                      (o.status || "").toUpperCase()
+                    )
+                ).length
+              }{" "}
+              Pending Handover
+            </span>
+            <span className="text-xs font-bold px-3 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800">
+              {
+                filteredOrders.filter(
+                  (o) => (o.status || "").toUpperCase() === "DELIVERED"
+                ).length
+              }{" "}
+              Picked Up
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* 2. Search & Filter Bar */}
       <div className="bg-white p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/90 shadow-2xs space-y-2.5 sm:space-y-3">
@@ -1197,6 +1299,12 @@ export default function AdminOrdersPage() {
                                 Mobile App
                               </span>
                             )}
+                            {isStorePickupOrder(ord) && (
+                              <span className="inline-flex items-center gap-1 bg-purple-50 text-purple-700 border border-purple-200 px-1.5 py-0.5 rounded-md text-[10px] font-bold">
+                                <Store className="w-2.5 h-2.5 shrink-0" />
+                                <span>Store Pickup</span>
+                              </span>
+                            )}
                           </div>
 
                           {ord.quotation && (
@@ -1330,17 +1438,21 @@ export default function AdminOrdersPage() {
                             )}
                           </div>
 
-                          {/* Courier Provider */}
+                          {/* Courier / Pickup Provider */}
                           <div className="text-[10.5px] text-slate-500 flex items-center gap-1 mt-1 font-medium">
-                            {ord.freightMode === "Air Freight" ? (
+                            {isStorePickupOrder(ord) ? (
+                              <Store className="w-3 h-3 text-purple-600 shrink-0" />
+                            ) : ord.freightMode === "Air Freight" ? (
                               <Plane className="w-3 h-3 text-blue-600 shrink-0" />
                             ) : (
                               <Truck className="w-3 h-3 text-emerald-600 shrink-0" />
                             )}
                             <span>
-                              {ordChannel === "WALK_IN"
-                                ? ord.courierProvider || "Store Counter"
-                                : ord.courierProvider || "Delhivery Surface"}
+                              {isStorePickupOrder(ord)
+                                ? ord.courierProvider || "In-Store Pickup (Prayog Hub)"
+                                : ordChannel === "WALK_IN"
+                                  ? ord.courierProvider || "Store Counter"
+                                  : ord.courierProvider || "Delhivery Surface"}
                             </span>
                           </div>
 
