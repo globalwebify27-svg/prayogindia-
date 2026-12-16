@@ -520,7 +520,7 @@ export const CheckoutView: React.FC = () => {
 
   // ── Shipping Method State
   const [selectedDeliveryMethod, setSelectedDeliveryMethod] = useState<
-    "standard" | "ranchi_24h" | "faster_express" | "store_pickup"
+    "standard" | "faster_express" | "store_pickup"
   >("standard");
 
   // ── Coupon & Rewards State
@@ -887,21 +887,12 @@ export const CheckoutView: React.FC = () => {
   const selectedAddr = addresses.find(
     (a) => a.id === selectedShippingAddressId,
   );
-  const deliveryCity = addrFormCity || selectedAddr?.city || "Bengaluru";
-  const deliveryPincode = addrFormPincode || selectedAddr?.pincode || "560100";
-  const isRanchiEligible =
-    deliveryCity.trim().toLowerCase() === "ranchi" ||
-    deliveryPincode.trim().startsWith("834");
-  const effectiveRanchiFee = isFreeStandardShipping ? 0 : 49;
-
   // Resolved shipping fee based on user selection & admin configuration
   const shippingFee =
     selectedDeliveryMethod === "faster_express" && isAirAllowedOnCart
       ? adminAirCharge
       : selectedDeliveryMethod === "store_pickup" && isLocalPickupAllowedOnCart
       ? adminPickupCharge
-      : selectedDeliveryMethod === "ranchi_24h" && isRanchiEligible
-      ? effectiveRanchiFee
       : effectiveSurfaceFee;
 
   const grandTotal = Math.max(
@@ -3043,7 +3034,7 @@ export const CheckoutView: React.FC = () => {
                   const deliveryDateText =
                     selectedDeliveryMethod === "store_pickup"
                       ? "Ready in 2 Hours"
-                      : selectedDeliveryMethod === "faster_express" || selectedDeliveryMethod === "ranchi_24h"
+                      : selectedDeliveryMethod === "faster_express"
                       ? getFormattedDate(1)
                       : getFormattedDate(3);
 
@@ -3224,30 +3215,6 @@ export const CheckoutView: React.FC = () => {
                         </div>
                       </div>
                       <span className="text-[11px] font-bold text-emerald-600 shrink-0 text-right">FREE</span>
-                    </label>
-                  )}
-
-                  {/* Ranchi 24h Express */}
-                  {isRanchiEligible && (
-                    <label className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-slate-200/80 hover:border-blue-300 transition-colors cursor-pointer select-none">
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <input
-                          type="radio"
-                          name="deliveryMethodRadio"
-                          checked={selectedDeliveryMethod === "ranchi_24h"}
-                          onChange={() => setSelectedDeliveryMethod("ranchi_24h")}
-                          className="w-3.5 h-3.5 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[11px] font-semibold text-slate-900 truncate">
-                            Ranchi Local Express (within 24h)
-                          </div>
-                          <div className="text-[10px] text-slate-400 truncate">Same-day dispatch for Ranchi PINs</div>
-                        </div>
-                      </div>
-                      <span className={`text-[11px] font-bold shrink-0 text-right ${effectiveRanchiFee === 0 ? "text-emerald-600" : "text-slate-900"}`}>
-                        {effectiveRanchiFee === 0 ? "FREE" : `₹${effectiveRanchiFee}`}
-                      </span>
                     </label>
                   )}
 
