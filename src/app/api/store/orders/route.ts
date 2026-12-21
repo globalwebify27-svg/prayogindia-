@@ -6,6 +6,7 @@ import { hasRequiredRole, hasStoreAccess } from "@/lib/staffAuth";
 import { getStaffOrAdminSession } from "@/lib/adminAuth";
 import { resolveStoreRecord } from "@/lib/inventoryEngine";
 import { recordAuditLog } from "@/lib/auditLogger";
+import { syncOrderProfitAndIncentives } from "@/lib/profitAndIncentive";
 
 export const dynamic = "force-dynamic";
 
@@ -813,6 +814,9 @@ export async function POST(req: NextRequest) {
           orderNumber,
           userId: customerUser.id,
           customerType: "WALK_IN",
+          salesChannel: "WALK_IN",
+          incentiveEligible: true,
+          salesExecutiveId: staff.id,
           status: isPendingKioskTicket ? "ORDER_PLACED" : "DELIVERED",
           paymentStatus: isPendingKioskTicket ? "PENDING" : "PAID",
           paymentMethod,
@@ -1019,6 +1023,10 @@ export async function POST(req: NextRequest) {
           paymentStatus: result.order.paymentStatus,
         },
         req,
+      });
+
+      await syncOrderProfitAndIncentives(result.order.id).catch((err) => {
+        console.warn("Store POS profit/incentive sync skipped:", err);
       });
     }
 

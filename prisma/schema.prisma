@@ -17,6 +17,7 @@ enum StaffRole {
   SUPER_ADMIN
   REGIONAL_MANAGER
   STORE_MANAGER
+  SALES_EXECUTIVE
   POS_CASHIER
   KIOSK_USER
 }
@@ -215,9 +216,14 @@ model StaffUser {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
-  assignedCompanies B2BCompany[]
-  assignedFollowUps B2BFollowUp[]
-  assignedOrders    Order[]     @relation("SalesExecutiveOrders")
+  assignedCompanies  B2BCompany[]
+  assignedFollowUps  B2BFollowUp[]
+  assignedOrders     Order[]                    @relation("SalesExecutiveOrders")
+  assignedQuotations Quotation[]                @relation("SalesExecutiveQuotations")
+  orderAssignments   ExecutiveOrderAssignment[]
+  incentiveRulesList IncentiveRule[]
+  incentiveRecords   ExecutiveIncentive[]
+  incentivePayouts   IncentivePayout[]
 
   @@index([username])
   @@index([storeId])
@@ -238,6 +244,24 @@ enum CustomerType {
   WALK_IN
   REGISTERED
   GUEST
+}
+
+enum SalesChannel {
+  WEBSITE
+  MOBILE_APP
+  B2B
+  WALK_IN
+}
+
+enum B2BInquiryStatus {
+  NEW
+  ASSIGNED
+  CONTACTED
+  FOLLOW_UP
+  NEGOTIATION
+  QUOTATION_SENT
+  CONVERTED
+  LOST
 }
 
 enum OrderStatus {
@@ -405,7 +429,8 @@ model Category {
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
-  products    Product[]
+  products       Product[]
+  incentiveRules IncentiveRule[]
 
   @@index([slug])
   @@index([parentId])
@@ -420,9 +445,11 @@ model Product {
   slug           String          @unique
   sku            String          @unique
   description    String
-  price          Float
-  mrp            Float?
-  gstRate        Float           @default(18) // GST percentage per product (e.g., 18 for 18%)
+  price               Float
+  mrp                 Float?
+  purchasePrice       Float?
+  salesmanIncentivePct Float         @default(0)
+  gstRate             Float          @default(18) // GST percentage per product (e.g., 18 for 18%)
   weight         Float           @default(0)  // Weight in grams for shipping calculation
   stock          Int             @default(0)
   inStock        Boolean         @default(true)
@@ -449,6 +476,7 @@ model Product {
   reviews               Review[]
   purchaseOrderItems    PurchaseOrderItem[]
   quotationItems        QuotationItem[]
+  incentiveRules        IncentiveRule[]
 
   @@index([slug])
   @@index([categoryId])
@@ -545,6 +573,8 @@ model Order {
   userId            String
   user              User          @relation(fields: [userId], references: [id])
   customerType      CustomerType  @default(B2C)
+  salesChannel      SalesChannel  @default(WEBSITE)
+  incentiveEligible Boolean       @default(false)
   status            OrderStatus   @default(ORDER_PLACED)
   paymentStatus     PaymentStatus @default(PENDING)
   paymentId         String?       // Payment gateway reference ID
@@ -554,6 +584,7 @@ model Order {
   couponCode        String?       // Applied coupon code snapshot
   couponDiscount    Float         @default(0)   // Coupon discount amount snapshot
   shippingCost      Float         @default(0)
+  additionalCharges Float         @default(0)
   totalAmount       Float
   subtotal          Float
   gstAmount         Float
@@ -577,9 +608,16 @@ model Order {
   quotationId       String?       @unique
   quotation         Quotation?    @relation(fields: [quotationId], references: [id])
   cancellation      OrderCancellation?
+  profitDetail      OrderProfitDetail?
+  executiveSplits   ExecutiveOrderAssignment[]
+  incentiveRecords  ExecutiveIncentive[]
 
   @@index([userId])
   @@index([userId, createdAt])
+  @@index([salesExecutiveId])
+  @@index([salesExecutiveId, createdAt])
+  @@index([salesChannel])
+  @@index([incentiveEligible])
   @@index([status])
   @@index([paymentStatus])
   @@index([orderNumber])
@@ -588,17 +626,18 @@ model Order {
 }
 
 model OrderItem {
-  id          String          @id @default(uuid())
-  orderId     String
-  order       Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId   String
-  product     Product         @relation(fields: [productId], references: [id])
-  variantId   String?
-  variant     ProductVariant? @relation(fields: [variantId], references: [id])
-  productName String          // Historical Snapshot
-  productSku  String          // Historical Snapshot
-  price       Float           // Purchase Price Snapshot
-  quantity    Int
+  id                    String          @id @default(uuid())
+  orderId               String
+  order                 Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId             String
+  product               Product         @relation(fields: [productId], references: [id])
+  variantId             String?
+  variant               ProductVariant? @relation(fields: [variantId], references: [id])
+  productName           String          // Historical Snapshot
+  productSku            String          // Historical Snapshot
+  price                 Float           // Selling Price Snapshot
+  purchasePriceSnapshot Float?          // Historical Purchase Cost Snapshot at Sale Time
+  quantity              Int
 
   @@index([orderId])
   @@index([productId])
@@ -841,34 +880,55 @@ model CompanyBankDetail {
 }
 
 // 17. Tax Invoices
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
 model Invoice {
-  id              String   @id @default(uuid())
-  invoiceNumber   String   @unique // e.g., INV-2026-001
-  orderId         String   @unique
-  order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  userId          String
-  customerName    String
-  customerEmail   String?
-  customerPhone   String
-  customerGstin   String?  // B2B GSTIN
-  companyName     String?  // B2B company
-  billingAddress  String
-  shippingAddress String
-  items           Json     // Snapshot of order items with price, qty, GST
-  subtotal        Float
-  discountAmount  Float    @default(0)
-  couponCode      String?
-  couponDiscount  Float    @default(0)
-  gstBreakup      Json?    // {cgst, sgst, igst} breakdown
-  gstAmount       Float
-  shippingCost    Float    @default(0)
-  totalAmount     Float
-  paymentMethod   String?
-  paymentRef      String?
-  invoiceDate     DateTime @default(now())
-  createdAt       DateTime @default(now())
+  id                String           @id @default(uuid())
+  invoiceNumber     String           @unique // e.g., INV-2026-001
+  orderId           String           @unique
+  order             Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  quotationId       String?
+  quotation         Quotation?       @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  revisionId        String?
+  proformaInvoiceId String?
+  proformaInvoice   ProformaInvoice? @relation(fields: [proformaInvoiceId], references: [id], onDelete: SetNull)
+  userId            String
+  customerName      String
+  customerEmail     String?
+  customerPhone     String
+  customerGstin     String?          // B2B GSTIN
+  companyName       String?          // B2B company
+  billingAddress    String
+  shippingAddress   String
+  items             Json             // Snapshot of order items with price, qty, GST
+  subtotal          Float
+  discountAmount    Float            @default(0)
+  couponCode        String?
+  couponDiscount    Float            @default(0)
+  gstBreakup        Json?            // {cgst, sgst, igst} breakdown
+  gstAmount         Float
+  shippingCost      Float            @default(0)
+  totalAmount       Float
+  paidAmount        Float            @default(0)
+  status            InvoiceStatus    @default(ISSUED)
+  dueDate           DateTime?
+  paymentMethod     String?
+  paymentRef        String?
+  createdById       String?
+  createdByName     String?
+  invoiceDate       DateTime         @default(now())
+  createdAt         DateTime         @default(now())
 
   @@index([orderId])
+  @@index([quotationId])
+  @@index([proformaInvoiceId])
   @@index([invoiceNumber])
   @@index([userId])
 }
@@ -1132,10 +1192,19 @@ enum QuotationStatus {
   SENT
   VIEWED
   NEGOTIATION
+  REVISED
   ACCEPTED
   REJECTED
   EXPIRED
   CONVERTED
+  CANCELLED
+}
+
+enum ProformaStatus {
+  DRAFT
+  ISSUED
+  SENT
+  PAID
   CANCELLED
 }
 
@@ -1171,15 +1240,22 @@ model Quotation {
   adminNotes       String?
   customerFeedback String?
 
-  order            Order?
-  convertedAt      DateTime?
-  createdByStaffId String?
+  order              Order?
+  convertedAt        DateTime?
+  createdByStaffId   String?
+  salesExecutiveId   String?
+  salesExecutive     StaffUser?        @relation("SalesExecutiveQuotations", fields: [salesExecutiveId], references: [id], onDelete: SetNull)
+  inquiryStatus      B2BInquiryStatus  @default(NEW)
+  followUpNotes      String?
+  approvedRevisionId String?
 
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
 
-  items            QuotationItem[]
-  revisions        QuotationRevision[]
+  items              QuotationItem[]
+  revisions          QuotationRevision[]
+  proformaInvoices   ProformaInvoice[]
+  invoices           Invoice[]
 
   @@index([storeId])
   @@index([userId])
@@ -1216,10 +1292,62 @@ model QuotationRevision {
   revisionNumber Int
   snapshotJson   String    // Full serialized state of the quotation at revision
   changedByRole  String    // CUSTOMER | STAFF | SYSTEM
+  changedById    String?
+  changedByName  String?
   changeNotes    String?
+  isApproved     Boolean   @default(false)
+  subtotal       Float?
+  discountAmount Float?
+  taxAmount      Float?
+  grandTotal     Float?
   createdAt      DateTime  @default(now())
 
   @@index([quotationId])
+}
+
+model ProformaInvoice {
+  id              String         @id @default(uuid())
+  proformaNumber  String         @unique // e.g. PRG-PI-2026-00001
+  quotationId     String
+  quotation       Quotation      @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  revisionId      String?
+  revisionNumber  Int?
+  storeId         String?
+  userId          String?
+
+  companyName     String
+  customerName    String
+  customerEmail   String
+  customerPhone   String
+  customerGstin   String?
+  billingAddress  String?
+  shippingAddress String?
+
+  items           Json
+  subtotal        Float          @default(0)
+  discountAmount  Float          @default(0)
+  taxRate         Float          @default(18)
+  taxAmount       Float          @default(0)
+  shippingCharge  Float          @default(0)
+  grandTotal      Float          @default(0)
+
+  status          ProformaStatus @default(ISSUED)
+  validUntil      DateTime?
+  notes           String?
+  terms           String?
+  issuedAt        DateTime       @default(now())
+  sentAt          DateTime?
+  paidAt          DateTime?
+  createdById     String?
+  createdByName   String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  taxInvoices     Invoice[]
+
+  @@index([quotationId])
+  @@index([proformaNumber])
+  @@index([status])
 }
 
 // ─────────────────────────────────────────────
@@ -1437,5 +1565,138 @@ model WhatsAppEnquiry {
   @@index([status])
   @@index([mobileNumber])
   @@index([createdAt])
+}
+
+// ─────────────────────────────────────────────
+// Sales Executive Profit-Based Incentive Module
+// ─────────────────────────────────────────────
+enum IncentiveRuleType {
+  PERCENTAGE
+  FIXED_AMOUNT
+  CATEGORY_WISE
+  PRODUCT_WISE
+  ROLE_WISE
+  SLAB_TIERED
+}
+
+enum IncentiveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PAID
+  REVERSED
+}
+
+model IncentiveRule {
+  id            String            @id @default(uuid())
+  name          String
+  ruleType      IncentiveRuleType
+  percentage    Float?            // % of Net Profit (for PERCENTAGE, CATEGORY_WISE, PRODUCT_WISE, ROLE_WISE)
+  fixedAmount   Float?            // Flat ₹ amount per sale (for FIXED_AMOUNT)
+  targetRole    StaffRole?
+  staffUserId   String?
+  staffUser     StaffUser?        @relation(fields: [staffUserId], references: [id], onDelete: SetNull)
+  categoryId    String?
+  category      Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  productId     String?
+  product       Product?          @relation(fields: [productId], references: [id], onDelete: SetNull)
+  slabConfig    Json?             // Array of { minSales: number, maxSales: number | null, pct: number }
+  priority      Int               @default(10) // Lower number = higher priority
+  effectiveFrom DateTime          @default(now())
+  effectiveTo   DateTime?
+  isActive      Boolean           @default(true)
+  createdById   String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  incentiveRecords ExecutiveIncentive[]
+
+  @@index([ruleType, isActive])
+  @@index([priority])
+  @@index([effectiveFrom, effectiveTo])
+  @@index([categoryId])
+  @@index([productId])
+  @@index([staffUserId])
+}
+
+model OrderProfitDetail {
+  id                String   @id @default(uuid())
+  orderId           String   @unique
+  order             Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sellingPrice      Float
+  purchaseCost      Float
+  shippingCost      Float    @default(0)
+  additionalCharges Float    @default(0)
+  grossProfit       Float
+  netProfit         Float
+  profitMarginPct   Float
+  isNegativeProfit  Boolean  @default(false)
+  calculatedAt      DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([calculatedAt])
+  @@index([isNegativeProfit])
+}
+
+model ExecutiveOrderAssignment {
+  id           String    @id @default(uuid())
+  orderId      String
+  order        Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  staffUserId  String
+  staffUser    StaffUser @relation(fields: [staffUserId], references: [id], onDelete: Cascade)
+  splitPct     Float     @default(100)
+  assignedById String?
+  assignedAt   DateTime  @default(now())
+
+  @@unique([orderId, staffUserId])
+  @@index([staffUserId])
+}
+
+model ExecutiveIncentive {
+  id              String          @id @default(uuid())
+  orderId         String
+  order           Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  staffUserId     String
+  staffUser       StaffUser       @relation(fields: [staffUserId], references: [id], onDelete: Cascade)
+  ruleId          String?
+  rule            IncentiveRule?  @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  ruleSnapshot    Json?           // Snapshot of rule name, type, percentage/fixedAmount at calculation time
+  basisProfit     Float           // Net profit amount used as basis
+  incentivePct    Float           // Effective % applied
+  incentiveAmount Float
+  paidAmount      Float           @default(0)
+  status          IncentiveStatus @default(PENDING)
+  approvedById    String?
+  approvedAt      DateTime?
+  rejectedReason  String?
+  reversedReason  String?
+  reversedAt      DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  payouts IncentivePayout[]
+
+  @@unique([orderId, staffUserId])
+  @@index([staffUserId, status])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model IncentivePayout {
+  id              String             @id @default(uuid())
+  incentiveId     String
+  incentive       ExecutiveIncentive @relation(fields: [incentiveId], references: [id], onDelete: Cascade)
+  staffUserId     String
+  staffUser       StaffUser          @relation(fields: [staffUserId], references: [id], onDelete: Cascade)
+  amount          Float
+  paymentMethod   String             @default("BANK_TRANSFER")
+  referenceNumber String?
+  notes           String?
+  paidById        String?
+  paidAt          DateTime           @default(now())
+  createdAt       DateTime           @default(now())
+
+  @@index([incentiveId])
+  @@index([staffUserId, paidAt])
 }
 

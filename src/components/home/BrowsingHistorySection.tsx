@@ -400,7 +400,7 @@ export const BrowsingHistorySection: React.FC<BrowsingHistorySectionProps> = ({
                         style={{ width: "100%", borderRadius: "1.4rem" }}
                       >
                         <WhatsAppIcon className="w-3.5 h-3.5 fill-white shrink-0" />
-                        <span className="truncate">Inquire on WhatsApp</span>
+                        <span className="truncate">Ask for Availability</span>
                       </a>
                     )}
                   </div>

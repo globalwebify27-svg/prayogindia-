@@ -2299,11 +2299,20 @@ export default function AdminOrdersPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => window.print()}
+                    onClick={() => {
+                      if (ord.id) {
+                        window.open(
+                          `/api/invoices/${ord.id}?format=html&print=true`,
+                          "_blank",
+                        );
+                      } else {
+                        window.print();
+                      }
+                    }}
                     className="flex-1 sm:flex-initial border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl inline-flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
                   >
                     <Printer className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Print Order</span>
+                    <span>Print Invoice</span>
                   </button>
                 </div>
 

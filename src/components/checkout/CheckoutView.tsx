@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useStore, CartItem } from "@/context/StoreContext";
 import { useUIStore } from "@/store/useUIStore";
+import { FREE_SHIPPING_THRESHOLD } from "@/lib/orderChannel";
 import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
 import { CheckoutOrderSummary } from "@/components/checkout/CheckoutOrderSummary";
 import { AnimatedPriceCharacters } from "@/components/checkout/AnimatedPrice";
@@ -117,6 +118,10 @@ export const CheckoutView: React.FC = () => {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [singleCheckoutItemId, setSingleCheckoutItemId] = useState<string | null>(null);
   const [checkoutStep, setCheckoutStep] = useState<"address" | "summary" | "payment">("summary");
+
+  React.useEffect(() => {
+    useUIStore.getState().closeCart();
+  }, []);
 
   // Active items being checked out (either single item via 'Buy this now' or entire cart)
   const activeCheckoutItems = React.useMemo(() => {
@@ -850,8 +855,8 @@ export const CheckoutView: React.FC = () => {
   const isSurfaceAllowedOnCart = activeCheckoutItems.every((it) => it.product.surfaceFreightAllowed !== false);
   const isLocalPickupAllowedOnCart = activeCheckoutItems.some((it) => it.product.localPickupAllowed !== false);
 
-  // Check free shipping threshold (₹2,000)
-  const isFreeStandardShipping = subtotal >= 2000;
+  // Check free shipping threshold
+  const isFreeStandardShipping = subtotal >= FREE_SHIPPING_THRESHOLD;
 
   // Air delivery amount configured by admin on product (or default ₹149)
   const adminAirCharge = activeCheckoutItems.reduce((max, it) => {

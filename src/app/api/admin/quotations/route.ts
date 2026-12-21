@@ -45,7 +45,36 @@ export async function GET(request: Request) {
     include: {
       store: { select: { id: true; name: true; code: true; city: true } };
       items: true;
-      order: { select: { id: true; orderNumber: true; status: true } };
+      order: {
+        select: {
+          id: true;
+          orderNumber: true;
+          status: true;
+          invoice: {
+            select: {
+              id: true;
+              invoiceNumber: true;
+              status: true;
+              paidAmount: true;
+              totalAmount: true;
+              createdAt: true;
+            };
+          };
+        };
+      };
+      revisions: { orderBy: { revisionNumber: "desc" } };
+      proformaInvoices: { orderBy: { createdAt: "desc" } };
+      invoices: {
+        select: {
+          id: true;
+          invoiceNumber: true;
+          status: true;
+          paidAmount: true;
+          totalAmount: true;
+          createdAt: true;
+        };
+        orderBy: { createdAt: "desc" };
+      };
       _count: { select: { revisions: true } };
     };
   }>;
@@ -97,7 +126,36 @@ export async function GET(request: Request) {
           include: {
             store: { select: { id: true, name: true, code: true, city: true } },
             items: true,
-            order: { select: { id: true, orderNumber: true, status: true } },
+            order: {
+              select: {
+                id: true,
+                orderNumber: true,
+                status: true,
+                invoice: {
+                  select: {
+                    id: true,
+                    invoiceNumber: true,
+                    status: true,
+                    paidAmount: true,
+                    totalAmount: true,
+                    createdAt: true,
+                  },
+                },
+              },
+            },
+            revisions: { orderBy: { revisionNumber: "desc" } },
+            proformaInvoices: { orderBy: { createdAt: "desc" } },
+            invoices: {
+              select: {
+                id: true,
+                invoiceNumber: true,
+                status: true,
+                paidAmount: true,
+                totalAmount: true,
+                createdAt: true,
+              },
+              orderBy: { createdAt: "desc" },
+            },
             _count: { select: { revisions: true } },
           },
           orderBy: { createdAt: "desc" },

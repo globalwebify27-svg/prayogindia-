@@ -327,10 +327,10 @@ export const TopDealsProductCard: React.FC<TopDealsProductCardProps> = ({
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
               className="w-full bg-[#25D366] hover:bg-[#20bd5a] text-white py-2 px-1.5 rounded-lg text-[10px] sm:text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all text-center cursor-pointer shadow-2xs active:scale-95 whitespace-nowrap overflow-hidden"
-              title="Out of Stock — Inquire on WhatsApp"
+              title="Check availability & order via WhatsApp"
             >
               <WhatsAppIcon className="w-3.5 h-3.5 fill-white shrink-0" />
-              <span className="truncate">Out of Stock — Inquire on WhatsApp</span>
+              <span className="truncate">Ask for Availability</span>
             </a>
           )}
         </div>

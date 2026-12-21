@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db, isDatabaseAvailable } from "@/lib/db";
 import { hasRequiredRole } from "@/lib/staffAuth";
 import { getStaffOrAdminSession } from "@/lib/adminAuth";
-import { INITIAL_STORES } from "@/data/storesData";
+import { INITIAL_STORES } from "@/data/storeConfig";
 import { getSecurityHeaders } from "@/lib/security";
 import { normalizeEmail } from "@/lib/authUtils";
 import {

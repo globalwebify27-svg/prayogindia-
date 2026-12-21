@@ -189,6 +189,7 @@ export async function fetchAndCacheLiveCatalog(popularFallback: PopularProduct[]
               : [],
             specs: stringSpecs,
             gstRate: item.gstRate,
+            isPopular: Boolean(rawSpecs._popular),
           };
         });
 
@@ -213,10 +214,16 @@ export async function fetchAndCacheLiveCatalog(popularFallback: PopularProduct[]
           return true;
         });
 
-        // 2. Process popular products
+        // 2. Process popular products (admin-marked isPopular products prioritized first)
+        const adminMarkedPopular = apiProducts.filter(
+          (p) => Boolean((p as Product & { isPopular?: boolean }).isPopular),
+        ) as PopularProduct[];
+        const nonMarkedApi = apiProducts.filter(
+          (p) => !(p as Product & { isPopular?: boolean }).isPopular,
+        );
         const popularExistingIds = new Set(popularFallback.map((p) => p.id));
         const popularExistingSlugs = new Set(popularFallback.map((p) => p.slug).filter(Boolean));
-        const popularNewDb = apiProducts.filter(
+        const popularNewDb = nonMarkedApi.filter(
           (p) => !popularExistingIds.has(p.id) && (!p.slug || !popularExistingSlugs.has(p.slug)),
         );
         const popularUpdatedMock = popularFallback.map((p) => {
@@ -226,7 +233,11 @@ export async function fetchAndCacheLiveCatalog(popularFallback: PopularProduct[]
           return (match as PopularProduct) || p;
         });
 
-        const combinedPopular = [...popularNewDb, ...popularUpdatedMock];
+        const combinedPopular = [
+          ...adminMarkedPopular,
+          ...popularNewDb,
+          ...popularUpdatedMock,
+        ];
         const seenPopIds = new Set<string>();
         const uniquePopular = combinedPopular.filter((p) => {
           if (!p.id || seenPopIds.has(p.id)) return false;

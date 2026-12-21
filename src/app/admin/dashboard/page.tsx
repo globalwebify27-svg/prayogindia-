@@ -85,6 +85,9 @@ interface DashboardData {
     rank: string;
     name: string;
     sku: string;
+    units?: number;
+    revenueAmount?: number;
+    sharePct?: number;
     sold: string;
     revenue: string;
   }>;
@@ -729,6 +732,56 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
             </Link>
+            {/* Best-Selling Product Spotlight (12 Cols) */}
+            {dashboardData.topSellingProducts &&
+              dashboardData.topSellingProducts.length > 0 && (
+                <div className="lg:col-span-12 bg-gradient-to-r from-[#0B1F4B] via-[#102960] to-[#0B1F4B] text-white rounded-2xl sm:rounded-[24px] p-4 sm:p-5 shadow-[0_10px_30px_rgba(11,31,75,0.16)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-11 h-11 rounded-2xl bg-amber-400/20 border border-amber-300/30 text-amber-300 flex items-center justify-center font-black text-sm shrink-0">
+                      #1
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                          Most Selling Product
+                        </span>
+                        <span className="text-[10px] font-mono text-blue-200/80 bg-white/10 px-2 py-0.5 rounded">
+                          {dashboardData.topSellingProducts[0].sku}
+                        </span>
+                      </div>
+                      <p className="text-sm sm:text-base font-bold text-white truncate mt-0.5">
+                        {dashboardData.topSellingProducts[0].name}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-6 shrink-0">
+                    <div>
+                      <span className="text-[10px] uppercase tracking-wider text-blue-200/80 block">
+                        Total Sold
+                      </span>
+                      <span className="text-base sm:text-lg font-black text-emerald-300">
+                        {dashboardData.topSellingProducts[0].sold}
+                      </span>
+                    </div>
+                    <div className="border-l border-white/15 pl-6">
+                      <span className="text-[10px] uppercase tracking-wider text-blue-200/80 block">
+                        Total Revenue
+                      </span>
+                      <span className="text-base sm:text-lg font-black text-white">
+                        {dashboardData.topSellingProducts[0].revenue}
+                      </span>
+                    </div>
+                    <Link
+                      href="/admin/top-products"
+                      className="hidden md:inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-colors"
+                    >
+                      <span>View Full List</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              )}
           </>
         )}
 
@@ -1097,10 +1150,10 @@ export default function AdminDashboardPage() {
                   </p>
                 </div>
                 <Link
-                  href="/admin/products"
+                  href="/admin/top-products"
                   className="text-xs font-bold text-[#0084FF] hover:underline"
                 >
-                  View All Products →
+                  View Full Sales Breakdown →
                 </Link>
               </div>
 
@@ -1116,19 +1169,32 @@ export default function AdminDashboardPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-slate-700">
-                      {(dashboardData.topSellingProducts || []).map((p) => (
+                      {(dashboardData.topSellingProducts || []).map((p, idx) => (
                         <tr
                           key={p.sku}
                           className="hover:bg-[#F8FAFD] transition-colors"
                         >
                           <td className="py-3 pr-2">
                             <div className="flex items-center gap-2.5">
-                              <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-600 font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
+                              <span
+                                className={`w-6 h-6 rounded-full font-mono text-[10px] font-bold flex items-center justify-center shrink-0 ${
+                                  idx === 0
+                                    ? "bg-amber-100 text-amber-800 border border-amber-300"
+                                    : "bg-slate-100 text-slate-600"
+                                }`}
+                              >
                                 {p.rank}
                               </span>
                               <div>
-                                <div className="font-bold text-slate-900 text-xs truncate max-w-[200px]">
-                                  {p.name}
+                                <div className="font-bold text-slate-900 text-xs flex items-center gap-1.5 flex-wrap">
+                                  <span className="truncate max-w-[200px]">
+                                    {p.name}
+                                  </span>
+                                  {idx === 0 && (
+                                    <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                      Best Seller
+                                    </span>
+                                  )}
                                 </div>
                                 <div className="text-[10px] text-slate-400 font-mono">
                                   {p.sku}
@@ -1137,7 +1203,7 @@ export default function AdminDashboardPage() {
                             </div>
                           </td>
                           <td className="py-3 font-bold text-slate-800 text-[11px] whitespace-nowrap">
-                            {p.sold}
+                            <span>{p.sold}</span>
                           </td>
                           <td className="py-3 font-black text-slate-900 text-[11px] whitespace-nowrap">
                             {p.revenue}

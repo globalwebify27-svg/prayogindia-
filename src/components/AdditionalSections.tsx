@@ -539,10 +539,19 @@ export const TestimonialsSection: React.FC = () => {
   const sliderRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [isDraggingState, setIsDraggingState] = useState(false);
   const isWrapping = useRef(false);
   const isDragging = useRef(false);
   const startX = useRef(0);
   const scrollStart = useRef(0);
+
+  const getCardStep = (container: HTMLDivElement): number => {
+    const card = container.firstElementChild as HTMLElement | null;
+    if (!card) return 370;
+    const styles = window.getComputedStyle(container);
+    const gap = parseFloat(styles.columnGap || styles.gap || "20") || 20;
+    return card.offsetWidth + gap;
+  };
 
   // Triple clone for continuous circular linked list motion
   const CIRCULAR_REVIEWS = [
@@ -555,8 +564,7 @@ export const TestimonialsSection: React.FC = () => {
   useEffect(() => {
     if (!sliderRef.current) return;
     const container = sliderRef.current;
-    const card = container.firstElementChild as HTMLElement;
-    const cardWidth = card ? card.offsetWidth + 20 : 370;
+    const cardWidth = getCardStep(container);
     const singleSetWidth = VERIFIED_REVIEWS.length * cardWidth;
 
     container.style.scrollBehavior = "auto";
@@ -571,9 +579,7 @@ export const TestimonialsSection: React.FC = () => {
   const handleScroll = () => {
     if (!sliderRef.current || isWrapping.current) return;
     const container = sliderRef.current;
-    const card = container.firstElementChild as HTMLElement;
-    if (!card) return;
-    const cardWidth = card.offsetWidth + 20;
+    const cardWidth = getCardStep(container);
     const singleSetWidth = VERIFIED_REVIEWS.length * cardWidth;
     const currentScroll = container.scrollLeft;
 
@@ -583,7 +589,8 @@ export const TestimonialsSection: React.FC = () => {
       VERIFIED_REVIEWS.length;
     setActiveIndex(active);
 
-    // Continuous circular linked list wrapping
+    // Continuous circular linked list wrapping (skip while actively dragging)
+    if (isDragging.current) return;
     if (currentScroll >= singleSetWidth * 2) {
       isWrapping.current = true;
       container.style.scrollBehavior = "auto";
@@ -606,24 +613,19 @@ export const TestimonialsSection: React.FC = () => {
   const scrollNext = () => {
     if (!sliderRef.current) return;
     const container = sliderRef.current;
-    const card = container.firstElementChild as HTMLElement;
-    const cardWidth = card ? card.offsetWidth + 20 : 370;
-    container.scrollBy({ left: cardWidth, behavior: "smooth" });
+    container.scrollBy({ left: getCardStep(container), behavior: "smooth" });
   };
 
   const scrollPrev = () => {
     if (!sliderRef.current) return;
     const container = sliderRef.current;
-    const card = container.firstElementChild as HTMLElement;
-    const cardWidth = card ? card.offsetWidth + 20 : 370;
-    container.scrollBy({ left: -cardWidth, behavior: "smooth" });
+    container.scrollBy({ left: -getCardStep(container), behavior: "smooth" });
   };
 
   const scrollToSlide = (index: number) => {
     if (!sliderRef.current) return;
     const container = sliderRef.current;
-    const card = container.firstElementChild as HTMLElement;
-    const cardWidth = card ? card.offsetWidth + 20 : 370;
+    const cardWidth = getCardStep(container);
     const singleSetWidth = VERIFIED_REVIEWS.length * cardWidth;
 
     const currentScroll = container.scrollLeft;
@@ -636,7 +638,9 @@ export const TestimonialsSection: React.FC = () => {
   useEffect(() => {
     if (isPaused) return;
     const interval = setInterval(() => {
-      scrollNext();
+      if (!sliderRef.current) return;
+      const container = sliderRef.current;
+      container.scrollBy({ left: getCardStep(container), behavior: "smooth" });
     }, 4500);
     return () => clearInterval(interval);
   }, [isPaused]);
@@ -645,7 +649,9 @@ export const TestimonialsSection: React.FC = () => {
   const handleMouseDown = (e: React.MouseEvent) => {
     if (!sliderRef.current) return;
     isDragging.current = true;
-    startX.current = e.pageX - sliderRef.current.offsetLeft;
+    setIsDraggingState(true);
+    sliderRef.current.style.scrollBehavior = "auto";
+    startX.current = e.clientX;
     scrollStart.current = sliderRef.current.scrollLeft;
     setIsPaused(true);
   };
@@ -653,13 +659,26 @@ export const TestimonialsSection: React.FC = () => {
   const handleMouseMove = (e: React.MouseEvent) => {
     if (!isDragging.current || !sliderRef.current) return;
     e.preventDefault();
-    const x = e.pageX - sliderRef.current.offsetLeft;
-    const walk = (x - startX.current) * 1.5;
+    const walk = e.clientX - startX.current;
     sliderRef.current.scrollLeft = scrollStart.current - walk;
   };
 
   const handleMouseUpOrLeave = () => {
+    if (!isDragging.current || !sliderRef.current) {
+      setIsPaused(false);
+      return;
+    }
+    const container = sliderRef.current;
+    const step = getCardStep(container);
+    const delta = container.scrollLeft - scrollStart.current;
+    let targetIndex = Math.round(scrollStart.current / step);
+    if (delta > 40) targetIndex += 1;
+    else if (delta < -40) targetIndex -= 1;
+
     isDragging.current = false;
+    setIsDraggingState(false);
+    container.style.scrollBehavior = "smooth";
+    container.scrollTo({ left: targetIndex * step, behavior: "smooth" });
     setIsPaused(false);
   };
 
@@ -710,7 +729,9 @@ export const TestimonialsSection: React.FC = () => {
             onMouseDown={handleMouseDown}
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUpOrLeave}
-            className="flex gap-4 sm:gap-5 overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar py-2 px-1 cursor-grab active:cursor-grabbing select-none"
+            className={`flex gap-4 sm:gap-5 overflow-x-auto touch-pan-x overscroll-x-contain no-scrollbar py-2 px-1 cursor-grab active:cursor-grabbing select-none ${
+              isDraggingState ? "" : "snap-x snap-mandatory scroll-smooth"
+            }`}
           >
             {CIRCULAR_REVIEWS.map((t) => (
               <div

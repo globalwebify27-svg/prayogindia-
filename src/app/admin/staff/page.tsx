@@ -24,7 +24,7 @@ import {
   List,
   Pencil,
 } from "lucide-react";
-import { INITIAL_STORES } from "@/data/storesData";
+import { INITIAL_STORES } from "@/data/storeConfig";
 
 interface AdminStaffMember {
   id: string;

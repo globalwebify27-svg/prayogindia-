@@ -3,7 +3,12 @@ import { db, isDatabaseAvailable } from "@/lib/db";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 import { getSecurityHeaders } from "@/lib/security";
-import { updateStoredQuotationStatus } from "@/data/quotationsStore";
+import { syncOrderProfitAndIncentives } from "@/lib/profitAndIncentive";
+import {
+  getStoredQuotations,
+  saveStoredQuotation,
+  updateStoredQuotationStatus,
+} from "@/data/quotationsStore";
 
 function generateOrderNumber(): string {
   const year = new Date().getFullYear();
@@ -44,13 +49,186 @@ export async function POST(
           store: true,
           order: true,
           user: true,
+          revisions: { orderBy: { revisionNumber: "desc" } },
+          proformaInvoices: { orderBy: { createdAt: "desc" } },
+          invoices: true,
         },
       });
 
       if (!quotation) {
+        const storedMatch = getStoredQuotations().find(
+          (q) => q.id === id || q.quoteNumber === id,
+        );
+        if (!storedMatch) {
+          return NextResponse.json(
+            { success: false, message: "Quotation not found" },
+            { status: 404, headers },
+          );
+        }
+
+        if (storedMatch.status === "CONVERTED" || storedMatch.order) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: `Quotation is already converted to order #${storedMatch.order?.orderNumber || "EXISTING"}.`,
+            },
+            { status: 400, headers },
+          );
+        }
+
+        // Resolve or create user account for this B2B customer
+        const emailLower = (
+          storedMatch.customerEmail || `b2b-${storedMatch.id}@prayogindia.in`
+        ).toLowerCase();
+        let customerUser = await db.user.findUnique({
+          where: { email: emailLower },
+        });
+        if (!customerUser) {
+          customerUser = await db.user.create({
+            data: {
+              name: storedMatch.customerName || "B2B Customer",
+              email: emailLower,
+              phone: storedMatch.customerPhone || "0000000000",
+              passwordHash: "B2B_GENERATED_ACCOUNT",
+              customerType: "B2B",
+              companyName: storedMatch.companyName,
+              gstin: storedMatch.gstin || null,
+              role: "CUSTOMER",
+            },
+          });
+        }
+
+        const orderNumber = generateOrderNumber();
+        const invoiceNumber = await generateInvoiceNumber();
+        const fallbackProduct = await db.product.findFirst();
+        const candidateIds = (storedMatch.items || [])
+          .map((it) => it.productId)
+          .filter((pid): pid is string => Boolean(pid));
+        const existingProducts = candidateIds.length
+          ? await db.product.findMany({
+              where: { id: { in: candidateIds } },
+              select: { id: true },
+            })
+          : [];
+        const validProductIds = new Set(existingProducts.map((p) => p.id));
+
+        const shippingAddr =
+          storedMatch.shippingAddress ||
+          storedMatch.billingAddress ||
+          `${storedMatch.companyName}, ${storedMatch.store?.city || "Ranchi"}`;
+
+        const halfTax = Math.round(((storedMatch.taxAmount || 0) / 2) * 100) / 100;
+        const activeStoredPi = Array.isArray(storedMatch.proformaInvoices)
+          ? storedMatch.proformaInvoices.find((pi) => pi.status !== "CANCELLED")
+          : undefined;
+
+        const storedResult = await db.$transaction(async (tx) => {
+          const order = await tx.order.create({
+            data: {
+              orderNumber,
+              userId: customerUser.id,
+              customerType: "B2B",
+              status: "PROCESSING",
+              paymentStatus: "PENDING",
+              paymentMethod: "bank_transfer",
+              subtotal: storedMatch.subtotal || 0,
+              gstAmount: storedMatch.taxAmount || 0,
+              discountAmount: storedMatch.discountAmount || 0,
+              shippingCost: storedMatch.shippingCharge || 0,
+              totalAmount: storedMatch.grandTotal || 0,
+              shippingAddress: shippingAddr,
+              items: {
+                create: (storedMatch.items || []).map((item) => ({
+                  productId:
+                    (item.productId && validProductIds.has(item.productId)
+                      ? item.productId
+                      : fallbackProduct?.id) || "fallback-product",
+                  variantId: item.variantId || null,
+                  productName: item.productName,
+                  productSku: item.productSku || "PRG-CUSTOM",
+                  price: item.unitPrice,
+                  quantity: item.quantity,
+                })),
+              },
+            },
+            include: { items: true },
+          });
+
+          const invoice = await tx.invoice.create({
+            data: {
+              invoiceNumber,
+              orderId: order.id,
+              revisionId: storedMatch.approvedRevisionId || null,
+              userId: customerUser.id,
+              customerName: storedMatch.customerName,
+              customerEmail: storedMatch.customerEmail,
+              customerPhone: storedMatch.customerPhone,
+              customerGstin: storedMatch.gstin || null,
+              companyName: storedMatch.companyName,
+              billingAddress: storedMatch.billingAddress || shippingAddr,
+              shippingAddress: shippingAddr,
+              items: (storedMatch.items || []).map((item) => ({
+                productId:
+                  (item.productId && validProductIds.has(item.productId)
+                    ? item.productId
+                    : fallbackProduct?.id) || "custom-item",
+                productName: item.productName,
+                productSku: item.productSku || "PRG-CUSTOM",
+                quantity: item.quantity,
+                unitPrice: item.unitPrice,
+                total: item.total || item.unitPrice * item.quantity,
+              })),
+              subtotal: storedMatch.subtotal || 0,
+              discountAmount: storedMatch.discountAmount || 0,
+              gstBreakup: { cgst: halfTax, sgst: halfTax, igst: 0 },
+              gstAmount: storedMatch.taxAmount || 0,
+              shippingCost: storedMatch.shippingCharge || 0,
+              totalAmount: storedMatch.grandTotal || 0,
+              status: "ISSUED",
+              paymentMethod: "bank_transfer",
+              createdById: staff.id,
+              createdByName: staff.name,
+            },
+          });
+
+          return { order, invoice };
+        });
+
+        const convertedAt = new Date().toISOString();
+        saveStoredQuotation({
+          ...storedMatch,
+          status: "CONVERTED",
+          convertedAt,
+          invoices: [
+            {
+              id: storedResult.invoice.id,
+              invoiceNumber: storedResult.invoice.invoiceNumber,
+              status: storedResult.invoice.status,
+              paidAmount: storedResult.invoice.paidAmount,
+              totalAmount: storedResult.invoice.totalAmount,
+              proformaInvoiceId: activeStoredPi?.id || null,
+              createdAt: storedResult.invoice.createdAt.toISOString(),
+            },
+          ],
+          order: {
+            id: storedResult.order.id,
+            orderNumber: storedResult.order.orderNumber,
+            status: storedResult.order.status,
+            totalAmount: storedResult.order.totalAmount,
+            invoice: {
+              invoiceNumber: storedResult.invoice.invoiceNumber,
+              createdAt: storedResult.invoice.createdAt.toISOString(),
+            },
+          },
+        });
+
         return NextResponse.json(
-          { success: false, message: "Quotation not found" },
-          { status: 404, headers },
+          {
+            success: true,
+            message: `Quotation successfully converted to Order ${storedResult.order.orderNumber}.`,
+            data: storedResult,
+          },
+          { status: 201, headers },
         );
       }
 
@@ -115,6 +293,9 @@ export async function POST(
             orderNumber,
             userId: customerUser.id,
             customerType: "B2B",
+            salesChannel: "B2B",
+            incentiveEligible: true,
+            salesExecutiveId: quotation.salesExecutiveId || null,
             status: "PROCESSING",
             paymentStatus: "PENDING",
             paymentMethod: "bank_transfer",
@@ -144,11 +325,24 @@ export async function POST(
           },
         });
 
-        // Create official Tax Invoice record
-        await tx.invoice.create({
+        // Create official Tax Invoice record linked to Quotation, Revision & Proforma Invoice
+        const activeProforma = quotation.proformaInvoices.find(
+          (pi) => pi.status !== "CANCELLED",
+        );
+        const approvedRev =
+          quotation.revisions.find((r) => r.id === quotation.approvedRevisionId) ||
+          quotation.revisions.find((r) => r.isApproved) ||
+          quotation.revisions[0] ||
+          null;
+        const halfTaxDb = Math.round((quotation.taxAmount / 2) * 100) / 100;
+
+        const invoice = await tx.invoice.create({
           data: {
             invoiceNumber,
             orderId: order.id,
+            quotationId: quotation.id,
+            revisionId: approvedRev?.id || null,
+            proformaInvoiceId: activeProforma?.id || null,
             userId: customerUser.id,
             customerName: quotation.customerName,
             customerEmail: quotation.customerEmail,
@@ -163,14 +357,18 @@ export async function POST(
               productSku: item.productSku || "PRG-CUSTOM",
               quantity: item.quantity,
               unitPrice: item.unitPrice,
-              total: item.total || (item.unitPrice * item.quantity),
+              total: item.total || item.unitPrice * item.quantity,
             })),
             subtotal: quotation.subtotal,
             discountAmount: quotation.discountAmount,
+            gstBreakup: { cgst: halfTaxDb, sgst: halfTaxDb, igst: 0 },
             gstAmount: quotation.taxAmount,
             shippingCost: quotation.shippingCharge,
             totalAmount: quotation.grandTotal,
+            status: "ISSUED",
             paymentMethod: "bank_transfer",
+            createdById: staff.id,
+            createdByName: staff.name,
           },
         });
 
@@ -179,6 +377,7 @@ export async function POST(
           where: { id: quotation.id },
           data: {
             status: "CONVERTED",
+            inquiryStatus: "CONVERTED",
             convertedAt: new Date(),
             revisions: {
               create: {
@@ -194,10 +393,14 @@ export async function POST(
           },
         });
 
-        return { order, quotation: updatedQuotation };
+        return { order, invoice, quotation: updatedQuotation };
       });
 
       updateStoredQuotationStatus(id, "CONVERTED");
+
+      await syncOrderProfitAndIncentives(result.order.id).catch((err) => {
+        console.warn("B2B quotation conversion profit/incentive sync skipped:", err);
+      });
 
       return NextResponse.json(
         {

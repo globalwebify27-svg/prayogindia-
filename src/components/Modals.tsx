@@ -417,7 +417,6 @@ export const B2BModal: React.FC<B2BModalProps> = ({
                     </label>
                     <input
                       type="text"
-                      placeholder="School, college, or company name"
                       value={companyName}
                       onChange={(e) => handleB2BChange("companyName", e.target.value, setCompanyName)}
                       onBlur={() => handleB2BBlur("companyName", companyName)}
@@ -444,7 +443,6 @@ export const B2BModal: React.FC<B2BModalProps> = ({
                       </label>
                       <input
                         type="text"
-                        placeholder="Full name of contact person"
                         value={customerName}
                         onChange={(e) => handleB2BChange("customerName", e.target.value, setCustomerName)}
                         onBlur={() => handleB2BBlur("customerName", customerName)}
@@ -477,7 +475,6 @@ export const B2BModal: React.FC<B2BModalProps> = ({
                         <input
                           type="tel"
                           maxLength={10}
-                          placeholder="10-digit mobile number"
                           value={phone}
                           onChange={(e) => handleB2BChange("phone", e.target.value.replace(/\D/g, "").slice(0, 10), setPhone)}
                           onBlur={() => handleB2BBlur("phone", phone)}
@@ -501,7 +498,6 @@ export const B2BModal: React.FC<B2BModalProps> = ({
                     </label>
                     <input
                       type="email"
-                      placeholder="contact@institution.edu"
                       value={email}
                       onChange={(e) => handleB2BChange("email", e.target.value, setEmail)}
                       onBlur={() => handleB2BBlur("email", email)}
@@ -585,7 +581,6 @@ export const B2BModal: React.FC<B2BModalProps> = ({
                             <input
                               type="text"
                               required
-                              placeholder="Product name or requirement"
                               value={prod.name}
                               onChange={(e) =>
                                 handleUpdateProduct(prod.id, "name", e.target.value)
@@ -608,7 +603,6 @@ export const B2BModal: React.FC<B2BModalProps> = ({
                                 <Link2 className="w-3.5 h-3.5 text-slate-400 shrink-0 mr-1.5" />
                                 <input
                                   type="url"
-                                  placeholder="https://example.com/product-link"
                                   value={prod.link}
                                   onChange={(e) =>
                                     handleUpdateProduct(prod.id, "link", e.target.value)
@@ -627,7 +621,6 @@ export const B2BModal: React.FC<B2BModalProps> = ({
                                 type="number"
                                 min="1"
                                 required
-                                placeholder="1"
                                 value={prod.quantity}
                                 onChange={(e) =>
                                   handleUpdateProduct(
@@ -651,7 +644,6 @@ export const B2BModal: React.FC<B2BModalProps> = ({
                               <input
                                 type="number"
                                 min="0"
-                                placeholder="Price per unit"
                                 value={prod.targetPrice}
                                 onChange={(e) =>
                                   handleUpdateProduct(
@@ -686,7 +678,6 @@ export const B2BModal: React.FC<B2BModalProps> = ({
                     </label>
                     <textarea
                       rows={2}
-                      placeholder="Any specific delivery timeline, batch requirements, or instructions..."
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       className="w-full p-2.5 bg-slate-50/70 hover:bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 rounded-lg font-medium text-xs text-slate-900 outline-none transition-all resize-none placeholder:text-slate-400 placeholder:font-normal"

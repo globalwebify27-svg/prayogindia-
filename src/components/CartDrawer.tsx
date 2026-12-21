@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -18,6 +18,7 @@ import {
 import { useWishlistStore, CartItem } from "@/store";
 import { useUIStore } from "@/store/useUIStore";
 import { getProductStock } from "@/data/mockData";
+import { FREE_SHIPPING_THRESHOLD } from "@/lib/orderChannel";
 import { haptic } from "@/utils/haptics";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
@@ -43,8 +44,26 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 }) => {
   useBodyScrollLock(isOpen);
   const moveToWishlist = useWishlistStore((s) => s.moveToWishlist);
+  const [rendered, setRendered] = useState(isOpen);
+  const [visible, setVisible] = useState(false);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (isOpen) {
+      const mountFrame = requestAnimationFrame(() => {
+        setRendered(true);
+        requestAnimationFrame(() => setVisible(true));
+      });
+      return () => cancelAnimationFrame(mountFrame);
+    }
+    const hideFrame = requestAnimationFrame(() => setVisible(false));
+    const timer = setTimeout(() => setRendered(false), 300);
+    return () => {
+      cancelAnimationFrame(hideFrame);
+      clearTimeout(timer);
+    };
+  }, [isOpen]);
+
+  if (!rendered) return null;
 
   const totalItemCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -64,22 +83,31 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     );
   });
 
-  const FREE_SHIPPING_THRESHOLD = 999;
   const progressPercent = Math.min(
     100,
     Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100),
   );
 
   return (
-    <div className="fixed inset-0 z-[70] overflow-hidden font-sans overscroll-contain">
+    <div
+      className={`fixed inset-0 z-[70] overflow-hidden font-sans overscroll-contain ${
+        visible ? "pointer-events-auto" : "pointer-events-none"
+      }`}
+    >
       {/* Backdrop */}
       <div
         onClick={onClose}
-        className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-200 touch-none"
+        className={`absolute inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity duration-300 ease-out touch-none ${
+          visible ? "opacity-100" : "opacity-0"
+        }`}
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
-        <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col justify-between border-l border-slate-200 animate-in slide-in-from-right duration-300">
+        <div
+          className={`w-screen max-w-md bg-white shadow-2xl flex flex-col justify-between border-l border-slate-200 transform transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            visible ? "translate-x-0" : "translate-x-full"
+          }`}
+        >
           {/* ── Cart Header ── */}
           <div className="px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-200/90 flex items-center justify-between bg-white shrink-0">
             <div className="flex items-center gap-2.5">

@@ -15,6 +15,7 @@ import {
 } from "@/data/customerTypes";
 import { LoyaltyEngine } from "@/lib/loyaltyEngine";
 import { getErrorMessage as getErrMsg } from "@/lib/security";
+import { syncOrderProfitAndIncentives } from "@/lib/profitAndIncentive";
 
 const getAuthenticatedUser = getAuthenticatedCustomer;
 
@@ -290,6 +291,7 @@ export async function POST(request: Request) {
       productName: string;
       productSku: string;
       price: number;
+      purchasePriceSnapshot?: number | null;
       quantity: number;
     }> = [];
 
@@ -365,6 +367,7 @@ export async function POST(request: Request) {
             productName: item.productName || item.name || dbProd.name,
             productSku: sku,
             price: unitPrice,
+            purchasePriceSnapshot: dbProd.purchasePrice ?? null,
             quantity: qty,
           });
         }
@@ -413,6 +416,7 @@ export async function POST(request: Request) {
             productName: item.product.name,
             productSku: trustedSku,
             price: trustedPrice,
+            purchasePriceSnapshot: item.product.purchasePrice ?? null,
             quantity: item.quantity,
           });
         }
@@ -599,6 +603,8 @@ export async function POST(request: Request) {
           orderNumber: newOrderNumber,
           userId: dbUser.id,
           customerType: resolvedCustomerType,
+          salesChannel: isMobileAppOrder ? "MOBILE_APP" : "WEBSITE",
+          incentiveEligible: false,
           status: initialOrderStatus,
           paymentStatus: initialPaymentStatus,
           paymentMethod: recordedPaymentMethod,
@@ -611,9 +617,6 @@ export async function POST(request: Request) {
           discountAmount: totalDiscount,
           totalAmount: grandTotal,
           shippingAddress: addressSnapshotString,
-          ...(body?.salesExecutiveId
-            ? { salesExecutiveId: String(body.salesExecutiveId) }
-            : {}),
           items: {
             create: orderItemsToCreate,
           },
@@ -910,6 +913,11 @@ export async function POST(request: Request) {
       customerEmail: user.email,
     }).catch((err) => {
       console.warn("Non-blocking order notification trigger failed", err);
+    });
+
+    // Sync real OrderProfitDetail & ExecutiveIncentive snapshot
+    syncOrderProfitAndIncentives(newOrder.id).catch((err) => {
+      console.warn("Non-blocking profit/incentive sync skipped:", err);
     });
 
     return NextResponse.json({

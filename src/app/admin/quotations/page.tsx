@@ -15,8 +15,17 @@ import {
   ExternalLink,
   Mail,
   MessageSquare,
+  Pencil,
+  Save,
+  X,
+  History,
+  GitCompare,
+  ShieldCheck,
 } from "lucide-react";
 import { PRODUCTS, Product } from "@/data/mockData";
+import { PrayogLogo } from "@/components/PrayogLogo";
+import { numberToIndianWords } from "@/lib/numberToWords";
+import { STORES, StoreId } from "@/data/storeConfig";
 
 export type DocStage =
   | "DRAFT"
@@ -25,11 +34,14 @@ export type DocStage =
   | "SENT"
   | "VIEWED"
   | "NEGOTIATION"
+  | "REVISED"
   | "ACCEPTED"
   | "REJECTED"
   | "EXPIRED"
   | "CONVERTED"
   | "CANCELLED";
+
+export type DocumentPhase = "QUOTE" | "PROFORMA" | "INVOICE";
 
 export interface QuotationItem {
   id?: string;
@@ -42,6 +54,57 @@ export interface QuotationItem {
   discountPct: number;
   taxRate?: number;
   total?: number;
+}
+
+export interface QuotationRevisionRecord {
+  id: string;
+  revisionNumber: number;
+  snapshotJson: string;
+  changedByRole: string;
+  changedById?: string | null;
+  changedByName?: string | null;
+  changeNotes?: string | null;
+  isApproved?: boolean;
+  subtotal?: number | null;
+  discountAmount?: number | null;
+  taxAmount?: number | null;
+  grandTotal?: number | null;
+  createdAt: string;
+}
+
+export interface ProformaInvoiceRecord {
+  id: string;
+  proformaNumber: string;
+  quotationId: string;
+  revisionId?: string | null;
+  revisionNumber?: number | null;
+  status: "DRAFT" | "ISSUED" | "SENT" | "PAID" | "CANCELLED";
+  subtotal: number;
+  discountAmount: number;
+  taxRate: number;
+  taxAmount: number;
+  shippingCharge: number;
+  grandTotal: number;
+  validUntil?: string | null;
+  terms?: string | null;
+  issuedAt?: string;
+  sentAt?: string | null;
+  paidAt?: string | null;
+  createdByName?: string | null;
+  createdAt: string;
+}
+
+export interface TaxInvoiceRecord {
+  id: string;
+  invoiceNumber: string;
+  quotationId?: string | null;
+  revisionId?: string | null;
+  proformaInvoiceId?: string | null;
+  status: "DRAFT" | "ISSUED" | "PARTIALLY_PAID" | "PAID" | "OVERDUE" | "CANCELLED";
+  paidAmount?: number;
+  totalAmount: number;
+  createdByName?: string | null;
+  createdAt: string;
 }
 
 export interface QuotationDoc {
@@ -59,6 +122,7 @@ export interface QuotationDoc {
   shippingAddress?: string;
   status: DocStage;
   createdAt: string;
+  updatedAt?: string;
   validUntil: string;
   items: QuotationItem[];
   subtotal: number;
@@ -72,13 +136,182 @@ export interface QuotationDoc {
   adminNotes?: string;
   customerFeedback?: string;
   convertedAt?: string;
+  approvedRevisionId?: string | null;
   order?: {
     id: string;
     orderNumber: string;
     status: string;
     totalAmount: number;
+    invoice?: {
+      id?: string;
+      invoiceNumber: string;
+      status?: string;
+      paidAmount?: number;
+      totalAmount?: number;
+      createdAt?: string;
+    } | null;
   };
-  revisions?: Array<Record<string, unknown>>;
+  revisions?: QuotationRevisionRecord[];
+  proformaInvoices?: ProformaInvoiceRecord[];
+  invoices?: TaxInvoiceRecord[];
+}
+
+function getActiveProforma(doc: QuotationDoc): ProformaInvoiceRecord | null {
+  if (!Array.isArray(doc.proformaInvoices) || doc.proformaInvoices.length === 0) {
+    return null;
+  }
+  return (
+    doc.proformaInvoices.find((pi) => pi.status !== "CANCELLED") ||
+    doc.proformaInvoices[0]
+  );
+}
+
+function getActiveTaxInvoice(doc: QuotationDoc): TaxInvoiceRecord | null {
+  if (Array.isArray(doc.invoices) && doc.invoices.length > 0) {
+    return (
+      doc.invoices.find((inv) => inv.status !== "CANCELLED") || doc.invoices[0]
+    );
+  }
+  if (doc.order?.invoice?.invoiceNumber) {
+    return {
+      id: doc.order.invoice.id || doc.order.id,
+      invoiceNumber: doc.order.invoice.invoiceNumber,
+      status:
+        (doc.order.invoice.status as TaxInvoiceRecord["status"]) || "ISSUED",
+      paidAmount: doc.order.invoice.paidAmount ?? 0,
+      totalAmount: doc.order.invoice.totalAmount ?? doc.grandTotal,
+      createdAt: doc.order.invoice.createdAt || doc.convertedAt || doc.createdAt,
+    };
+  }
+  return null;
+}
+
+function getDefaultPhaseForStatus(
+  status: DocStage,
+  doc?: QuotationDoc,
+): DocumentPhase {
+  if (status === "CONVERTED" || (doc && getActiveTaxInvoice(doc))) {
+    return "INVOICE";
+  }
+  if (status === "ACCEPTED" || (doc && getActiveProforma(doc))) {
+    return "PROFORMA";
+  }
+  return "QUOTE";
+}
+
+function getProformaNumber(quoteNumber: string, doc?: QuotationDoc): string {
+  const activePi = doc ? getActiveProforma(doc) : null;
+  if (activePi?.proformaNumber) return activePi.proformaNumber;
+  if (quoteNumber.includes("-QT-")) {
+    return quoteNumber.replace("-QT-", "-PI-");
+  }
+  return `PI-${quoteNumber}`;
+}
+
+function getInvoiceNumberDisplay(doc: QuotationDoc): string {
+  const activeInv = getActiveTaxInvoice(doc);
+  if (activeInv?.invoiceNumber) {
+    return activeInv.invoiceNumber;
+  }
+  if (doc.order?.orderNumber) {
+    return `INV-${doc.order.orderNumber}`;
+  }
+  return "PENDING CONVERSION";
+}
+
+function getPhaseLabel(status: DocStage): {
+  label: string;
+  classes: string;
+} {
+  if (status === "CONVERTED") {
+    return {
+      label: "Phase 3 · Tax Invoice",
+      classes: "bg-purple-50 text-purple-700 border-purple-200/80",
+    };
+  }
+  if (status === "ACCEPTED") {
+    return {
+      label: "Phase 2 · Proforma Invoice",
+      classes: "bg-emerald-50 text-emerald-700 border-emerald-200/80",
+    };
+  }
+  return {
+    label: "Phase 1 · Quotation",
+    classes: "bg-slate-50 text-slate-600 border-slate-200/80",
+  };
+}
+
+function buildSharePayload(doc: QuotationDoc, phase: DocumentPhase) {
+  const docLabel =
+    phase === "QUOTE"
+      ? "Official Quotation"
+      : phase === "PROFORMA"
+        ? "Proforma Invoice"
+        : "Tax Invoice";
+  const docRef =
+    phase === "QUOTE"
+      ? doc.quoteNumber
+      : phase === "PROFORMA"
+        ? getProformaNumber(doc.quoteNumber, doc)
+        : getInvoiceNumberDisplay(doc);
+
+  const itemsText = (doc.items || [])
+    .map(
+      (it, idx) =>
+        `${idx + 1}. ${it.productName}${it.productSku ? ` (${it.productSku})` : ""} — ${it.quantity} NOS x ₹${(it.unitPrice || 0).toLocaleString("en-IN")} = ₹${(it.total || it.unitPrice * it.quantity).toLocaleString("en-IN")}`,
+    )
+    .join("\n");
+
+  const lines = [
+    `Hello ${doc.customerName},`,
+    ``,
+    `Please find your *${docLabel}* from *Prayog India* for *${doc.companyName}*:`,
+    `• Document No: ${docRef}`,
+    ...(phase !== "QUOTE" ? [`• Ref Quote: ${doc.quoteNumber}`] : []),
+    ...(phase === "INVOICE" && doc.order?.orderNumber
+      ? [`• Order No: ${doc.order.orderNumber}`]
+      : []),
+    `• Valid Until: ${new Date(doc.validUntil).toLocaleDateString("en-IN")}`,
+    ``,
+    `*Items Summary:*`,
+    itemsText,
+    ``,
+    `• Sub Total: ₹${(doc.subtotal || 0).toLocaleString("en-IN")}`,
+    ...(doc.discountAmount > 0
+      ? [`• Discount: -₹${doc.discountAmount.toLocaleString("en-IN")}`]
+      : []),
+    `• GST (${doc.taxRate || 18}%): ₹${(doc.taxAmount || 0).toLocaleString("en-IN")}`,
+    ...(doc.shippingCharge > 0
+      ? [`• Shipping: ₹${doc.shippingCharge.toLocaleString("en-IN")}`]
+      : []),
+    `*Total Amount: ₹${(doc.grandTotal || 0).toLocaleString("en-IN")}*`,
+    ...(phase === "PROFORMA"
+      ? [
+          ``,
+          `*Bank Transfer / NEFT / RTGS Details:*`,
+          `Beneficiary: Prayog India Robotics Pvt. Ltd.`,
+          `A/C: 50200048192044 | IFSC: HDFC0000412`,
+        ]
+      : []),
+    ``,
+    `Regards,`,
+    `Prayog India B2B Team`,
+  ];
+
+  const body = lines.join("\n");
+  const subject = `Prayog India ${docLabel} - ${docRef} (${doc.companyName})`;
+  const digits = (doc.customerPhone || "").replace(/\D/g, "");
+  const waPhone =
+    digits.length === 10 ? `91${digits}` : digits;
+
+  return {
+    waUrl: waPhone
+      ? `https://wa.me/${waPhone}?text=${encodeURIComponent(body)}`
+      : null,
+    mailUrl: doc.customerEmail
+      ? `mailto:${doc.customerEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+      : null,
+  };
 }
 
 function getItemProductLink(
@@ -119,7 +352,273 @@ export default function QuotationsPage() {
   const [quotations, setQuotations] = useState<QuotationDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedDoc, setSelectedDoc] = useState<QuotationDoc | null>(null);
+  const [docPhase, setDocPhase] = useState<DocumentPhase>("QUOTE");
   const [isCreatingNew, setIsCreatingNew] = useState(false);
+  const [isEditingDoc, setIsEditingDoc] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editForm, setEditForm] = useState({
+    institutionType: "Corporate",
+    storeId: "ranchi",
+    companyName: "",
+    customerName: "",
+    customerPhone: "",
+    customerEmail: "",
+    gstin: "",
+    billingAddress: "",
+    shippingAddress: "",
+    validUntil: "",
+    taxRate: 18,
+    shippingCharge: 0,
+    terms: "",
+  });
+  const [editItems, setEditItems] = useState<QuotationItem[]>([]);
+
+  const [showProformaModal, setShowProformaModal] = useState(false);
+  const [generatingProforma, setGeneratingProforma] = useState(false);
+  const [proformaAdjustments, setProformaAdjustments] = useState({
+    shippingCharge: 0,
+    validUntil: "",
+    terms: "",
+  });
+  const [showRevisionModal, setShowRevisionModal] = useState(false);
+  const [compareRevA, setCompareRevA] = useState<string>("");
+  const [compareRevB, setCompareRevB] = useState<string>("");
+
+  const openDoc = (doc: QuotationDoc, forcedPhase?: DocumentPhase) => {
+    setSelectedDoc(doc);
+    setDocPhase(forcedPhase ?? getDefaultPhaseForStatus(doc.status, doc));
+    setIsEditingDoc(false);
+    setShowProformaModal(false);
+    setShowRevisionModal(false);
+  };
+
+  const handleOpenProformaModal = () => {
+    if (!selectedDoc) return;
+    const existingPi = getActiveProforma(selectedDoc);
+    if (existingPi) {
+      setDocPhase("PROFORMA");
+      return;
+    }
+    setProformaAdjustments({
+      shippingCharge: selectedDoc.shippingCharge ?? 0,
+      validUntil: selectedDoc.validUntil
+        ? new Date(selectedDoc.validUntil).toISOString().split("T")[0]
+        : "",
+      terms: selectedDoc.terms || "",
+    });
+    setShowProformaModal(true);
+  };
+
+  const handleGenerateProforma = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDoc) return;
+    setGeneratingProforma(true);
+    try {
+      const latestRev =
+        selectedDoc.revisions?.find((r) => r.isApproved) ||
+        selectedDoc.revisions?.[0];
+      const res = await fetch(
+        `/api/admin/quotations/${selectedDoc.id}/proforma`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            shippingCharge: Number(proformaAdjustments.shippingCharge) || 0,
+            validUntil: proformaAdjustments.validUntil || undefined,
+            terms: proformaAdjustments.terms,
+            revisionId: latestRev?.id,
+          }),
+        },
+      );
+      const data = await res.json();
+      if (data.success && data.data) {
+        const pi = data.data as ProformaInvoiceRecord;
+        setSelectedDoc((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: prev.status === "CONVERTED" ? "CONVERTED" : "ACCEPTED",
+                shippingCharge: pi.shippingCharge ?? prev.shippingCharge,
+                grandTotal: pi.grandTotal ?? prev.grandTotal,
+                terms: pi.terms ?? prev.terms,
+                proformaInvoices: data.alreadyExists
+                  ? prev.proformaInvoices
+                  : [pi, ...(prev.proformaInvoices || [])],
+              }
+            : prev,
+        );
+        setShowProformaModal(false);
+        setDocPhase("PROFORMA");
+        fetchQuotations();
+      } else {
+        alert(data.message || "Failed to generate Proforma Invoice");
+      }
+    } catch {
+      alert("Network error generating Proforma Invoice");
+    } finally {
+      setGeneratingProforma(false);
+    }
+  };
+
+  const handleProformaStatusUpdate = async (
+    proformaId: string,
+    status: ProformaInvoiceRecord["status"],
+  ) => {
+    if (!selectedDoc) return;
+    try {
+      const res = await fetch(
+        `/api/admin/quotations/${selectedDoc.id}/proforma`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ proformaId, status }),
+        },
+      );
+      const data = await res.json();
+      if (data.success && data.data) {
+        const updatedPi = data.data as ProformaInvoiceRecord;
+        setSelectedDoc((prev) =>
+          prev
+            ? {
+                ...prev,
+                proformaInvoices: (prev.proformaInvoices || []).map((p) =>
+                  p.id === updatedPi.id ? updatedPi : p,
+                ),
+              }
+            : prev,
+        );
+        fetchQuotations();
+      } else {
+        alert(data.message || "Failed to update Proforma status");
+      }
+    } catch {
+      alert("Error updating Proforma status");
+    }
+  };
+
+  const handleTaxInvoiceStatusUpdate = async (
+    invoiceId: string,
+    status: TaxInvoiceRecord["status"],
+  ) => {
+    if (!selectedDoc) return;
+    try {
+      const res = await fetch(
+        `/api/admin/quotations/${selectedDoc.id}/invoice`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ invoiceId, status }),
+        },
+      );
+      const data = await res.json();
+      if (data.success && data.data) {
+        const updatedInv = data.data as TaxInvoiceRecord;
+        setSelectedDoc((prev) =>
+          prev
+            ? {
+                ...prev,
+                invoices: (prev.invoices || []).map((inv) =>
+                  inv.id === updatedInv.id ? updatedInv : inv,
+                ),
+              }
+            : prev,
+        );
+        fetchQuotations();
+      } else {
+        alert(data.message || "Failed to update Tax Invoice status");
+      }
+    } catch {
+      alert("Error updating Tax Invoice status");
+    }
+  };
+
+  const startEditingDoc = () => {
+    if (!selectedDoc) return;
+    setEditForm({
+      institutionType: selectedDoc.institutionType || "Corporate",
+      storeId: selectedDoc.storeId || "ranchi",
+      companyName: selectedDoc.companyName || "",
+      customerName: selectedDoc.customerName || "",
+      customerPhone: selectedDoc.customerPhone || "",
+      customerEmail: selectedDoc.customerEmail || "",
+      gstin: selectedDoc.gstin || "",
+      billingAddress: selectedDoc.billingAddress || "",
+      shippingAddress: selectedDoc.shippingAddress || "",
+      validUntil: selectedDoc.validUntil
+        ? new Date(selectedDoc.validUntil).toISOString().split("T")[0]
+        : "",
+      taxRate: selectedDoc.taxRate ?? 18,
+      shippingCharge: selectedDoc.shippingCharge ?? 0,
+      terms: selectedDoc.terms || "",
+    });
+    setEditItems(
+      (selectedDoc.items || []).map((it) => ({
+        productId: it.productId,
+        productName: it.productName || "",
+        productSku: it.productSku || "",
+        unitPrice: it.unitPrice ?? 0,
+        quantity: it.quantity ?? 1,
+        discountPct: it.discountPct ?? 0,
+        taxRate: it.taxRate ?? selectedDoc.taxRate ?? 18,
+      })),
+    );
+    setIsEditingDoc(true);
+  };
+
+  const editTotals = useMemo(() => {
+    let subtotal = 0;
+    let totalDiscount = 0;
+    for (const item of editItems) {
+      const qty = Math.max(1, Number(item.quantity) || 1);
+      const price = Number(item.unitPrice) || 0;
+      const discPct = Math.max(0, Math.min(100, Number(item.discountPct) || 0));
+      const gross = qty * price;
+      const disc = Math.round(gross * (discPct / 100) * 100) / 100;
+      subtotal += gross;
+      totalDiscount += disc;
+    }
+    const netTaxable = subtotal - totalDiscount;
+    const taxRateNum = Number(editForm.taxRate) || 0;
+    const taxAmount = Math.round(netTaxable * (taxRateNum / 100) * 100) / 100;
+    const ship = Number(editForm.shippingCharge) || 0;
+    const grandTotal = Math.round((netTaxable + taxAmount + ship) * 100) / 100;
+    return { subtotal, totalDiscount, taxAmount, grandTotal };
+  }, [editItems, editForm.taxRate, editForm.shippingCharge]);
+
+  const handleSaveEditedDoc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDoc) return;
+    if (editItems.length === 0) {
+      alert("Please add at least one product item.");
+      return;
+    }
+    setSavingEdit(true);
+    try {
+      const res = await fetch(`/api/admin/quotations/${selectedDoc.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...editForm,
+          taxRate: Number(editForm.taxRate) || 0,
+          shippingCharge: Number(editForm.shippingCharge) || 0,
+          items: editItems,
+          revisionReason: "Updated customer details, products & pricing",
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setSelectedDoc(data.data);
+        setIsEditingDoc(false);
+        fetchQuotations();
+      } else {
+        alert(data.message || "Failed to save changes");
+      }
+    } catch {
+      alert("Error saving quotation changes");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [storeFilter, setStoreFilter] = useState("all");
@@ -236,6 +735,9 @@ export default function QuotationsPage() {
       if (data.success) {
         setIsCreatingNew(false);
         fetchQuotations();
+        if (data.data) {
+          openDoc(data.data, "QUOTE");
+        }
       } else {
         alert(data.message || "Failed to create quotation");
       }
@@ -259,6 +761,11 @@ export default function QuotationsPage() {
       if (data.success) {
         if (selectedDoc?.id === id) {
           setSelectedDoc(data.data);
+          if (newStatus === "ACCEPTED") {
+            setDocPhase("PROFORMA");
+          } else if (newStatus === "CONVERTED") {
+            setDocPhase("INVOICE");
+          }
         }
         fetchQuotations();
       } else {
@@ -287,11 +794,21 @@ export default function QuotationsPage() {
         alert(`Success! Order #${data.data?.order?.orderNumber} created.`);
         fetchQuotations();
         if (selectedDoc?.id === id) {
+          const createdInv = data.data?.invoice as TaxInvoiceRecord | undefined;
           setSelectedDoc({
             ...selectedDoc,
             status: "CONVERTED",
-            order: data.data?.order,
+            invoices: createdInv
+              ? [createdInv, ...(selectedDoc.invoices || [])]
+              : selectedDoc.invoices,
+            order: data.data?.order
+              ? {
+                  ...data.data.order,
+                  invoice: data.data?.invoice || null,
+                }
+              : selectedDoc.order,
           });
+          setDocPhase("INVOICE");
         }
       } else {
         alert(data.message || "Failed to convert to order");
@@ -398,10 +915,72 @@ export default function QuotationsPage() {
     });
   }, [quotations, statusFilter, searchQuery]);
 
+  const handleKpiSelect = (nextStatus: string) => {
+    setStatusFilter(nextStatus);
+    setIsCreatingNew(false);
+    setSelectedDoc(null);
+  };
+
+  const kpiCards = [
+    {
+      id: "all",
+      label: "Total B2B Enquiries",
+      count: totalCount,
+      valueClass: "text-slate-900",
+      isActive: !isCreatingNew && !selectedDoc && statusFilter === "all",
+    },
+    {
+      id: "REQUESTED",
+      label: "New User Inquiries",
+      count: requestedCount,
+      valueClass: "text-amber-600",
+      isActive: !isCreatingNew && !selectedDoc && statusFilter === "REQUESTED",
+    },
+    {
+      id: "SENT",
+      label: "Proposals Sent",
+      count: sentCount,
+      valueClass: "text-blue-600",
+      isActive: !isCreatingNew && !selectedDoc && statusFilter === "SENT",
+    },
+    {
+      id: "ACCEPTED",
+      label: "Won / Converted Orders",
+      count: acceptedCount,
+      valueClass: "text-emerald-600",
+      isActive:
+        !isCreatingNew &&
+        !selectedDoc &&
+        (statusFilter === "ACCEPTED" || statusFilter === "CONVERTED"),
+    },
+  ];
+
   return (
     <div className="space-y-6">
+      <style>{`
+        @media print {
+          body * { visibility: hidden !important; }
+          #quotation-print-sheet, #quotation-print-sheet * { visibility: visible !important; }
+          #quotation-print-sheet {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 16px !important;
+            border: none !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+          }
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+        }
+      `}</style>
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
             B2B Enquiries &amp; Quotations
@@ -424,70 +1003,34 @@ export default function QuotationsPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div
-          onClick={() => setStatusFilter("all")}
-          className={`p-4 rounded-xl border transition-colors duration-150 cursor-pointer ${
-            statusFilter === "all"
-              ? "bg-slate-50/80 border-[#003E7E] ring-1 ring-[#003E7E]/20"
-              : "bg-white border-slate-200/90 hover:border-slate-300"
-          }`}
-        >
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Total B2B Enquiries
-          </span>
-          <div className="text-2xl font-bold text-slate-900 mt-1">
-            {totalCount}
-          </div>
-        </div>
-
-        <div
-          onClick={() => setStatusFilter("REQUESTED")}
-          className={`p-4 rounded-xl border transition-colors duration-150 cursor-pointer ${
-            statusFilter === "REQUESTED"
-              ? "bg-slate-50/80 border-[#003E7E] ring-1 ring-[#003E7E]/20"
-              : "bg-white border-slate-200/90 hover:border-slate-300"
-          }`}
-        >
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            New User Inquiries
-          </span>
-          <div className="text-2xl font-bold text-amber-600 mt-1">
-            {requestedCount}
-          </div>
-        </div>
-
-        <div
-          onClick={() => setStatusFilter("SENT")}
-          className={`p-4 rounded-xl border transition-colors duration-150 cursor-pointer ${
-            statusFilter === "SENT"
-              ? "bg-slate-50/80 border-[#003E7E] ring-1 ring-[#003E7E]/20"
-              : "bg-white border-slate-200/90 hover:border-slate-300"
-          }`}
-        >
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Proposals Sent
-          </span>
-          <div className="text-2xl font-bold text-blue-600 mt-1">
-            {sentCount}
-          </div>
-        </div>
-
-        <div
-          onClick={() => setStatusFilter("ACCEPTED")}
-          className={`p-4 rounded-xl border transition-colors duration-150 cursor-pointer ${
-            statusFilter === "ACCEPTED" || statusFilter === "CONVERTED"
-              ? "bg-slate-50/80 border-[#003E7E] ring-1 ring-[#003E7E]/20"
-              : "bg-white border-slate-200/90 hover:border-slate-300"
-          }`}
-        >
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Won / Converted Orders
-          </span>
-          <div className="text-2xl font-bold text-emerald-600 mt-1">
-            {acceptedCount}
-          </div>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 print:hidden">
+        {kpiCards.map((card) => (
+          <button
+            key={card.id}
+            type="button"
+            aria-pressed={card.isActive}
+            onClick={() => handleKpiSelect(card.id)}
+            className={`p-4 rounded-xl border transition-all duration-150 cursor-pointer text-left w-full ${
+              card.isActive
+                ? "bg-slate-50/90 border-[#003E7E] ring-1 ring-[#003E7E]/20 shadow-xs"
+                : "bg-white border-slate-200/90 hover:border-slate-300 hover:bg-slate-50/40"
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                {card.label}
+              </span>
+              {card.isActive && (
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#003E7E] bg-[#003E7E]/10 px-1.5 py-0.5 rounded">
+                  Active
+                </span>
+              )}
+            </div>
+            <div className={`text-2xl font-bold mt-1 ${card.valueClass}`}>
+              {card.count}
+            </div>
+          </button>
+        ))}
       </div>
 
       {/* Main Content Area */}
@@ -521,18 +1064,22 @@ export default function QuotationsPage() {
               <label className="text-[11px] font-bold text-slate-700">
                 Institution / Organization Type
               </label>
-              <select
+              <input
+                type="text"
+                list="institution-type-options"
                 value={instType}
                 onChange={(e) => setInstType(e.target.value)}
+                placeholder="Select or type organization type..."
                 className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none"
-              >
-                <option value="School">School / ATL Lab</option>
-                <option value="College">College / Polytechnic</option>
-                <option value="University">University Research Lab</option>
-                <option value="Corporate">Corporate / Enterprise</option>
-                <option value="STEM Lab">STEM / Robotics Lab</option>
-                <option value="Government / Tender">Government / Tender</option>
-              </select>
+              />
+              <datalist id="institution-type-options">
+                <option value="School / ATL Lab" />
+                <option value="College / Polytechnic" />
+                <option value="University Research Lab" />
+                <option value="Corporate / Enterprise" />
+                <option value="STEM / Robotics Lab" />
+                <option value="Government / Tender" />
+              </datalist>
             </div>
 
             <div className="space-y-1">
@@ -884,7 +1431,7 @@ export default function QuotationsPage() {
       ) : selectedDoc ? (
         /* Document Viewer & Printable Sheet */
         <div className="space-y-6">
-          <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3 print:hidden">
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setSelectedDoc(null)}
@@ -901,6 +1448,17 @@ export default function QuotationsPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {/* Edit Details & Pricing button */}
+              {selectedDoc.status !== "CONVERTED" && !isEditingDoc && (
+                <button
+                  type="button"
+                  onClick={startEditingDoc}
+                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Pencil className="w-3.5 h-3.5" /> Edit Details &amp; Pricing
+                </button>
+              )}
+
               {/* Send Quote button if in DRAFT / REQUESTED / UNDER_REVIEW */}
               {["DRAFT", "REQUESTED", "UNDER_REVIEW", "NEGOTIATION"].includes(
                 selectedDoc.status,
@@ -919,26 +1477,42 @@ export default function QuotationsPage() {
                 </button>
               )}
 
-              {/* Mark as Accepted button */}
-              {["SENT", "VIEWED", "NEGOTIATION"].includes(
+              {/* Document History / Revisions */}
+              <button
+                type="button"
+                onClick={() => {
+                  const revs = selectedDoc.revisions || [];
+                  setCompareRevA(revs[0]?.id || "");
+                  setCompareRevB(revs[1]?.id || revs[0]?.id || "");
+                  setShowRevisionModal(true);
+                }}
+                className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>
+                  Document History ({selectedDoc.revisions?.length || 1})
+                </span>
+              </button>
+
+              {/* Generate Proforma Invoice (opens confirmation modal, or opens existing PI) */}
+              {!["REJECTED", "CANCELLED", "EXPIRED"].includes(
+                selectedDoc.status,
+              ) &&
+                !getActiveProforma(selectedDoc) && (
+                  <button
+                    type="button"
+                    onClick={handleOpenProformaModal}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Generate Proforma
+                    Invoice
+                  </button>
+                )}
+
+              {/* Generate Tax Invoice (directly from Quotation or after Proforma Invoice) */}
+              {!["CONVERTED", "REJECTED", "CANCELLED", "EXPIRED"].includes(
                 selectedDoc.status,
               ) && (
-                <button
-                  onClick={() =>
-                    handleStatusUpdate(
-                      selectedDoc.id,
-                      "ACCEPTED",
-                      "Marked accepted by admin",
-                    )
-                  }
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Mark Accepted
-                </button>
-              )}
-
-              {/* Convert to Order button */}
-              {selectedDoc.status === "ACCEPTED" && (
                 <button
                   onClick={() => handleConvertToOrder(selectedDoc.id)}
                   disabled={convertingLoading}
@@ -946,7 +1520,9 @@ export default function QuotationsPage() {
                 >
                   <ShoppingBag className="w-4 h-4" />
                   <span>
-                    {convertingLoading ? "Converting..." : "Convert to Order →"}
+                    {convertingLoading
+                      ? "Generating Tax Invoice..."
+                      : "Generate Tax Invoice →"}
                   </span>
                 </button>
               )}
@@ -954,15 +1530,56 @@ export default function QuotationsPage() {
               {selectedDoc.status === "CONVERTED" && selectedDoc.order && (
                 <span className="bg-purple-100 text-purple-800 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Order: {selectedDoc.order.orderNumber}</span>
+                  <span>
+                    {getInvoiceNumberDisplay(selectedDoc)} • Order:{" "}
+                    {selectedDoc.order.orderNumber}
+                  </span>
                 </span>
               )}
+
+              {(() => {
+                const { waUrl, mailUrl } = buildSharePayload(
+                  selectedDoc,
+                  docPhase,
+                );
+                return (
+                  <>
+                    {waUrl && (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
+                        title={`Send ${docPhase} via WhatsApp`}
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" /> WhatsApp
+                      </a>
+                    )}
+                    {mailUrl && (
+                      <a
+                        href={mailUrl}
+                        className="bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
+                        title={`Send ${docPhase} via Email`}
+                      >
+                        <Mail className="w-3.5 h-3.5" /> Email
+                      </a>
+                    )}
+                  </>
+                );
+              })()}
 
               <button
                 onClick={() => window.print()}
                 className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1 cursor-pointer"
               >
-                <Printer className="w-3.5 h-3.5" /> Export PDF
+                <Printer className="w-3.5 h-3.5" />
+                <span>
+                  {docPhase === "QUOTE"
+                    ? "Print Quote"
+                    : docPhase === "PROFORMA"
+                      ? "Print Proforma"
+                      : "Print Tax Invoice"}
+                </span>
               </button>
 
               <button
@@ -977,198 +1594,1764 @@ export default function QuotationsPage() {
             </div>
           </div>
 
-          {/* Printable Letterhead */}
-          <div
-            id="quotation-print-sheet"
-            className="p-8 border border-slate-200 rounded-3xl bg-white space-y-6 font-sans shadow-sm"
-          >
-            <div className="flex justify-between items-start border-b border-slate-200 pb-4">
-              <div>
-                <h2 className="text-2xl font-black text-slate-900 tracking-wide">
-                  PRAYOG INDIA
-                </h2>
-                <p className="text-xs text-slate-500 font-medium">
-                  Official Robotics, UAV &amp; STEM Institutional Solutions
-                  Provider
-                </p>
-                <p className="text-[11px] text-slate-400 font-mono">
-                  {selectedDoc.store?.name || "Ranchi Central Hub"} • GSTIN:
-                  20AABCP1234F1Z9 • Email: b2b@prayogindia.in
-                </p>
-              </div>
+          {/* Document Journey — Interconnected Lifecycle */}
+          {(() => {
+            const activePi = getActiveProforma(selectedDoc);
+            const activeInv = getActiveTaxInvoice(selectedDoc);
+            const revs = selectedDoc.revisions || [];
+            const latestRev =
+              revs.find((r) => r.id === selectedDoc.approvedRevisionId) ||
+              revs.find((r) => r.isApproved) ||
+              revs[0] ||
+              null;
 
-              <div className="text-right text-xs font-mono">
-                <span className="font-black text-slate-900 block text-base">
-                  {selectedDoc.quoteNumber}
-                </span>
-                <span className="text-slate-500 block">
-                  Date:{" "}
-                  {new Date(selectedDoc.createdAt).toLocaleDateString("en-IN")}
-                </span>
-                <span className="text-rose-600 font-bold block">
-                  Valid Until:{" "}
-                  {new Date(selectedDoc.validUntil).toLocaleDateString("en-IN")}
-                </span>
-              </div>
-            </div>
+            return (
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-3 print:hidden">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-[#003E7E]" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                      Document Journey
+                    </h3>
+                  </div>
+                  <span className="text-[11px] text-slate-500">
+                    Quotation → Revisions → Proforma Invoice → Tax Invoice
+                  </span>
+                </div>
 
-            <div className="grid grid-cols-2 gap-6 text-xs">
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-1">
-                <span className="font-bold text-slate-400 uppercase text-[10px] block">
-                  Customer / Institution
-                </span>
-                <h4 className="font-bold text-sm text-slate-900">
-                  {selectedDoc.companyName}
-                </h4>
-                <p className="text-slate-600">
-                  Attn: {selectedDoc.customerName} ({selectedDoc.customerPhone})
-                </p>
-                <p className="text-slate-600">{selectedDoc.customerEmail}</p>
-                {selectedDoc.gstin && (
-                  <p className="font-mono font-bold text-slate-700">
-                    GSTIN: {selectedDoc.gstin}
-                  </p>
-                )}
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+                  {/* 1. Original Quotation */}
+                  <div
+                    className={`p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${
+                      docPhase === "QUOTE"
+                        ? "border-[#003E7E] bg-[#003E7E]/5 ring-1 ring-[#003E7E]/20"
+                        : "border-slate-200 bg-white"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          1. Original Quotation
+                        </span>
+                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
+                          {selectedDoc.status}
+                        </span>
+                      </div>
+                      <p className="font-mono text-xs font-bold text-slate-900 mt-1">
+                        {selectedDoc.quoteNumber}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {new Date(selectedDoc.createdAt).toLocaleDateString(
+                          "en-IN",
+                        )}{" "}
+                        •{" "}
+                        <span className="font-mono font-semibold text-slate-800">
+                          ₹
+                          {(selectedDoc.grandTotal || 0).toLocaleString(
+                            "en-IN",
+                          )}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setDocPhase("QUOTE")}
+                        className="text-[11px] font-semibold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                      >
+                        View
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDocPhase("QUOTE");
+                          setTimeout(() => window.print(), 50);
+                        }}
+                        className="text-[11px] font-semibold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                      >
+                        PDF
+                      </button>
+                    </div>
+                  </div>
 
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-1">
-                <span className="font-bold text-slate-400 uppercase text-[10px] block">
-                  Shipping &amp; Delivery
-                </span>
-                <p className="text-slate-700 leading-relaxed font-medium">
-                  {selectedDoc.shippingAddress ||
-                    selectedDoc.billingAddress ||
-                    "Campus Delivery via Surface Express"}
-                </p>
-                <p className="text-slate-500 text-[11px]">
-                  Fulfilled by:{" "}
-                  <strong>
-                    {selectedDoc.store?.name || "Ranchi Central Hub"}
-                  </strong>
-                </p>
-              </div>
-            </div>
-
-            {/* Product items table */}
-            <div className="border border-slate-200 rounded-2xl overflow-hidden">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 font-bold text-slate-700">
-                  <tr>
-                    <th className="p-3">#</th>
-                    <th className="p-3">Item Description</th>
-                    <th className="p-3">SKU</th>
-                    <th className="p-3 text-right">Agreed Unit Rate</th>
-                    <th className="p-3 text-center">Qty</th>
-                    <th className="p-3 text-center">Discount</th>
-                    <th className="p-3 text-right">Line Total</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium">
-                  {selectedDoc.items?.map((item, idx) => {
-                    const link = getItemProductLink(item, selectedDoc.notes);
-                    return (
-                      <tr key={idx}>
-                        <td className="p-3 text-slate-400">{idx + 1}</td>
-                        <td className="p-3 font-bold text-slate-900">
-                          <div className="space-y-1">
-                            <span className="text-slate-900 text-xs font-bold block">
-                              {item.productName}
-                            </span>
-                            {link && (
-                              <a
-                                href={link}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#00AEEF] hover:text-[#0096D6] hover:underline bg-sky-50 border border-sky-200/80 px-2 py-0.5 rounded-md transition-colors"
-                                title="Open User Provided Product Link"
-                              >
-                                <ExternalLink className="w-3 h-3 shrink-0" />
-                                <span className="max-w-[260px] sm:max-w-xs truncate">
-                                  {link}
-                                </span>
-                              </a>
-                            )}
-                          </div>
-                        </td>
-                        <td className="p-3 font-mono text-slate-500">
-                          {item.productSku}
-                        </td>
-                        <td className="p-3 text-right font-mono">
-                          ₹{item.unitPrice?.toLocaleString("en-IN")}
-                        </td>
-                        <td className="p-3 text-center font-bold">
-                          {item.quantity}
-                        </td>
-                        <td className="p-3 text-center text-emerald-600">
-                          {item.discountPct}%
-                        </td>
-                        <td className="p-3 text-right font-mono font-bold">
+                  {/* 2. Latest Revision */}
+                  <div className="p-3 rounded-xl border border-slate-200 bg-white flex flex-col justify-between gap-2">
+                    <div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          2. Latest Revision
+                        </span>
+                        {latestRev?.isApproved ? (
+                          <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">
+                            Approved
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">
+                            {revs.length || 1} Revs
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-mono text-xs font-bold text-slate-900 mt-1">
+                        Revision #{latestRev?.revisionNumber || 1}
+                      </p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {latestRev?.createdAt
+                          ? new Date(latestRev.createdAt).toLocaleDateString(
+                              "en-IN",
+                            )
+                          : new Date(selectedDoc.updatedAt || selectedDoc.createdAt).toLocaleDateString(
+                              "en-IN",
+                            )}{" "}
+                        •{" "}
+                        <span className="font-mono font-semibold text-slate-800">
                           ₹
                           {(
-                            item.total || item.unitPrice * item.quantity
+                            latestRev?.grandTotal ?? selectedDoc.grandTotal ?? 0
                           ).toLocaleString("en-IN")}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                        </span>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCompareRevA(revs[0]?.id || "");
+                          setCompareRevB(revs[1]?.id || revs[0]?.id || "");
+                          setShowRevisionModal(true);
+                        }}
+                        className="text-[11px] font-semibold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer flex items-center gap-1"
+                      >
+                        <GitCompare className="w-3 h-3" /> History &amp; Compare
+                      </button>
+                    </div>
+                  </div>
 
-            {/* Calculations */}
-            <div className="flex justify-end">
-              <div className="w-80 space-y-1.5 text-xs text-slate-600">
-                <div className="flex justify-between">
-                  <span>Subtotal:</span>
-                  <span className="font-mono font-bold text-slate-900">
-                    ₹{selectedDoc.subtotal?.toLocaleString("en-IN")}
-                  </span>
-                </div>
-                {selectedDoc.discountAmount > 0 && (
-                  <div className="flex justify-between text-emerald-600">
-                    <span>Discount:</span>
-                    <span className="font-mono font-bold">
-                      -₹{selectedDoc.discountAmount?.toLocaleString("en-IN")}
-                    </span>
+                  {/* 3. Proforma Invoice */}
+                  <div
+                    className={`p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${
+                      docPhase === "PROFORMA"
+                        ? "border-[#003E7E] bg-[#003E7E]/5 ring-1 ring-[#003E7E]/20"
+                        : activePi
+                          ? "border-slate-200 bg-white"
+                          : "border-dashed border-slate-200 bg-slate-50/60"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          3. Proforma Invoice
+                        </span>
+                        {activePi ? (
+                          <select
+                            value={activePi.status}
+                            onChange={(e) =>
+                              handleProformaStatusUpdate(
+                                activePi.id,
+                                e.target
+                                  .value as ProformaInvoiceRecord["status"],
+                              )
+                            }
+                            className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer"
+                          >
+                            <option value="DRAFT">DRAFT</option>
+                            <option value="ISSUED">ISSUED</option>
+                            <option value="SENT">SENT</option>
+                            <option value="PAID">PAID</option>
+                            <option value="CANCELLED">CANCELLED</option>
+                          </select>
+                        ) : (
+                          <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                            Not Issued
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-mono text-xs font-bold text-slate-900 mt-1 truncate">
+                        {activePi
+                          ? activePi.proformaNumber
+                          : "Pending Generation"}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {activePi ? (
+                          <>
+                            {new Date(activePi.createdAt).toLocaleDateString(
+                              "en-IN",
+                            )}{" "}
+                            •{" "}
+                            <span className="font-mono font-semibold text-slate-800">
+                              ₹{(activePi.grandTotal || 0).toLocaleString("en-IN")}
+                            </span>
+                          </>
+                        ) : (
+                          "Generate from approved quote"
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 pt-1">
+                      {activePi ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setDocPhase("PROFORMA")}
+                            className="text-[11px] font-semibold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                          >
+                            View
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDocPhase("PROFORMA");
+                              setTimeout(() => window.print(), 50);
+                            }}
+                            className="text-[11px] font-semibold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                          >
+                            PDF
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleOpenProformaModal}
+                          className="text-[11px] font-semibold px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                        >
+                          Generate Proforma
+                        </button>
+                      )}
+                    </div>
                   </div>
-                )}
-                <div className="flex justify-between">
-                  <span>GST ({selectedDoc.taxRate}%):</span>
-                  <span className="font-mono font-bold text-slate-900">
-                    ₹{selectedDoc.taxAmount?.toLocaleString("en-IN")}
-                  </span>
-                </div>
-                {selectedDoc.shippingCharge > 0 && (
-                  <div className="flex justify-between">
-                    <span>Freight / Shipping:</span>
-                    <span className="font-mono font-bold text-slate-900">
-                      ₹{selectedDoc.shippingCharge?.toLocaleString("en-IN")}
-                    </span>
+
+                  {/* 4. Tax Invoice */}
+                  <div
+                    className={`p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${
+                      docPhase === "INVOICE"
+                        ? "border-[#003E7E] bg-[#003E7E]/5 ring-1 ring-[#003E7E]/20"
+                        : activeInv
+                          ? "border-slate-200 bg-white"
+                          : "border-dashed border-slate-200 bg-slate-50/60"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          4. Tax Invoice
+                        </span>
+                        {activeInv ? (
+                          <select
+                            value={activeInv.status || "ISSUED"}
+                            onChange={(e) =>
+                              handleTaxInvoiceStatusUpdate(
+                                activeInv.id,
+                                e.target.value as TaxInvoiceRecord["status"],
+                              )
+                            }
+                            className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 border border-purple-200 cursor-pointer"
+                          >
+                            <option value="DRAFT">DRAFT</option>
+                            <option value="ISSUED">ISSUED</option>
+                            <option value="PARTIALLY_PAID">
+                              PARTIALLY PAID
+                            </option>
+                            <option value="PAID">PAID</option>
+                            <option value="OVERDUE">OVERDUE</option>
+                            <option value="CANCELLED">CANCELLED</option>
+                          </select>
+                        ) : (
+                          <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                            Not Issued
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-mono text-xs font-bold text-slate-900 mt-1 truncate">
+                        {activeInv
+                          ? activeInv.invoiceNumber
+                          : "Pending Conversion"}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {activeInv ? (
+                          <>
+                            {new Date(activeInv.createdAt).toLocaleDateString(
+                              "en-IN",
+                            )}{" "}
+                            •{" "}
+                            <span className="font-mono font-semibold text-slate-800">
+                              ₹
+                              {(
+                                activeInv.totalAmount ||
+                                selectedDoc.grandTotal ||
+                                0
+                              ).toLocaleString("en-IN")}
+                            </span>
+                          </>
+                        ) : (
+                          "Generate directly or after Proforma"
+                        )}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 pt-1">
+                      {activeInv ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setDocPhase("INVOICE")}
+                            className="text-[11px] font-semibold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                          >
+                            View
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDocPhase("INVOICE");
+                              setTimeout(() => window.print(), 50);
+                            }}
+                            className="text-[11px] font-semibold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                          >
+                            PDF
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleConvertToOrder(selectedDoc.id)}
+                          disabled={
+                            convertingLoading ||
+                            ["REJECTED", "CANCELLED", "EXPIRED"].includes(
+                              selectedDoc.status,
+                            )
+                          }
+                          className="text-[11px] font-semibold px-2.5 py-1 rounded bg-purple-600 hover:bg-purple-700 text-white cursor-pointer disabled:opacity-60"
+                        >
+                          {convertingLoading
+                            ? "Generating..."
+                            : "Generate Tax Invoice"}
+                        </button>
+                      )}
+                    </div>
                   </div>
-                )}
-                <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-black text-slate-900">
-                  <span>Grand Total:</span>
-                  <span className="font-mono text-[#00AEEF]">
-                    ₹{selectedDoc.grandTotal?.toLocaleString("en-IN")}
-                  </span>
                 </div>
               </div>
-            </div>
+            );
+          })()}
 
-            {/* Commercial Terms */}
-            <div className="border-t border-slate-200 pt-4 text-xs space-y-3">
-              {selectedDoc.terms && (
+          {/* Generate Proforma Invoice Confirmation Modal */}
+          {showProformaModal && (
+            <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 print:hidden">
+              <form
+                onSubmit={handleGenerateProforma}
+                className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-xl w-full p-6 space-y-4"
+              >
+                <div className="flex items-start justify-between border-b border-slate-200 pb-3">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      Generate Proforma Invoice
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      From Quotation{" "}
+                      <span className="font-mono font-semibold text-slate-700">
+                        {selectedDoc.quoteNumber}
+                      </span>{" "}
+                      (Rev #
+                      {selectedDoc.revisions?.[0]?.revisionNumber || 1}) •{" "}
+                      {selectedDoc.companyName}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowProformaModal(false)}
+                    className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Customer:</span>
+                    <span className="font-semibold text-slate-900">
+                      {selectedDoc.customerName} ({selectedDoc.customerPhone})
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Line Items:</span>
+                    <span className="font-semibold text-slate-900">
+                      {selectedDoc.items?.length || 0} items (Subtotal ₹
+                      {(selectedDoc.subtotal || 0).toLocaleString("en-IN")})
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">
+                      GST ({selectedDoc.taxRate || 18}%):
+                    </span>
+                    <span className="font-mono font-semibold text-slate-900">
+                      ₹{(selectedDoc.taxAmount || 0).toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Shipping / Freight Adjustment (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={proformaAdjustments.shippingCharge}
+                      onChange={(e) =>
+                        setProformaAdjustments((p) => ({
+                          ...p,
+                          shippingCharge: parseFloat(e.target.value) || 0,
+                        }))
+                      }
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 font-mono text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Proforma Valid Until
+                    </label>
+                    <input
+                      type="date"
+                      value={proformaAdjustments.validUntil}
+                      onChange={(e) =>
+                        setProformaAdjustments((p) => ({
+                          ...p,
+                          validUntil: e.target.value,
+                        }))
+                      }
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <div className="text-xs">
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Payment &amp; Proforma Terms
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={proformaAdjustments.terms}
+                    onChange={(e) =>
+                      setProformaAdjustments((p) => ({
+                        ...p,
+                        terms: e.target.value,
+                      }))
+                    }
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-slate-200">
+                  <div className="text-xs">
+                    <span className="text-slate-500">Proforma Total: </span>
+                    <span className="font-mono font-black text-sm text-[#003E7E]">
+                      ₹
+                      {(
+                        (selectedDoc.subtotal || 0) -
+                        (selectedDoc.discountAmount || 0) +
+                        (selectedDoc.taxAmount || 0) +
+                        (Number(proformaAdjustments.shippingCharge) || 0)
+                      ).toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowProformaModal(false)}
+                      className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={generatingProforma}
+                      className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      {generatingProforma
+                        ? "Generating..."
+                        : "Confirm & Generate Proforma"}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* Revision History & Comparison Modal */}
+          {showRevisionModal && (() => {
+            const revs = selectedDoc.revisions || [];
+            const activeRevId = compareRevA || revs[0]?.id || "";
+            const selectedRev =
+              revs.find((r) => r.id === activeRevId) || revs[0] || null;
+            const isComparing = revs.length >= 2 && compareRevB && compareRevB !== activeRevId;
+
+            const parseSnap = (rev: QuotationRevisionRecord | null) => {
+              if (!rev?.snapshotJson) return {} as Record<string, unknown>;
+              try {
+                return JSON.parse(rev.snapshotJson) as Record<string, unknown>;
+              } catch {
+                return {} as Record<string, unknown>;
+              }
+            };
+
+            const fmtCurrency = (val: unknown) =>
+              `₹${Number(val || 0).toLocaleString("en-IN", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}`;
+
+            const selectedSnap = parseSnap(selectedRev);
+            const selectedSnapItems = Array.isArray(selectedSnap.items)
+              ? (selectedSnap.items as QuotationItem[])
+              : selectedDoc.items || [];
+
+            return (
+              <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4 print:hidden">
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-5xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+                  {/* Modal Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-slate-200 bg-slate-50/70">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <History className="w-4 h-4 text-[#003E7E]" />
+                        <h3 className="text-base font-bold text-slate-900">
+                          Revision History &amp; Audit Trail
+                        </h3>
+                        <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-200/80 text-slate-800">
+                          {selectedDoc.quoteNumber}
+                        </span>
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-[#003E7E] border border-blue-200">
+                          {revs.length || 1}{" "}
+                          {(revs.length || 1) === 1 ? "Revision" : "Revisions"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Every edit &amp; status transition is preserved as an
+                        immutable snapshot under the same Quotation ID.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowRevisionModal(false)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* 2-Pane Body: Left Timeline, Right Snapshot / Comparison */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 flex-1 min-h-0 overflow-hidden">
+                    {/* Left Pane: Vertical Revision Timeline */}
+                    <div className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-slate-200 overflow-y-auto p-4 sm:p-5 space-y-3 bg-slate-50/40">
+                      <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-500 px-1">
+                        <span>Timeline (Newest First)</span>
+                        {revs.length >= 2 && (
+                          <span className="text-[#003E7E]">
+                            Click to inspect
+                          </span>
+                        )}
+                      </div>
+
+                      {revs.length === 0 ? (
+                        <div className="p-4 rounded-xl border border-[#003E7E]/30 bg-white space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="font-mono font-bold text-xs text-slate-900">
+                              Revision #1 · Original
+                            </span>
+                            <span className="font-mono font-bold text-xs text-slate-900">
+                              {fmtCurrency(selectedDoc.grandTotal)}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500">
+                            Initial quotation created on{" "}
+                            {new Date(selectedDoc.createdAt).toLocaleString(
+                              "en-IN",
+                            )}
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="relative pl-4 space-y-3 before:content-[''] before:absolute before:left-[7px] before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-200">
+                          {revs.map((rev, idx) => {
+                            const isSelected = rev.id === activeRevId;
+                            const prevRev = revs[idx + 1];
+                            const revTotal =
+                              typeof rev.grandTotal === "number"
+                                ? rev.grandTotal
+                                : Number(parseSnap(rev).grandTotal ?? selectedDoc.grandTotal ?? 0);
+                            const prevTotal = prevRev
+                              ? typeof prevRev.grandTotal === "number"
+                                ? prevRev.grandTotal
+                                : Number(parseSnap(prevRev).grandTotal ?? 0)
+                              : null;
+                            const delta =
+                              prevTotal !== null ? revTotal - prevTotal : null;
+
+                            return (
+                              <div key={rev.id} className="relative">
+                                <span
+                                  className={`absolute -left-4 top-4 w-3.5 h-3.5 rounded-full border-2 ${
+                                    isSelected
+                                      ? "bg-[#003E7E] border-white ring-2 ring-[#003E7E]/30"
+                                      : rev.isApproved
+                                        ? "bg-emerald-500 border-white"
+                                        : "bg-slate-300 border-white"
+                                  }`}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setCompareRevA(rev.id)}
+                                  className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
+                                    isSelected
+                                      ? "bg-white border-[#003E7E] ring-1 ring-[#003E7E]/20 shadow-xs"
+                                      : "bg-white/80 border-slate-200 hover:border-slate-300 hover:bg-white"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="font-mono font-bold text-xs text-slate-900">
+                                        Revision #{rev.revisionNumber}
+                                      </span>
+                                      {idx === 0 && (
+                                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-blue-50 text-[#003E7E]">
+                                          Latest
+                                        </span>
+                                      )}
+                                      {rev.isApproved && (
+                                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">
+                                          Approved
+                                        </span>
+                                      )}
+                                    </div>
+                                    <span className="font-mono font-bold text-xs text-slate-900">
+                                      {fmtCurrency(revTotal)}
+                                    </span>
+                                  </div>
+
+                                  <p className="text-xs text-slate-700 leading-snug">
+                                    {rev.changeNotes || "Quotation updated"}
+                                  </p>
+
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-500">
+                                    <span className="font-medium">
+                                      By{" "}
+                                      <strong className="text-slate-700">
+                                        {rev.changedByName || rev.changedByRole}
+                                      </strong>
+                                    </span>
+                                    <div className="flex items-center gap-2">
+                                      {delta !== null && Math.abs(delta) > 0.01 && (
+                                        <span
+                                          className={`font-mono font-bold text-[10px] px-1.5 py-0.5 rounded ${
+                                            delta > 0
+                                              ? "bg-amber-50 text-amber-700"
+                                              : "bg-emerald-50 text-emerald-700"
+                                          }`}
+                                        >
+                                          {delta > 0 ? "+" : ""}
+                                          {fmtCurrency(delta)}
+                                        </span>
+                                      )}
+                                      <span>
+                                        {new Date(rev.createdAt).toLocaleString(
+                                          "en-IN",
+                                          {
+                                            day: "2-digit",
+                                            month: "short",
+                                            hour: "2-digit",
+                                            minute: "2-digit",
+                                          },
+                                        )}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Right Pane: Snapshot Inspector & Side-by-Side Comparison */}
+                    <div className="lg:col-span-7 overflow-y-auto p-4 sm:p-6 space-y-4 text-xs">
+                      {revs.length >= 2 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+                          <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                            <GitCompare className="w-3.5 h-3.5 text-[#003E7E]" />
+                            Compare with another revision:
+                          </span>
+                          <select
+                            value={compareRevB}
+                            onChange={(e) => setCompareRevB(e.target.value)}
+                            className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-mono bg-slate-50"
+                          >
+                            <option value="">Inspect Selected Only</option>
+                            {revs
+                              .filter((r) => r.id !== activeRevId)
+                              .map((r) => (
+                                <option key={r.id} value={r.id}>
+                                  Compare vs Rev #{r.revisionNumber}
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {isComparing ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {[activeRevId, compareRevB].map((revId, colIdx) => {
+                            const rev = revs.find((r) => r.id === revId) || null;
+                            const snap = parseSnap(rev);
+                            const snapItems = Array.isArray(snap.items)
+                              ? (snap.items as QuotationItem[])
+                              : [];
+                            return (
+                              <div
+                                key={`${revId}-${colIdx}`}
+                                className="p-4 rounded-xl border border-slate-200 bg-slate-50/40 space-y-3"
+                              >
+                                <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                                  <div>
+                                    <span className="font-mono font-bold text-slate-900 block">
+                                      Revision #{rev?.revisionNumber || "-"}
+                                    </span>
+                                    <span className="text-[11px] text-slate-500">
+                                      {String(
+                                        snap.status || selectedDoc.status,
+                                      )}
+                                    </span>
+                                  </div>
+                                  <span className="font-mono font-bold text-sm text-[#003E7E]">
+                                    {fmtCurrency(
+                                      rev?.grandTotal ?? snap.grandTotal ?? 0,
+                                    )}
+                                  </span>
+                                </div>
+                                <div className="space-y-1 text-[11px] text-slate-600">
+                                  <div className="flex justify-between">
+                                    <span>Subtotal:</span>
+                                    <span className="font-mono font-semibold text-slate-900">
+                                      {fmtCurrency(
+                                        rev?.subtotal ?? snap.subtotal ?? 0,
+                                      )}
+                                    </span>
+                                  </div>
+                                  <div className="flex justify-between">
+                                    <span>Discount:</span>
+                                    <span className="font-mono font-semibold text-emerald-700">
+                                      -
+                                      {fmtCurrency(
+                                        rev?.discountAmount ??
+                                          snap.discountAmount ??
+                                          0,
+                                      )}
+                                    </span>
+                                  </div>
+                                  <div className="flex justify-between">
+                                    <span>GST:</span>
+                                    <span className="font-mono font-semibold text-slate-900">
+                                      {fmtCurrency(
+                                        rev?.taxAmount ?? snap.taxAmount ?? 0,
+                                      )}
+                                    </span>
+                                  </div>
+                                </div>
+                                {snapItems.length > 0 && (
+                                  <div className="border-t border-slate-200 pt-2 space-y-1.5">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                                      Line Items ({snapItems.length})
+                                    </span>
+                                    {snapItems.map((it, idx) => (
+                                      <div
+                                        key={idx}
+                                        className="flex justify-between text-[11px] text-slate-700"
+                                      >
+                                        <span className="truncate pr-2">
+                                          {it.productName} ({it.quantity}x)
+                                        </span>
+                                        <span className="font-mono shrink-0">
+                                          {fmtCurrency(it.unitPrice)}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="space-y-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+                            <div>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                                Snapshot Details
+                              </span>
+                              <h4 className="text-sm font-bold text-slate-900 mt-0.5">
+                                Revision #{selectedRev?.revisionNumber || 1} —{" "}
+                                {String(
+                                  selectedSnap.companyName ||
+                                    selectedDoc.companyName,
+                                )}
+                              </h4>
+                              <p className="text-[11px] text-slate-500">
+                                Status:{" "}
+                                <strong className="text-slate-800">
+                                  {String(
+                                    selectedSnap.status || selectedDoc.status,
+                                  )}
+                                </strong>{" "}
+                                • Attn:{" "}
+                                {String(
+                                  selectedSnap.customerName ||
+                                    selectedDoc.customerName,
+                                )}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                                Snapshot Total
+                              </span>
+                              <span className="font-mono text-base font-black text-[#003E7E]">
+                                {fmtCurrency(
+                                  selectedRev?.grandTotal ??
+                                    selectedSnap.grandTotal ??
+                                    selectedDoc.grandTotal,
+                                )}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="border border-slate-200 rounded-xl overflow-hidden">
+                            <table className="w-full text-left text-[11px]">
+                              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                                <tr>
+                                  <th className="py-2 px-3">Item</th>
+                                  <th className="py-2 px-3 text-center">Qty</th>
+                                  <th className="py-2 px-3 text-right">Rate</th>
+                                  <th className="py-2 px-3 text-right">
+                                    Disc %
+                                  </th>
+                                  <th className="py-2 px-3 text-right">
+                                    Total
+                                  </th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100">
+                                {selectedSnapItems.map((it, idx) => {
+                                  const qty = it.quantity || 1;
+                                  const lineTotal =
+                                    it.total ??
+                                    qty *
+                                      (it.unitPrice || 0) *
+                                      (1 - (it.discountPct || 0) / 100);
+                                  return (
+                                    <tr key={idx}>
+                                      <td className="py-2 px-3 font-medium text-slate-900">
+                                        {it.productName}
+                                      </td>
+                                      <td className="py-2 px-3 text-center font-mono">
+                                        {qty}
+                                      </td>
+                                      <td className="py-2 px-3 text-right font-mono">
+                                        {fmtCurrency(it.unitPrice)}
+                                      </td>
+                                      <td className="py-2 px-3 text-right font-mono text-emerald-700">
+                                        {it.discountPct || 0}%
+                                      </td>
+                                      <td className="py-2 px-3 text-right font-mono font-semibold text-slate-900">
+                                        {fmtCurrency(lineTotal)}
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+
+                          <div className="flex justify-end">
+                            <div className="w-64 space-y-1 text-[11px] bg-slate-50 border border-slate-200 rounded-xl p-3">
+                              <div className="flex justify-between text-slate-600">
+                                <span>Subtotal:</span>
+                                <span className="font-mono font-semibold text-slate-900">
+                                  {fmtCurrency(
+                                    selectedRev?.subtotal ??
+                                      selectedSnap.subtotal ??
+                                      selectedDoc.subtotal,
+                                  )}
+                                </span>
+                              </div>
+                              <div className="flex justify-between text-emerald-700">
+                                <span>Discount:</span>
+                                <span className="font-mono font-semibold">
+                                  -
+                                  {fmtCurrency(
+                                    selectedRev?.discountAmount ??
+                                      selectedSnap.discountAmount ??
+                                      selectedDoc.discountAmount,
+                                  )}
+                                </span>
+                              </div>
+                              <div className="flex justify-between text-slate-600">
+                                <span>GST:</span>
+                                <span className="font-mono font-semibold text-slate-900">
+                                  {fmtCurrency(
+                                    selectedRev?.taxAmount ??
+                                      selectedSnap.taxAmount ??
+                                      selectedDoc.taxAmount,
+                                  )}
+                                </span>
+                              </div>
+                              <div className="flex justify-between border-t border-slate-200 pt-1.5 text-xs font-bold text-slate-900">
+                                <span>Grand Total:</span>
+                                <span className="font-mono text-[#003E7E]">
+                                  {fmtCurrency(
+                                    selectedRev?.grandTotal ??
+                                      selectedSnap.grandTotal ??
+                                      selectedDoc.grandTotal,
+                                  )}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Printable Letterhead — Official Prayog India Invoice Template (or Edit Mode) */}
+          {isEditingDoc ? (
+            <form
+              onSubmit={handleSaveEditedDoc}
+              className="max-w-5xl mx-auto bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6"
+            >
+              <div className="flex items-center justify-between border-b border-slate-200 pb-4">
                 <div>
-                  <span className="font-bold text-slate-800 block mb-1">
-                    Commercial Terms &amp; Conditions:
-                  </span>
-                  <p className="bg-slate-50 p-3 rounded-xl border border-slate-100 text-slate-600 whitespace-pre-line leading-relaxed font-sans">
-                    {selectedDoc.terms}
+                  <h2 className="text-lg font-bold text-slate-900">
+                    Edit Quotation / Proforma Details &amp; Pricing
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Update customer details, products, unit rates, discounts,
+                    GST, and terms for {selectedDoc.quoteNumber}.
                   </p>
                 </div>
-              )}
-            </div>
-          </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingDoc(false)}
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 flex items-center gap-1 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" /> Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingEdit}
+                    className="px-4 py-1.5 rounded-lg bg-[#0084FF] hover:bg-[#0070DB] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-60"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{savingEdit ? "Saving..." : "Save Changes"}</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Customer & Institution Details */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Company / Institution Name *
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={editForm.companyName}
+                    onChange={(e) =>
+                      setEditForm((p) => ({ ...p, companyName: e.target.value }))
+                    }
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0084FF]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Contact Person *
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={editForm.customerName}
+                    onChange={(e) =>
+                      setEditForm((p) => ({
+                        ...p,
+                        customerName: e.target.value,
+                      }))
+                    }
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0084FF]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Contact Phone *
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={editForm.customerPhone}
+                    onChange={(e) =>
+                      setEditForm((p) => ({
+                        ...p,
+                        customerPhone: e.target.value,
+                      }))
+                    }
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 font-mono focus:outline-none focus:border-[#0084FF]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Email *
+                  </label>
+                  <input
+                    required
+                    type="email"
+                    value={editForm.customerEmail}
+                    onChange={(e) =>
+                      setEditForm((p) => ({
+                        ...p,
+                        customerEmail: e.target.value,
+                      }))
+                    }
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0084FF]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Customer GSTIN
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.gstin}
+                    onChange={(e) =>
+                      setEditForm((p) => ({ ...p, gstin: e.target.value }))
+                    }
+                    placeholder="Optional"
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 font-mono focus:outline-none focus:border-[#0084FF]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Valid Until
+                  </label>
+                  <input
+                    type="date"
+                    value={editForm.validUntil}
+                    onChange={(e) =>
+                      setEditForm((p) => ({ ...p, validUntil: e.target.value }))
+                    }
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0084FF]"
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Shipping / Billing Address
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.shippingAddress}
+                    onChange={(e) =>
+                      setEditForm((p) => ({
+                        ...p,
+                        shippingAddress: e.target.value,
+                        billingAddress: e.target.value,
+                      }))
+                    }
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-none focus:border-[#0084FF]"
+                  />
+                </div>
+              </div>
+
+              {/* Editable Products & Pricing Table */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Products, Unit Rates &amp; Discounts
+                  </h3>
+                  <div className="flex items-center gap-2">
+                    <select
+                      onChange={(e) => {
+                        const prod = PRODUCTS.find(
+                          (p: Product) => p.id === e.target.value,
+                        );
+                        if (prod) {
+                          setEditItems((prev) => [
+                            ...prev,
+                            {
+                              productId: prod.id,
+                              productName: prod.name,
+                              productSku: prod.sku,
+                              unitPrice: prod.price,
+                              quantity: 1,
+                              discountPct: 0,
+                            },
+                          ]);
+                          e.target.value = "";
+                        }
+                      }}
+                      className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#003E7E]"
+                      defaultValue=""
+                    >
+                      <option value="">+ Add Catalog Product...</option>
+                      {PRODUCTS.map((p: Product) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} (₹{p.price})
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditItems((prev) => [
+                          ...prev,
+                          {
+                            productName: "Custom Hardware / Kit",
+                            productSku: "PRG-CUSTOM",
+                            unitPrice: 0,
+                            quantity: 1,
+                            discountPct: 0,
+                          },
+                        ])
+                      }
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                    >
+                      + Custom Item
+                    </button>
+                  </div>
+                </div>
+
+                <div className="border border-slate-200 rounded-xl overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                      <tr>
+                        <th className="p-2.5">Product Description</th>
+                        <th className="p-2.5 w-32">SKU</th>
+                        <th className="p-2.5 w-28">Rate (₹)</th>
+                        <th className="p-2.5 w-20">Qty</th>
+                        <th className="p-2.5 w-24">Disc %</th>
+                        <th className="p-2.5 w-28 text-right">Line Total</th>
+                        <th className="p-2.5 w-12 text-center">Del</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {editItems.map((item, idx) => {
+                        const qty = Math.max(1, Number(item.quantity) || 1);
+                        const rate = Number(item.unitPrice) || 0;
+                        const disc = Math.max(
+                          0,
+                          Math.min(100, Number(item.discountPct) || 0),
+                        );
+                        const lineTotal =
+                          qty * rate * (1 - disc / 100);
+                        return (
+                          <tr key={idx}>
+                            <td className="p-2">
+                              <input
+                                type="text"
+                                required
+                                value={item.productName}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setEditItems((prev) =>
+                                    prev.map((it, i) =>
+                                      i === idx
+                                        ? { ...it, productName: val }
+                                        : it,
+                                    ),
+                                  );
+                                }}
+                                className="w-full border border-slate-200 rounded px-2 py-1.5 text-slate-900 font-medium"
+                              />
+                            </td>
+                            <td className="p-2">
+                              <input
+                                type="text"
+                                value={item.productSku}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setEditItems((prev) =>
+                                    prev.map((it, i) =>
+                                      i === idx
+                                        ? { ...it, productSku: val }
+                                        : it,
+                                    ),
+                                  );
+                                }}
+                                className="w-full border border-slate-200 rounded px-2 py-1.5 font-mono text-slate-700"
+                              />
+                            </td>
+                            <td className="p-2">
+                              <input
+                                type="number"
+                                min="0"
+                                step="any"
+                                value={item.unitPrice}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value) || 0;
+                                  setEditItems((prev) =>
+                                    prev.map((it, i) =>
+                                      i === idx ? { ...it, unitPrice: val } : it,
+                                    ),
+                                  );
+                                }}
+                                className="w-full border border-slate-200 rounded px-2 py-1.5 font-mono font-bold text-slate-900"
+                              />
+                            </td>
+                            <td className="p-2">
+                              <input
+                                type="number"
+                                min="1"
+                                value={item.quantity}
+                                onChange={(e) => {
+                                  const val = Math.max(
+                                    1,
+                                    parseInt(e.target.value, 10) || 1,
+                                  );
+                                  setEditItems((prev) =>
+                                    prev.map((it, i) =>
+                                      i === idx ? { ...it, quantity: val } : it,
+                                    ),
+                                  );
+                                }}
+                                className="w-full border border-slate-200 rounded px-2 py-1.5 font-mono font-bold text-center text-slate-900"
+                              />
+                            </td>
+                            <td className="p-2">
+                              <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="any"
+                                value={item.discountPct}
+                                onChange={(e) => {
+                                  const val = Math.max(
+                                    0,
+                                    Math.min(100, parseFloat(e.target.value) || 0),
+                                  );
+                                  setEditItems((prev) =>
+                                    prev.map((it, i) =>
+                                      i === idx
+                                        ? { ...it, discountPct: val }
+                                        : it,
+                                    ),
+                                  );
+                                }}
+                                className="w-full border border-slate-200 rounded px-2 py-1.5 font-mono text-center text-emerald-700 font-semibold"
+                              />
+                            </td>
+                            <td className="p-2 text-right font-mono font-bold text-slate-900">
+                              ₹{Math.round(lineTotal).toLocaleString("en-IN")}
+                            </td>
+                            <td className="p-2 text-center">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEditItems((prev) =>
+                                    prev.filter((_, i) => i !== idx),
+                                  )
+                                }
+                                className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer"
+                                title="Remove Item"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Tax, Shipping, Terms & Live Summary */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2 text-xs">
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        GST Rate (%)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="28"
+                        step="any"
+                        value={editForm.taxRate}
+                        onChange={(e) =>
+                          setEditForm((p) => ({
+                            ...p,
+                            taxRate: parseFloat(e.target.value) || 0,
+                          }))
+                        }
+                        className="w-full border border-slate-200 rounded-lg px-3 py-2 font-mono text-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        Shipping / Freight (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={editForm.shippingCharge}
+                        onChange={(e) =>
+                          setEditForm((p) => ({
+                            ...p,
+                            shippingCharge: parseFloat(e.target.value) || 0,
+                          }))
+                        }
+                        className="w-full border border-slate-200 rounded-lg px-3 py-2 font-mono text-slate-900"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Terms &amp; Conditions
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={editForm.terms}
+                      onChange={(e) =>
+                        setEditForm((p) => ({ ...p, terms: e.target.value }))
+                      }
+                      className="w-full border border-slate-200 rounded-lg px-3 py-2 text-slate-900"
+                    />
+                  </div>
+                </div>
+
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2 h-fit">
+                  <div className="flex justify-between text-slate-600">
+                    <span>Subtotal:</span>
+                    <span className="font-mono font-bold text-slate-900">
+                      ₹{editTotals.subtotal.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-emerald-700">
+                    <span>Discount:</span>
+                    <span className="font-mono font-bold">
+                      -₹{editTotals.totalDiscount.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-slate-600">
+                    <span>GST ({editForm.taxRate}%):</span>
+                    <span className="font-mono font-bold text-slate-900">
+                      ₹{editTotals.taxAmount.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-slate-600">
+                    <span>Shipping:</span>
+                    <span className="font-mono font-bold text-slate-900">
+                      ₹{Number(editForm.shippingCharge || 0).toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-black text-slate-900">
+                    <span>Grand Total:</span>
+                    <span className="font-mono text-[#0084FF]">
+                      ₹{editTotals.grandTotal.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </form>
+          ) : (() => {
+            const storeCodeLower = (
+              selectedDoc.store?.code || "ranchi"
+            ).toLowerCase() as StoreId;
+            const storeMeta = STORES[storeCodeLower] || STORES.ranchi;
+            const totalQty = (selectedDoc.items || []).reduce(
+              (sum, it) => sum + (it.quantity || 1),
+              0,
+            );
+            const itemsSubtotal = (selectedDoc.items || []).reduce(
+              (sum, it) => sum + (it.total || it.unitPrice * it.quantity),
+              0,
+            );
+            const discountAmt = selectedDoc.discountAmount || 0;
+            const discountPct =
+              discountAmt > 0 && itemsSubtotal > 0
+                ? Number(((discountAmt / itemsSubtotal) * 100).toFixed(2))
+                : 0;
+            const docTitle =
+              docPhase === "QUOTE"
+                ? "Quotation"
+                : docPhase === "PROFORMA"
+                  ? "Proforma Invoice"
+                  : "Tax Invoice";
+            const docNumberLabel =
+              docPhase === "QUOTE"
+                ? "Quotation No"
+                : docPhase === "PROFORMA"
+                  ? "Proforma No"
+                  : "Invoice No";
+            const docNumberValue =
+              docPhase === "QUOTE"
+                ? selectedDoc.quoteNumber
+                : docPhase === "PROFORMA"
+                  ? getProformaNumber(selectedDoc.quoteNumber, selectedDoc)
+                  : getInvoiceNumberDisplay(selectedDoc);
+            const formattedDocDate = new Date(
+              docPhase === "INVOICE" && selectedDoc.convertedAt
+                ? selectedDoc.convertedAt
+                : selectedDoc.createdAt,
+            ).toLocaleString("en-GB", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: true,
+            });
+            const formattedValidUntil = new Date(
+              selectedDoc.validUntil,
+            ).toLocaleDateString("en-GB", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+            });
+            const amountWords = numberToIndianWords(
+              Math.round(selectedDoc.grandTotal || 0),
+            );
+            const addressLine =
+              selectedDoc.shippingAddress || selectedDoc.billingAddress || "";
+
+            return (
+              <div
+                id="quotation-print-sheet"
+                className="max-w-[820px] mx-auto bg-white border border-slate-200 shadow-sm p-6 sm:p-8 text-[12px] text-slate-800 leading-[1.4]"
+              >
+                {/* Header */}
+                <div className="border-b border-slate-200 pb-3">
+                  <div className="mb-1">
+                    <PrayogLogo size="md" />
+                  </div>
+                  <div className="text-[11px] text-slate-700 max-w-[460px] uppercase">
+                    {storeMeta.address ||
+                      "PLOT 42, TECH INNOVATION CORRIDOR, MAIN ROAD, RANCHI, JH - 834001"}
+                  </div>
+                  <div className="text-[11px] text-slate-800 font-mono font-semibold">
+                    +91 {storeMeta.phone || "8709789641"}
+                  </div>
+                  <div className="text-[11px] text-slate-900 font-mono font-bold">
+                    GSTIN: 20ALEPH2363L1ZE
+                  </div>
+                </div>
+
+                {/* Centered Document Title */}
+                <div className="text-center text-[#0084FF] text-[17px] font-bold my-2.5">
+                  {docTitle}
+                </div>
+
+                {/* Meta Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-3 text-[12px]">
+                  <div>
+                    <div className="font-bold text-slate-900">Bill To</div>
+                    <div className="font-bold text-[14px] text-slate-900">
+                      {selectedDoc.companyName}
+                    </div>
+                    <div className="font-semibold text-slate-800">
+                      Attn: {selectedDoc.customerName}
+                    </div>
+                    {selectedDoc.customerPhone && (
+                      <div className="font-mono">
+                        {selectedDoc.customerPhone}
+                      </div>
+                    )}
+                    {selectedDoc.customerEmail && (
+                      <div className="text-slate-600">
+                        {selectedDoc.customerEmail}
+                      </div>
+                    )}
+                    {selectedDoc.gstin && (
+                      <div className="font-mono">
+                        GSTIN: {selectedDoc.gstin}
+                      </div>
+                    )}
+                    {addressLine && (
+                      <div className="text-slate-600 text-[11px] mt-0.5">
+                        {addressLine}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="sm:text-right space-y-0.5">
+                    <div>
+                      <strong>{docNumberLabel} :</strong>{" "}
+                      <span className="font-mono font-semibold">
+                        {docNumberValue}
+                      </span>
+                    </div>
+                    {docPhase !== "QUOTE" && (
+                      <div>
+                        <strong>Ref Quote :</strong>{" "}
+                        <span className="font-mono">
+                          {selectedDoc.quoteNumber}
+                        </span>
+                      </div>
+                    )}
+                    {docPhase === "INVOICE" &&
+                      selectedDoc.order?.orderNumber && (
+                        <div>
+                          <strong>Order No :</strong>{" "}
+                          <span className="font-mono font-semibold">
+                            {selectedDoc.order.orderNumber}
+                          </span>
+                        </div>
+                      )}
+                    <div>
+                      <strong>Created On :</strong>{" "}
+                      <span className="font-mono">{formattedDocDate}</span>
+                    </div>
+                    {docPhase !== "INVOICE" && (
+                      <div>
+                        <strong>Valid Until :</strong>{" "}
+                        <span className="font-mono">{formattedValidUntil}</span>
+                      </div>
+                    )}
+                    <div>
+                      <strong>Store :</strong>{" "}
+                      {storeMeta.name || "Ranchi Central Hub"} (
+                      {storeCodeLower.toUpperCase()})
+                    </div>
+                    <div>
+                      <strong>Channel :</strong> B2B Institutional
+                    </div>
+                  </div>
+                </div>
+
+                {/* Items Table */}
+                <div className="overflow-x-auto my-3">
+                  <table className="w-full border-collapse border border-slate-400">
+                    <thead>
+                      <tr className="bg-[#0084FF] text-white text-[11px] font-bold">
+                        <th className="py-1.5 px-2.5 text-center w-9 border-r border-white/25">
+                          #
+                        </th>
+                        <th className="py-1.5 px-2.5 text-left border-r border-white/25">
+                          ITEM NAMES
+                        </th>
+                        <th className="py-1.5 px-2.5 text-center w-20 border-r border-white/25">
+                          QTY
+                        </th>
+                        <th className="py-1.5 px-2.5 text-right w-22 border-r border-white/25">
+                          RATE
+                        </th>
+                        <th className="py-1.5 px-2.5 text-right w-24 border-r border-white/25">
+                          DISC
+                        </th>
+                        <th className="py-1.5 px-2.5 text-right w-24">TOTAL</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedDoc.items?.map((item, idx) => {
+                        const qty = item.quantity || 1;
+                        const lineRaw = item.unitPrice * qty;
+                        const lineTotal = item.total || lineRaw;
+                        const lineDiscAmt = Math.max(0, lineRaw - lineTotal);
+                        const link = getItemProductLink(
+                          item,
+                          selectedDoc.notes,
+                        );
+                        return (
+                          <tr key={idx}>
+                            <td className="py-2 px-2.5 text-center font-mono border-b border-r border-slate-300 align-top">
+                              {idx + 1}
+                            </td>
+                            <td className="py-2 px-2.5 border-b border-r border-slate-300 align-top">
+                              <div>
+                                {item.productSku
+                                  ? `[${item.productSku}] `
+                                  : ""}
+                                {item.productName}
+                              </div>
+                              {link && (
+                                <a
+                                  href={link}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[10px] text-[#0084FF] hover:underline mt-0.5 print:hidden"
+                                >
+                                  <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                  <span className="max-w-[240px] truncate">
+                                    {link}
+                                  </span>
+                                </a>
+                              )}
+                            </td>
+                            <td className="py-2 px-2.5 text-center font-mono border-b border-r border-slate-300 align-top">
+                              {qty} NOS
+                            </td>
+                            <td className="py-2 px-2.5 text-right font-mono border-b border-r border-slate-300 align-top">
+                              {item.unitPrice?.toLocaleString("en-IN")}
+                            </td>
+                            <td className="py-2 px-2.5 text-right font-mono border-b border-r border-slate-300 align-top">
+                              <div>
+                                {lineDiscAmt > 0
+                                  ? lineDiscAmt.toFixed(2)
+                                  : "0.00"}
+                              </div>
+                              {(item.discountPct || 0) > 0 && (
+                                <div className="text-[10px] text-slate-500">
+                                  ({item.discountPct}%)
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-2 px-2.5 text-right font-mono border-b border-slate-300 align-top">
+                              {lineTotal.toLocaleString("en-IN")}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      <tr className="font-bold border-t border-slate-400">
+                        <td className="py-2 px-2.5 border-r border-slate-300" />
+                        <td className="py-2 px-2.5 border-r border-slate-300">
+                          Total
+                        </td>
+                        <td className="py-2 px-2.5 text-center font-mono border-r border-slate-300">
+                          {totalQty}
+                        </td>
+                        <td className="py-2 px-2.5 border-r border-slate-300" />
+                        <td className="py-2 px-2.5 text-right font-mono border-r border-slate-300">
+                          ₹{discountAmt.toLocaleString("en-IN")}
+                        </td>
+                        <td className="py-2 px-2.5 text-right font-mono">
+                          ₹{itemsSubtotal.toLocaleString("en-IN")}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Bottom Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-3 text-[12px]">
+                  <div className="space-y-3">
+                    <div>
+                      <div className="font-bold text-slate-900">
+                        {docPhase === "QUOTE"
+                          ? "Quotation Amount In Words"
+                          : docPhase === "PROFORMA"
+                            ? "Proforma Amount In Words"
+                            : "Invoice Amount In Words"}
+                      </div>
+                      <div className="text-slate-800 capitalize mt-0.5">
+                        {amountWords}
+                      </div>
+                    </div>
+
+                    {docPhase === "PROFORMA" && (
+                      <div className="border border-slate-200 bg-slate-50/70 p-2.5 text-[11px] space-y-0.5">
+                        <div className="font-bold text-slate-900">
+                          Bank Transfer / NEFT / RTGS Details
+                        </div>
+                        <div>
+                          Beneficiary:{" "}
+                          <strong>Prayog India Robotics Pvt. Ltd.</strong>
+                        </div>
+                        <div className="font-mono">
+                          A/C: 50200048192044 • IFSC: HDFC0000412
+                        </div>
+                        <div className="text-slate-600">
+                          Remark: Quote{" "}
+                          <span className="font-mono font-semibold">
+                            {getProformaNumber(selectedDoc.quoteNumber, selectedDoc)}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {selectedDoc.terms && (
+                      <div className="text-[11px] text-slate-600">
+                        <div className="font-bold text-slate-900 mb-0.5">
+                          Terms &amp; Conditions
+                        </div>
+                        <div className="whitespace-pre-line leading-relaxed">
+                          {selectedDoc.terms}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between py-0.5">
+                      <span>
+                        Sub Total{" "}
+                        <span className="text-[10px] text-slate-500">
+                          without Tax
+                        </span>
+                      </span>
+                      <span className="font-mono">
+                        ₹{selectedDoc.subtotal?.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <div className="flex justify-between py-0.5">
+                      <span>Cash Discount</span>
+                      <span className="font-mono">
+                        ₹{discountAmt.toLocaleString("en-IN")}
+                        {discountPct > 0 ? ` (${discountPct}%)` : ""}
+                      </span>
+                    </div>
+                    <div className="flex justify-between py-0.5 text-[11px] text-slate-600">
+                      <span>GST ({selectedDoc.taxRate || 18}%)</span>
+                      <span className="font-mono">
+                        ₹{selectedDoc.taxAmount?.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    {docPhase === "INVOICE" && (
+                      <div className="flex justify-between py-0.5 text-[10px] text-slate-500">
+                        <span>
+                          CGST {(selectedDoc.taxRate || 18) / 2}% + SGST{" "}
+                          {(selectedDoc.taxRate || 18) / 2}%
+                        </span>
+                        <span className="font-mono">
+                          ₹
+                          {Math.round(
+                            (selectedDoc.taxAmount || 0) / 2,
+                          ).toLocaleString("en-IN")}{" "}
+                          + ₹
+                          {Math.round(
+                            (selectedDoc.taxAmount || 0) / 2,
+                          ).toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    )}
+                    {selectedDoc.shippingCharge > 0 && (
+                      <div className="flex justify-between py-0.5">
+                        <span>Shipping &amp; Delivery</span>
+                        <span className="font-mono">
+                          ₹
+                          {selectedDoc.shippingCharge?.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between pt-1.5 text-[14px] font-black text-slate-950">
+                      <span>TOTAL AMOUNT</span>
+                      <span className="font-mono">
+                        ₹{selectedDoc.grandTotal?.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    {docPhase === "INVOICE" && (
+                      <div className="mt-6 text-right text-[11px]">
+                        <div className="font-bold text-slate-900">
+                          For Prayog India
+                        </div>
+                        <div className="text-slate-600 mt-4">
+                          Authorized Signatory
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       ) : (
         /* Quotations List & Filters */
@@ -1307,7 +3490,7 @@ export default function QuotationsPage() {
                   {filteredQuotes.map((doc) => (
                     <div
                       key={doc.id}
-                      onClick={() => setSelectedDoc(doc)}
+                      onClick={() => openDoc(doc)}
                       className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-colors cursor-pointer hover:bg-slate-50/80"
                     >
                     <div className="space-y-1.5 min-w-0 flex-1 max-w-2xl">
@@ -1335,6 +3518,11 @@ export default function QuotationsPage() {
                             {doc.status}
                           </span>
                         )}
+                        <span
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${getPhaseLabel(doc.status).classes}`}
+                        >
+                          {getPhaseLabel(doc.status).label}
+                        </span>
                         <span className="text-[10px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200/80">
                           {doc.institutionType || "Corporate"}
                         </span>
@@ -1403,7 +3591,7 @@ export default function QuotationsPage() {
                       </div>
                       <div className="flex items-center gap-1.5">
                         <button
-                          onClick={() => setSelectedDoc(doc)}
+                          onClick={() => openDoc(doc)}
                           className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                           title="View / Process Quotation"
                         >

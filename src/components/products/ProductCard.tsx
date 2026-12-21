@@ -175,8 +175,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         className
       )}
     >
-      {/* ── Top: Product Image with Smooth Hover Swap & Floating Action Icons (Edge-to-edge, zero padding) ── */}
-      <div className="relative aspect-[1/0.88] sm:aspect-square w-full flex items-center justify-center overflow-hidden bg-slate-50/70 border-b border-slate-100">
+      {/* ── Top: Product Image with Smooth Hover Swap & Floating Action Icons ── */}
+      <div className="relative aspect-[1/0.88] sm:aspect-square w-full flex items-center justify-center overflow-hidden bg-white border-b border-slate-100">
         {/* Discount Badge in Top-Left (if discount > 5%) */}
         {discountPercent > 5 && (
           <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-20 bg-[#FF3B30] text-white text-[9px] sm:text-[10px] font-extrabold px-1 sm:px-1.5 py-0.5 rounded-sm sm:rounded-lg shadow-xs pointer-events-none">
@@ -257,7 +257,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         >
           {/* Primary View */}
           <div
-            className={`absolute inset-0 transition-opacity duration-500 ease-in-out ${
+            className={`absolute inset-2 sm:inset-3 transition-opacity duration-500 ease-in-out ${
               hasSecondary
                 ? "opacity-100 group-hover:opacity-0"
                 : "opacity-100"
@@ -271,13 +271,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               alt={product.name}
               fill
               sizes="(max-width: 640px) 180px, 280px"
-              className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+              className="object-contain group-hover:scale-105 transition-transform duration-500 ease-out"
             />
           </div>
 
           {/* Secondary View (smoothly cross-fades in on hover) */}
           {hasSecondary && (
-            <div className="absolute inset-0 transition-opacity duration-500 ease-in-out opacity-0 group-hover:opacity-100">
+            <div className="absolute inset-2 sm:inset-3 transition-opacity duration-500 ease-in-out opacity-0 group-hover:opacity-100">
               <Image
                 src={getOptimizedImageUrl(secondaryImage, {
                   width: 350,
@@ -286,7 +286,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 alt={`${product.name} alternate view`}
                 fill
                 sizes="(max-width: 640px) 180px, 280px"
-                className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                className="object-contain group-hover:scale-105 transition-transform duration-500 ease-out"
               />
             </div>
           )}
@@ -420,10 +420,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
             className="w-full h-8 sm:h-9 px-1.5 sm:px-2 rounded-lg sm:rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-[9px] sm:text-[11px] font-bold tracking-tight flex items-center justify-center gap-1 sm:gap-1.5 transition-all duration-150 active:scale-95 cursor-pointer shadow-2xs whitespace-nowrap overflow-hidden"
-            title="Out of Stock — Inquire on WhatsApp"
+            title="Check availability & order via WhatsApp"
           >
             <WhatsAppIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-white shrink-0" />
-            <span className="truncate">Out of Stock — Inquire on WhatsApp</span>
+            <span className="truncate">Ask for Availability</span>
           </a>
         )}
       </div>

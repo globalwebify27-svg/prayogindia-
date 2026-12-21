@@ -5,6 +5,7 @@ import { OrderStatus, Prisma } from "@prisma/client";
 import { recordAuditLog } from "@/lib/auditLogger";
 import { LoyaltyEngine } from "@/lib/loyaltyEngine";
 import { releaseOrderStockOnCancel } from "@/lib/inventoryEngine";
+import { syncOrderProfitAndIncentives } from "@/lib/profitAndIncentive";
 
 // PATCH /api/admin/orders/[id] - Update Order Status & Courier Tracking Assignment
 export async function PATCH(
@@ -59,6 +60,11 @@ export async function PATCH(
       const updatedOrder = await db.order.update({
         where: { id: existingOrder.id },
         data: updateData,
+      });
+
+      // Sync OrderProfitDetail & generate/reverse ExecutiveIncentives
+      await syncOrderProfitAndIncentives(updatedOrder.id).catch((err) => {
+        console.warn("Order profit/incentive sync skipped:", err);
       });
 
       // Upsert Shipment Info if Courier Details Provided

@@ -384,7 +384,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       return;
     }
     setIsBuyingNow(true);
-    storeAddToCart(prod, selectedVariant || undefined, qty);
+    storeAddToCart(prod, selectedVariant || undefined, qty, {
+      openDrawer: false,
+    });
     router.push("/checkout");
   };
 
@@ -813,7 +815,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
               className="flex-1 h-12 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-xl font-bold text-sm flex items-center justify-center gap-2 active:scale-[0.98] shadow-md shadow-[#25D366]/20"
             >
               <WhatsAppIcon className="w-4 h-4 fill-white shrink-0" />
-              <span>Out of Stock — Inquire</span>
+              <span>Ask for Availability</span>
             </a>
           )}
         </div>
@@ -1019,7 +1021,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 className="h-10 sm:h-11 px-3 sm:px-6 bg-[#25D366] hover:bg-[#20bd5a] text-white rounded-xl font-black text-xs sm:text-sm uppercase tracking-wider transition-all shadow-md shadow-[#25D366]/25 flex items-center justify-center gap-1.5 sm:gap-2 active:scale-95 cursor-pointer whitespace-nowrap flex-1 sm:flex-initial min-w-0"
               >
                 <WhatsAppIcon className="w-4 h-4 fill-white shrink-0" />
-                <span>Out of Stock — Inquire</span>
+                <span>Ask for Availability</span>
               </a>
             )}
           </div>

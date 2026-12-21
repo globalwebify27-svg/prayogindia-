@@ -14,7 +14,8 @@ interface CartState {
   addToCart: (
     product: Product,
     variant?: ProductVariant,
-    quantity?: number
+    quantity?: number,
+    options?: { openDrawer?: boolean }
   ) => void;
   removeFromCart: (productId: string, variantId?: string) => void;
   updateQuantity: (
@@ -38,7 +39,12 @@ export const useCartStore = create<CartState>()(
         set({ _hasHydrated: val });
       },
 
-      addToCart: (product: Product, variant?: ProductVariant, quantity = 1) => {
+      addToCart: (
+        product: Product,
+        variant?: ProductVariant,
+        quantity = 1,
+        options?: { openDrawer?: boolean }
+      ) => {
         const maxStock = getProductStock(product, variant);
         if (maxStock <= 0) {
           useUIStore.getState().showToast({
@@ -81,6 +87,11 @@ export const useCartStore = create<CartState>()(
 
         haptic.success();
         set({ cart: updated });
+        if (options?.openDrawer !== false) {
+          useUIStore.getState().openCart();
+        } else {
+          useUIStore.getState().closeCart();
+        }
 
         // Trigger Toast Notification
         useUIStore.getState().showToast({

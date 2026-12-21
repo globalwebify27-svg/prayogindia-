@@ -5,6 +5,7 @@ import { NotificationService } from "@/lib/notifications";
 import { getSecurityHeaders } from "@/lib/security";
 import { OrderStatus } from "@prisma/client";
 import { LoyaltyEngine } from "@/lib/loyaltyEngine";
+import { syncOrderProfitAndIncentives } from "@/lib/profitAndIncentive";
 
 const getAuthenticatedUser = getAuthenticatedCustomer;
 
@@ -333,6 +334,11 @@ export async function POST(
           inventoryTransactionId: inventoryTxnId,
         },
       });
+    });
+
+    // Reverse any pending/approved executive incentives on cancellation
+    await syncOrderProfitAndIncentives(order.id).catch((err) => {
+      console.warn("Cancellation incentive reversal skipped:", err);
     });
 
     // 6. Reverse Loyalty Coins

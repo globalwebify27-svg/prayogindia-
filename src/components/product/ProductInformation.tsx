@@ -663,7 +663,7 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
               rel="noopener noreferrer"
               className="flex-initial min-w-[150px] h-11 px-6 rounded-xl text-[15px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs shadow-emerald-600/20 whitespace-nowrap transition-all duration-200 ease-out flex items-center justify-center cursor-pointer active:scale-[0.98]"
             >
-              <span>Inquire on WhatsApp</span>
+              <span>Ask for Availability</span>
             </a>
           )}
 

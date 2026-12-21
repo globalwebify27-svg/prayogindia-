@@ -36,7 +36,10 @@ import {
   GraduationCap,
   Wrench,
   LayoutGrid,
+  Eye,
+  EyeOff,
 } from "lucide-react";
+import { PrayogLogo } from "@/components/PrayogLogo";
 import {
   STORES,
   StoreId,
@@ -153,6 +156,7 @@ export default function StoreKioskPage() {
   const [checkingAuth, setCheckingAuth] = useState<boolean>(true);
   const [kioskUsername, setKioskUsername] = useState<string>("");
   const [kioskPassword, setKioskPassword] = useState<string>("");
+  const [showKioskPassword, setShowKioskPassword] = useState(false);
   const [loginError, setLoginError] = useState<string>("");
   const [loginLoading, setLoginLoading] = useState<boolean>(false);
 
@@ -1857,117 +1861,125 @@ export default function StoreKioskPage() {
   }
 
 
-  // ── 1. KIOSK LOCKED: Store Manager Setup & Login Form ──
+  // ── 1. KIOSK LOCKED: Store Manager Setup & Login Form (SuperAdmin Theme) ──
   if (!isDeviceUnlocked) {
     return (
-      <div className="min-h-screen bg-[#0A0F1D] flex flex-col justify-center items-center p-4 sm:p-6 relative overflow-hidden font-sans">
-        {/* Glow */}
-        <div
-          className="absolute -top-40 -left-40 w-96 h-96 rounded-full blur-3xl pointer-events-none opacity-20"
-          style={{ background: store.accentColor }}
-        />
-        <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-[#00AEEF]/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="min-h-screen bg-[#071920] flex items-center justify-center p-4 sm:p-8 font-sans selection:bg-[#F26522] selection:text-white relative overflow-hidden">
+        {/* Background Lighting */}
+        <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-[#00AEEF]/5 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-[#F26522]/5 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="w-full max-w-md relative z-10">
-          <div className="bg-slate-900/95 border border-slate-800 backdrop-blur-xl rounded-3xl p-6 sm:p-8 shadow-2xl shadow-black/50 space-y-6">
-            {/* Header */}
-            <div className="flex flex-col items-center text-center space-y-2.5">
-              <div
-                className="w-14 h-14 rounded-2xl flex items-center justify-center text-white shadow-lg border border-white/10"
-                style={{ background: store.accentColor }}
-              >
-                <Tablet className="w-7 h-7" />
+        <div className="w-full max-w-5xl relative z-10 py-8">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 items-center">
+            {/* Left Column: Brand Identity */}
+            <div className="md:col-span-5 flex flex-col items-center justify-center text-center space-y-4 py-6 md:py-12">
+              <div className="scale-110 sm:scale-125 lg:scale-135 transition-transform">
+                <PrayogLogo size="lg" dark={true} />
               </div>
 
-              <div>
-                <span
-                  className="text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full text-white inline-block mb-1"
-                  style={{ background: store.accentColor }}
-                >
+              <div className="inline-flex items-center gap-1.5 bg-slate-900/90 border border-slate-700/80 px-4 py-1.5 rounded-full text-xs font-bold text-[#FFC20E] mt-4 shadow-md">
+                <Tablet className="w-3.5 h-3.5 text-[#FFC20E]" />
+                <span className="uppercase tracking-wider">
                   {store.shortName} · In-Store Kiosk
                 </span>
-                <h1 className="text-xl font-black text-white tracking-tight">
-                  Device Authentication Required
-                </h1>
-                <p className="text-xs text-slate-400 mt-1 font-medium">
-                  Enter the store manager-assigned kiosk credentials to unlock
-                  this tablet for customer shopping.
-                </p>
               </div>
+
+              <p className="text-[11px] text-slate-400 font-medium">
+                Assigned Store:{" "}
+                <span className="font-bold text-slate-200">{store.city}</span>
+              </p>
             </div>
 
-            {/* Error banner */}
-            {loginError && (
-              <div className="bg-red-500/10 border border-red-500/30 text-red-300 text-xs p-3.5 rounded-xl flex items-start gap-2.5 font-medium">
-                <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
-                <span>{loginError}</span>
-              </div>
-            )}
+            {/* Center Divider */}
+            <div className="hidden md:flex md:col-span-1 justify-center items-center h-full">
+              <div className="w-[1px] h-80 bg-slate-600/40" />
+            </div>
 
-            {/* Manager Login Form */}
-            <form onSubmit={handleUnlockKiosk} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5 uppercase tracking-wider">
-                  Kiosk Device Username
-                </label>
-                <div className="relative">
+            {/* Right Column: Welcome & Kiosk Login Form */}
+            <div className="md:col-span-6 flex flex-col items-center md:items-start w-full max-w-md mx-auto md:mx-0">
+              <div className="w-full text-center md:text-left mb-6 sm:mb-8">
+                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-light text-white tracking-wide">
+                  Welcome
+                </h1>
+                <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.22em] text-slate-300 mt-2.5">
+                  DEVICE AUTHENTICATION REQUIRED FOR KIOSK.
+                </p>
+              </div>
+
+              {/* Error Banner */}
+              {loginError && (
+                <div className="w-full mb-4 bg-red-500/10 border border-red-500/30 text-red-300 text-xs p-3 rounded-lg flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-red-400 mt-0.5" />
+                  <span>{loginError}</span>
+                </div>
+              )}
+
+              {/* Form */}
+              <form onSubmit={handleUnlockKiosk} className="w-full space-y-4">
+                <div>
                   <input
                     type="text"
                     required
                     value={kioskUsername}
                     onChange={(e) => setKioskUsername(e.target.value)}
-                    placeholder={`e.g. ${storeId}_kiosk`}
-                    className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-4 py-3 pl-10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#00AEEF] transition-all font-mono"
+                    placeholder={`KIOSK USERNAME (E.G. ${storeId.toUpperCase()}_KIOSK)`}
+                    className="w-full bg-white text-slate-900 px-4 py-3.5 rounded-lg text-xs font-semibold placeholder:text-slate-400 placeholder:font-bold placeholder:tracking-widest placeholder:uppercase normal-case focus:outline-none focus:ring-2 focus:ring-[#F26522] shadow-sm transition-all"
                   />
-                  <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5 uppercase tracking-wider">
-                  Device Security Password
-                </label>
                 <div className="relative">
                   <input
-                    type="password"
+                    type={showKioskPassword ? "text" : "password"}
                     required
                     value={kioskPassword}
                     onChange={(e) => setKioskPassword(e.target.value)}
-                    placeholder="••••••••••••"
-                    className="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-4 py-3 pl-10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#00AEEF] transition-all"
+                    placeholder="DEVICE SECURITY PASSWORD"
+                    className="w-full bg-white text-slate-900 pl-4 pr-11 py-3.5 rounded-lg text-xs font-semibold placeholder:text-slate-400 placeholder:font-bold placeholder:tracking-widest placeholder:uppercase normal-case focus:outline-none focus:ring-2 focus:ring-[#F26522] shadow-sm transition-all"
                   />
-                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
+                  <button
+                    type="button"
+                    onClick={() => setShowKioskPassword(!showKioskPassword)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1 rounded transition-colors cursor-pointer"
+                    title={showKioskPassword ? "Hide password" : "Show password"}
+                    aria-label={showKioskPassword ? "Hide password" : "Show password"}
+                  >
+                    {showKioskPassword ? (
+                      <EyeOff className="w-4 h-4 text-slate-600" />
+                    ) : (
+                      <Eye className="w-4 h-4 text-slate-500" />
+                    )}
+                  </button>
                 </div>
-              </div>
 
-              <button
-                type="submit"
-                disabled={loginLoading}
-                className="w-full text-white font-black text-xs py-3.5 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg cursor-pointer disabled:opacity-50 mt-2 active:scale-[0.99]"
-                style={{ background: store.accentColor }}
-              >
-                {loginLoading ? (
-                  <span>Unlocking Terminal...</span>
-                ) : (
-                  <>
-                    <ShieldCheck className="w-4 h-4" />
-                    <span>Unlock Kiosk for Customers</span>
-                  </>
-                )}
-              </button>
-            </form>
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    disabled={loginLoading}
+                    className="w-full bg-[#F26522] hover:bg-[#D94F12] text-white font-bold text-xs uppercase tracking-widest py-3.5 rounded-lg shadow-lg shadow-[#F26522]/20 transition-all cursor-pointer disabled:opacity-50 active:scale-[0.99] flex items-center justify-center gap-2"
+                  >
+                    {loginLoading ? (
+                      <div className="flex items-center gap-2">
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        <span>UNLOCKING TERMINAL...</span>
+                      </div>
+                    ) : (
+                      <>
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>UNLOCK KIOSK FOR CUSTOMERS</span>
+                      </>
+                    )}
+                  </button>
+                </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 text-[10px] text-slate-500">
-              <span>
-                Assigned Store:{" "}
-                <span className="font-bold text-slate-300">{store.city}</span>
-              </span>
-              <Link
-                href="/staff/forgot-password"
-                className="font-bold text-[#00AEEF] hover:underline"
-              >
-                Forgot Password?
-              </Link>
+                <div className="text-center pt-2">
+                  <Link
+                    href="/staff/forgot-password"
+                    className="text-[10px] sm:text-[11px] font-bold tracking-[0.16em] text-slate-300 hover:text-white uppercase transition-colors"
+                  >
+                    FORGOTTEN YOUR PASSWORD?
+                  </Link>
+                </div>
+              </form>
             </div>
           </div>
         </div>

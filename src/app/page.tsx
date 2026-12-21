@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import type { TabType } from "@/components/Header";
 import { HeroSection } from "@/components/HeroSection";
 import { StatsSection } from "@/components/StatsSection";
-import { LazySection } from "@/components/LazySection";
 
 // Phase 1 Component Imports (Above-the-fold eager, below-the-fold code-split)
 const ShopByCategory = dynamic(
@@ -245,44 +244,34 @@ export default function Home() {
             />
 
             {/* 3. Trending Products / Category Sliders */}
-            <LazySection minHeight={420}>
-              <ProductGridSection
-                onAddToCart={handleAddToCart}
-                onToggleWishlist={handleToggleWishlist}
-                onQuickView={(prod) => setSelectedQuickView(prod)}
-                wishlistIds={wishlistIds}
-                onSeeAll={handleCategoryNavigation}
-              />
-            </LazySection>
+            <ProductGridSection
+              onAddToCart={handleAddToCart}
+              onToggleWishlist={handleToggleWishlist}
+              onQuickView={(prod) => setSelectedQuickView(prod)}
+              wishlistIds={wishlistIds}
+              onSeeAll={handleCategoryNavigation}
+            />
 
             {/* 6. Deals & Offers */}
-            <LazySection minHeight={360}>
-              <DealsAndOffersSection
-                onShopDeals={() => handleTabChange("products")}
-              />
-            </LazySection>
+            <DealsAndOffersSection
+              onShopDeals={() => handleTabChange("products")}
+            />
 
             {/* 6.5 Recent View Carousel */}
-            <LazySection minHeight={320}>
-              <BrowsingHistorySection
-                title="Recent View"
-                onAddToCart={handleAddToCart}
-                onToggleWishlist={handleToggleWishlist}
-                onQuickView={(prod) => setSelectedQuickView(prod)}
-              />
-            </LazySection>
+            <BrowsingHistorySection
+              title="Recent View"
+              onAddToCart={handleAddToCart}
+              onToggleWishlist={handleToggleWishlist}
+              onQuickView={(prod) => setSelectedQuickView(prod)}
+            />
 
             {/* 7. Robotics Collection Showcase */}
-            <LazySection minHeight={360}>
-              <RoboticsCollectionShowcase
-                onExploreCollection={handleCategoryNavigation}
-              />
-            </LazySection>
+            <RoboticsCollectionShowcase
+              onExploreCollection={handleCategoryNavigation}
+            />
 
             {/* 9. Services Preview */}
-            <LazySection minHeight={320}>
-              <ServicesSection onOpenB2BModal={openB2BModal} />
-            </LazySection>
+            <ServicesSection onOpenB2BModal={openB2BModal} />
 
             {/* 10. Why Choose Prayog India */}
             <WhyChoosePrayog />

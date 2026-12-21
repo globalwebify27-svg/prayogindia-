@@ -5,7 +5,7 @@ const globalForPrisma = globalThis as unknown as {
   __schemaVersion?: number;
 };
 
-const CURRENT_SCHEMA_VERSION = 3;
+const CURRENT_SCHEMA_VERSION = 5;
 
 /**
  * Ensures optimal connection pooling parameters for Supabase PgBouncer in serverless (Vercel) environments.
@@ -54,7 +54,9 @@ const isStale =
   !("orderCancellation" in globalForPrisma.prisma) ||
   !("customerAuthIdentity" in globalForPrisma.prisma) ||
   !("customerSession" in globalForPrisma.prisma) ||
-  !("otpVerification" in globalForPrisma.prisma);
+  !("otpVerification" in globalForPrisma.prisma) ||
+  !("incentiveRule" in globalForPrisma.prisma) ||
+  !("executiveIncentive" in globalForPrisma.prisma);
 
 if (isStale && globalForPrisma.prisma) {
   try {

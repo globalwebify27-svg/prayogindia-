@@ -53,6 +53,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   ExternalLink,
+  TrendingUp,
 } from "lucide-react";
 import { PrayogLogo } from "@/components/PrayogLogo";
 
@@ -256,6 +257,11 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Business Reports",
         href: "/admin/reports",
         icon: BarChart3,
+      },
+      {
+        label: "Most Selling Products",
+        href: "/admin/top-products",
+        icon: TrendingUp,
       },
       {
         label: "Executive Incentives",

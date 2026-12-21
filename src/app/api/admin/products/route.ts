@@ -164,6 +164,7 @@ export async function GET(request: Request) {
           isHazardousItem: Boolean(rawShipping.isHazardousItem),
           isFragileItem: Boolean(rawShipping.isFragileItem),
           isDangerousGoods: Boolean(rawShipping.isDangerousGoods),
+          isPopular: Boolean(rawSpecs._popular),
         };
       });
 
@@ -226,6 +227,8 @@ export async function POST(request: Request) {
       subcategory,
       price,
       mrp,
+      purchasePrice,
+      salesmanIncentivePct,
       stock,
       sku,
       description,
@@ -340,6 +343,7 @@ export async function POST(request: Request) {
       _documents: Array.isArray(documents) ? documents : [],
       _subcategory: typeof subcategory === "string" ? subcategory.trim() : "",
       _videoUrl: typeof videoUrl === "string" ? videoUrl.trim() : "",
+      _popular: Boolean(body.isPopular),
       airFreightAllowed: finalShipping.airFreightAllowed,
       surfaceFreightAllowed: finalShipping.surfaceFreightAllowed,
       localPickupAllowed: finalShipping.localPickupAllowed,
@@ -419,6 +423,14 @@ export async function POST(request: Request) {
           description,
           price: parsedPrice,
           mrp: parsedMrp,
+          purchasePrice:
+            purchasePrice !== undefined && purchasePrice !== null && purchasePrice !== ""
+              ? parseFloat(purchasePrice)
+              : null,
+          salesmanIncentivePct:
+            salesmanIncentivePct !== undefined && salesmanIncentivePct !== null && salesmanIncentivePct !== ""
+              ? parseFloat(salesmanIncentivePct)
+              : 0,
           stock: parsedStock,
           inStock,
           brand,

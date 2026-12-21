@@ -36,6 +36,7 @@ export interface StoredQuotation {
     | "SENT"
     | "VIEWED"
     | "NEGOTIATION"
+    | "REVISED"
     | "ACCEPTED"
     | "REJECTED"
     | "EXPIRED"
@@ -61,8 +62,15 @@ export interface StoredQuotation {
     orderNumber: string;
     status: string;
     totalAmount: number;
+    invoice?: {
+      invoiceNumber: string;
+      createdAt?: string;
+    } | null;
   } | null;
   revisions?: Array<Record<string, unknown>>;
+  approvedRevisionId?: string | null;
+  proformaInvoices?: Array<Record<string, unknown>>;
+  invoices?: Array<Record<string, unknown>>;
 }
 
 const STORAGE_PATH = path.join(

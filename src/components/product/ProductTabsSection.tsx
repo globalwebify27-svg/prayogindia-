@@ -217,16 +217,16 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
           >
         {/* 1. DESCRIPTION TAB (With Package Includes: as shown in Image 5) */}
         {activeTab === "description" && (
-          <div className="space-y-8 max-w-4xl">
-            {/* Package Includes Section (Image 5 exact layout) */}
-            <div className="space-y-3 bg-slate-50/60 p-6 rounded-3xl border border-slate-200/80">
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                Package Includes:
+          <div className="max-w-4xl bg-white border border-slate-200/80 rounded-2xl divide-y divide-slate-100">
+            {/* Package Includes Section */}
+            <div className="p-5 sm:p-6 space-y-3 bg-slate-50/40 rounded-t-2xl">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                Package Includes
               </h3>
-              <ul className="space-y-2 text-sm sm:text-base text-slate-700 font-medium pl-1">
+              <ul className="space-y-2 text-sm text-slate-700 font-medium">
                 {packageIncludesList.map((item, idx) => (
-                  <li key={idx} className="flex items-start gap-3">
-                    <span className="text-slate-900 font-black text-lg leading-none">
+                  <li key={idx} className="flex items-start gap-2.5">
+                    <span className="text-slate-900 font-bold leading-5">
                       •
                     </span>
                     <span>{item}</span>
@@ -236,11 +236,11 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
             </div>
 
             {/* Product Overview Text */}
-            <div className="space-y-3">
-              <h3 className="text-lg sm:text-xl font-extrabold text-slate-900">
+            <div className="p-5 sm:p-6 space-y-2.5">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
                 Description
               </h3>
-              <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+              <p className="text-sm text-slate-600 leading-relaxed">
                 {product.description ||
                   `The ${product.name} is a high-performance hardware module designed for advanced robotics, IoT instrumentation, and embedded systems engineering. With robust circuitry, precise telemetry, and plug-and-play prototyping support, it empowers makers, university labs, and industrial automation developers.`}
               </p>
@@ -248,15 +248,15 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
 
             {/* Key Features List */}
             {featuresList.length > 0 && (
-              <div className="space-y-3">
-                <h3 className="text-lg sm:text-xl font-extrabold text-slate-900">
+              <div className="p-5 sm:p-6 space-y-3">
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
                   Key Features &amp; Highlights
                 </h3>
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {featuresList.map((feature, idx) => (
                     <li
                       key={idx}
-                      className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 font-medium"
+                      className="flex items-start gap-2.5 text-sm text-slate-700 font-medium"
                     >
                       <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                       <span>{feature}</span>
@@ -268,15 +268,15 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
 
             {/* Recommended Applications */}
             {product.applications && product.applications.length > 0 && (
-              <div className="space-y-3">
-                <h3 className="text-lg sm:text-xl font-extrabold text-slate-900">
+              <div className="p-5 sm:p-6 space-y-3">
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
                   Applications &amp; Projects
                 </h3>
                 <div className="flex flex-wrap gap-2">
                   {product.applications.map((app, idx) => (
                     <span
                       key={idx}
-                      className="px-3.5 py-1.5 rounded-xl bg-blue-50 text-[#005CA9] border border-blue-200/80 text-xs font-bold"
+                      className="px-3 py-1.5 rounded-lg bg-blue-50 text-[#005CA9] border border-blue-200/80 text-xs font-semibold"
                     >
                       {app}
                     </span>

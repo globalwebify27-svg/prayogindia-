@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   X,
   ExternalLink,
+  Calendar,
 } from "lucide-react";
 
 export interface PaymentItem {
@@ -81,9 +82,31 @@ export default function AdminPaymentVerificationPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const hasLoadedOnceRef = React.useRef(false);
   const [statusFilter, setStatusFilter] = useState("all");
-  const [methodFilter, setMethodFilter] = useState("WIRE");
+  const [channelFilter, setChannelFilter] = useState<
+    "all" | "website" | "mobile_app" | "physical_store"
+  >("all");
+  const [methodFilter, setMethodFilter] = useState("all");
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [periodFilter, setPeriodFilter] = useState<
+    "all" | "today" | "month" | "year" | "date" | "range"
+  >("all");
+  const [selectedYear, setSelectedYear] = useState(() =>
+    String(new Date().getFullYear()),
+  );
+  const [selectedMonth, setSelectedMonth] = useState(() =>
+    String(new Date().getMonth() + 1),
+  );
+  const [selectedDate, setSelectedDate] = useState(() =>
+    new Date().toISOString().split("T")[0],
+  );
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [copiedUtr, setCopiedUtr] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
 
   // Dynamic summary statistics computed from database
   const [summary, setSummary] = useState({
@@ -94,6 +117,28 @@ export default function AdminPaymentVerificationPage() {
     totalVerifiedAmount: 0,
     totalVerifiedCount: 0,
     rejectedCount: 0,
+    revenueBreakdown: {
+      totalRevenue: 0,
+      totalOrders: 0,
+      paidRevenue: 0,
+      pendingRevenue: 0,
+      byChannel: {
+        website: { amount: 0, count: 0 },
+        mobileApp: { amount: 0, count: 0 },
+        physicalStore: { amount: 0, count: 0 },
+      },
+      byMethod: {
+        cash: { amount: 0, count: 0 },
+        upi: { amount: 0, count: 0 },
+        neft: { amount: 0, count: 0 },
+        cardOnline: { amount: 0, count: 0 },
+      },
+      revenueSeries: [] as Array<{
+        label: string;
+        amount: number;
+        orders: number;
+      }>,
+    },
   });
 
   // Action Modals State
@@ -159,19 +204,40 @@ export default function AdminPaymentVerificationPage() {
       setLoading(true);
     }
     try {
-      const res = await fetch(
-        `/api/admin/payments?status=${statusFilter}&method=${methodFilter}&search=${encodeURIComponent(
-          searchQuery,
-        )}`,
-      );
+      const params = new URLSearchParams({
+        status: statusFilter,
+        channel: channelFilter,
+        method: methodFilter,
+        search: searchQuery,
+        period: periodFilter,
+        page: String(currentPage),
+        limit: String(pageSize),
+      });
+      if (periodFilter === "month") {
+        params.set("year", selectedYear);
+        params.set("month", selectedMonth);
+      } else if (periodFilter === "year") {
+        params.set("year", selectedYear);
+      } else if (periodFilter === "date" && selectedDate) {
+        params.set("date", selectedDate);
+      } else if (periodFilter === "range") {
+        if (fromDate) params.set("fromDate", fromDate);
+        if (toDate) params.set("toDate", toDate);
+      }
+
+      const res = await fetch(`/api/admin/payments?${params.toString()}`);
       const data = await res.json();
       if (data.success && data.data?.items) {
         setPayments(data.data.items);
+        setTotalItems(data.data.total ?? data.data.items.length);
+        setTotalPages(Math.max(1, data.data.totalPages ?? 1));
         if (data.data.summary) {
           setSummary(data.data.summary);
         }
       } else {
         setPayments([]);
+        setTotalItems(0);
+        setTotalPages(1);
       }
     } catch (err) {
       console.error("Failed to fetch payments:", err);
@@ -180,7 +246,20 @@ export default function AdminPaymentVerificationPage() {
       setLoading(false);
       setIsRefreshing(false);
     }
-  }, [statusFilter, methodFilter, searchQuery]);
+  }, [
+    statusFilter,
+    channelFilter,
+    methodFilter,
+    searchQuery,
+    periodFilter,
+    selectedYear,
+    selectedMonth,
+    selectedDate,
+    fromDate,
+    toDate,
+    currentPage,
+    pageSize,
+  ]);
 
   useEffect(() => {
     const rafId = requestAnimationFrame(() => {
@@ -397,11 +476,11 @@ export default function AdminPaymentVerificationPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
             <Landmark className="w-8 h-8 text-[#005CA9]" />
-            NEFT / RTGS Bank Transfer Verifications
+            Payment Management &amp; Revenue
           </h1>
           <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Audit and verify customer UTR submissions against the official
-            Prayog India bank account statements before dispatching orders.
+            Unified view of all store revenue and payments across Website,
+            Mobile App, Physical Store, Cash, UPI, NEFT &amp; Cards.
           </p>
         </div>
 
@@ -435,178 +514,491 @@ export default function AdminPaymentVerificationPage() {
         </div>
       )}
 
-      {/* 2. Dynamic Live Metrics Cards (Zero Hardcoded Data) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Card 1: Pending Verification Queue */}
-        <div className={`bg-white p-5 rounded-2xl border shadow-2xs flex items-center gap-4 ${
-          summary.pendingVerificationCount > 0 ? "border-amber-300/80 bg-amber-50/20" : "border-slate-200/80"
-        }`}>
-          <div className={`w-12 h-12 rounded-xl border flex items-center justify-center shrink-0 ${
-            summary.pendingVerificationCount > 0 ? "bg-amber-50 border-amber-200 text-amber-600" : "bg-slate-50 border-slate-200 text-slate-400"
-          }`}>
-            <Clock className="w-6 h-6" />
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Pending Verification Queue
-            </p>
-            <p className={`text-2xl font-black mt-0.5 ${summary.pendingVerificationCount > 0 ? "text-amber-600" : "text-slate-900"}`}>
-              {summary.pendingVerificationCount}{" "}
-              <span className="text-xs font-semibold text-slate-500">
-                Transfers
-              </span>
-            </p>
-            <p className="text-[11px] font-medium text-slate-500 mt-0.5">
-              {summary.pendingVerificationCount > 0
-                ? `₹${summary.pendingVerificationAmount.toLocaleString("en-IN")} • Action Required`
-                : "All UTRs audited & settled"}
-            </p>
-          </div>
-        </div>
-
-        {/* Card 2: Verified Bank Transfers */}
-        <div className="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-2xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
-            <Landmark className="w-6 h-6 text-emerald-600" />
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Verified Bank Transfers
-            </p>
-            <p className="text-2xl font-black text-emerald-700 mt-0.5">
-              ₹{summary.verifiedWireAmount?.toLocaleString("en-IN") || 0}
-            </p>
-            <p className="text-[11px] font-medium text-slate-500 mt-0.5">
-              {summary.verifiedWireCount} Completed NEFT / RTGS Transfers
-            </p>
-          </div>
-        </div>
-
-        {/* Card 3: Total Store Verified Revenue */}
-        <div className="bg-white p-5 rounded-2xl border border-blue-200/80 shadow-2xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-6 h-6 text-[#005CA9]" />
-          </div>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Total Verified Revenue
-            </p>
-            <p className="text-2xl font-black text-slate-900 mt-0.5">
-              ₹{summary.totalVerifiedAmount?.toLocaleString("en-IN") || 0}
-            </p>
-            <p className="text-[11px] font-medium text-slate-500 mt-0.5">
-              {summary.totalVerifiedCount} Total Store Orders (UPI, Cards, Wire)
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Status Filter Tabs (Horizontal, No-wrap, Dedicated Row) */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-        {[
-          {
-            id: "all",
-            label: "All Wire Transfers",
-            count: summary.verifiedWireCount + summary.pendingVerificationCount,
-          },
-          {
-            id: "PENDING_VERIFICATION",
-            label: "Pending Verification",
-            count: summary.pendingVerificationCount,
-            badgeClass:
-              summary.pendingVerificationCount > 0
-                ? "bg-amber-400 text-slate-900"
-                : "bg-slate-100 text-slate-600",
-          },
-          {
-            id: "VERIFIED",
-            label: "Verified & Paid",
-            count: summary.verifiedWireCount,
-          },
-          {
-            id: "REJECTED",
-            label: "Rejected",
-            count: summary.rejectedCount,
-          },
-        ].map((tab) => {
-          const active = statusFilter === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setStatusFilter(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
-                active
-                  ? "bg-slate-900 border-slate-900 text-white shadow-xs"
-                  : "bg-white hover:bg-slate-50 text-slate-700 border-slate-200/80"
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
-                  active
-                    ? "bg-white/20 text-white"
-                    : tab.badgeClass || "bg-slate-100 text-slate-700"
+      {/* 1.5 Unified Filter Bar (Channel, Payment Method & Period) */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1.5">
+              <Calendar className="w-3.5 h-3.5 text-[#005CA9]" /> Period:
+            </span>
+            {(
+              [
+                { id: "all", label: "All Time" },
+                { id: "today", label: "Today" },
+                { id: "month", label: "Month-wise" },
+                { id: "year", label: "Year-wise" },
+                { id: "date", label: "Date-wise" },
+                { id: "range", label: "Custom Range" },
+              ] as const
+            ).map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => {
+                setPeriodFilter(mode.id);
+                setCurrentPage(1);
+              }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                  periodFilter === mode.id
+                    ? "bg-[#005CA9] border-[#005CA9] text-white"
+                    : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
                 }`}
               >
-                {tab.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                {mode.label}
+              </button>
+            ))}
+          </div>
 
-      {/* 4. Search & Channel Filter Bar */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          {/* Search Input */}
-          <form
-            onSubmit={handleSearchSubmit}
-            className="relative flex-1"
-          >
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search by UTR Number, Order #, Customer Name, Phone, Email..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white transition-all"
-            />
-          </form>
-
-          {/* Method selector & Reset */}
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-slate-400 font-bold text-xs uppercase tracking-wider hidden md:inline">
-              Channel:
-            </span>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <select
-              value={methodFilter}
-              onChange={(e) => setMethodFilter(e.target.value)}
-              className="text-xs font-bold bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white transition-all shadow-2xs"
+              value={channelFilter}
+              onChange={(e) => {
+                setChannelFilter(
+                  e.target.value as
+                    | "all"
+                    | "website"
+                    | "mobile_app"
+                    | "physical_store",
+                );
+                setCurrentPage(1);
+              }}
+              className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-semibold text-slate-800 cursor-pointer"
             >
-              <option value="WIRE">All Bank Wires (NEFT / RTGS / IMPS)</option>
-              <option value="NEFT">NEFT Only</option>
-              <option value="RTGS">RTGS Only</option>
-              <option value="ONLINE">Online Gateways (UPI / Cards)</option>
-              <option value="COD">Cash on Delivery (COD)</option>
-              <option value="all">All Payment Channels</option>
+              <option value="all">All Channels (Web, App, Store)</option>
+              <option value="website">Website Online</option>
+              <option value="mobile_app">Mobile App</option>
+              <option value="physical_store">Physical Store (POS &amp; Pickup)</option>
             </select>
 
-            {(searchQuery || methodFilter !== "WIRE" || statusFilter !== "all") && (
+            <select
+              value={methodFilter}
+              onChange={(e) => {
+                setMethodFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-semibold text-slate-800 cursor-pointer"
+            >
+              <option value="all">All Payment Modes</option>
+              <option value="COD">Cash / COD</option>
+              <option value="UPI">UPI</option>
+              <option value="WIRE">NEFT / RTGS / Bank Wire</option>
+              <option value="CARD">Card / Online Gateway</option>
+            </select>
+
+            {(periodFilter !== "all" ||
+              channelFilter !== "all" ||
+              methodFilter !== "all") && (
               <button
                 type="button"
                 onClick={() => {
-                  setSearchQuery("");
-                  setMethodFilter("WIRE");
-                  setStatusFilter("all");
+                  setPeriodFilter("all");
+                  setChannelFilter("all");
+                  setMethodFilter("all");
+                  setFromDate("");
+                  setToDate("");
                 }}
-                className="text-xs text-rose-600 hover:text-rose-700 font-bold px-2 py-1 cursor-pointer whitespace-nowrap"
+                className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold cursor-pointer"
               >
                 Reset
               </button>
             )}
           </div>
         </div>
+
+        {periodFilter !== "all" && periodFilter !== "today" && (
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+            {periodFilter === "month" && (
+              <>
+                <select
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-semibold text-slate-800 cursor-pointer"
+                >
+                  {[
+                    "January",
+                    "February",
+                    "March",
+                    "April",
+                    "May",
+                    "June",
+                    "July",
+                    "August",
+                    "September",
+                    "October",
+                    "November",
+                    "December",
+                  ].map((mName, idx) => (
+                    <option key={mName} value={String(idx + 1)}>
+                      {mName}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(e.target.value)}
+                  className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono font-semibold text-slate-800 cursor-pointer"
+                >
+                  {[2024, 2025, 2026, 2027].map((yr) => (
+                    <option key={yr} value={String(yr)}>
+                      {yr}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+
+            {periodFilter === "year" && (
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(e.target.value)}
+                className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono font-semibold text-slate-800 cursor-pointer"
+              >
+                {[2024, 2025, 2026, 2027].map((yr) => (
+                  <option key={yr} value={String(yr)}>
+                    {yr}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {periodFilter === "date" && (
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono font-semibold text-slate-800"
+              />
+            )}
+
+            {periodFilter === "range" && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-slate-500 font-medium">From</span>
+                <input
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                  className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono font-semibold text-slate-800"
+                />
+                <span className="text-slate-500 font-medium">To</span>
+                <input
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                  className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 font-mono font-semibold text-slate-800"
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 2. Executive Revenue Graph + Key Stats */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="lg:col-span-8">
+          {(() => {
+            const rb = summary.revenueBreakdown;
+            const series = rb?.revenueSeries || [];
+            const fmt = (n: number) =>
+              `₹${Math.round(n || 0).toLocaleString("en-IN")}`;
+
+            const W = 760;
+            const H = 200;
+            const padX = 24;
+            const padY = 20;
+            const maxVal = Math.max(1, ...series.map((s) => s.amount));
+            const points = series.map((pt, idx) => {
+              const x =
+                series.length <= 1
+                  ? W / 2
+                  : padX + (idx / (series.length - 1)) * (W - padX * 2);
+              const y =
+                H - padY - (pt.amount / maxVal) * (H - padY * 2);
+              return { x, y, ...pt };
+            });
+
+            let linePath = "";
+            let areaPath = "";
+            if (points.length === 1) {
+              linePath = `M ${padX} ${points[0].y} L ${W - padX} ${points[0].y}`;
+              areaPath = `${linePath} L ${W - padX} ${H - padY} L ${padX} ${H - padY} Z`;
+            } else if (points.length > 1) {
+              linePath = points.reduce((acc, p, i, arr) => {
+                if (i === 0) return `M ${p.x} ${p.y}`;
+                const prev = arr[i - 1];
+                const cx = (prev.x + p.x) / 2;
+                return `${acc} C ${cx} ${prev.y}, ${cx} ${p.y}, ${p.x} ${p.y}`;
+              }, "");
+              areaPath = `${linePath} L ${points[points.length - 1].x} ${H - padY} L ${points[0].x} ${H - padY} Z`;
+            }
+
+            const activePoint =
+              hoveredIdx !== null && points[hoveredIdx]
+                ? points[hoveredIdx]
+                : points[points.length - 1] || null;
+
+            return (
+              <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4 h-full flex flex-col justify-between">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                      Total Revenue
+                    </span>
+                    <div className="flex flex-wrap items-baseline gap-2.5 mt-0.5">
+                      <span className="text-2xl sm:text-3xl font-black font-mono tabular-nums text-slate-900">
+                        {fmt(rb?.totalRevenue || 0)}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-500">
+                        ({rb?.totalOrders || 0}{" "}
+                        {(rb?.totalOrders || 0) === 1 ? "order" : "orders"})
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg font-mono">
+                      Paid: {fmt(rb?.paidRevenue || 0)}
+                    </span>
+                    <span className="font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg font-mono">
+                      Pending: {fmt(rb?.pendingRevenue || 0)}
+                    </span>
+                    {activePoint && (
+                      <span className="font-semibold text-[#005CA9] bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg font-mono">
+                        {activePoint.label}: {fmt(activePoint.amount)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {series.length === 0 ? (
+                  <div className="h-44 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 flex items-center justify-center text-xs text-slate-500">
+                    No revenue data for the selected filters.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="relative w-full h-48 bg-slate-50/40 rounded-xl border border-slate-200/70 p-2 overflow-hidden">
+                      <svg
+                        viewBox={`0 0 ${W} ${H}`}
+                        className="w-full h-full overflow-visible"
+                        preserveAspectRatio="none"
+                      >
+                        <defs>
+                          <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#2563EB" stopOpacity="0.22" />
+                            <stop offset="100%" stopColor="#2563EB" stopOpacity="0.0" />
+                          </linearGradient>
+                        </defs>
+                        {[0.25, 0.5, 0.75, 1].map((t) => {
+                          const gy = padY + t * (H - padY * 2);
+                          return (
+                            <line
+                              key={t}
+                              x1={padX}
+                              y1={gy}
+                              x2={W - padX}
+                              y2={gy}
+                              stroke="#E2E8F0"
+                              strokeWidth="1"
+                            />
+                          );
+                        })}
+                        {points.map((pt, i) => (
+                          <line
+                            key={`v-${i}`}
+                            x1={pt.x}
+                            y1={padY}
+                            x2={pt.x}
+                            y2={H - padY}
+                            stroke="#F1F5F9"
+                            strokeWidth="1"
+                          />
+                        ))}
+                        <path d={areaPath} fill="url(#revGrad)" />
+                        <path
+                          d={linePath}
+                          fill="none"
+                          stroke="#2563EB"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                        />
+                        {points.map((pt, i) => (
+                          <circle
+                            key={`pt-${i}`}
+                            cx={pt.x}
+                            cy={pt.y}
+                            r={hoveredIdx === i ? 6 : 4}
+                            fill={hoveredIdx === i ? "#005CA9" : "#2563EB"}
+                            stroke="#FFFFFF"
+                            strokeWidth="2"
+                            className="cursor-pointer transition-all"
+                            onMouseEnter={() => setHoveredIdx(i)}
+                            onMouseLeave={() => setHoveredIdx(null)}
+                          />
+                        ))}
+                      </svg>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 px-2 overflow-x-auto gap-2">
+                      {series.map((s, idx) => (
+                        <span
+                          key={idx}
+                          className={`shrink-0 ${
+                            hoveredIdx === idx ? "font-bold text-[#005CA9]" : ""
+                          }`}
+                        >
+                          {s.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </div>
+
+        {/* Right Column: 3 Compact Key Stats */}
+        <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5 text-[#005CA9]" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Verified Paid Revenue
+              </p>
+              <p className="text-lg font-black font-mono text-slate-900 truncate">
+                ₹{Math.round(summary.totalVerifiedAmount || 0).toLocaleString("en-IN")}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {summary.totalVerifiedCount} verified payments
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+              <Landmark className="w-5 h-5 text-emerald-600" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Verified Bank Transfers
+              </p>
+              <p className="text-lg font-black font-mono text-emerald-700 truncate">
+                ₹{Math.round(summary.verifiedWireAmount || 0).toLocaleString("en-IN")}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {summary.verifiedWireCount} NEFT / RTGS transfers
+              </p>
+            </div>
+          </div>
+
+          <div
+            className={`bg-white p-4 rounded-2xl border shadow-2xs flex items-center gap-3.5 ${
+              summary.pendingVerificationCount > 0
+                ? "border-amber-300/80 bg-amber-50/20"
+                : "border-slate-200/90"
+            }`}
+          >
+            <div
+              className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                summary.pendingVerificationCount > 0
+                  ? "bg-amber-50 border-amber-200 text-amber-600"
+                  : "bg-slate-50 border-slate-200 text-slate-400"
+              }`}
+            >
+              <Clock className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Pending Verification
+              </p>
+              <p className="text-lg font-black font-mono text-slate-900">
+                {summary.pendingVerificationCount}{" "}
+                <span className="text-xs font-sans font-semibold text-slate-500">
+                  Transfers
+                </span>
+              </p>
+              <p className="text-[11px] text-slate-500 truncate">
+                {summary.pendingVerificationCount > 0
+                  ? `₹${Math.round(summary.pendingVerificationAmount).toLocaleString("en-IN")} awaiting review`
+                  : "All UTRs audited & settled"}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Status Tabs + Search Bar (Single Clean Row) */}
+      <div className="bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          {[
+            {
+              id: "all",
+              label: "All Payments",
+              count:
+                methodFilter === "all"
+                  ? summary.totalVerifiedCount + summary.pendingVerificationCount
+                  : summary.verifiedWireCount + summary.pendingVerificationCount,
+            },
+            {
+              id: "PENDING_VERIFICATION",
+              label: "Pending",
+              count: summary.pendingVerificationCount,
+              badgeClass:
+                summary.pendingVerificationCount > 0
+                  ? "bg-amber-400 text-slate-900"
+                  : "bg-slate-100 text-slate-600",
+            },
+            {
+              id: "VERIFIED",
+              label: "Verified & Paid",
+              count: summary.verifiedWireCount,
+            },
+            {
+              id: "REJECTED",
+              label: "Rejected",
+              count: summary.rejectedCount,
+            },
+          ].map((tab) => {
+            const active = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(tab.id);
+                  setCurrentPage(1);
+                }}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                  active
+                    ? "bg-slate-900 border-slate-900 text-white shadow-xs"
+                    : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200/80"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : tab.badgeClass || "bg-white text-slate-700"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <form onSubmit={handleSearchSubmit} className="relative w-full lg:w-80 shrink-0">
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            placeholder="Search UTR, Order #, Customer..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3.5 py-2 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#005CA9] focus:bg-white transition-all"
+          />
+        </form>
       </div>
 
       {/* 4. Payments Table (min-h keeps page height stable across tab switches) */}
@@ -790,6 +1182,94 @@ export default function AdminPaymentVerificationPage() {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* Pagination Footer */}
+        {!loading && totalItems > 0 && (
+          <div className="px-4 sm:px-5 py-3.5 border-t border-slate-200 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-3 text-slate-600">
+              <span>
+                Showing{" "}
+                <strong className="text-slate-900">
+                  {(currentPage - 1) * pageSize + 1}
+                </strong>
+                –
+                <strong className="text-slate-900">
+                  {Math.min(currentPage * pageSize, totalItems)}
+                </strong>{" "}
+                of <strong className="text-slate-900">{totalItems}</strong>{" "}
+                payments
+              </span>
+              <select
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 cursor-pointer"
+                aria-label="Rows per page"
+              >
+                <option value={15}>15 / page</option>
+                <option value={30}>30 / page</option>
+                <option value={50}>50 / page</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
+
+              {Array.from({ length: totalPages }, (_, i) => i + 1)
+                .filter(
+                  (p) =>
+                    p === 1 ||
+                    p === totalPages ||
+                    Math.abs(p - currentPage) <= 1,
+                )
+                .reduce<Array<number | "ellipsis">>((acc, p, idx, arr) => {
+                  if (idx > 0 && p - arr[idx - 1] > 1) acc.push("ellipsis");
+                  acc.push(p);
+                  return acc;
+                }, [])
+                .map((item, idx) =>
+                  item === "ellipsis" ? (
+                    <span key={`el-${idx}`} className="px-1.5 text-slate-400">
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setCurrentPage(item)}
+                      className={`w-8 h-8 rounded-lg font-mono font-bold text-xs border cursor-pointer transition-colors ${
+                        currentPage === item
+                          ? "bg-[#005CA9] border-[#005CA9] text-white"
+                          : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  ),
+                )}
+
+              <button
+                type="button"
+                disabled={currentPage >= totalPages}
+                onClick={() =>
+                  setCurrentPage((p) => Math.min(totalPages, p + 1))
+                }
+                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
+            </div>
           </div>
         )}
       </div>

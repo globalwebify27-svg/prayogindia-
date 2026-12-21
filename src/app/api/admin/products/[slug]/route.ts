@@ -29,6 +29,8 @@ export async function PATCH(
       subcategory,
       price,
       mrp,
+      purchasePrice,
+      salesmanIncentivePct,
       stock,
       inStock,
       description,
@@ -83,6 +85,18 @@ export async function PATCH(
         if (description !== undefined) updateData.description = description;
         if (price !== undefined) updateData.price = parseFloat(price);
         if (mrp !== undefined) updateData.mrp = parseFloat(mrp);
+        if (purchasePrice !== undefined) {
+          updateData.purchasePrice =
+            purchasePrice === null || purchasePrice === ""
+              ? null
+              : parseFloat(purchasePrice);
+        }
+        if (salesmanIncentivePct !== undefined) {
+          updateData.salesmanIncentivePct =
+            salesmanIncentivePct === null || salesmanIncentivePct === ""
+              ? 0
+              : parseFloat(salesmanIncentivePct);
+        }
         if (stock !== undefined) {
           updateData.stock = parseInt(stock, 10);
           updateData.inStock = parseInt(stock, 10) > 0;
@@ -189,6 +203,9 @@ export async function PATCH(
         mergedSpecs.surfaceFreightCharge = finalShipping.surfaceFreightCharge;
         mergedSpecs.pickupCharge = finalShipping.pickupCharge;
         mergedSpecs.shippingTag = finalShipping.shippingTag;
+        if (typeof body.isPopular === "boolean") {
+          mergedSpecs._popular = body.isPopular;
+        }
 
         updateData.specifications = mergedSpecs;
 

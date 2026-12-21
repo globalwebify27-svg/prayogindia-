@@ -382,16 +382,22 @@ export async function GET() {
       productSalesMap.set(item.productId, cur);
     }
 
-    const topSellingProducts = Array.from(productSalesMap.values())
+    const sortedTopProducts = Array.from(productSalesMap.values())
       .sort((a, b) => b.units - a.units || b.revenue - a.revenue)
-      .slice(0, 5)
-      .map((p, idx) => ({
-        rank: String(idx + 1).padStart(2, "0"),
-        name: p.name,
-        sku: p.sku,
-        sold: `${p.units.toLocaleString("en-IN")} Units`,
-        revenue: `₹ ${Math.round(p.revenue).toLocaleString("en-IN")}`,
-      }));
+      .slice(0, 10);
+
+    const maxSoldUnits = Math.max(sortedTopProducts[0]?.units || 0, 1);
+
+    const topSellingProducts = sortedTopProducts.map((p, idx) => ({
+      rank: String(idx + 1).padStart(2, "0"),
+      name: p.name,
+      sku: p.sku,
+      units: p.units,
+      revenueAmount: Math.round(p.revenue),
+      sharePct: Math.max(8, Math.round((p.units / maxSoldUnits) * 100)),
+      sold: `${p.units.toLocaleString("en-IN")} Units`,
+      revenue: `₹ ${Math.round(p.revenue).toLocaleString("en-IN")}`,
+    }));
 
     // 8. Real Operational Activity Stream
     const activityEntries: Array<{

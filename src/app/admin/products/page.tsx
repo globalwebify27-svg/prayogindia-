@@ -42,6 +42,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { PRODUCTS } from "@/data/mockData";
+import { calculateProductUnitEconomics } from "@/lib/profitAndIncentive";
 import { ShippingTagType } from "@/data/productShippingConfig";
 import { CATEGORIES_HIERARCHY } from "@/data/categoriesHierarchy";
 import { CATEGORIES_DATA } from "@/data/categories";
@@ -73,6 +74,8 @@ interface ProductItemRow {
   subcategory?: string;
   price: number;
   mrp?: number;
+  purchasePrice?: number | null;
+  salesmanIncentivePct?: number | null;
   stock?: number;
   inStock?: boolean;
   gstPercent?: number;
@@ -80,6 +83,7 @@ interface ProductItemRow {
   weightGrams?: number;
   dimensionsCm?: { length: number; width: number; height: number };
   shippingTag?: string;
+  isPopular?: boolean;
   airFreightAllowed?: boolean;
   surfaceFreightAllowed?: boolean;
   localPickupAllowed?: boolean;
@@ -654,6 +658,7 @@ export default function AdminProductsPage() {
   }, [canonicalCategoryTree, newCategory]);
   const [newPrice, setNewPrice] = useState("");
   const [newMrp, setNewMrp] = useState("");
+  const [newPurchasePrice, setNewPurchasePrice] = useState("");
   const [newGstPercent, setNewGstPercent] = useState("18");
   const [newStock, setNewStock] = useState("25");
   const [newDescription, setNewDescription] = useState("");
@@ -713,6 +718,7 @@ export default function AdminProductsPage() {
 
   // Freight Modes Checklist & Custom Charges
   const [airFreightAllowed, setAirFreightAllowed] = useState(true);
+  const [isPopular, setIsPopular] = useState(false);
   const [surfaceFreightAllowed, setSurfaceFreightAllowed] = useState(true);
   const [localPickupAllowed, setLocalPickupAllowed] = useState(true);
   const [airFreightCharge, setAirFreightCharge] = useState("149");
@@ -1020,6 +1026,7 @@ export default function AdminProductsPage() {
     setNewSubcategory("Arduino");
     setNewPrice("");
     setNewMrp("");
+    setNewPurchasePrice("");
     setNewGstPercent("18");
     setNewStock("25");
     setNewDescription("");
@@ -1065,6 +1072,7 @@ export default function AdminProductsPage() {
     setSeoCanonicalUrl("");
     setSerpPreviewDevice("desktop");
 
+    setIsPopular(false);
     setActiveTab("general");
     setShowCreateModal(true);
   };
@@ -1110,6 +1118,11 @@ export default function AdminProductsPage() {
     );
     setNewPrice(String(p.price ?? ""));
     setNewMrp(String(p.mrp ?? (p.price ? Math.round(p.price * 1.3) : "")));
+    setNewPurchasePrice(
+      p.purchasePrice !== undefined && p.purchasePrice !== null
+        ? String(p.purchasePrice)
+        : "",
+    );
     setNewGstPercent(String(p.gstPercent ?? "18"));
     setNewStock(String(p.stock ?? 25));
     setNewDescription(p.description || "");
@@ -1204,6 +1217,7 @@ export default function AdminProductsPage() {
     setIsHazardousItem(false);
     setIsDangerousGoods(false);
     const rawShip = (rawSpecs?._shipping as unknown as Record<string, unknown>) || {};
+    setIsPopular(Boolean(p.isPopular));
     setAirFreightAllowed(
       typeof p.airFreightAllowed === "boolean"
         ? p.airFreightAllowed
@@ -1263,6 +1277,7 @@ export default function AdminProductsPage() {
     );
     setSerpPreviewDevice("desktop");
 
+    setIsPopular(false);
     setActiveTab("general");
     setShowCreateModal(true);
   };
@@ -1358,6 +1373,8 @@ export default function AdminProductsPage() {
       subcategory: newSubcategory.trim(),
       price: parsedPrice,
       mrp: parsedMrp,
+      purchasePrice:
+        newPurchasePrice.trim() !== "" ? parseFloat(newPurchasePrice) : null,
       gstPercent: parseInt(newGstPercent, 10),
       stock: parsedStock,
       inStock: parsedStock > 0,
@@ -1376,6 +1393,7 @@ export default function AdminProductsPage() {
         height: parseFloat(dimHeight) || 5,
       },
       shippingTag,
+      isPopular,
       airFreightAllowed,
       surfaceFreightAllowed,
       localPickupAllowed,
@@ -1937,6 +1955,50 @@ export default function AdminProductsPage() {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
+                            onClick={async () => {
+                              const nextVal = !p.isPopular;
+                              setProducts((prev) =>
+                                prev.map((item) =>
+                                  item.id === p.id ? { ...item, isPopular: nextVal } : item,
+                                ),
+                              );
+                              try {
+                                const targetId = p.id || p.slug || p.sku;
+                                const res = await fetch(`/api/admin/products/${targetId}`, {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ isPopular: nextVal }),
+                                });
+                                if (!res.ok) {
+                                  setProducts((prev) =>
+                                    prev.map((item) =>
+                                      item.id === p.id ? { ...item, isPopular: !nextVal } : item,
+                                    ),
+                                  );
+                                }
+                              } catch {
+                                setProducts((prev) =>
+                                  prev.map((item) =>
+                                    item.id === p.id ? { ...item, isPopular: !nextVal } : item,
+                                  ),
+                                );
+                              }
+                            }}
+                            title={
+                              p.isPopular
+                                ? "Showing in Homepage Popular Products (click to remove)"
+                                : "Show in Homepage Popular Products"
+                            }
+                            className={`px-2 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                              p.isPopular
+                                ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
+                                : "bg-white text-slate-500 border-slate-200 hover:text-amber-700 hover:border-amber-200"
+                            }`}
+                          >
+                            {p.isPopular ? "★ Popular" : "☆ Popular"}
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleOpenEdit(p)}
                             className="px-2.5 py-1 text-xs font-semibold text-slate-600 hover:text-[#2563EB] hover:bg-blue-50/60 rounded-lg transition-colors cursor-pointer"
                           >
@@ -2318,8 +2380,8 @@ export default function AdminProductsPage() {
                       </div>
                     </div>
 
-                    {/* Price, MRP, GST & Initial Stock */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 bg-slate-50/80 rounded-2xl border border-slate-200/80">
+                    {/* Price, MRP, Purchase Price, GST & Initial Stock */}
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 p-4 bg-slate-50/80 rounded-2xl border border-slate-200/80">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                           Selling Price <span className="text-rose-500">*</span>
@@ -2356,6 +2418,26 @@ export default function AdminProductsPage() {
                                 ? String(Math.round(parseFloat(newPrice) * 1.3))
                                 : "3299"
                             }
+                            className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-blue-500 focus:ring-3 focus:ring-blue-500/10 rounded-xl pl-8 pr-3 py-2 text-sm font-semibold text-slate-900 placeholder:text-slate-400 transition-all shadow-2xs"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                          Purchase Price
+                        </label>
+                        <div className="relative">
+                          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-medium text-sm">
+                            ₹
+                          </span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={newPurchasePrice}
+                            onChange={(e) => setNewPurchasePrice(e.target.value)}
+                            placeholder="1800"
                             className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-blue-500 focus:ring-3 focus:ring-blue-500/10 rounded-xl pl-8 pr-3 py-2 text-sm font-semibold text-slate-900 placeholder:text-slate-400 transition-all shadow-2xs"
                           />
                         </div>
@@ -2427,13 +2509,15 @@ export default function AdminProductsPage() {
 
                         {(() => {
                           const sellingPrice = parseFloat(newPrice) || 0;
-                          const purchasePrice = latestPurchasePrice ?? 0;
-                          const hasCost = latestPurchasePrice !== null;
-                          const profit = sellingPrice - purchasePrice;
-                          const margin =
-                            sellingPrice > 0 && hasCost
-                              ? (profit / sellingPrice) * 100
-                              : 0;
+                          const resolvedCost =
+                            newPurchasePrice.trim() !== ""
+                              ? parseFloat(newPurchasePrice)
+                              : latestPurchasePrice;
+                          const { hasCost, purchasePrice, profit, marginPct: margin } =
+                            calculateProductUnitEconomics({
+                              sellingPrice,
+                              purchasePrice: resolvedCost,
+                            });
                           return (
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                               <div className="bg-white border border-slate-200 rounded-xl p-3">
@@ -3195,6 +3279,39 @@ export default function AdminProductsPage() {
                             Oversized Product (Surface Only)
                           </option>
                         </select>
+                      </div>
+
+                      {/* Homepage Popular Products Placement */}
+                      <div className="pt-2 border-t border-slate-200/60">
+                        <label
+                          className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
+                            isPopular
+                              ? "bg-amber-50/70 border-amber-300 shadow-2xs"
+                              : "bg-white border-slate-200 hover:border-amber-200"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <input
+                              type="checkbox"
+                              checked={isPopular}
+                              onChange={(e) => setIsPopular(e.target.checked)}
+                              className="rounded text-amber-500 focus:ring-amber-500 w-4 h-4 cursor-pointer"
+                            />
+                            <div>
+                              <span className="text-xs font-bold text-slate-900 block">
+                                Show in Popular Products (Homepage)
+                              </span>
+                              <span className="text-[11px] text-slate-500">
+                                Pin this product into the Homepage &ldquo;Popular Products&rdquo; carousel
+                              </span>
+                            </div>
+                          </div>
+                          {isPopular && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                              Popular
+                            </span>
+                          )}
+                        </label>
                       </div>
 
                       {/* Freight Modes & Custom Delivery Charges */}
