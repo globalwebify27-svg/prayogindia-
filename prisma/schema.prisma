@@ -58,6 +58,7 @@ model Store {
   incomingTransfers    StockTransfer[]        @relation("DestinationStore")
   purchaseOrders       PurchaseOrder[]
   quotations           Quotation[]
+  orders               Order[]
   b2bCompanies         B2BCompany[]
   auditLogs            AuditLog[]
 
@@ -597,6 +598,8 @@ model Order {
   refundedAt        DateTime?
   salesExecutiveId  String?
   salesExecutive    StaffUser?    @relation("SalesExecutiveOrders", fields: [salesExecutiveId], references: [id], onDelete: SetNull)
+  storeId           String?
+  store             Store?        @relation(fields: [storeId], references: [id], onDelete: SetNull)
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
@@ -616,6 +619,8 @@ model Order {
   @@index([userId, createdAt])
   @@index([salesExecutiveId])
   @@index([salesExecutiveId, createdAt])
+  @@index([storeId])
+  @@index([storeId, createdAt])
   @@index([salesChannel])
   @@index([incentiveEligible])
   @@index([status])
@@ -946,6 +951,8 @@ model Review {
   title      String?
   body       String
   isVerified Boolean  @default(false) // Purchased & delivered order
+  status     String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  isFeatured Boolean  @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -953,6 +960,7 @@ model Review {
   @@index([productId])
   @@index([userId])
   @@index([rating])
+  @@index([status])
 }
 
 // 19. Reward / Loyalty Point Transactions
@@ -1583,6 +1591,7 @@ enum IncentiveStatus {
   PENDING
   APPROVED
   REJECTED
+  PARTIALLY_PAID
   PAID
   REVERSED
 }
@@ -1642,10 +1651,11 @@ model ExecutiveOrderAssignment {
   id           String    @id @default(uuid())
   orderId      String
   order        Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  staffUserId  String
-  staffUser    StaffUser @relation(fields: [staffUserId], references: [id], onDelete: Cascade)
-  splitPct     Float     @default(100)
-  assignedById String?
+  staffUserId    String
+  staffUser      StaffUser @relation(fields: [staffUserId], references: [id], onDelete: Cascade)
+  splitPct       Float     @default(100)
+  assignmentRole String?
+  assignedById   String?
   assignedAt   DateTime  @default(now())
 
   @@unique([orderId, staffUserId])
@@ -1674,7 +1684,8 @@ model ExecutiveIncentive {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
-  payouts IncentivePayout[]
+  payouts     IncentivePayout[]
+  adjustments IncentiveAdjustment[]
 
   @@unique([orderId, staffUserId])
   @@index([staffUserId, status])
@@ -1698,5 +1709,22 @@ model IncentivePayout {
 
   @@index([incentiveId])
   @@index([staffUserId, paidAt])
+}
+
+model IncentiveAdjustment {
+  id             String             @id @default(uuid())
+  incentiveId    String
+  incentive      ExecutiveIncentive @relation(fields: [incentiveId], references: [id], onDelete: Cascade)
+  orderId        String
+  staffUserId    String
+  adjustmentType String             // REVERSAL | REFUND_PROPORTIONAL | RECOVERY
+  amount         Float              // Negative adjustment or recovery amount
+  reason         String
+  createdById    String?
+  createdAt      DateTime           @default(now())
+
+  @@index([incentiveId])
+  @@index([orderId])
+  @@index([staffUserId])
 }
 

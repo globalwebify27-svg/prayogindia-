@@ -597,6 +597,11 @@ export async function POST(request: Request) {
         : CustomerType.B2C;
 
     const newOrder = await db.$transaction(async (tx) => {
+      const centralHub = await tx.store.findFirst({
+        where: { OR: [{ code: "RANCHI" }, { isCentralHub: true }] },
+        select: { id: true },
+      });
+
       // 4a. Create Order
       const order = await tx.order.create({
         data: {
@@ -605,6 +610,7 @@ export async function POST(request: Request) {
           customerType: resolvedCustomerType,
           salesChannel: isMobileAppOrder ? "MOBILE_APP" : "WEBSITE",
           incentiveEligible: false,
+          storeId: centralHub?.id || null,
           status: initialOrderStatus,
           paymentStatus: initialPaymentStatus,
           paymentMethod: recordedPaymentMethod,

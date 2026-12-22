@@ -5,7 +5,7 @@ const globalForPrisma = globalThis as unknown as {
   __schemaVersion?: number;
 };
 
-const CURRENT_SCHEMA_VERSION = 5;
+const CURRENT_SCHEMA_VERSION = 6;
 
 /**
  * Ensures optimal connection pooling parameters for Supabase PgBouncer in serverless (Vercel) environments.

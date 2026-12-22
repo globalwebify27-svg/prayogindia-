@@ -107,7 +107,10 @@ export default function AdminProfitPage() {
   }, [startDate, endDate, executiveId, categoryId, customerType, search]);
 
   useEffect(() => {
-    void loadProfitData();
+    const timer = setTimeout(() => {
+      void loadProfitData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadProfitData]);
 
   // Compute real top executive from live DB rows

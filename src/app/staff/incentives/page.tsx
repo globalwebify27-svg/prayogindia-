@@ -85,7 +85,10 @@ export default function StaffIncentivesPage() {
   }, []);
 
   useEffect(() => {
-    void loadMyIncentives();
+    const timer = setTimeout(() => {
+      void loadMyIncentives();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadMyIncentives]);
 
   if (loading) {

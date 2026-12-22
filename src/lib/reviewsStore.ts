@@ -248,11 +248,14 @@ export async function getAllReviews(options?: {
             productName: r.product?.name || "Hardware Component",
             productSku: r.product?.sku || "PRG-SKU",
             productSlug: r.product?.slug,
-            status: "APPROVED" as const,
-            isFeatured: r.rating >= 4,
+            status: (r.status === "APPROVED" || r.status === "REJECTED"
+              ? r.status
+              : "PENDING") as "APPROVED" | "PENDING" | "REJECTED",
+            isFeatured: Boolean(r.isFeatured),
             isReported: false,
             helpfulCount: 0,
             images: [],
+            createdAt: r.createdAt.toISOString(),
           }));
         list = [...fromDb, ...list];
       }
@@ -301,6 +304,31 @@ export async function getApprovedReviewsForProduct(target: {
 }): Promise<ReviewData[]> {
   const allReviews = await getAllReviews({ status: "APPROVED" });
   return allReviews.filter((rev) => isReviewForProduct(rev, target));
+}
+
+/**
+ * Recalculate product rating and reviewCount from APPROVED reviews only.
+ */
+export async function syncProductReviewStats(productId: string): Promise<void> {
+  if (!isDatabaseAvailable() || !productId) return;
+  try {
+    const avgResult = await db.review.aggregate({
+      where: { productId, status: "APPROVED" },
+      _avg: { rating: true },
+      _count: { id: true },
+    });
+    await db.product.update({
+      where: { id: productId },
+      data: {
+        rating: avgResult._count.id > 0
+          ? Math.round((avgResult._avg.rating || 0) * 10) / 10
+          : 0,
+        reviewCount: avgResult._count.id,
+      },
+    });
+  } catch (err) {
+    console.warn("[syncProductReviewStats Error]:", err);
+  }
 }
 
 /**

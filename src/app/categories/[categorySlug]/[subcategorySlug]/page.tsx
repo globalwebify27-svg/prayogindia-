@@ -2,6 +2,8 @@ import { Metadata } from "next";
 import { CATEGORIES_DATA, matchCategory, matchSubcategory } from "@/data/categories";
 import { SubcategoryDetailView } from "@/components/categories/SubcategoryDetailView";
 
+export const revalidate = 60;
+
 interface Props {
   params: Promise<{ categorySlug: string; subcategorySlug: string }>;
 }

@@ -7,6 +7,12 @@ import type { Prisma } from "@prisma/client";
 // Allowed Predefined Sorting Whitelist
 const ALLOWED_SORT_OPTIONS = ["newest", "price-asc", "price-desc", "name"];
 
+const PRODUCTS_CACHE_TTL_MS = 30_000;
+const productsApiCache = new Map<
+  string,
+  { payload: Record<string, unknown>; expiresAt: number }
+>();
+
 // GET /api/products - Customer Product List with Search, Multi-Filter, Safe Sort & Server Pagination
 // Supports ?tag=new-arrivals | trending | deals for dynamic homepage sections
 export async function GET(request: Request) {
@@ -62,6 +68,17 @@ export async function GET(request: Request) {
 
     // 1. PostgreSQL Relational Database Mode
     if (process.env.DATABASE_URL) {
+      const cacheKey = searchParams.toString();
+      const cached = productsApiCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        return NextResponse.json(cached.payload, {
+          headers: {
+            "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+            "X-Cache": "HIT",
+          },
+        });
+      }
+
       const where: Prisma.ProductWhereInput = {};
 
       if (category && category !== "all") {
@@ -182,7 +199,7 @@ export async function GET(request: Request) {
         };
       });
 
-      return NextResponse.json({
+      const responsePayload = {
         success: true,
         data: mappedProducts,
         pagination: {
@@ -195,9 +212,21 @@ export async function GET(request: Request) {
             ) || 1,
         },
         source: "database",
-      }, {
+      };
+
+      if (productsApiCache.size >= 25) {
+        const firstKey = productsApiCache.keys().next().value;
+        if (firstKey !== undefined) productsApiCache.delete(firstKey);
+      }
+      productsApiCache.set(cacheKey, {
+        payload: responsePayload,
+        expiresAt: Date.now() + PRODUCTS_CACHE_TTL_MS,
+      });
+
+      return NextResponse.json(responsePayload, {
         headers: {
           "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+          "X-Cache": "MISS",
         },
       });
     }

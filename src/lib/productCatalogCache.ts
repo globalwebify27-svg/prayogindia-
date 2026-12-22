@@ -6,9 +6,12 @@ export interface PopularProduct extends Product {
 
 const STORAGE_KEY_PRODUCTS = "prayog_live_catalog_cache";
 const STORAGE_KEY_POPULAR = "prayog_live_popular_cache";
+const STORAGE_KEY_FETCHED_AT = "prayog_live_catalog_fetched_at";
+const CATALOG_TTL_MS = 60_000;
 
 let inMemoryProducts: Product[] | null = null;
 let inMemoryPopular: PopularProduct[] | null = null;
+let lastFetchedAt = 0;
 let activeFetchPromise: Promise<{ products: Product[]; popular: PopularProduct[] }> | null = null;
 
 export function hasCachedProducts(): boolean {
@@ -83,10 +86,28 @@ export function getCachedPopularProducts(fallback: PopularProduct[]): PopularPro
   return fallback;
 }
 
-export async function fetchAndCacheLiveCatalog(popularFallback: PopularProduct[]): Promise<{
+export async function fetchAndCacheLiveCatalog(
+  popularFallback: PopularProduct[],
+  forceRefresh = false,
+): Promise<{
   products: Product[];
   popular: PopularProduct[];
 }> {
+  if (!forceRefresh) {
+    let freshAt = lastFetchedAt;
+    if (freshAt === 0 && typeof window !== "undefined") {
+      try {
+        freshAt = Number(sessionStorage.getItem(STORAGE_KEY_FETCHED_AT) || 0);
+      } catch {}
+    }
+    if (freshAt > 0 && Date.now() - freshAt < CATALOG_TTL_MS && hasCachedProducts()) {
+      return {
+        products: getCachedProducts(),
+        popular: getCachedPopularProducts(popularFallback),
+      };
+    }
+  }
+
   if (activeFetchPromise) {
     return activeFetchPromise;
   }
@@ -247,11 +268,13 @@ export async function fetchAndCacheLiveCatalog(popularFallback: PopularProduct[]
 
         inMemoryProducts = uniqueProducts;
         inMemoryPopular = uniquePopular;
+        lastFetchedAt = Date.now();
 
         if (typeof window !== "undefined") {
           try {
             sessionStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(uniqueProducts));
             sessionStorage.setItem(STORAGE_KEY_POPULAR, JSON.stringify(uniquePopular));
+            sessionStorage.setItem(STORAGE_KEY_FETCHED_AT, String(lastFetchedAt));
           } catch {}
         }
 

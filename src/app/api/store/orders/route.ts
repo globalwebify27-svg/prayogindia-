@@ -817,6 +817,7 @@ export async function POST(req: NextRequest) {
           salesChannel: "WALK_IN",
           incentiveEligible: true,
           salesExecutiveId: staff.id,
+          storeId: storeRecord.id,
           status: isPendingKioskTicket ? "ORDER_PLACED" : "DELIVERED",
           paymentStatus: isPendingKioskTicket ? "PENDING" : "PAID",
           paymentMethod,

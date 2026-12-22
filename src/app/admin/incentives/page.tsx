@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import {
-  Award,
   TrendingUp,
   CheckCircle2,
   XCircle,
@@ -15,6 +14,12 @@ import {
   Download,
   UserPlus,
 } from "lucide-react";
+import {
+  AssignExecutiveModal,
+  CreateIncentiveRuleModal,
+  IncentiveRuleTypeOption,
+  RecordPayoutModal,
+} from "@/components/admin/incentives/IncentiveModals";
 
 interface IncentiveRuleRow {
   id: string;
@@ -82,7 +87,7 @@ interface IncentiveRecordRow {
   incentivePct: number;
   incentiveAmount: number;
   paidAmount: number;
-  status: "PENDING" | "APPROVED" | "REJECTED" | "PAID" | "REVERSED";
+  status: "PENDING" | "APPROVED" | "REJECTED" | "PARTIALLY_PAID" | "PAID" | "REVERSED";
   createdAt: string;
   rejectedReason?: string | null;
   reversedReason?: string | null;
@@ -141,7 +146,7 @@ export default function AdminIncentivesPage() {
   const [showRuleModal, setShowRuleModal] = useState(false);
   const [ruleName, setRuleName] = useState("");
   const [ruleType, setRuleType] =
-    useState<IncentiveRuleRow["ruleType"]>("ROLE_WISE");
+    useState<IncentiveRuleTypeOption>("ROLE_WISE");
   const [rulePct, setRulePct] = useState("5");
   const [ruleFixed, setRuleFixed] = useState("");
   const [ruleRole, setRuleRole] = useState("SALES_EXECUTIVE");
@@ -187,7 +192,10 @@ export default function AdminIncentivesPage() {
   }, [channelFilter, executiveId, statusFilter, startDate, endDate]);
 
   useEffect(() => {
-    void loadData();
+    const timer = setTimeout(() => {
+      void loadData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadData]);
 
   const postAction = async (payload: Record<string, unknown>, msg: string) => {
@@ -474,6 +482,7 @@ export default function AdminIncentivesPage() {
             <option value="ALL">All Statuses</option>
             <option value="PENDING">Pending</option>
             <option value="APPROVED">Approved</option>
+            <option value="PARTIALLY_PAID">Partially Paid</option>
             <option value="PAID">Paid</option>
             <option value="REJECTED">Rejected</option>
             <option value="REVERSED">Reversed</option>
@@ -701,7 +710,9 @@ export default function AdminIncentivesPage() {
                             </button>
                           </>
                         )}
-                        {(rec.status === "APPROVED" || rec.status === "PENDING") && (
+                        {(rec.status === "APPROVED" ||
+                          rec.status === "PARTIALLY_PAID" ||
+                          rec.status === "PENDING") && (
                           <button
                             onClick={() => {
                               setPayoutTarget(rec);
@@ -794,197 +805,44 @@ export default function AdminIncentivesPage() {
         </div>
       )}
 
-      {/* Create Rule Modal */}
-      {showRuleModal && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleCreateRule}
-            className="bg-white rounded-2xl p-5 w-full max-w-md space-y-3.5 shadow-xl"
-          >
-            <div className="flex items-center gap-2 font-bold text-slate-900">
-              <Award className="w-4 h-4 text-blue-600" />
-              Create Incentive Rule
-            </div>
-            <input
-              required
-              value={ruleName}
-              onChange={(e) => setRuleName(e.target.value)}
-              placeholder="Rule name (e.g. Sales Executive 7% Profit)"
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
-            />
-            <select
-              value={ruleType}
-              onChange={(e) =>
-                setRuleType(e.target.value as IncentiveRuleRow["ruleType"])
-              }
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
-            >
-              <option value="ROLE_WISE">Role-wise (% of Profit)</option>
-              <option value="PERCENTAGE">Flat % of Net Profit</option>
-              <option value="FIXED_AMOUNT">Fixed ₹ Per Sale</option>
-              <option value="CATEGORY_WISE">Category-wise (% of Profit)</option>
-              <option value="PRODUCT_WISE">Product-wise (% of Profit)</option>
-              <option value="SLAB_TIERED">Sales Slab-based</option>
-            </select>
-            {ruleType === "ROLE_WISE" && (
-              <select
-                value={ruleRole}
-                onChange={(e) => setRuleRole(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
-              >
-                <option value="SALES_EXECUTIVE">SALES_EXECUTIVE</option>
-                <option value="STORE_MANAGER">STORE_MANAGER</option>
-                <option value="POS_CASHIER">POS_CASHIER</option>
-                <option value="REGIONAL_MANAGER">REGIONAL_MANAGER</option>
-              </select>
-            )}
-            <div className="grid grid-cols-2 gap-2.5">
-              {ruleType === "FIXED_AMOUNT" ? (
-                <input
-                  required
-                  type="number"
-                  step="0.01"
-                  value={ruleFixed}
-                  onChange={(e) => setRuleFixed(e.target.value)}
-                  placeholder="Fixed ₹ amount"
-                  className="px-3 py-2 text-xs border border-slate-200 rounded-lg"
-                />
-              ) : (
-                <input
-                  required
-                  type="number"
-                  step="0.1"
-                  value={rulePct}
-                  onChange={(e) => setRulePct(e.target.value)}
-                  placeholder="% of Net Profit"
-                  className="px-3 py-2 text-xs border border-slate-200 rounded-lg"
-                />
-              )}
-              <input
-                type="number"
-                value={rulePriority}
-                onChange={(e) => setRulePriority(e.target.value)}
-                placeholder="Priority (1=highest)"
-                className="px-3 py-2 text-xs border border-slate-200 rounded-lg"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowRuleModal(false)}
-                className="px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
-              >
-                Save Rule
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <CreateIncentiveRuleModal
+        open={showRuleModal}
+        ruleName={ruleName}
+        setRuleName={setRuleName}
+        ruleType={ruleType}
+        setRuleType={setRuleType}
+        rulePct={rulePct}
+        setRulePct={setRulePct}
+        ruleFixed={ruleFixed}
+        setRuleFixed={setRuleFixed}
+        ruleRole={ruleRole}
+        setRuleRole={setRuleRole}
+        rulePriority={rulePriority}
+        setRulePriority={setRulePriority}
+        onClose={() => setShowRuleModal(false)}
+        onSubmit={handleCreateRule}
+      />
 
-      {/* Assign Executive Modal */}
-      {assignOrderId && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleAssignExecutive}
-            className="bg-white rounded-2xl p-5 w-full max-w-sm space-y-3.5 shadow-xl"
-          >
-            <div className="font-bold text-slate-900 text-sm">
-              Assign Sales Executive
-            </div>
-            <select
-              required
-              value={assignExecId}
-              onChange={(e) => setAssignExecId(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
-            >
-              <option value="">Select Executive...</option>
-              {data?.executiveStats.map((ex) => (
-                <option key={ex.id} value={ex.id}>
-                  {ex.name} ({ex.role})
-                </option>
-              ))}
-            </select>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setAssignOrderId(null)}
-                className="px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
-              >
-                Assign &amp; Calculate
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <AssignExecutiveModal
+        orderId={assignOrderId}
+        executiveId={assignExecId}
+        setExecutiveId={setAssignExecId}
+        executives={data?.executiveStats || []}
+        onClose={() => setAssignOrderId(null)}
+        onSubmit={handleAssignExecutive}
+      />
 
-      {/* Record Payout Modal */}
-      {payoutTarget && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleRecordPayout}
-            className="bg-white rounded-2xl p-5 w-full max-w-sm space-y-3.5 shadow-xl"
-          >
-            <div className="font-bold text-slate-900 text-sm">
-              Record Payout — {payoutTarget.staffUser.name}
-            </div>
-            <div className="text-xs text-slate-500">
-              Remaining balance: ₹
-              {(payoutTarget.incentiveAmount - payoutTarget.paidAmount).toLocaleString("en-IN")}
-            </div>
-            <input
-              required
-              type="number"
-              step="0.01"
-              value={payoutAmount}
-              onChange={(e) => setPayoutAmount(e.target.value)}
-              placeholder="Amount (partial or full)"
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
-            />
-            <select
-              value={payoutMethod}
-              onChange={(e) => setPayoutMethod(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
-            >
-              <option value="BANK_TRANSFER">Bank Transfer / NEFT</option>
-              <option value="UPI">UPI</option>
-              <option value="CASH">Cash</option>
-            </select>
-            <input
-              value={payoutRef}
-              onChange={(e) => setPayoutRef(e.target.value)}
-              placeholder="Payment reference / UTR (optional)"
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setPayoutTarget(null)}
-                className="px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
-              >
-                Record Payout
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <RecordPayoutModal
+        target={payoutTarget}
+        amount={payoutAmount}
+        setAmount={setPayoutAmount}
+        method={payoutMethod}
+        setMethod={setPayoutMethod}
+        reference={payoutRef}
+        setReference={setPayoutRef}
+        onClose={() => setPayoutTarget(null)}
+        onSubmit={handleRecordPayout}
+      />
     </div>
   );
 }

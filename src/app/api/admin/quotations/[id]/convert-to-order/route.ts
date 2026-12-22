@@ -296,6 +296,7 @@ export async function POST(
             salesChannel: "B2B",
             incentiveEligible: true,
             salesExecutiveId: quotation.salesExecutiveId || null,
+            storeId: quotation.storeId,
             status: "PROCESSING",
             paymentStatus: "PENDING",
             paymentMethod: "bank_transfer",

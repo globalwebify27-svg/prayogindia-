@@ -5,6 +5,7 @@ import { getSecurityHeaders, checkRateLimit } from "@/lib/security";
 import {
   getApprovedReviewsForProduct,
   addOrUpdateReview,
+  syncProductReviewStats,
 } from "@/lib/reviewsStore";
 
 const getAuthenticatedUser = getAuthenticatedCustomer;
@@ -351,8 +352,8 @@ export async function POST(request: Request) {
         title: title || "Customer Review",
         comment: reviewBody,
         verified: true,
-        status: "APPROVED" as const,
-        isFeatured: numRating >= 4,
+        status: "PENDING" as const,
+        isFeatured: false,
         isReported: false,
         helpfulCount: 0,
         images: images || [],
@@ -368,7 +369,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         success: true,
-        message: "Review submitted with Verified Purchase badge!",
+        message: "Review submitted! It will appear on the product page after admin approval.",
         data: {
           productId,
           rating: numRating,
@@ -433,7 +434,7 @@ export async function POST(request: Request) {
 
     const isVerified = true;
 
-    // 3. Create review (DB unique constraint prevents duplicates)
+    // 3. Create review as PENDING (admin must approve before it appears publicly)
     try {
       const review = await db.review.create({
         data: {
@@ -444,37 +445,23 @@ export async function POST(request: Request) {
           title: title ? String(title).trim().slice(0, 150) : null,
           body: reviewBody.trim().slice(0, 2000),
           isVerified,
+          status: "PENDING",
         },
         include: {
           user: { select: { name: true } },
         },
       });
 
-      // Update product average rating
-      const avgResult = await db.review.aggregate({
-        where: { productId },
-        _avg: { rating: true },
-        _count: { id: true },
-      });
-
-      await db.product.update({
-        where: { id: productId },
-        data: {
-          rating: Math.round((avgResult._avg.rating || numRating) * 10) / 10,
-          reviewCount: avgResult._count.id,
-        },
-      });
-
       return NextResponse.json({
         success: true,
-        message: isVerified
-          ? "Review submitted with Verified Purchase badge!"
-          : "Review submitted successfully.",
+        message:
+          "Review submitted! It will appear on the product page once approved by admin.",
         data: {
           id: review.id,
           rating: review.rating,
           title: review.title,
           body: review.body,
+          status: review.status,
           isVerified: review.isVerified,
           customerName: review.user.name,
           createdAt: review.createdAt,
@@ -492,14 +479,17 @@ export async function POST(request: Request) {
               rating: numRating,
               title: title ? String(title).trim().slice(0, 150) : null,
               body: reviewBody.trim().slice(0, 2000),
+              status: "PENDING",
             },
             include: {
               user: { select: { name: true } },
             },
           });
+          await syncProductReviewStats(productId);
           return NextResponse.json({
             success: true,
-            message: "Your review has been updated successfully!",
+            message:
+              "Your review has been updated and sent for admin approval!",
             data: {
               id: updated.id,
               rating: updated.rating,

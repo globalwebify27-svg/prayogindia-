@@ -8,6 +8,7 @@ import {
   moderateReview,
   toggleFeaturedReview,
   deleteReview,
+  syncProductReviewStats,
 } from "@/lib/reviewsStore";
 
 const ALLOWED_REVIEW_ROLES = [
@@ -76,14 +77,25 @@ export async function PATCH(
     // 2. Update Database if available
     if (isDatabaseAvailable()) {
       try {
-        const updateData: { title?: string; body?: string } = {};
+        const updateData: {
+          title?: string;
+          body?: string;
+          status?: string;
+          isFeatured?: boolean;
+        } = {};
+        if (status === "APPROVED" || status === "REJECTED" || status === "PENDING") {
+          updateData.status = status;
+        }
+        if (isFeatured !== undefined) updateData.isFeatured = !!isFeatured;
         if (title !== undefined) updateData.title = title;
         if (body !== undefined) updateData.body = body;
 
-        await db.review.update({
+        const updated = await db.review.update({
           where: { id },
           data: updateData,
+          select: { productId: true },
         });
+        await syncProductReviewStats(updated.productId);
       } catch (dbErr) {
         console.warn("[Admin Review Update DB Error]:", dbErr);
       }
@@ -135,9 +147,11 @@ export async function DELETE(
     // 2. Remove from Database if available
     if (isDatabaseAvailable()) {
       try {
-        await db.review.delete({
+        const deleted = await db.review.delete({
           where: { id },
+          select: { productId: true },
         });
+        await syncProductReviewStats(deleted.productId);
       } catch (dbErr) {
         console.warn("[Admin Review Delete DB Error]:", dbErr);
       }

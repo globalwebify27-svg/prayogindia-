@@ -8,11 +8,20 @@ import {
 } from "@prisma/client";
 import { db, isDatabaseAvailable } from "@/lib/db";
 
-export const DEFAULT_COST_RATIO = 0; // No fake cost ratio fallback
-export const DEFAULT_INCENTIVE_PCT = 0; // No hardcoded incentive % when no rule matches
+export const DEFAULT_COST_RATIO = 0;
+export const DEFAULT_INCENTIVE_PCT = 0;
+
+/** Integer-paise monetary helpers to prevent IEEE-754 floating-point drift. */
+export function toPaise(rupees: number): number {
+  return Math.round((Number(rupees) || 0) * 100);
+}
+
+export function fromPaise(paise: number): number {
+  return Math.round(paise) / 100;
+}
 
 export function round2(val: number): number {
-  return Math.round((Number(val) || 0) * 100) / 100;
+  return fromPaise(toPaise(val));
 }
 
 export interface OrderCostItemInput {
@@ -40,7 +49,6 @@ export interface OrderProfitResult {
 /**
  * Computes line-item purchase cost using the historical purchasePriceSnapshot
  * captured at sale time, falling back to Product.purchasePrice only if snapshot is absent.
- * Never fabricates a synthetic 65% cost ratio.
  */
 export function calculateItemPurchaseCost(item: OrderCostItemInput): number {
   const qty = Math.max(1, item.quantity || 1);
@@ -50,13 +58,12 @@ export function calculateItemPurchaseCost(item: OrderCostItemInput): number {
       : typeof item.purchasePrice === "number" && item.purchasePrice >= 0
         ? item.purchasePrice
         : 0;
-  return round2(unitCost * qty);
+  return fromPaise(toPaise(unitCost) * qty);
 }
 
 /**
  * Single source of truth for order-level profit and profit-based incentive calculation.
- * Net Profit = Selling Price - Purchase Cost - Shipping Cost - Additional Charges.
- * Preserves zero and negative profit values accurately; never clamps netProfit to 0.
+ * Uses integer paise math. Preserves zero and negative profit values accurately.
  */
 export function calculateOrderProfitAndIncentive(params: {
   items: OrderCostItemInput[];
@@ -68,41 +75,56 @@ export function calculateOrderProfitAndIncentive(params: {
   incentivePct?: number;
   fixedIncentiveAmount?: number | null;
 }): OrderProfitResult {
-  const refund = Math.max(0, Number(params.refundAmount || 0));
-  const sellingPrice = round2(Math.max(0, (params.totalAmount || 0) - refund));
-  const purchaseCost =
+  const refundPaise = Math.max(0, toPaise(params.refundAmount || 0));
+  const totalPaise = toPaise(params.totalAmount || 0);
+  const sellingPaise = Math.max(0, totalPaise - refundPaise);
+
+  const purchasePaise =
     params.items.length > 0
-      ? round2(params.items.reduce((sum, item) => sum + calculateItemPurchaseCost(item), 0))
+      ? params.items.reduce(
+          (sum, item) => sum + toPaise(calculateItemPurchaseCost(item)),
+          0,
+        )
       : 0;
 
-  const shippingCost = round2(Math.max(0, params.shippingCost || 0));
-  const additionalExpenses = round2(Math.max(0, params.additionalCharges || 0));
-  const grossProfit = round2(sellingPrice - purchaseCost);
-  const netProfit = round2(sellingPrice - purchaseCost - shippingCost - additionalExpenses);
-  const profitMarginPct =
-    sellingPrice > 0 ? round2((netProfit / sellingPrice) * 100) : 0;
-  const isNegativeProfit = netProfit < 0;
+  const shippingPaise = Math.max(0, toPaise(params.shippingCost || 0));
+  const additionalPaise = Math.max(0, toPaise(params.additionalCharges || 0));
 
-  let incentiveAmount = 0;
-  if (netProfit > 0) {
-    if (typeof params.fixedIncentiveAmount === "number" && params.fixedIncentiveAmount > 0) {
-      incentiveAmount = round2(params.fixedIncentiveAmount);
+  const grossProfitPaise = sellingPaise - purchasePaise;
+  const netProfitPaise =
+    sellingPaise - purchasePaise - shippingPaise - additionalPaise;
+
+  const sellingPrice = fromPaise(sellingPaise);
+  const netProfit = fromPaise(netProfitPaise);
+  const profitMarginPct =
+    sellingPaise > 0
+      ? Math.round((netProfitPaise / sellingPaise) * 10000) / 100
+      : 0;
+  const isNegativeProfit = netProfitPaise < 0;
+
+  let incentivePaise = 0;
+  if (netProfitPaise > 0) {
+    if (
+      typeof params.fixedIncentiveAmount === "number" &&
+      params.fixedIncentiveAmount > 0
+    ) {
+      incentivePaise = toPaise(params.fixedIncentiveAmount);
     } else {
       const pct = Math.max(0, params.incentivePct ?? DEFAULT_INCENTIVE_PCT);
-      incentiveAmount = round2(netProfit * (pct / 100));
+      incentivePaise = Math.round(netProfitPaise * (pct / 100));
     }
   }
 
   return {
     sellingPrice,
-    purchaseCost,
-    shippingCost,
-    additionalExpenses,
-    grossProfit,
+    purchaseCost: fromPaise(purchasePaise),
+    shippingCost: fromPaise(shippingPaise),
+    additionalExpenses: fromPaise(additionalPaise),
+    grossProfit: fromPaise(grossProfitPaise),
     netProfit,
     profitMarginPct,
     isNegativeProfit,
-    incentiveAmount,
+    incentiveAmount: fromPaise(incentivePaise),
   };
 }
 
@@ -117,13 +139,17 @@ export function calculateProductUnitEconomics(params: {
   const hasCost =
     typeof params.purchasePrice === "number" && params.purchasePrice >= 0;
   const cost = hasCost ? (params.purchasePrice as number) : 0;
-  const profit = round2((params.sellingPrice || 0) - cost);
+  const profitPaise = toPaise(params.sellingPrice || 0) - toPaise(cost);
+  const profit = fromPaise(profitPaise);
   const marginPct =
     params.sellingPrice > 0 && hasCost
-      ? round2((profit / params.sellingPrice) * 100)
+      ? Math.round((profitPaise / toPaise(params.sellingPrice)) * 10000) / 100
       : 0;
   const pct = Math.max(0, params.incentivePct ?? DEFAULT_INCENTIVE_PCT);
-  const incentive = hasCost && profit > 0 ? round2((profit * pct) / 100) : 0;
+  const incentive =
+    hasCost && profitPaise > 0
+      ? fromPaise(Math.round(profitPaise * (pct / 100)))
+      : 0;
 
   return {
     hasCost,
@@ -131,7 +157,7 @@ export function calculateProductUnitEconomics(params: {
     profit,
     marginPct,
     incentive,
-    netProfitAfterIncentive: round2(profit - incentive),
+    netProfitAfterIncentive: fromPaise(profitPaise - toPaise(incentive)),
   };
 }
 
@@ -158,8 +184,12 @@ const NON_ELIGIBLE_ORDER_STATUSES = new Set<OrderStatus>([
 ]);
 
 /**
- * Evaluates which single active IncentiveRule applies using deterministic priority
- * (priority ASC, then specificity: Product > Category > Role > Slab > Fixed > Percentage).
+ * Deterministic rule matcher:
+ * 1. priority ASC (lower number wins)
+ * 2. specificity (PRODUCT_WISE > CATEGORY_WISE > ROLE_WISE > SLAB_TIERED > FIXED_AMOUNT > PERCENTAGE)
+ * 3. effectiveFrom DESC (newer rule wins tie)
+ * 4. id ASC (stable deterministic tie-breaker)
+ * Never stacks multiple rules.
  */
 export function resolveIncentiveForExecutiveOrder(params: {
   rules: Array<{
@@ -193,9 +223,10 @@ export function resolveIncentiveForExecutiveOrder(params: {
   incentiveAmount: number;
 } {
   const splitRatio = Math.max(0, Math.min(100, params.splitPct)) / 100;
-  const basisProfit = round2(params.netProfit * splitRatio);
+  const basisPaise = Math.round(toPaise(params.netProfit) * splitRatio);
+  const basisProfit = fromPaise(basisPaise);
 
-  if (basisProfit <= 0) {
+  if (basisPaise <= 0) {
     return {
       ruleId: null,
       ruleSnapshot: { reason: "Non-positive net profit" },
@@ -221,10 +252,13 @@ export function resolveIncentiveForExecutiveOrder(params: {
     })
     .sort((a, b) => {
       if (a.priority !== b.priority) return a.priority - b.priority;
-      return (
+      const specDiff =
         (RULE_SPECIFICITY_RANK[a.ruleType] ?? 99) -
-        (RULE_SPECIFICITY_RANK[b.ruleType] ?? 99)
-      );
+        (RULE_SPECIFICITY_RANK[b.ruleType] ?? 99);
+      if (specDiff !== 0) return specDiff;
+      const effDiff = b.effectiveFrom.getTime() - a.effectiveFrom.getTime();
+      if (effDiff !== 0) return effDiff;
+      return a.id.localeCompare(b.id);
     });
 
   const matched = eligibleRules[0];
@@ -239,12 +273,12 @@ export function resolveIncentiveForExecutiveOrder(params: {
   }
 
   let pct = matched.percentage ?? 0;
-  let amount = 0;
+  let incentivePaise = 0;
 
   if (matched.ruleType === IncentiveRuleType.FIXED_AMOUNT) {
-    const flat = matched.fixedAmount ?? 0;
-    amount = round2(flat * splitRatio);
-    pct = basisProfit > 0 ? round2((amount / basisProfit) * 100) : 0;
+    const flatPaise = toPaise(matched.fixedAmount ?? 0);
+    incentivePaise = Math.round(flatPaise * splitRatio);
+    pct = basisPaise > 0 ? Math.round((incentivePaise / basisPaise) * 10000) / 100 : 0;
   } else if (matched.ruleType === IncentiveRuleType.SLAB_TIERED) {
     const slabs = Array.isArray(matched.slabConfig)
       ? (matched.slabConfig as unknown as SlabTier[])
@@ -257,9 +291,9 @@ export function resolveIncentiveForExecutiveOrder(params: {
           params.executiveMonthlySales <= s.maxSales),
     );
     pct = tier?.pct ?? matched.percentage ?? 0;
-    amount = round2(basisProfit * (pct / 100));
+    incentivePaise = Math.round(basisPaise * (pct / 100));
   } else {
-    amount = round2(basisProfit * (pct / 100));
+    incentivePaise = Math.round(basisPaise * (pct / 100));
   }
 
   return {
@@ -275,12 +309,13 @@ export function resolveIncentiveForExecutiveOrder(params: {
     },
     basisProfit,
     incentivePct: round2(pct),
-    incentiveAmount: amount,
+    incentiveAmount: fromPaise(incentivePaise),
   };
 }
 
 /**
  * Transaction-safe profit snapshot & incentive generator/reverser for an Order.
+ * Eligibility gate: (B2B or WALK_IN) + paymentStatus === PAID + status === DELIVERED + netProfit > 0.
  */
 export async function syncOrderProfitAndIncentives(orderId: string): Promise<void> {
   if (!isDatabaseAvailable()) return;
@@ -358,23 +393,6 @@ export async function syncOrderProfitAndIncentives(orderId: string): Promise<voi
       },
     });
 
-    // Reverse any pending/approved incentives if order is cancelled/returned/refunded
-    if (NON_ELIGIBLE_ORDER_STATUSES.has(order.status)) {
-      await tx.executiveIncentive.updateMany({
-        where: {
-          orderId: order.id,
-          status: { in: [IncentiveStatus.PENDING, IncentiveStatus.APPROVED] },
-        },
-        data: {
-          status: IncentiveStatus.REVERSED,
-          reversedAt: new Date(),
-          reversedReason: `Order status changed to ${order.status}`,
-        },
-      });
-      return;
-    }
-
-    // Direct Website & Mobile App orders NEVER share profit with executives
     const isExecutiveEligibleChannel =
       order.salesChannel === SalesChannel.B2B ||
       order.salesChannel === SalesChannel.WALK_IN ||
@@ -388,7 +406,12 @@ export async function syncOrderProfitAndIncentives(orderId: string): Promise<voi
       });
     }
 
-    if (!isExecutiveEligibleChannel) {
+    // Reverse or create audit adjustment on cancelled/returned/refunded/ineligible orders
+    if (!isExecutiveEligibleChannel || NON_ELIGIBLE_ORDER_STATUSES.has(order.status)) {
+      const reason = !isExecutiveEligibleChannel
+        ? "Direct Website/Mobile App order (no profit sharing)"
+        : `Order status changed to ${order.status}`;
+
       await tx.executiveIncentive.updateMany({
         where: {
           orderId: order.id,
@@ -397,15 +420,42 @@ export async function syncOrderProfitAndIncentives(orderId: string): Promise<voi
         data: {
           status: IncentiveStatus.REVERSED,
           reversedAt: new Date(),
-          reversedReason: "Direct Website/Mobile App order (no profit sharing)",
+          reversedReason: reason,
         },
       });
+
+      // For already PAID or PARTIALLY_PAID incentives, never overwrite payout history — record an IncentiveAdjustment
+      const paidRecords = await tx.executiveIncentive.findMany({
+        where: {
+          orderId: order.id,
+          status: { in: [IncentiveStatus.PAID, IncentiveStatus.PARTIALLY_PAID] },
+        },
+        include: { adjustments: true },
+      });
+
+      for (const rec of paidRecords) {
+        const alreadyAdjusted = rec.adjustments.some(
+          (a) => a.orderId === order.id && a.reason === reason,
+        );
+        if (!alreadyAdjusted && rec.paidAmount > 0) {
+          await tx.incentiveAdjustment.create({
+            data: {
+              incentiveId: rec.id,
+              orderId: order.id,
+              staffUserId: rec.staffUserId,
+              adjustmentType: "RECOVERY",
+              amount: -round2(rec.paidAmount),
+              reason,
+            },
+          });
+        }
+      }
       return;
     }
 
-    // Only generate/update incentives once order is paid or delivered
+    // Strict default gate: BOTH paymentStatus === PAID AND status === DELIVERED
     const isCompleted =
-      order.status === OrderStatus.DELIVERED || order.paymentStatus === "PAID";
+      order.status === OrderStatus.DELIVERED && order.paymentStatus === "PAID";
     if (!isCompleted) return;
 
     const splits: Array<{ staffUserId: string; role: StaffRole; splitPct: number }> =
@@ -447,10 +497,11 @@ export async function syncOrderProfitAndIncentives(orderId: string): Promise<voi
         },
       });
 
-      // Never mutate already Approved, Paid, or Reversed incentive records
+      // Idempotency: never mutate Approved, Partially Paid, Paid, or Reversed records
       if (
         existing &&
         (existing.status === IncentiveStatus.APPROVED ||
+          existing.status === IncentiveStatus.PARTIALLY_PAID ||
           existing.status === IncentiveStatus.PAID ||
           existing.status === IncentiveStatus.REVERSED)
       ) {
@@ -460,6 +511,7 @@ export async function syncOrderProfitAndIncentives(orderId: string): Promise<voi
       const monthlySalesAgg = await tx.order.aggregate({
         where: {
           salesExecutiveId: split.staffUserId,
+          salesChannel: { in: [SalesChannel.B2B, SalesChannel.WALK_IN] },
           status: { notIn: Array.from(NON_ELIGIBLE_ORDER_STATUSES) },
           createdAt: { gte: monthStart },
         },

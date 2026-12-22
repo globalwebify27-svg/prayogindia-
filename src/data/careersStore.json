@@ -128,37 +128,5 @@
     "isActive": true,
     "createdAt": "2026-11-19T10:41:16.740Z",
     "updatedAt": "2026-11-19T10:41:16.740Z"
-  },
-  {
-    "id": "job-5",
-    "slug": "mechanical-mechatronics-cad-engineer",
-    "title": "Mechanical & Mechatronics CAD Design Engineer",
-    "department": "Mechanical Design & Prototyping",
-    "location": "Bengaluru, Karnataka (Tech Hub Lab)",
-    "type": "Full-time",
-    "experience": "1 - 3 Years",
-    "salaryRange": "₹6.5 - 11 LPA",
-    "tags": [
-      "SolidWorks",
-      "FEA Analysis",
-      "CNC Machining",
-      "3D Printing",
-      "Mechatronics"
-    ],
-    "isFeatured": false,
-    "shortDescription": "Design rugged chassis enclosures, carbon-fiber drone arm mounts, planetary gearboxes, and injection molded robotics kits built for educational and industrial duty.",
-    "responsibilities": [
-      "Create parametric 3D CAD assemblies and GD&T production drawings in SolidWorks or Fusion 360.",
-      "Perform stress FEA and thermal simulations on robotic arm joints and high-torque motor housings.",
-      "Operate in-house SLA/FDM 3D printers and liaise with CNC machine shops for batch fabrication."
-    ],
-    "requirements": [
-      "B.Tech in Mechanical Engineering, Production, or Mechatronics.",
-      "Thorough understanding of manufacturing processes (DMLS, CNC, Sheet Metal, Injection Molding).",
-      "Passionate maker with a physical portfolio of functional mechanisms or robotic systems."
-    ],
-    "isActive": true,
-    "createdAt": "2026-11-19T10:41:16.740Z",
-    "updatedAt": "2026-11-19T10:41:16.740Z"
   }
 ]

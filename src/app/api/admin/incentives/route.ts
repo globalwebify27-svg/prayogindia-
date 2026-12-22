@@ -92,9 +92,9 @@ export async function GET(request: Request) {
       }
     }
     if (staff.role === "STORE_MANAGER" && staff.storeId) {
-      orderWhere.salesExecutive = { storeId: staff.storeId };
+      orderWhere.storeId = staff.storeId;
     } else if (storeIdFilter && storeIdFilter !== "ALL") {
-      orderWhere.salesExecutive = { storeId: storeIdFilter };
+      orderWhere.storeId = storeIdFilter;
     }
 
     const [orders, staffMembers, rules, incentiveRecords] = await Promise.all([
@@ -609,6 +609,7 @@ export async function POST(request: Request) {
         if (!inc) throw new Error("Incentive record not found.");
         if (
           inc.status !== IncentiveStatus.APPROVED &&
+          inc.status !== IncentiveStatus.PARTIALLY_PAID &&
           inc.status !== IncentiveStatus.PENDING
         ) {
           throw new Error(`Cannot pay incentive with status ${inc.status}.`);
@@ -639,7 +640,9 @@ export async function POST(request: Request) {
           where: { id: inc.id },
           data: {
             paidAmount: newPaid,
-            status: isFullyPaid ? IncentiveStatus.PAID : IncentiveStatus.APPROVED,
+            status: isFullyPaid
+              ? IncentiveStatus.PAID
+              : IncentiveStatus.PARTIALLY_PAID,
             approvedById: inc.approvedById || staff.id,
             approvedAt: inc.approvedAt || new Date(),
           },

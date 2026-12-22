@@ -257,7 +257,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         >
           {/* Primary View */}
           <div
-            className={`absolute inset-2 sm:inset-3 transition-opacity duration-500 ease-in-out ${
+            className={`absolute inset-0 transition-opacity duration-500 ease-in-out ${
               hasSecondary
                 ? "opacity-100 group-hover:opacity-0"
                 : "opacity-100"
@@ -271,13 +271,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               alt={product.name}
               fill
               sizes="(max-width: 640px) 180px, 280px"
-              className="object-contain group-hover:scale-105 transition-transform duration-500 ease-out"
+              className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
             />
           </div>
 
           {/* Secondary View (smoothly cross-fades in on hover) */}
           {hasSecondary && (
-            <div className="absolute inset-2 sm:inset-3 transition-opacity duration-500 ease-in-out opacity-0 group-hover:opacity-100">
+            <div className="absolute inset-0 transition-opacity duration-500 ease-in-out opacity-0 group-hover:opacity-100">
               <Image
                 src={getOptimizedImageUrl(secondaryImage, {
                   width: 350,
@@ -286,7 +286,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 alt={`${product.name} alternate view`}
                 fill
                 sizes="(max-width: 640px) 180px, 280px"
-                className="object-contain group-hover:scale-105 transition-transform duration-500 ease-out"
+                className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
               />
             </div>
           )}

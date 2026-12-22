@@ -889,9 +889,6 @@ export const CheckoutView: React.FC = () => {
   }, 0);
 
   // ── Section 24 Delivery Calculation Engine
-  const selectedAddr = addresses.find(
-    (a) => a.id === selectedShippingAddressId,
-  );
   // Resolved shipping fee based on user selection & admin configuration
   const shippingFee =
     selectedDeliveryMethod === "faster_express" && isAirAllowedOnCart

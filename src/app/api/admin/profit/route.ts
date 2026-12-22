@@ -40,15 +40,28 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const startDate = searchParams.get("startDate");
     const endDate = searchParams.get("endDate");
+    const storeIdParam = searchParams.get("storeId");
     const executiveId = searchParams.get("executiveId");
     const categoryId = searchParams.get("categoryId");
     const productId = searchParams.get("productId");
     const customerType = searchParams.get("customerType");
+    const orderStatus = searchParams.get("orderStatus");
+    const paymentStatus = searchParams.get("paymentStatus");
     const search = searchParams.get("search")?.trim();
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+    const limit = Math.min(200, Math.max(1, parseInt(searchParams.get("limit") || "50", 10) || 50));
+    const skip = (page - 1) * limit;
 
     const where: Prisma.OrderWhereInput = {
       status: { notIn: Array.from(NON_ELIGIBLE_STATUSES) },
     };
+
+    if (orderStatus && orderStatus !== "ALL") {
+      where.status = orderStatus as OrderStatus;
+    }
+    if (paymentStatus && paymentStatus !== "ALL") {
+      where.paymentStatus = paymentStatus as Prisma.EnumPaymentStatusFilter;
+    }
 
     if (startDate || endDate) {
       where.createdAt = {};
@@ -100,13 +113,16 @@ export async function GET(request: Request) {
     }
 
     if (staff.role === "STORE_MANAGER" && staff.storeId) {
-      where.salesExecutive = { storeId: staff.storeId };
+      where.storeId = staff.storeId;
+    } else if (storeIdParam && storeIdParam !== "ALL") {
+      where.storeId = storeIdParam;
     }
 
-    const [orders, executives, categories] = await Promise.all([
+    const [orders, totalCount, executives, categories, stores] = await Promise.all([
       db.order.findMany({
         where,
-        take: 200,
+        skip,
+        take: limit,
         orderBy: { createdAt: "desc" },
         include: {
           items: {
@@ -123,6 +139,7 @@ export async function GET(request: Request) {
             },
           },
           user: { select: { id: true, name: true, email: true, phone: true } },
+          store: { select: { id: true, name: true, code: true } },
           salesExecutive: {
             select: { id: true, name: true, store: { select: { name: true } } },
           },
@@ -132,6 +149,7 @@ export async function GET(request: Request) {
           },
         },
       }),
+      db.order.count({ where }),
       db.staffUser.findMany({
         where: { status: "ACTIVE" },
         select: { id: true, name: true, role: true },
@@ -139,6 +157,10 @@ export async function GET(request: Request) {
       }),
       db.category.findMany({
         select: { id: true, name: true, parentId: true },
+        orderBy: { name: "asc" },
+      }),
+      db.store.findMany({
+        select: { id: true, name: true, code: true },
         orderBy: { name: "asc" },
       }),
     ]);
@@ -187,7 +209,7 @@ export async function GET(request: Request) {
             : ord.customerType === "WALK_IN"
               ? "Walk-in"
               : "B2C",
-        storeLocation: ord.salesExecutive?.store?.name || "Central Hub",
+        storeLocation: ord.store?.name || ord.salesExecutive?.store?.name || "Central Hub",
         salesExecutive: ord.salesExecutive?.name || "Direct Website",
         date: ord.createdAt.toISOString().split("T")[0],
         sellingPrice: calc.sellingPrice,
@@ -236,7 +258,13 @@ export async function GET(request: Request) {
                 ? round2((totals.totalNetProfit / totals.totalRevenue) * 100)
                 : 0,
           },
-          filters: { executives, categories },
+          filters: { executives, categories, stores },
+          pagination: {
+            page,
+            limit,
+            totalCount,
+            totalPages: Math.max(1, Math.ceil(totalCount / limit)),
+          },
         },
       },
       { headers },

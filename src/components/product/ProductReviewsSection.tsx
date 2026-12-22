@@ -763,17 +763,6 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
             {dynamicTotalReviews}
           </span>
         </h2>
-        {isDeliveredBuyer && (
-          <button
-            type="button"
-            onClick={handleWriteReviewClick}
-            disabled={isCheckingEligibility}
-            className="text-xs font-bold text-[#2563EB] hover:text-[#1D4ED8] bg-blue-50/80 hover:bg-blue-100 px-3 py-1.5 rounded-xl border border-blue-200/60 transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 active:scale-95"
-          >
-            <PenSquare className="w-3.5 h-3.5" />
-            <span>Write a Review</span>
-          </button>
-        )}
       </div>
 
       {/* ── Content Container (Aligned pt-5 with Left Column) ── */}
@@ -837,36 +826,6 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
             </span>
           </div>
         )}
-
-      {/* ── Verified Delivered Buyer Banner (Exclusive to buyer when delivered) ── */}
-      {isDeliveredBuyer && (
-        <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <PackageCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-xs font-black text-slate-900 flex items-center gap-2">
-                <span>You purchased this item</span>
-                <span className="text-[10px] bg-emerald-100 text-emerald-800 font-extrabold px-2 py-0.5 rounded-full border border-emerald-200">
-                  Delivered • Order #{verifiedOrderInfo?.orderNumber || "Verified"}
-                </span>
-              </div>
-              <p className="text-xs text-slate-600">
-                Your order is delivered! Share your hands-on feedback as a verified owner.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowWriteForm(true)}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-4 py-2.5 rounded-xl transition-all shadow-sm shrink-0 flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <PenSquare className="w-3.5 h-3.5" />
-            <span>Write a Review</span>
-          </button>
-        </div>
-      )}
 
       {/* ── Reviews List (Amazon India Style Layout) ── */}
       <div className="pt-2">
@@ -1550,70 +1509,6 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
                 </div>
               </form>
             )}
-          </div>
-        </div>
-      )}
-
-      {/* ── Automatic Delivered Order Review Popup on Screen ── */}
-      {showDeliveredReviewPrompt && (
-        <div className="fixed bottom-6 right-6 z-50 max-w-sm w-full bg-white rounded-3xl shadow-2xl border border-emerald-200 p-5 animate-in slide-in-from-bottom-5 duration-300">
-          <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100 shadow-2xs">
-              <PackageCheck className="w-5 h-5" />
-            </div>
-            <div className="flex-1 min-w-0 space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200/80">
-                  Delivered • #{verifiedOrderInfo?.orderNumber || "Verified"}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowDeliveredReviewPrompt(false);
-                    sessionStorage.setItem(
-                      `prayog_review_dismissed_${productId || productSlug}`,
-                      "true",
-                    );
-                  }}
-                  className="text-slate-400 hover:text-slate-600 p-1 -mr-1 rounded-lg cursor-pointer"
-                  aria-label="Close"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <h4 className="text-xs font-black text-slate-900 leading-snug">
-                How is your {productName || "product"}?
-              </h4>
-              <p className="text-[11px] text-slate-600 leading-relaxed">
-                Your order was delivered! Share your hands-on feedback as a verified owner.
-              </p>
-              <div className="pt-2 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowDeliveredReviewPrompt(false);
-                    setShowWriteForm(true);
-                  }}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-4 py-2 rounded-xl transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
-                >
-                  <PenSquare className="w-3.5 h-3.5" />
-                  <span>Write Review</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowDeliveredReviewPrompt(false);
-                    sessionStorage.setItem(
-                      `prayog_review_dismissed_${productId || productSlug}`,
-                      "true",
-                    );
-                  }}
-                  className="text-slate-500 hover:text-slate-800 text-xs font-bold px-2 py-1.5 cursor-pointer"
-                >
-                  Maybe Later
-                </button>
-              </div>
-            </div>
           </div>
         </div>
       )}
