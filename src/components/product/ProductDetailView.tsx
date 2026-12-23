@@ -29,6 +29,7 @@ import { findMockProduct } from "@/lib/productResolver";
 import { useCartStore, useWishlistStore, useUIStore } from "@/store";
 import {
   ShoppingCart,
+  Loader2,
   ArrowLeft,
   PackageSearch,
   Heart,
@@ -151,6 +152,11 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const [showStickyBar, setShowStickyBar] = useState(false);
   const router = useRouter();
   const openB2BModal = useUIStore((s) => s.openB2BModal);
+
+  // Warm the /checkout route ahead of time so clicking "Buy Now" navigates instantly
+  useEffect(() => {
+    router.prefetch("/checkout");
+  }, [router]);
   const mounted = useSyncExternalStore(
     () => () => {},
     () => true,
@@ -383,6 +389,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
       });
       return;
     }
+    if (isBuyingNow) return;
     setIsBuyingNow(true);
     storeAddToCart(prod, selectedVariant || undefined, qty, {
       openDrawer: false,
@@ -462,6 +469,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
             onSelectVariant={setSelectedVariant}
             onAddToCart={handleAddToCart}
             onBuyNow={handleBuyNow}
+            isBuyingNow={isBuyingNow}
             onToggleWishlist={handleToggleWishlist}
             isWishlisted={isProductWishlisted}
             quantity={stickyQuantity}
@@ -917,57 +925,47 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 )}
 
                 {/* Add to Cart Button or Stepper (Secondary CTA) */}
-                {currentQuantityInCart > 0 ? (
-                  <div className="flex items-center gap-2">
-                    <div className="h-10 sm:h-11 rounded-xl bg-[#0B0F6B] text-white flex items-center justify-between px-2 shadow-2xs border border-blue-900/40 select-none">
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(product.id, -1, selectedVariant?.id)}
-                        className="w-7 sm:w-8 h-full flex items-center justify-center text-white hover:bg-white/15 active:bg-white/25 rounded cursor-pointer transition-colors"
-                        title="Reduce quantity"
-                      >
-                        <Minus className="w-3.5 h-3.5 stroke-[3]" />
-                      </button>
-                      <span className="px-3 font-mono font-black text-sm text-white select-none">
-                        {currentQuantityInCart}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          const maxStock = getProductStock(product, selectedVariant);
-                          if (currentQuantityInCart >= maxStock) {
-                            useUIStore.getState().showToast({
-                              title: `Only ${maxStock} units available.`,
-                              type: "error",
-                              iconType: "stock-limit",
-                              duration: 2500,
-                            });
-                            return;
-                          }
-                          const productImage = product.images?.[0] || product.image;
-                          triggerFlyToCart(e.currentTarget as HTMLElement, productImage);
-                          updateQuantity(product.id, 1, selectedVariant?.id);
-                          useUIStore.getState().showToast({
-                            type: "success",
-                            title: "Product added to cart!",
-                            iconType: "cart-add",
-                            duration: 3000,
-                          });
-                        }}
-                        className="w-7 sm:w-8 h-full flex items-center justify-center text-white hover:bg-white/15 active:bg-white/25 rounded cursor-pointer transition-colors"
-                        title="Add more"
-                      >
-                        <Plus className="w-3.5 h-3.5 stroke-[3]" />
-                      </button>
-                    </div>
-
-                    <Link
-                      href="/cart"
-                      className="h-10 sm:h-11 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-black text-[#0B0F6B] bg-blue-50 hover:bg-blue-100 border border-blue-200 flex items-center gap-1.5 shadow-2xs transition-all active:scale-95"
+                {currentQuantityInCart > 0 && !isBuyingNow ? (
+                  <div className="h-10 sm:h-11 rounded-xl bg-[#0B0F6B] text-white flex items-center justify-between px-2 shadow-2xs border border-blue-900/40 select-none">
+                    <button
+                      type="button"
+                      onClick={() => updateQuantity(product.id, -1, selectedVariant?.id)}
+                      className="w-7 sm:w-8 h-full flex items-center justify-center text-white hover:bg-white/15 active:bg-white/25 rounded cursor-pointer transition-colors"
+                      title="Reduce quantity"
                     >
-                      <ShoppingCart className="w-3.5 h-3.5" />
-                      <span>View Cart</span>
-                    </Link>
+                      <Minus className="w-3.5 h-3.5 stroke-[3]" />
+                    </button>
+                    <span className="px-3 font-mono font-black text-sm text-white select-none">
+                      {currentQuantityInCart}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        const maxStock = getProductStock(product, selectedVariant);
+                        if (currentQuantityInCart >= maxStock) {
+                          useUIStore.getState().showToast({
+                            title: `Only ${maxStock} units available.`,
+                            type: "error",
+                            iconType: "stock-limit",
+                            duration: 2500,
+                          });
+                          return;
+                        }
+                        const productImage = product.images?.[0] || product.image;
+                        triggerFlyToCart(e.currentTarget as HTMLElement, productImage);
+                        updateQuantity(product.id, 1, selectedVariant?.id);
+                        useUIStore.getState().showToast({
+                          type: "success",
+                          title: "Product added to cart!",
+                          iconType: "cart-add",
+                          duration: 3000,
+                        });
+                      }}
+                      className="w-7 sm:w-8 h-full flex items-center justify-center text-white hover:bg-white/15 active:bg-white/25 rounded cursor-pointer transition-colors"
+                      title="Add more"
+                    >
+                      <Plus className="w-3.5 h-3.5 stroke-[3]" />
+                    </button>
                   </div>
                 ) : (
                   <button
@@ -986,10 +984,13 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 {/* Buy Now Button — Brand Primary Blue #2563EB */}
                 <button
                   type="button"
+                  disabled={isBuyingNow}
+                  onMouseEnter={() => router.prefetch("/checkout")}
                   onClick={() => handleBuyNow(product, stickyQuantity)}
-                  className="h-10 sm:h-11 px-2.5 sm:px-7 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white font-black text-xs sm:text-sm uppercase tracking-normal sm:tracking-wider flex items-center justify-center gap-1 sm:gap-1.5 shadow-md shadow-blue-500/20 active:scale-95 transition-all cursor-pointer whitespace-nowrap flex-1 sm:flex-initial min-w-0"
+                  className="h-10 sm:h-11 px-2.5 sm:px-7 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] disabled:opacity-80 disabled:cursor-wait text-white font-black text-xs sm:text-sm uppercase tracking-normal sm:tracking-wider flex items-center justify-center gap-1.5 shadow-md shadow-blue-500/20 active:scale-95 transition-all cursor-pointer whitespace-nowrap flex-1 sm:flex-initial min-w-0"
                 >
-                  <span className="truncate">BUY NOW</span>
+                  {isBuyingNow && <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />}
+                  <span className="truncate">{isBuyingNow ? "PROCEEDING..." : "BUY NOW"}</span>
                 </button>
 
                 {/* Wishlist Button */}

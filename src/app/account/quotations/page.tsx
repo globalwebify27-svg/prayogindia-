@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useStore } from "@/context/StoreContext";
+import { EmailOtpVerifier } from "@/components/common/EmailOtpVerifier";
 import {
   FileText,
   Clock,
@@ -78,6 +79,8 @@ export default function CustomerQuotationsPage() {
 
   // New Quotation Request Modal State
   const [showNewQuoteModal, setShowNewQuoteModal] = useState(false);
+  const [emailVerificationToken, setEmailVerificationToken] = useState<string | null>(null);
+  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
 
   // Lock background body scroll whenever any quotation modal is open
   const isAnyModalOpen = Boolean(showNewQuoteModal || selectedQuote || actionModal);
@@ -193,6 +196,12 @@ export default function CustomerQuotationsPage() {
       return;
     }
 
+    const targetEmail = (newCustomerEmail.trim() || user?.email || "").toLowerCase();
+    if (!targetEmail || !emailVerificationToken || verifiedEmail !== targetEmail) {
+      alert("Please verify your email address with OTP before submitting your quotation request.");
+      return;
+    }
+
     setSubmittingQuote(true);
     try {
       const itemsPayload = validProducts.map((p) => ({
@@ -226,8 +235,8 @@ export default function CustomerQuotationsPage() {
         body: JSON.stringify({
           companyName: newCompanyName.trim(),
           customerName: newCustomerName.trim(),
-          customerEmail:
-            newCustomerEmail.trim() || user?.email || "customer@prayog.in",
+          customerEmail: targetEmail,
+          emailVerificationToken,
           customerPhone: newCustomerPhone.trim() || "9876543210",
           institutionType: newInstitutionType,
           notes: combinedNotes || undefined,
@@ -651,6 +660,19 @@ export default function CustomerQuotationsPage() {
                     value={newCustomerEmail}
                     onChange={(e) => setNewCustomerEmail(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-slate-50/70 hover:bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 rounded-xl font-medium text-slate-900 outline-none transition-all"
+                  />
+                  <EmailOtpVerifier
+                    email={newCustomerEmail || user?.email || ""}
+                    isVerified={Boolean(emailVerificationToken)}
+                    verifiedEmail={verifiedEmail}
+                    onVerified={(token, vEmail) => {
+                      setEmailVerificationToken(token);
+                      setVerifiedEmail(vEmail);
+                    }}
+                    onReset={() => {
+                      setEmailVerificationToken(null);
+                      setVerifiedEmail(null);
+                    }}
                   />
                 </div>
 

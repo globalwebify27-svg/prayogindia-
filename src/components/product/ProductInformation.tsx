@@ -21,6 +21,7 @@ import {
   BatteryCharging,
   Minus,
   Plus,
+  Loader2,
 } from "lucide-react";
 import { Product, ProductVariant, getProductStock } from "@/data/mockData";
 import { useUIStore, useCartStore } from "@/store";
@@ -89,6 +90,7 @@ interface ProductInfoProps {
   onSelectVariant: (variant: ProductVariant) => void;
   onAddToCart: (product: Product, quantity?: number) => void;
   onBuyNow?: (product: Product, quantity?: number) => void;
+  isBuyingNow?: boolean;
   onToggleWishlist: (product: Product) => void;
   isWishlisted: boolean;
   quantity?: number;
@@ -102,6 +104,7 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
   onSelectVariant,
   onAddToCart,
   onBuyNow,
+  isBuyingNow = false,
   onToggleWishlist,
   isWishlisted,
   quantity,
@@ -143,7 +146,7 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
           text: product.description,
           url: window.location.href,
         })
-        .catch(() => {});
+        .catch(() => { });
     } else if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(window.location.href);
       setCopied(true);
@@ -569,11 +572,10 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
                   key={variant.id}
                   type="button"
                   onClick={() => onSelectVariant(variant)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                    isSelected
-                      ? "bg-[#2563EB] text-white shadow-sm"
-                      : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"
-                  }`}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${isSelected
+                    ? "bg-[#2563EB] text-white shadow-sm"
+                    : "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200"
+                    }`}
                 >
                   {variant.name} — ₹{variant.price}
                 </button>
@@ -588,70 +590,59 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
         <div className="flex items-center gap-3">
           {/* Secondary ADD TO CART Button / In-Cart Stepper */}
           {currentStock ? (
-            currentQuantityInCart > 0 ? (
-              <div className="flex items-center gap-2">
-                <div className="h-11 rounded-xl bg-[#0B0F6B] text-white flex items-center justify-between px-2 shadow-xs border border-blue-900/30 select-none">
-                  <button
-                    type="button"
-                    onClick={() => storeUpdateCartQty(product.id, -1, selectedVariant?.id)}
-                    className="w-8 h-8 rounded-lg hover:bg-white/15 active:bg-white/25 flex items-center justify-center text-white cursor-pointer active:scale-90 transition-all font-bold"
-                    title="Reduce quantity"
-                    aria-label="Reduce quantity"
-                  >
-                    <Minus className="w-4 h-4 stroke-[3]" />
-                  </button>
-                  <span className="font-mono font-black text-base text-white px-3 select-none">
-                    {currentQuantityInCart}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      const maxStock = getProductStock(product, selectedVariant);
-                      if (currentQuantityInCart >= maxStock) {
-                        useUIStore.getState().showToast({
-                          title: `Only ${maxStock} units available.`,
-                          type: "error",
-                          iconType: "stock-limit",
-                          duration: 2500,
-                        });
-                        return;
-                      }
-                      const productImage = product.images?.[0] || product.image;
-                      triggerFlyToCart(e.currentTarget as HTMLElement, productImage);
-                      storeUpdateCartQty(product.id, 1, selectedVariant?.id);
-                      useUIStore.getState().showToast({
-                        type: "success",
-                        title: "Product added to cart!",
-                        iconType: "cart-add",
-                        duration: 3000,
-                      });
-                    }}
-                    className="w-8 h-8 rounded-lg hover:bg-white/15 active:bg-white/25 flex items-center justify-center text-white cursor-pointer active:scale-90 transition-all font-bold"
-                    title="Add more"
-                    aria-label="Add more"
-                  >
-                    <Plus className="w-4 h-4 stroke-[3]" />
-                  </button>
-                </div>
-
-                <Link
-                  href="/cart"
-                  className="h-11 px-4 rounded-xl text-xs font-black text-[#0B0F6B] bg-blue-50 hover:bg-blue-100 border border-blue-200 flex items-center gap-1.5 shadow-2xs transition-all active:scale-95"
+            currentQuantityInCart > 0 && !isBuyingNow ? (
+              <div className="h-11 rounded-xl bg-[#0B0F6B] text-white flex items-center justify-between px-2 shadow-xs border border-blue-900/30 select-none">
+                <button
+                  type="button"
+                  onClick={() => storeUpdateCartQty(product.id, -1, selectedVariant?.id)}
+                  className="w-8 h-8 rounded-lg hover:bg-white/15 active:bg-white/25 flex items-center justify-center text-white cursor-pointer active:scale-90 transition-all font-bold"
+                  title="Reduce quantity"
+                  aria-label="Reduce quantity"
                 >
-                  <ShoppingCart className="w-3.5 h-3.5" />
-                  <span>View Cart</span>
-                </Link>
+                  <Minus className="w-4 h-4 stroke-[3]" />
+                </button>
+                <span className="font-mono font-black text-base text-white px-3 select-none">
+                  {currentQuantityInCart}
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    const maxStock = getProductStock(product, selectedVariant);
+                    if (currentQuantityInCart >= maxStock) {
+                      useUIStore.getState().showToast({
+                        title: `Only ${maxStock} units available.`,
+                        type: "error",
+                        iconType: "stock-limit",
+                        duration: 2500,
+                      });
+                      return;
+                    }
+                    const productImage = product.images?.[0] || product.image;
+                    triggerFlyToCart(e.currentTarget as HTMLElement, productImage);
+                    storeUpdateCartQty(product.id, 1, selectedVariant?.id);
+                    useUIStore.getState().showToast({
+                      type: "success",
+                      title: "Product added to cart!",
+                      iconType: "cart-add",
+                      duration: 3000,
+                    });
+                  }}
+                  className="w-8 h-8 rounded-lg hover:bg-white/15 active:bg-white/25 flex items-center justify-center text-white cursor-pointer active:scale-90 transition-all font-bold"
+                  title="Add more"
+                  aria-label="Add more"
+                >
+                  <Plus className="w-4 h-4 stroke-[3]" />
+                </button>
               </div>
             ) : (
               <button
                 id="pdp-add-to-cart-btn"
                 type="button"
                 onClick={handleAddToCartClick}
-                className={`flex-initial min-w-[140px] h-11 px-6 rounded-xl text-[15px] font-semibold whitespace-nowrap transition-all duration-200 ease-out flex items-center justify-center cursor-pointer select-none ${
-                  addedAnimation
-                    ? "bg-emerald-600 border border-emerald-600 text-white shadow-xs scale-[1.01]"
-                    : "bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-900 border border-slate-300 hover:border-slate-400 shadow-2xs active:scale-[0.98]"
-                }`}
+                className={`flex-initial min-w-[140px] h-11 px-6 rounded-xl text-[15px] font-semibold whitespace-nowrap transition-all duration-200 ease-out flex items-center justify-center cursor-pointer select-none ${addedAnimation
+                  ? "bg-emerald-600 border border-emerald-600 text-white shadow-xs scale-[1.01]"
+                  : "bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-900 border border-slate-300 hover:border-slate-400 shadow-2xs active:scale-[0.98]"
+                  }`}
               >
                 <span>{addedAnimation ? "Added to Cart!" : "Add to Cart"}</span>
               </button>
@@ -671,10 +662,13 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
           {currentStock && (
             <button
               type="button"
+              disabled={isBuyingNow}
+              onMouseEnter={() => router.prefetch("/checkout")}
               onClick={handleBuyNowClick}
-              className="flex-initial min-w-[130px] h-11 px-6 rounded-xl text-[15px] font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] shadow-xs hover:shadow-sm whitespace-nowrap transition-all duration-200 ease-out flex items-center justify-center cursor-pointer active:scale-[0.98] select-none"
+              className="flex-initial min-w-[130px] h-11 px-6 rounded-xl text-[15px] font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] disabled:opacity-85 disabled:cursor-wait shadow-xs hover:shadow-sm whitespace-nowrap transition-all duration-200 ease-out flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] select-none"
             >
-              <span>Buy Now</span>
+              {isBuyingNow && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
+              <span>{isBuyingNow ? "Proceeding..." : "Buy Now"}</span>
             </button>
           )}
 
@@ -685,9 +679,8 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-red-600 transition-colors cursor-pointer ml-1.5"
           >
             <Heart
-              className={`w-4 h-4 ${
-                isWishlisted ? "fill-red-500 text-red-500" : "text-slate-400"
-              }`}
+              className={`w-4 h-4 ${isWishlisted ? "fill-red-500 text-red-500" : "text-slate-400"
+                }`}
             />
             <span className="uppercase tracking-wider">
               {isWishlisted ? "Saved" : "Add to Wishlist"}
@@ -734,13 +727,12 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
           {/* 3-Column Symmetrical Modes Grid (Always balanced on Mobile & Desktop) */}
           <div className="grid grid-cols-3 gap-1.5 text-center">
             {/* 1. Air Freight */}
-            <div className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-[11px] transition-all ${
-              !isAirAllowed
-                ? "bg-amber-50/50 border-amber-200/70 text-amber-900 opacity-75"
-                : pincodeStatus === "valid" && estimatedDates
+            <div className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-[11px] transition-all ${!isAirAllowed
+              ? "bg-amber-50/50 border-amber-200/70 text-amber-900 opacity-75"
+              : pincodeStatus === "valid" && estimatedDates
                 ? "bg-blue-50/60 border-blue-200 text-blue-900"
                 : "bg-slate-50 border-slate-200 text-slate-800"
-            }`}>
+              }`}>
               <div className="flex items-center justify-center gap-1 font-bold text-slate-800">
                 <AirPlaneSVG className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                 <span className="truncate">By Air</span>
@@ -757,13 +749,12 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
             </div>
 
             {/* 2. Road Freight */}
-            <div className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-[11px] transition-all ${
-              !isSurfaceAllowed
-                ? "bg-slate-100/70 border-slate-200 text-slate-500 opacity-75"
-                : pincodeStatus === "valid" && estimatedDates
+            <div className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-[11px] transition-all ${!isSurfaceAllowed
+              ? "bg-slate-100/70 border-slate-200 text-slate-500 opacity-75"
+              : pincodeStatus === "valid" && estimatedDates
                 ? "bg-emerald-50/60 border-emerald-200 text-emerald-900"
                 : "bg-slate-50 border-slate-200 text-slate-800"
-            }`}>
+              }`}>
               <div className="flex items-center justify-center gap-1 font-bold text-slate-800">
                 <RoadFreightSVG className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 <span className="truncate">By Road</span>
@@ -780,13 +771,12 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
             </div>
 
             {/* 3. Local Store Pickup */}
-            <div className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-[11px] transition-all ${
-              !isLocalPickupAllowed
-                ? "bg-slate-100/70 border-slate-200 text-slate-500 opacity-75"
-                : pincodeStatus === "valid" && estimatedDates
+            <div className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-[11px] transition-all ${!isLocalPickupAllowed
+              ? "bg-slate-100/70 border-slate-200 text-slate-500 opacity-75"
+              : pincodeStatus === "valid" && estimatedDates
                 ? "bg-purple-50/60 border-purple-200 text-purple-900"
                 : "bg-slate-50 border-slate-200 text-slate-800"
-            }`}>
+              }`}>
               <div className="flex items-center justify-center gap-1 font-bold text-slate-800">
                 <StorePickupSVG className="w-3.5 h-3.5 text-purple-600 shrink-0" />
                 <span className="truncate">Pickup</span>
@@ -814,24 +804,24 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
             product.isHazardousItem ||
             product.isFragileItem ||
             product.isDangerousGoods) && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              {product.isBatteryProduct && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                  <BatteryCharging className="w-3 h-3" /> Battery Product
-                </span>
-              )}
-              {product.isFragileItem && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200">
-                  <AlertCircle className="w-3 h-3" /> Fragile Handling
-                </span>
-              )}
-              {(product.isHazardousItem || product.isDangerousGoods) && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200">
-                  <AlertTriangle className="w-3 h-3" /> Special Cargo Handling
-                </span>
-              )}
-            </div>
-          )}
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {product.isBatteryProduct && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                    <BatteryCharging className="w-3 h-3" /> Battery Product
+                  </span>
+                )}
+                {product.isFragileItem && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200">
+                    <AlertCircle className="w-3 h-3" /> Fragile Handling
+                  </span>
+                )}
+                {(product.isHazardousItem || product.isDangerousGoods) && (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200">
+                    <AlertTriangle className="w-3 h-3" /> Special Cargo Handling
+                  </span>
+                )}
+              </div>
+            )}
 
           {/* Integrated Pincode Checker Form (Mobile Optimized) */}
           <form

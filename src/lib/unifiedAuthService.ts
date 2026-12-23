@@ -2,7 +2,25 @@ import { db, isDatabaseAvailable } from "@/lib/db";
 import { UserDB, UserRecord } from "@/lib/userDB";
 import { hashPassword, verifyPassword, normalizeEmail, AuthSessionUser } from "@/lib/authUtils";
 import { sendSMS } from "@/lib/smsService";
-import { signSessionToken } from "@/lib/jwt";
+import { sendEmail } from "@/lib/email";
+import { signSessionToken, verifySessionToken } from "@/lib/jwt";
+
+export interface EmailVerificationTokenPayload {
+  purpose: "EMAIL_OTP_VERIFIED";
+  email: string;
+}
+
+export async function verifyEmailVerificationToken(
+  token: string | undefined | null,
+  expectedEmail: string,
+): Promise<boolean> {
+  if (!token || typeof token !== "string") return false;
+  const cleanExpected = normalizeEmail(expectedEmail);
+  if (!cleanExpected || !cleanExpected.includes("@")) return false;
+  const payload = await verifySessionToken<EmailVerificationTokenPayload>(token);
+  if (!payload || payload.purpose !== "EMAIL_OTP_VERIFIED") return false;
+  return normalizeEmail(payload.email) === cleanExpected;
+}
 
 export interface MobileSendOtpResult {
   success: boolean;
@@ -1004,6 +1022,33 @@ export const UnifiedAuthService = {
 
     console.log(`[EMAIL_OTP_DISPATCH] To: ${cleanEmail} Code: ${generatedOtp}`);
 
+    try {
+      await sendEmail({
+        to: cleanEmail,
+        subject: `${generatedOtp} is your Prayog India verification code`,
+        html: `
+          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 28px; color: #0f172a; border: 1px solid #e2e8f0; border-radius: 14px;">
+            <div style="margin-bottom: 18px;">
+              <strong style="font-size: 18px; color: #0A0A5C; letter-spacing: 0.3px;">Prayog India</strong>
+            </div>
+            <h2 style="margin: 0 0 10px; font-size: 20px; color: #0f172a;">Verify your email address</h2>
+            <p style="margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #475569;">
+              Use the one-time verification code below to confirm your email and submit your quotation request. This code expires in <strong>5 minutes</strong>.
+            </p>
+            <div style="background: #f1f5f9; border: 1px dashed #005CA9; border-radius: 10px; padding: 16px; text-align: center; margin: 0 0 20px;">
+              <span style="font-size: 30px; font-weight: 800; letter-spacing: 8px; color: #0A0A5C; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;">${generatedOtp}</span>
+            </div>
+            <p style="margin: 0; font-size: 12px; color: #64748b;">
+              If you did not request this code, you can safely ignore this email.
+            </p>
+          </div>
+        `,
+        text: `Your Prayog India email verification code is ${generatedOtp}. It expires in 5 minutes.`,
+      });
+    } catch (emailErr) {
+      console.warn(`[EMAIL_OTP_DISPATCH] Failed to dispatch via email provider for ${cleanEmail}:`, emailErr);
+    }
+
     const allowDevTestOtp =
       process.env.NODE_ENV !== "production" &&
       process.env.ALLOW_DEV_TEST_OTP !== "false";
@@ -1018,7 +1063,7 @@ export const UnifiedAuthService = {
   /**
    * Phase 2.C: Verify Email OTP
    */
-  async verifyEmailOtp(email: string, code: string): Promise<{ success: boolean; message: string; user?: AuthSessionUser; sessionToken?: string; isNewUser?: boolean }> {
+  async verifyEmailOtp(email: string, code: string): Promise<{ success: boolean; message: string; user?: AuthSessionUser; sessionToken?: string; emailVerificationToken?: string; isNewUser?: boolean }> {
     const cleanEmail = normalizeEmail(email);
     const key = `email:${cleanEmail}`;
     const enteredCode = (code || "").toString().trim();
@@ -1042,6 +1087,11 @@ export const UnifiedAuthService = {
 
     OTP_MEMORY_STORE.delete(key);
 
+    const emailVerificationToken = await signSessionToken<EmailVerificationTokenPayload>(
+      { purpose: "EMAIL_OTP_VERIFIED", email: cleanEmail },
+      "30m",
+    );
+
     // Look for existing user
     const existing = UserDB.findByEmailOrPhone(cleanEmail) || UserDB.findUserByIdentity("email", cleanEmail);
 
@@ -1063,13 +1113,15 @@ export const UnifiedAuthService = {
         isNewUser: false,
         user: userPayload,
         sessionToken,
+        emailVerificationToken,
       };
     }
 
     return {
       success: true,
-      message: "Email verified. Please complete mobile verification to link your account.",
+      message: "Email verified successfully.",
       isNewUser: true,
+      emailVerificationToken,
     };
   },
 };

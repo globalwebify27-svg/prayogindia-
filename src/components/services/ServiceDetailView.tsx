@@ -6,6 +6,7 @@ import Link from "next/link";
 import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
 import { SERVICES_DATA } from "@/data/servicesData";
 import { useUIStore } from "@/store/useUIStore";
+import { EmailOtpVerifier } from "@/components/common/EmailOtpVerifier";
 import {
   CheckCircle2,
   AlertCircle,
@@ -48,6 +49,8 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
   const [formOrg, setFormOrg] = useState("");
   const [formPhone, setFormPhone] = useState("");
   const [formEmail, setFormEmail] = useState("");
+  const [emailVerificationToken, setEmailVerificationToken] = useState<string | null>(null);
+  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
   const [formNotes, setFormNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formSuccess, setFormSuccess] = useState(false);
@@ -183,6 +186,15 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
       return;
     }
 
+    if (
+      !emailVerificationToken ||
+      verifiedEmail !== formEmail.trim().toLowerCase()
+    ) {
+      setFormError("Please verify your email address with OTP before submitting.");
+      emailInputRef.current?.focus();
+      return;
+    }
+
     setIsSubmitting(true);
     const cleanedPhone = formPhone.replace(/[\s\-\(\)\+]/g, "").replace(/^(?:91|0)/, "");
     const formattedPhone = cleanedPhone.length === 10 ? `+91 ${cleanedPhone}` : formPhone.trim();
@@ -197,6 +209,7 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
           companyName: formOrg.trim(),
           customerName: formName.trim(),
           customerEmail: formEmail.trim(),
+          emailVerificationToken,
           customerPhone: formattedPhone,
           institutionType: "ATL School",
           notes: formNotes
@@ -745,6 +758,20 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
                           <span>{fieldErrors.email}</span>
                         </p>
                       )}
+                      <EmailOtpVerifier
+                        email={formEmail}
+                        isVerified={Boolean(emailVerificationToken)}
+                        verifiedEmail={verifiedEmail}
+                        onVerified={(token, vEmail) => {
+                          setEmailVerificationToken(token);
+                          setVerifiedEmail(vEmail);
+                          setFormError(null);
+                        }}
+                        onReset={() => {
+                          setEmailVerificationToken(null);
+                          setVerifiedEmail(null);
+                        }}
+                      />
                     </div>
                   </div>
 

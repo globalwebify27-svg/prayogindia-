@@ -1895,6 +1895,8 @@ export default function StoreKioskPage() {
         view={view}
         search={search}
         setSearch={setSearch}
+        products={stockScopedProducts}
+        onSelectProduct={(p) => setShowProductDetail(p)}
         onBack={() => setView(view === "checkout" ? "cart" : "browse")}
         onLock={handleLockKiosk}
         onOpenMobileMenu={() => setMobileMenuOpen(true)}

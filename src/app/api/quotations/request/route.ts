@@ -4,6 +4,7 @@ import { db, isDatabaseAvailable } from "@/lib/db";
 import { AuthSessionUser } from "@/lib/authUtils";
 import { getSecurityHeaders } from "@/lib/security";
 import { verifySessionToken } from "@/lib/jwt";
+import { verifyEmailVerificationToken } from "@/lib/unifiedAuthService";
 import {
   saveStoredQuotation,
   StoredQuotation,
@@ -145,12 +146,32 @@ export async function POST(request: Request) {
     const finalCustomerName = customerName || user?.name || body.fullName;
     const finalEmail = customerEmail || user?.email;
     const finalPhone = customerPhone || user?.phone;
+    const emailVerificationToken =
+      typeof body.emailVerificationToken === "string"
+        ? body.emailVerificationToken.trim()
+        : "";
 
     if (!finalCompanyName || !finalCustomerName || !finalEmail || !finalPhone) {
       return NextResponse.json(
         {
           success: false,
           message: "Company name, contact name, email, and phone are required.",
+        },
+        { status: 400, headers },
+      );
+    }
+
+    const isEmailVerified = await verifyEmailVerificationToken(
+      emailVerificationToken,
+      finalEmail,
+    );
+    if (!isEmailVerified) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "EMAIL_VERIFICATION_REQUIRED",
+          message:
+            "Please verify your email address with OTP before submitting your quotation request.",
         },
         { status: 400, headers },
       );

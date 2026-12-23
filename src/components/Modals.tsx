@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/store";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { EmailOtpVerifier } from "@/components/common/EmailOtpVerifier";
 
 export { QuickViewModal } from "@/components/products/QuickViewModal";
 
@@ -53,6 +54,8 @@ export const B2BModal: React.FC<B2BModalProps> = ({
   const [customerName, setCustomerName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [emailVerificationToken, setEmailVerificationToken] = useState<string | null>(null);
+  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
   const [products, setProducts] = useState<QuotationProductItem[]>([
     { id: "1", name: "", link: "", quantity: "1", targetPrice: "" },
@@ -259,6 +262,15 @@ export const B2BModal: React.FC<B2BModalProps> = ({
         .join("\n\n");
 
       const cleanedPhone = phone.replace(/\D/g, "");
+      if (
+        !emailVerificationToken ||
+        verifiedEmail !== email.trim().toLowerCase()
+      ) {
+        setError("Please verify your email address with OTP before submitting.");
+        setLoading(false);
+        return;
+      }
+
       const res = await fetch("/api/quotations/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -266,6 +278,7 @@ export const B2BModal: React.FC<B2BModalProps> = ({
           companyName: companyName.trim(),
           customerName: customerName.trim(),
           customerEmail: email.trim(),
+          emailVerificationToken,
           customerPhone: `+91 ${cleanedPhone}`,
           institutionType,
           notes: combinedNotes || undefined,
@@ -514,6 +527,20 @@ export const B2BModal: React.FC<B2BModalProps> = ({
                         <span>{fieldErrors.email}</span>
                       </p>
                     )}
+                    <EmailOtpVerifier
+                      email={email}
+                      isVerified={Boolean(emailVerificationToken)}
+                      verifiedEmail={verifiedEmail}
+                      onVerified={(token, vEmail) => {
+                        setEmailVerificationToken(token);
+                        setVerifiedEmail(vEmail);
+                        setError("");
+                      }}
+                      onReset={() => {
+                        setEmailVerificationToken(null);
+                        setVerifiedEmail(null);
+                      }}
+                    />
                   </div>
 
                   {/* Products & Components */}
