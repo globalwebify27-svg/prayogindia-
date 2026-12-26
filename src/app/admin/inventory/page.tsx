@@ -127,18 +127,14 @@ function normalizeTransferStatus(
   status?: string,
   rawStatus?: string,
 ): { label: string; tone: "amber" | "blue" | "emerald" | "rose"; step: string } {
-  const raw = (rawStatus || "").toUpperCase();
-  if (status === "Received & Stock Updated" || raw === "RECEIVED" || raw === "COMPLETED") {
+  const combined = `${rawStatus || ""} ${status || ""}`.toUpperCase();
+  if (combined.includes("RECEIVED") || combined.includes("COMPLETED")) {
     return { label: "Received", tone: "emerald", step: "RECEIVED" };
   }
-  if (
-    status === "Dispatched & In Transit" ||
-    raw === "DISPATCHED" ||
-    raw === "IN_TRANSIT"
-  ) {
+  if (combined.includes("DISPATCH") || combined.includes("TRANSIT")) {
     return { label: "In Transit", tone: "blue", step: "IN_TRANSIT" };
   }
-  if (status === "Cancelled" || raw === "CANCELLED" || raw === "REJECTED") {
+  if (combined.includes("CANCEL") || combined.includes("REJECT")) {
     return { label: "Cancelled", tone: "rose", step: "CANCELLED" };
   }
   return { label: "Requested", tone: "amber", step: "REQUESTED" };
@@ -1750,10 +1746,9 @@ function AdminInventoryContent() {
 
             <div className="pt-2 flex items-center justify-between border-t border-slate-100">
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                {selectedInspectTransfer.status}
+                {normalizeTransferStatus(selectedInspectTransfer.status, selectedInspectTransfer.rawStatus).label}
               </span>
-              {(selectedInspectTransfer.status === "Draft / Requested" ||
-                selectedInspectTransfer.rawStatus === "REQUESTED") && (
+              {normalizeTransferStatus(selectedInspectTransfer.status, selectedInspectTransfer.rawStatus).step === "REQUESTED" && (
                 <button
                   onClick={() => {
                     handleUpdateTransferStatus(selectedInspectTransfer.id, "IN_TRANSIT");

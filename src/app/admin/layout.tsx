@@ -73,9 +73,9 @@ export default function AdminLayout({
   }
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-[#F4F6FC] text-slate-900 flex font-sans">
+    <div className="h-screen w-full overflow-hidden bg-[#F4F6FC] text-slate-900 flex font-sans">
       {/* Isolated Persistent Admin Sidebar (Locked in place, never scrolls with the page) */}
-      <Suspense fallback={<div className="w-64 bg-[#0C2556] shrink-0" />}>
+      <Suspense fallback={<div className="w-[264px] bg-[#0B1F4B] shrink-0" />}>
         <AdminSidebar
           mobileOpen={mobileSidebarOpen}
           onCloseMobile={() => setMobileSidebarOpen(false)}
@@ -83,7 +83,7 @@ export default function AdminLayout({
       </Suspense>
 
       {/* Main Operational Container (Only this section scrolls) */}
-      <div className="flex-1 h-screen overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] flex flex-col min-w-0 bg-[#F4F6FC]">
+      <div className="flex-1 h-screen overflow-y-scroll overflow-x-hidden [scrollbar-gutter:stable] flex flex-col min-w-0 bg-[#F4F6FC]">
         <AdminHeader
           adminUser={adminUser}
           onToggleMobileSidebar={() => setMobileSidebarOpen(true)}

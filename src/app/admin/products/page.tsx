@@ -48,6 +48,10 @@ import { CATEGORIES_HIERARCHY } from "@/data/categoriesHierarchy";
 import { CATEGORIES_DATA } from "@/data/categories";
 import { compressImageOnClient } from "@/lib/clientImageCompressor";
 import {
+  calculateMaxDiscountPct,
+  calculateMinSellingPrice,
+} from "@/lib/discountGuard";
+import {
   buildCanonicalCategoryTree,
   resolveCanonicalCategoryPair,
   type CategoryTreeItem,
@@ -75,6 +79,8 @@ interface ProductItemRow {
   price: number;
   mrp?: number;
   purchasePrice?: number | null;
+  minSellingPrice?: number | null;
+  maxDiscountPct?: number | null;
   salesmanIncentivePct?: number | null;
   stock?: number;
   inStock?: boolean;
@@ -659,6 +665,8 @@ export default function AdminProductsPage() {
   const [newPrice, setNewPrice] = useState("");
   const [newMrp, setNewMrp] = useState("");
   const [newPurchasePrice, setNewPurchasePrice] = useState("");
+  const [newMinSellingPrice, setNewMinSellingPrice] = useState("");
+  const [newMaxDiscountPct, setNewMaxDiscountPct] = useState("");
   const [newGstPercent, setNewGstPercent] = useState("18");
   const [newStock, setNewStock] = useState("25");
   const [newDescription, setNewDescription] = useState("");
@@ -1027,6 +1035,8 @@ export default function AdminProductsPage() {
     setNewPrice("");
     setNewMrp("");
     setNewPurchasePrice("");
+    setNewMinSellingPrice("");
+    setNewMaxDiscountPct("");
     setNewGstPercent("18");
     setNewStock("25");
     setNewDescription("");
@@ -1123,6 +1133,19 @@ export default function AdminProductsPage() {
         ? String(p.purchasePrice)
         : "",
     );
+    const editListPrice = Number(p.price ?? 0);
+    const editMin =
+      p.minSellingPrice !== undefined && p.minSellingPrice !== null
+        ? p.minSellingPrice
+        : null;
+    const editMaxPct =
+      p.maxDiscountPct !== undefined && p.maxDiscountPct !== null
+        ? p.maxDiscountPct
+        : editMin !== null
+          ? calculateMaxDiscountPct(editListPrice, editMin)
+          : null;
+    setNewMinSellingPrice(editMin !== null ? String(editMin) : "");
+    setNewMaxDiscountPct(editMaxPct !== null ? String(editMaxPct) : "");
     setNewGstPercent(String(p.gstPercent ?? "18"));
     setNewStock(String(p.stock ?? 25));
     setNewDescription(p.description || "");
@@ -1375,6 +1398,14 @@ export default function AdminProductsPage() {
       mrp: parsedMrp,
       purchasePrice:
         newPurchasePrice.trim() !== "" ? parseFloat(newPurchasePrice) : null,
+      minSellingPrice:
+        newMinSellingPrice.trim() !== ""
+          ? parseFloat(newMinSellingPrice)
+          : null,
+      maxDiscountPct:
+        newMaxDiscountPct.trim() !== ""
+          ? parseFloat(newMaxDiscountPct)
+          : null,
       gstPercent: parseInt(newGstPercent, 10),
       stock: parsedStock,
       inStock: parsedStock > 0,
@@ -2440,6 +2471,76 @@ export default function AdminProductsPage() {
                             placeholder="1800"
                             className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-blue-500 focus:ring-3 focus:ring-blue-500/10 rounded-xl pl-8 pr-3 py-2 text-sm font-semibold text-slate-900 placeholder:text-slate-400 transition-all shadow-2xs"
                           />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                          Lowest Allowed Price (₹)
+                        </label>
+                        <div className="relative">
+                          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-medium text-sm">
+                            ₹
+                          </span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={newMinSellingPrice}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setNewMinSellingPrice(val);
+                              const listPrice = parseFloat(newPrice);
+                              const minVal = parseFloat(val);
+                              if (val.trim() === "") {
+                                setNewMaxDiscountPct("");
+                              } else if (Number.isFinite(listPrice) && listPrice > 0 && Number.isFinite(minVal)) {
+                                const pct = calculateMaxDiscountPct(listPrice, minVal);
+                                setNewMaxDiscountPct(pct !== null ? String(pct) : "");
+                              }
+                            }}
+                            placeholder="e.g. 110"
+                            className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-amber-500 focus:ring-3 focus:ring-amber-500/10 rounded-xl pl-8 pr-3 py-2 text-sm font-semibold text-slate-900 placeholder:text-slate-400 transition-all shadow-2xs"
+                          />
+                        </div>
+                        {newMinSellingPrice.trim() !== "" &&
+                          newPurchasePrice.trim() !== "" &&
+                          parseFloat(newMinSellingPrice) < parseFloat(newPurchasePrice) && (
+                            <p className="text-[10.5px] font-semibold text-rose-600 mt-1">
+                              Below purchase price (₹{newPurchasePrice})
+                            </p>
+                          )}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                          Max Discount (%)
+                        </label>
+                        <div className="relative">
+                          <input
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="any"
+                            value={newMaxDiscountPct}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setNewMaxDiscountPct(val);
+                              const listPrice = parseFloat(newPrice);
+                              const pctVal = parseFloat(val);
+                              if (val.trim() === "") {
+                                setNewMinSellingPrice("");
+                              } else if (Number.isFinite(listPrice) && listPrice > 0 && Number.isFinite(pctVal)) {
+                                const minP = calculateMinSellingPrice(listPrice, pctVal);
+                                setNewMinSellingPrice(minP !== null ? String(minP) : "");
+                              }
+                            }}
+                            placeholder="e.g. 20"
+                            className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-amber-500 focus:ring-3 focus:ring-amber-500/10 rounded-xl px-3 pr-8 py-2 text-sm font-semibold text-slate-900 placeholder:text-slate-400 transition-all shadow-2xs"
+                          />
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 font-medium text-sm">
+                            %
+                          </span>
                         </div>
                       </div>
 

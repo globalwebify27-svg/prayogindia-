@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 import {
   CreditCard,
   Banknote,
@@ -17,10 +18,18 @@ import {
   FileText,
   ShieldCheck,
   AlertCircle,
+  AlertTriangle,
+  Package,
+  Phone,
+  ShoppingBag,
+  X,
 } from "lucide-react";
 import { PRODUCTS, Product } from "@/data/mockData";
 import { STORES, StoreId } from "@/data/storeConfig";
 import { ProfessionalBillModal } from "@/components/invoice/ProfessionalBillModal";
+import type { CategoryTreeItem } from "@/lib/categoryResolver";
+import { evaluateLineDiscount, roundMoney } from "@/lib/discountGuard";
+import { DiscountSyncInputs } from "@/components/pos/DiscountSyncInputs";
 
 interface CartItem {
   product: Product;
@@ -42,6 +51,30 @@ export default function StorePOSPage() {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [selectedSubcategory, setSelectedSubcategory] = useState("All");
+  const [canonicalCategories, setCanonicalCategories] = useState<string[]>([]);
+  const [canonicalCategoryTree, setCanonicalCategoryTree] = useState<CategoryTreeItem[]>([]);
+  const [productPricingMeta, setProductPricingMeta] = useState<
+    Record<
+      string,
+      {
+        purchasePrice: number | null;
+        minSellingPrice: number | null;
+        maxDiscountPct: number | null;
+      }
+    >
+  >({});
+  const [lineDiscounts, setLineDiscounts] = useState<Record<string, number>>({});
+  const [salesChannel, setSalesChannel] = useState<"WALK_IN" | "B2B" | "PHONE_CALL">("WALK_IN");
+  const [approvalModalOpen, setApprovalModalOpen] = useState(false);
+  const [approvalReason, setApprovalReason] = useState("");
+  const [submittingApproval, setSubmittingApproval] = useState(false);
+  const [activeApprovalId, setActiveApprovalId] = useState<string | null>(null);
+  const [submittedApprovalId, setSubmittedApprovalId] = useState<string | null>(null);
+  const [checkingApproval, setCheckingApproval] = useState(false);
+  const [approvalFeedback, setApprovalFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
   const [stockView, setStockView] = useState<"IN_STOCK" | "ALL">("IN_STOCK");
 
   // Customer & Bill Details
@@ -77,14 +110,62 @@ export default function StorePOSPage() {
   const loadStoreData = async (overrideStore?: string) => {
     setLoading(true);
     try {
-      const res = await fetch("/api/store/inventory");
+      const target = (overrideStore || storeCode || "PATNA").toUpperCase();
+      const [res, catRes] = await Promise.all([
+        fetch(`/api/store/inventory?storeId=${encodeURIComponent(target)}`, {
+          cache: "no-store",
+        }),
+        fetch(`/api/pos/products?storeId=${encodeURIComponent(target)}`, {
+          cache: "no-store",
+        }).catch(() => null),
+      ]);
       const data = await res.json();
       if (data.success) {
-        const resolvedStore = overrideStore || data.store || "PATNA";
+        const resolvedStore = overrideStore || data.store || target;
         setStoreCode(resolvedStore.toUpperCase());
         setInventoryList(data.data.items || []);
         const sMeta = STORES[((resolvedStore).toLowerCase() as StoreId)] || STORES.patna || STORES.ranchi;
         setStoreName(sMeta.name);
+      }
+      if (catRes && catRes.ok) {
+        const catJson = await catRes.json();
+        if (Array.isArray(catJson?.categories)) {
+          setCanonicalCategories(
+            catJson.categories.filter(
+              (c: unknown): c is string => typeof c === "string" && c.trim().length > 0,
+            ),
+          );
+        }
+        if (Array.isArray(catJson?.categoryTree)) {
+          setCanonicalCategoryTree(catJson.categoryTree);
+        }
+        if (Array.isArray(catJson?.products)) {
+          const pricingMap: Record<
+            string,
+            {
+              purchasePrice: number | null;
+              minSellingPrice: number | null;
+              maxDiscountPct: number | null;
+            }
+          > = {};
+          for (const item of catJson.products as Array<{
+            id: string;
+            purchasePrice?: number | null;
+            minSellingPrice?: number | null;
+            maxDiscountPct?: number | null;
+          }>) {
+            if (!item?.id) continue;
+            pricingMap[item.id] = {
+              purchasePrice:
+                typeof item.purchasePrice === "number" ? item.purchasePrice : null,
+              minSellingPrice:
+                typeof item.minSellingPrice === "number" ? item.minSellingPrice : null,
+              maxDiscountPct:
+                typeof item.maxDiscountPct === "number" ? item.maxDiscountPct : null,
+            };
+          }
+          setProductPricingMeta(pricingMap);
+        }
       }
     } catch {
       // Fallback to local catalog
@@ -99,15 +180,18 @@ export default function StorePOSPage() {
     fetch("/api/staff/auth/me")
       .then((r) => r.json())
       .then((d) => {
-        if (d.success && d.user?.storeCode) {
-          const assigned = d.user.storeCode.toUpperCase();
-          setStoreCode(assigned);
-          const sMeta = STORES[(assigned.toLowerCase() as StoreId)] || STORES.ranchi;
-          setStoreName(sMeta.name);
-        }
+        const assigned = (d.success && d.user?.storeCode
+          ? d.user.storeCode
+          : "PATNA"
+        ).toUpperCase();
+        setStoreCode(assigned);
+        const sMeta = STORES[(assigned.toLowerCase() as StoreId)] || STORES.patna || STORES.ranchi;
+        setStoreName(sMeta.name);
+        void loadStoreData(assigned);
       })
-      .catch(() => { })
-      .finally(() => loadStoreData());
+      .catch(() => {
+        void loadStoreData("PATNA");
+      });
   }, []);
 
   const getItemStock = (p: (typeof inventoryList)[number]) =>
@@ -148,24 +232,36 @@ export default function StorePOSPage() {
   const categories = [
     "All",
     ...Array.from(
-      new Set(baseStockList.map((p) => p.category).filter((c): c is string => Boolean(c))),
+      new Set([
+        ...canonicalCategories,
+        ...canonicalCategoryTree.map((c) => c.name),
+        ...inventoryList.map((p) => p.category).filter((c): c is string => Boolean(c)),
+      ]),
     ).sort((a, b) => a.localeCompare(b)),
   ];
+
+  const treeSubcategories =
+    selectedCategory === "All"
+      ? []
+      : (canonicalCategoryTree
+          .find((c) => c.name.toLowerCase() === selectedCategory.toLowerCase())
+          ?.subcategories?.map((s) => s.name) || []);
 
   const subcategories =
     selectedCategory === "All"
       ? []
       : Array.from(
-        new Set(
-          inventoryList
-            .filter(
-              (p) =>
-                p.category?.toLowerCase() === selectedCategory.toLowerCase() &&
-                p.subcategory,
-            )
-            .map((p) => String(p.subcategory)),
-        ),
-      ).sort((a, b) => a.localeCompare(b));
+          new Set([
+            ...treeSubcategories,
+            ...inventoryList
+              .filter(
+                (p) =>
+                  p.category?.toLowerCase() === selectedCategory.toLowerCase() &&
+                  p.subcategory,
+              )
+              .map((p) => String(p.subcategory)),
+          ]),
+        ).sort((a, b) => a.localeCompare(b));
 
   // Cart operations
   const addToCart = (product: Product, stockLimit: number = 999) => {
@@ -194,7 +290,17 @@ export default function StorePOSPage() {
               alert(`Only ${stockLimit} units available in ${storeCode} store.`);
               return i;
             }
-            return newQty > 0 ? { ...i, quantity: newQty } : null;
+            if (newQty <= 0) {
+              setLineDiscounts((d) => {
+                if (!(productId in d)) return d;
+                const next = { ...d };
+                delete next[productId];
+                return next;
+              });
+              setActiveApprovalId(null);
+              return null;
+            }
+            return { ...i, quantity: newQty };
           }
           return i;
         })
@@ -204,10 +310,40 @@ export default function StorePOSPage() {
 
   const removeFromCart = (productId: string) => {
     setCart((prev) => prev.filter((i) => i.product.id !== productId));
+    setLineDiscounts((d) => {
+      if (!(productId in d)) return d;
+      const next = { ...d };
+      delete next[productId];
+      return next;
+    });
+    setActiveApprovalId(null);
+  };
+
+  const handleUpdateLineDiscount = (productId: string, pct: number) => {
+    setLineDiscounts((prev) => ({ ...prev, [productId]: pct }));
+    setActiveApprovalId(null);
+    setApprovalFeedback(null);
+  };
+
+  const handleResetAllDiscountsToFloor = () => {
+    const next: Record<string, number> = { ...lineDiscounts };
+    for (const { item, eval: ev } of evaluatedCartLines) {
+      if (ev.isBelowFloor) {
+        next[item.product.id] = ev.maxAllowedDiscountPct;
+      }
+    }
+    setLineDiscounts(next);
+    setActiveApprovalId(null);
+    setApprovalFeedback(null);
   };
 
   const clearCart = () => {
     setCart([]);
+    setLineDiscounts({});
+    setActiveApprovalId(null);
+    setSubmittedApprovalId(null);
+    setApprovalFeedback(null);
+    setSalesChannel("WALK_IN");
     setCustomerName("");
     setCustomerPhone("");
     setCustomerEmail("");
@@ -215,25 +351,173 @@ export default function StorePOSPage() {
     setNotes("");
   };
 
-  // Calculations
-  const rawSubtotal = cart.reduce((acc, i) => acc + i.unitPrice * i.quantity, 0);
-  const discountAmount = Math.round((rawSubtotal * Math.min(25, discountPercent)) / 100);
-  const discountedSubtotal = Math.max(0, rawSubtotal - discountAmount);
-  const gstAmount = Math.round(discountedSubtotal * 0.18);
-  const grandTotal = discountedSubtotal; // Inclusive retail pricing
+  // Calculations (same shared floor guard & profit logic as walk-in kiosk)
+  const evaluatedCartLines = cart.map((item) => {
+    const meta = productPricingMeta[item.product.id];
+    const evalResult = evaluateLineDiscount({
+      listPrice: item.unitPrice,
+      discountPct: lineDiscounts[item.product.id] ?? 0,
+      quantity: item.quantity,
+      purchasePrice: meta?.purchasePrice ?? null,
+      minSellingPrice: meta?.minSellingPrice ?? null,
+    });
+    return { item, eval: evalResult };
+  });
+  const belowFloorLines = evaluatedCartLines.filter((l) => l.eval.isBelowFloor);
+  const totalNegotiatedDiscount = roundMoney(
+    evaluatedCartLines.reduce((s, l) => s + l.eval.lineDiscountTotal, 0),
+  );
+  const totalEstimatedProfit = roundMoney(
+    evaluatedCartLines.reduce((s, l) => s + l.eval.lineNetProfit, 0),
+  );
+  const rawSubtotal = roundMoney(
+    evaluatedCartLines.reduce((s, l) => s + l.eval.lineSellingTotal, 0),
+  );
+  const discountAmount = 0;
+  const gstAmount = Math.round(rawSubtotal * 0.18 / 1.18);
+  const grandTotal = rawSubtotal; // Inclusive retail pricing
+
+  const handleSubmitApprovalRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (belowFloorLines.length === 0) return;
+    if (!approvalReason.trim()) {
+      setApprovalFeedback({
+        type: "error",
+        message: "Please enter a reason for the Super Admin approval request.",
+      });
+      return;
+    }
+    setSubmittingApproval(true);
+    setApprovalFeedback(null);
+    try {
+      const res = await fetch("/api/staff/discount-approvals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          salesChannel,
+          customerName: customerName.trim() || "Walk-in Customer",
+          customerPhone: customerPhone.trim() || undefined,
+          reason: approvalReason.trim(),
+          items: cart.map((i) => ({
+            productId: i.product.id,
+            quantity: i.quantity,
+            discountPct: lineDiscounts[i.product.id] ?? 0,
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setApprovalFeedback({
+          type: "error",
+          message: data.message || "Failed to submit approval request.",
+        });
+        return;
+      }
+      setApprovalModalOpen(false);
+      setApprovalReason("");
+      const createdId = String(data.data?.id || "");
+      setSubmittedApprovalId(createdId || null);
+      setApprovalFeedback({
+        type: "success",
+        message: `Sent to Super Admin (Admin → Discount Approvals). Ref: ${createdId.slice(-6).toUpperCase()}`,
+      });
+    } catch {
+      setApprovalFeedback({
+        type: "error",
+        message: "Network error submitting approval request.",
+      });
+    } finally {
+      setSubmittingApproval(false);
+    }
+  };
+
+  const handleCheckApprovalStatus = async () => {
+    setCheckingApproval(true);
+    try {
+      const res = await fetch("/api/staff/discount-approvals", { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok || !data.success || !Array.isArray(data.data)) {
+        setApprovalFeedback({
+          type: "error",
+          message: data.message || "Could not check approval status.",
+        });
+        return;
+      }
+      const list = data.data as Array<{
+        id: string;
+        status: string;
+        adminNote?: string | null;
+      }>;
+      const target = submittedApprovalId
+        ? list.find((r) => r.id === submittedApprovalId)
+        : list.find((r) => r.status === "APPROVED" || r.status === "PENDING");
+
+      if (!target) {
+        setApprovalFeedback({
+          type: "error",
+          message: "No matching approval request found.",
+        });
+        return;
+      }
+      const ref = target.id.slice(-6).toUpperCase();
+      if (target.status === "APPROVED") {
+        setActiveApprovalId(target.id);
+        setApprovalFeedback({
+          type: "success",
+          message: `Approved by Super Admin! (Ref: ${ref}) — Checkout is now unlocked.`,
+        });
+      } else if (target.status === "REJECTED") {
+        setSubmittedApprovalId(null);
+        setActiveApprovalId(null);
+        setApprovalFeedback({
+          type: "error",
+          message: `Rejected by Super Admin (Ref: ${ref})${target.adminNote ? `: ${target.adminNote}` : "."}`,
+        });
+      } else if (target.status === "USED") {
+        setSubmittedApprovalId(null);
+        setActiveApprovalId(null);
+        setApprovalFeedback({
+          type: "error",
+          message: `Approval (Ref: ${ref}) was already used. Submit a new request if needed.`,
+        });
+      } else {
+        setApprovalFeedback({
+          type: "success",
+          message: `Still pending Super Admin review (Ref: ${ref}). Open Admin → Discount Approvals to approve.`,
+        });
+      }
+    } catch {
+      setApprovalFeedback({
+        type: "error",
+        message: "Network error checking approval status.",
+      });
+    } finally {
+      setCheckingApproval(false);
+    }
+  };
 
   // Complete Order
   const handleCheckout = async () => {
     if (cart.length === 0 || submitting) return;
+    if (belowFloorLines.length > 0 && !activeApprovalId) {
+      const first = belowFloorLines[0];
+      setCheckoutError(
+        `Discounted price (₹${first.eval.discountedUnitPrice}) is below floor (₹${first.eval.floorPrice}) for "${first.item.product.name}". Reduce discount or request Super Admin approval.`,
+      );
+      return;
+    }
     setCheckoutError("");
     setSubmitting(true);
 
     const orderData = {
       storeId: storeCode.toLowerCase(),
+      salesChannel,
+      discountApprovalRequestId: activeApprovalId || undefined,
       items: cart.map((i) => ({
         productId: i.product.id,
         sku: i.product.sku,
         quantity: i.quantity,
+        discountPct: lineDiscounts[i.product.id] ?? 0,
       })),
       customerName: customerName.trim() || "Walk-in Customer",
       customerPhone: customerPhone.trim() || "0000000000",
@@ -475,6 +759,20 @@ export default function StorePOSPage() {
                     }`}
                 >
                   <div className="space-y-1.5">
+                    <div className="relative h-24 w-full rounded-lg overflow-hidden bg-slate-50 border border-slate-100 flex items-center justify-center mb-1.5">
+                      {p.image ? (
+                        <Image
+                          src={p.image}
+                          alt={p.name}
+                          fill
+                          sizes="(max-width: 640px) 45vw, 200px"
+                          className="object-contain p-1.5"
+                        />
+                      ) : (
+                        <Package className="w-7 h-7 text-slate-300" />
+                      )}
+                    </div>
+
                     <div className="flex items-start justify-between gap-1">
                       <span className="font-mono text-[9px] font-bold text-slate-400">
                         {p.sku}
@@ -543,48 +841,153 @@ export default function StorePOSPage() {
             )}
           </div>
 
-          {/* Cart Items List */}
-          <div className="max-h-56 overflow-y-auto space-y-2 pr-1 divide-y divide-slate-100">
+          {/* Cart Items List (same card layout & discount controls as walk-in kiosk) */}
+          <div className="max-h-80 overflow-y-auto space-y-2.5 pr-1">
             {cart.length === 0 ? (
               <div className="py-8 text-center text-slate-400 space-y-2">
                 <Store className="w-8 h-8 mx-auto stroke-1" />
                 <p className="text-xs">No items in bill. Click products to add.</p>
               </div>
             ) : (
-              cart.map((item) => (
-                <div key={item.product.id} className="pt-2 flex items-center justify-between gap-2 text-xs">
-                  <div className="min-w-0 flex-1">
-                    <div className="font-bold text-slate-900 truncate">
-                      {item.product.name}
+              evaluatedCartLines.map(({ item, eval: ev }) => (
+                <div
+                  key={item.product.id}
+                  className={`p-3 rounded-2xl border transition-all space-y-2.5 ${
+                    ev.isBelowFloor
+                      ? "bg-rose-50/70 border-rose-300"
+                      : "bg-slate-50/40 border-slate-200/80"
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <div className="w-11 h-11 rounded-xl bg-white p-1 border border-slate-100 shrink-0 relative overflow-hidden flex items-center justify-center">
+                      {item.product.image ? (
+                        <Image
+                          src={item.product.image}
+                          alt={item.product.name}
+                          fill
+                          sizes="44px"
+                          className="object-contain"
+                        />
+                      ) : (
+                        <Package className="w-5 h-5 text-slate-300" />
+                      )}
                     </div>
-                    <div className="text-[10px] text-slate-400 font-mono">
-                      ₹{item.unitPrice.toLocaleString("en-IN")} each
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className="text-xs font-semibold text-slate-900 line-clamp-1">
+                          {item.product.name}
+                        </h4>
+                        <button
+                          onClick={() => removeFromCart(item.product.id)}
+                          className="p-0.5 text-slate-300 hover:text-rose-500 transition-colors cursor-pointer shrink-0"
+                          title="Remove item"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1 mt-1 text-[10px] tabular-nums">
+                        <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
+                          List ₹{ev.listPrice.toLocaleString("en-IN")}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">
+                          Buy ₹{ev.purchasePrice.toLocaleString("en-IN")}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-blue-50 text-[#2563EB] font-semibold">
+                          Floor ₹{ev.floorPrice.toLocaleString("en-IN")}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      onClick={() => updateQuantity(item.product.id, -1)}
-                      className="w-6 h-6 rounded bg-slate-100 text-slate-700 flex items-center justify-center hover:bg-slate-200"
-                    >
-                      <Minus className="w-3 h-3" />
-                    </button>
-                    <span className="font-mono font-bold w-6 text-center text-xs">
-                      {item.quantity}
-                    </span>
-                    <button
-                      onClick={() => updateQuantity(item.product.id, 1, (item.product as Product & { localStock?: number }).localStock || 999)}
-                      className="w-6 h-6 rounded bg-slate-100 text-slate-700 flex items-center justify-center hover:bg-slate-200"
-                    >
-                      <Plus className="w-3 h-3" />
-                    </button>
-                    <button
-                      onClick={() => removeFromCart(item.product.id)}
-                      className="w-6 h-6 rounded text-red-500 hover:bg-red-50 flex items-center justify-center ml-1"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                  {/* Discount dropdown + Qty + Line Total & Profit */}
+                  <div className="flex items-end justify-between gap-2 pt-2 border-t border-slate-200/60">
+                    <div className="space-y-1">
+                      <span className="block text-[9.5px] font-semibold uppercase tracking-wider text-slate-400">
+                        Discount
+                      </span>
+                      <DiscountSyncInputs
+                        listPrice={ev.listPrice}
+                        floorPrice={ev.floorPrice}
+                        discountPct={lineDiscounts[item.product.id] ?? 0}
+                        discountAmountPerUnit={ev.discountAmountPerUnit}
+                        maxAllowedDiscountPct={ev.maxAllowedDiscountPct}
+                        isBelowFloor={ev.isBelowFloor}
+                        focusBorderClass="focus-within:border-[#2563EB]"
+                        onChangeDiscountPct={(pct) =>
+                          handleUpdateLineDiscount(item.product.id, pct)
+                        }
+                      />
+                    </div>
+
+                    <div className="flex flex-col items-end gap-1.5 shrink-0">
+                      <div className="inline-flex items-center h-7 bg-white border border-slate-200 rounded-lg p-0.5">
+                        <button
+                          onClick={() => updateQuantity(item.product.id, -1)}
+                          className="w-6 h-full flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 rounded cursor-pointer"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="text-xs font-bold px-2 text-slate-900 tabular-nums">
+                          {item.quantity}
+                        </span>
+                        <button
+                          onClick={() =>
+                            updateQuantity(
+                              item.product.id,
+                              1,
+                              (item.product as Product & { localStock?: number }).localStock || 999,
+                            )
+                          }
+                          className="w-6 h-full flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 rounded cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+
+                      <div className="text-right leading-tight">
+                        <div className="text-xs font-bold text-slate-900 tabular-nums">
+                          ₹{ev.lineSellingTotal.toLocaleString("en-IN")}
+                          {ev.discountPct > 0 && (
+                            <span className="ml-1 text-[9.5px] font-medium text-slate-400">
+                              @₹{ev.discountedUnitPrice.toLocaleString("en-IN")}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold tabular-nums ${
+                            ev.lineNetProfit >= 0
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-rose-50 text-rose-600"
+                          }`}
+                        >
+                          Profit ₹{ev.lineNetProfit.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    </div>
                   </div>
+
+                  {ev.isBelowFloor && (
+                    <div className="flex items-center justify-between gap-2 bg-rose-100/80 border border-rose-200 text-rose-800 rounded-lg px-2.5 py-1.5 text-[10.5px] font-semibold">
+                      <span className="flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                        ₹{ev.discountedUnitPrice.toLocaleString("en-IN")} is below floor ₹{ev.floorPrice.toLocaleString("en-IN")}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateLineDiscount(
+                            item.product.id,
+                            ev.maxAllowedDiscountPct,
+                          )
+                        }
+                        className="underline font-bold cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))
             )}
@@ -592,6 +995,30 @@ export default function StorePOSPage() {
 
           {/* Customer Details Form */}
           <div className="pt-3 border-t border-slate-100 space-y-2.5">
+            <div className="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+              {(
+                [
+                  { id: "WALK_IN", label: "Walk-in", Icon: Store },
+                  { id: "B2B", label: "B2B", Icon: ShoppingBag },
+                  { id: "PHONE_CALL", label: "Phone Call", Icon: Phone },
+                ] as const
+              ).map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setSalesChannel(id)}
+                  className={`flex items-center justify-center gap-1 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+                    salesChannel === id
+                      ? "bg-emerald-600 text-white border-emerald-600"
+                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  <Icon className="w-3 h-3" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+
             <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
               <User className="w-3 h-3 text-[#2563EB]" /> Walk-in Customer Info
             </div>
@@ -687,43 +1114,89 @@ export default function StorePOSPage() {
             </div>
           )}
 
-          {/* Manager Authorized Discount */}
-          <div className="flex items-center justify-between gap-3 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-            <span className="font-bold text-slate-700 flex items-center gap-1">
-              <Percent className="w-3.5 h-3.5 text-amber-600" /> Authorized Discount
-            </span>
-            <div className="flex items-center gap-1.5">
-              {[0, 5, 10, 15].map((d) => (
-                <button
-                  key={d}
-                  onClick={() => setDiscountPercent(d)}
-                  className={`px-2 py-0.5 rounded text-[11px] font-bold ${discountPercent === d
-                    ? "bg-slate-900 text-white"
-                    : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
-                    }`}
-                >
-                  {d}%
-                </button>
-              ))}
+          {approvalFeedback && (
+            <div
+              className={`p-2.5 rounded-xl text-[11px] font-semibold border ${
+                approvalFeedback.type === "success"
+                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                  : "bg-rose-50 text-rose-800 border-rose-200"
+              }`}
+            >
+              {approvalFeedback.message}
             </div>
-          </div>
+          )}
+
+          {belowFloorLines.length > 0 && !activeApprovalId && (
+            <div className="bg-rose-50 border border-rose-200 rounded-xl p-2.5 space-y-2 text-[11px]">
+              <div className="flex items-start gap-1.5 text-rose-800 font-semibold">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>
+                  {belowFloorLines.length} item(s) below floor price. Adjust discount or request Super Admin approval.
+                </span>
+              </div>
+              <div className="flex gap-1.5">
+                {submittedApprovalId ? (
+                  <button
+                    type="button"
+                    disabled={checkingApproval}
+                    onClick={() => void handleCheckApprovalStatus()}
+                    className="flex-1 bg-[#2563EB] hover:bg-blue-700 disabled:opacity-60 text-white font-bold py-1.5 rounded-lg text-[10px] cursor-pointer"
+                  >
+                    {checkingApproval ? "Checking..." : "Check Approval Status"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setApprovalModalOpen(true)}
+                    className="flex-1 bg-slate-900 hover:bg-black text-white font-bold py-1.5 rounded-lg text-[10px] cursor-pointer"
+                  >
+                    Request Approval
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSubmittedApprovalId(null);
+                    handleResetAllDiscountsToFloor();
+                  }}
+                  className="px-3 bg-white border border-slate-200 text-slate-700 font-bold py-1.5 rounded-lg text-[10px] cursor-pointer"
+                >
+                  Reset All
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Billing Totals */}
-          <div className="pt-2 border-t border-slate-100 space-y-1.5 text-xs">
-            <div className="flex justify-between text-slate-600">
-              <span>Subtotal</span>
-              <span className="font-mono">₹{rawSubtotal.toLocaleString("en-IN")}</span>
-            </div>
-            {discountAmount > 0 && (
-              <div className="flex justify-between text-emerald-600 font-bold">
-                <span>Authorized Discount ({discountPercent}%)</span>
-                <span className="font-mono">-₹{discountAmount.toLocaleString("en-IN")}</span>
+          <div className="pt-2 border-t border-slate-100 space-y-1.5 text-xs tabular-nums">
+            {totalNegotiatedDiscount > 0 && (
+              <div className="flex justify-between text-amber-700 font-semibold">
+                <span>Additional Discount</span>
+                <span className="font-mono">−₹{totalNegotiatedDiscount.toLocaleString("en-IN")}</span>
               </div>
             )}
+            <div className="flex justify-between text-slate-600">
+              <span>Subtotal</span>
+              <span className="font-mono font-semibold text-slate-900">
+                ₹{rawSubtotal.toLocaleString("en-IN")}
+              </span>
+            </div>
             <div className="flex justify-between text-slate-500 text-[11px]">
               <span>GST (18% In-Store Included)</span>
               <span className="font-mono">₹{gstAmount.toLocaleString("en-IN")}</span>
             </div>
+            {cart.length > 0 && (
+              <div
+                className={`flex justify-between items-center rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
+                  totalEstimatedProfit >= 0
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "bg-rose-50 text-rose-600"
+                }`}
+              >
+                <span>Est. Order Profit</span>
+                <span className="font-mono">₹{totalEstimatedProfit.toLocaleString("en-IN")}</span>
+              </div>
+            )}
             <div className="flex justify-between font-black text-sm text-slate-900 pt-1.5 border-t border-slate-100">
               <span>Payable Amount</span>
               <span className="font-mono text-base text-[#2563EB]">
@@ -735,9 +1208,9 @@ export default function StorePOSPage() {
           {/* Complete & Print Button */}
           <button
             type="button"
-            disabled={cart.length === 0 || submitting}
+            disabled={cart.length === 0 || submitting || (belowFloorLines.length > 0 && !activeApprovalId)}
             onClick={handleCheckout}
-            className={`w-full py-3 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-md active:scale-98 cursor-pointer ${cart.length === 0 || submitting
+            className={`w-full py-3 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-md active:scale-98 cursor-pointer ${cart.length === 0 || submitting || (belowFloorLines.length > 0 && !activeApprovalId)
               ? "bg-slate-200 text-slate-400 cursor-not-allowed"
               : "bg-[#2563EB] hover:bg-blue-700 text-white shadow-blue-500/20"
               }`}
@@ -760,6 +1233,69 @@ export default function StorePOSPage() {
           defaultFormat="modern"
           showThermalFormats={true}
         />
+      )}
+
+      {/* Below-Floor Super Admin Approval Modal */}
+      {approvalModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Request Super Admin Approval
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Below-floor discount needs one-time Super Admin approval.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setApprovalModalOpen(false)}
+                className="p-1.5 rounded-full hover:bg-slate-100 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5 max-h-40 overflow-y-auto text-[11px]">
+              {belowFloorLines.map(({ item, eval: ev }) => (
+                <div key={item.product.id} className="flex justify-between gap-2">
+                  <span className="font-semibold text-slate-800 truncate">
+                    {item.product.name} (×{item.quantity})
+                  </span>
+                  <span className="font-bold text-rose-700 shrink-0">
+                    ₹{ev.discountedUnitPrice} &lt; Floor ₹{ev.floorPrice}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <form onSubmit={handleSubmitApprovalRequest} className="space-y-3">
+              <textarea
+                rows={3}
+                required
+                value={approvalReason}
+                onChange={(e) => setApprovalReason(e.target.value)}
+                placeholder="Reason (e.g. regular client, bulk order)..."
+                className="w-full rounded-xl border border-slate-200 p-2.5 text-xs outline-none focus:border-[#2563EB]"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setApprovalModalOpen(false)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingApproval}
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {submittingApproval ? "Submitting..." : "Submit Request"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

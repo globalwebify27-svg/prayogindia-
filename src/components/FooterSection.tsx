@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { LEARNING_HUB_URL } from "@/lib/externalLinks";
 import {
   Mail,
   Phone,
@@ -301,13 +302,15 @@ export const FooterSection: React.FC = () => {
                       </Link>
                     </li>
                     <li>
-                      <Link
-                        href="/learning"
+                      <a
+                        href={LEARNING_HUB_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="group flex items-center gap-2 text-slate-200 hover:text-cyan-300 hover:translate-x-1 transition-all"
                       >
                         <ChevronRight className="w-3.5 h-3.5 text-cyan-400 group-hover:text-cyan-300 transition-colors shrink-0 stroke-[2.5]" />
                         <span className="text-[12px] font-medium leading-normal">Tech Blogs &amp; Guides</span>
-                      </Link>
+                      </a>
                     </li>
                     <li>
                       <Link
@@ -416,13 +419,15 @@ export const FooterSection: React.FC = () => {
                       </Link>
                     </li>
                     <li>
-                      <Link
-                        href="/learning"
+                      <a
+                        href={LEARNING_HUB_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
                         className="group flex items-center gap-2 text-slate-200 hover:text-cyan-300 hover:translate-x-1 transition-all"
                       >
                         <ChevronRight className="w-3.5 h-3.5 text-cyan-400 group-hover:text-cyan-300 transition-colors shrink-0 stroke-[2.5]" />
                         <span className="text-[12px] font-medium leading-normal">Training &amp; Flight Certification</span>
-                      </Link>
+                      </a>
                     </li>
                     <li>
                       <Link

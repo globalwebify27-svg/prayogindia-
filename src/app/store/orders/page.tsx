@@ -44,6 +44,7 @@ interface StoreOrderItemRecord {
   date?: string;
   items?: BillItem[];
   salesExecutive?: string;
+  salesmanName?: string;
   assignedStaff?: string;
   orderSource?: string;
   isLiveWalkIn?: boolean;
@@ -69,6 +70,8 @@ export default function StoreOrdersPage() {
   const [paymentMode, setPaymentMode] = useState<"CASH" | "UPI" | "CARD">("CASH");
   const [processingPayment, setProcessingPayment] = useState(false);
   const [executiveFilter, setExecutiveFilter] = useState("ALL");
+  const [dateFilter, setDateFilter] = useState<"TODAY" | "YESTERDAY" | "WEEK" | "ALL" | "CUSTOM">("TODAY");
+  const [customDate, setCustomDate] = useState("");
 
   // Update both state and ref together so closures always see latest value
   const setActiveStore = (code: string) => {
@@ -88,7 +91,9 @@ export default function StoreOrdersPage() {
       // 1. Fetch orders from backend store API
       let apiOrders: StoreOrderItemRecord[] = [];
       try {
-        const res = await fetch(`/api/store/orders?storeId=${activeStore}`);
+        const res = await fetch(`/api/store/orders?storeId=${activeStore}`, {
+          cache: "no-store",
+        });
         const data = await res.json();
         if (data.success && data.data?.items) {
           apiOrders = data.data.items;
@@ -102,6 +107,7 @@ export default function StoreOrdersPage() {
       try {
         const sessRes = await fetch(
           `/api/pos/sessions?storeId=${activeStore.toLowerCase()}`,
+          { cache: "no-store" },
         );
         const sessData = await sessRes.json();
         if (sessData?.success && Array.isArray(sessData.sessions)) {
@@ -393,16 +399,46 @@ export default function StoreOrdersPage() {
   const distinctExecutives = useMemo(() => {
     const set = new Set<string>();
     orders.forEach((o) => {
-      const exec = o.salesExecutive || o.assignedStaff;
+      const exec = o.salesmanName || o.salesExecutive || o.assignedStaff;
       if (exec) set.add(exec);
     });
     return Array.from(set);
   }, [orders]);
 
-  // Filtered orders by search, status tab, and sales executive
-  const filteredOrders = orders.filter((o) => {
+  // Date filter helper (uses local browser timezone)
+  const toLocalDateKey = (value?: string | Date) => {
+    if (!value) return "";
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return "";
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  };
+
+  const todayKey = toLocalDateKey(new Date());
+  const yesterdayDate = new Date();
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  const yesterdayKey = toLocalDateKey(yesterdayDate);
+  const weekCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+
+  const matchesDateRange = (o: StoreOrderItemRecord) => {
+    if (dateFilter === "ALL") return true;
+    const rawDate = o.createdAt || o.date;
+    if (!rawDate) return false;
+    const key = toLocalDateKey(rawDate);
+    if (dateFilter === "TODAY") return key === todayKey;
+    if (dateFilter === "YESTERDAY") return key === yesterdayKey;
+    if (dateFilter === "CUSTOM") return !customDate || key === customDate;
+    return new Date(rawDate).getTime() >= weekCutoff;
+  };
+
+  const dateScopedOrders = orders.filter(matchesDateRange);
+
+  // Filtered orders by date, search, status tab, and sales executive
+  const filteredOrders = dateScopedOrders.filter((o) => {
     if (executiveFilter !== "ALL") {
-      const exec = o.salesExecutive || o.assignedStaff;
+      const exec = o.salesmanName || o.salesExecutive || o.assignedStaff;
       if (exec !== executiveFilter) return false;
     }
 
@@ -413,6 +449,7 @@ export default function StoreOrdersPage() {
       o.orderNumber?.toLowerCase().includes(q) ||
       o.customerName?.toLowerCase().includes(q) ||
       o.customerPhone?.toLowerCase().includes(q) ||
+      o.salesmanName?.toLowerCase().includes(q) ||
       o.salesExecutive?.toLowerCase().includes(q) ||
       o.user?.name?.toLowerCase().includes(q);
 
@@ -426,59 +463,150 @@ export default function StoreOrdersPage() {
     return true;
   });
 
-  const paidCount = orders.filter(
+  const filteredRevenue = filteredOrders.reduce(
+    (sum, o) => sum + Number(o.totalAmount || o.total || 0),
+    0,
+  );
+
+  const paidCount = dateScopedOrders.filter(
     (o) => o.isPaid || o.status === "PAID & BILLED" || o.status === "PAID",
   ).length;
-  const pendingCount = orders.filter(
+  const pendingCount = dateScopedOrders.filter(
     (o) => !o.isPaid && o.status !== "PAID & BILLED" && o.status !== "PAID",
   ).length;
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <span className="bg-[#2563EB] text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-              {storeCode || "..."} Branch
-            </span>
-            <span className="text-xs text-slate-500 font-medium">
-              Live In-Store Counter &amp; POS Receipts
-            </span>
-          </div>
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Branch Orders &amp; Counter Receipts
+      {/* Compact Header */}
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Branch Orders
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Official desk for branch managers to collect payments, print GST invoices, and dispatch counter orders.
-          </p>
+          {staffLoaded && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+              <Lock className="w-3 h-3" />
+              {storeCode}
+            </span>
+          )}
         </div>
 
         <button
           onClick={() => fetchOrders(storeCodeRef.current || storeCode)}
-          className="flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-200 transition-all cursor-pointer shadow-2xs active:scale-95"
+          className="flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold px-3.5 py-2 rounded-xl border border-slate-200 transition-all cursor-pointer shadow-2xs active:scale-95"
         >
           <RefreshCw className="w-3.5 h-3.5 text-[#2563EB]" />
-          <span>Refresh Orders</span>
+          <span>Refresh</span>
         </button>
       </div>
 
-      {/* Store context banner - strictly locked, NO cross-store switcher buttons */}
-      {staffLoaded && (
-        <div className="bg-slate-50 border border-slate-200 px-4 py-3 rounded-xl flex items-center justify-between text-xs text-slate-600 shadow-2xs">
-          <div className="flex items-center gap-2">
-            <Lock className="w-3.5 h-3.5 text-slate-400" />
-            <span className="font-bold text-slate-800">{storeCode} Branch Desk:</span>
-            <span>You are viewing {storeCode} branch inventory and counter orders only. Cross-store access is blocked.</span>
-          </div>
-          <span className="shrink-0 text-[11px] font-mono text-emerald-700 font-bold bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-            {storeCode} Locked ✓
+      {/* Live KPI Summary Cards (follows active date filter) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
+          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+            {dateFilter === "TODAY"
+              ? "Today's Orders"
+              : dateFilter === "YESTERDAY"
+                ? "Yesterday's Orders"
+                : dateFilter === "WEEK"
+                  ? "7-Day Orders"
+                  : "Orders"}
           </span>
+          <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+            {filteredOrders.length}
+          </div>
         </div>
-      )}
+
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
+          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+            {dateFilter === "TODAY"
+              ? "Today's Revenue"
+              : dateFilter === "YESTERDAY"
+                ? "Yesterday's Revenue"
+                : dateFilter === "WEEK"
+                  ? "7-Day Revenue"
+                  : "Revenue"}
+          </span>
+          <div className="text-2xl font-bold text-emerald-600 mt-1 tabular-nums">
+            ₹{filteredRevenue.toLocaleString("en-IN")}
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
+          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+            Paid
+          </span>
+          <div className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+            {paidCount}
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs">
+          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+            Pending
+          </span>
+          <div
+            className={`text-2xl font-bold mt-1 tabular-nums ${
+              pendingCount > 0 ? "text-amber-600" : "text-slate-400"
+            }`}
+          >
+            {pendingCount}
+          </div>
+        </div>
+      </div>
 
       {/* Orders Table Card */}
       <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
+        {/* Date Filter Bar */}
+        <div className="px-4 py-3 border-b border-slate-100 bg-white flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { key: "TODAY", label: "Today" },
+                { key: "YESTERDAY", label: "Yesterday" },
+                { key: "WEEK", label: "Last 7 Days" },
+                { key: "ALL", label: "All Dates" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => {
+                  setDateFilter(opt.key);
+                  setCustomDate("");
+                }}
+                className={`text-xs font-bold px-3 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+                  dateFilter === opt.key
+                    ? "bg-[#2563EB] text-white border-[#2563EB]"
+                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+            <input
+              type="date"
+              aria-label="Filter by specific date"
+              value={customDate}
+              onChange={(e) => {
+                const val = e.target.value;
+                setCustomDate(val);
+                setDateFilter(val ? "CUSTOM" : "TODAY");
+              }}
+              className="text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#2563EB]"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 tabular-nums">
+            <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#2563EB]">
+              {filteredOrders.length} {filteredOrders.length === 1 ? "Order" : "Orders"}
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700">
+              ₹{filteredRevenue.toLocaleString("en-IN")}
+            </span>
+          </div>
+        </div>
+
         {/* Toolbar */}
         <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-slate-50/50">
           <div className="relative flex-1 max-w-md">
@@ -514,7 +642,7 @@ export default function StoreOrdersPage() {
 
             <div className="flex items-center gap-1 bg-slate-200/60 p-1 rounded-xl">
               {([
-                { key: "ALL", label: `All (${orders.length})` },
+                { key: "ALL", label: `All (${dateScopedOrders.length})` },
                 { key: "PAID", label: `Paid (${paidCount})` },
                 { key: "PENDING", label: `New Kiosk (${pendingCount})` },
               ] as const).map((tab) => (
@@ -590,11 +718,11 @@ export default function StoreOrdersPage() {
                     >
                       <td className="px-6 py-4">
                         <div className="font-mono font-bold text-slate-900 text-xs">
-                          {order.id}
+                          {order.orderNumber || order.id}
                         </div>
-                        {order.orderNumber && order.orderNumber !== order.id && (
+                        {order.invoiceNo && (
                           <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                            {order.orderNumber}
+                            {order.invoiceNo}
                           </div>
                         )}
                         <span className="text-[10px] text-[#2563EB] font-bold">
@@ -615,7 +743,11 @@ export default function StoreOrdersPage() {
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-1.5 font-bold text-slate-900 text-xs">
                           <UserCheck className="w-3.5 h-3.5 text-[#2563EB]" />
-                          <span>{order.salesExecutive || "Abhishek Kumar"}</span>
+                          <span>
+                            {order.salesmanName ||
+                              order.salesExecutive ||
+                              "Branch Terminal"}
+                          </span>
                         </div>
                         <span className="text-[10px] text-slate-400 font-mono block">
                           {order.orderSource === "WALK_IN" ? "Branch Terminal" : "POS Counter"}

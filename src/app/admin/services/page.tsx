@@ -233,7 +233,7 @@ export default function AdminServicesPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Service Enquiries
+            Lab Setup Enquiry
           </h1>
           <p className="text-xs text-slate-500 font-medium mt-0.5">
             Manage B2B & institutional enquiries for STEM Labs, Robotics, Drone
@@ -484,15 +484,25 @@ export default function AdminServicesPage() {
                         </select>
                       </td>
 
-                      {/* View Button */}
+                      {/* Action Buttons */}
                       <td className="p-4 text-right">
-                        <button
-                          onClick={() => setSelectedEnquiry(enq)}
-                          className="px-3 py-1.5 bg-[#0B132B] hover:bg-[#00AEEF] text-white rounded-xl font-bold text-[11px] transition-all inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          View
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => setSelectedEnquiry(enq)}
+                            className="px-3 py-1.5 bg-[#0B132B] hover:bg-[#00AEEF] text-white rounded-xl font-bold text-[11px] transition-all inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            View
+                          </button>
+                          <button
+                            onClick={() => handleDeleteEnquiry(enq.id)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 rounded-xl transition-all cursor-pointer"
+                            title="Delete Enquiry"
+                            aria-label="Delete Enquiry"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -503,197 +513,199 @@ export default function AdminServicesPage() {
         </div>
       </div>
 
-      {/* Enquiry Detail Modal */}
-      {selectedEnquiry && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            onClick={() => setSelectedEnquiry(null)}
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs animate-in fade-in"
-          />
-          <div className="relative max-w-lg w-full bg-white rounded-3xl shadow-2xl z-10 overflow-hidden animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
-            {/* Modal Header */}
-            <div className="p-6 border-b border-slate-100 flex items-start justify-between bg-gradient-to-r from-[#0B132B] to-[#1a2544]">
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#00AEEF] block mb-1">
-                  Service Enquiry Detail
-                </span>
-                <h2 className="text-lg font-black text-white">
-                  {selectedEnquiry.name}
-                </h2>
-                <p className="text-xs text-slate-400 font-medium">
-                  {selectedEnquiry.service?.name}
-                </p>
-              </div>
-              <button
-                onClick={() => setSelectedEnquiry(null)}
-                className="text-slate-400 hover:text-white transition-colors cursor-pointer p-1"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      {/* Lab Setup Enquiry Detail Modal */}
+      {selectedEnquiry && (() => {
+        const currentStatus = getStatusForEnquiry(selectedEnquiry.id);
+        const initials = (selectedEnquiry.name || "C")
+          .replace(/[^a-zA-Z\s]/g, " ")
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((w) => w[0]?.toUpperCase() || "")
+          .join("") || "C";
+        const submittedDate = selectedEnquiry.createdAt
+          ? new Date(selectedEnquiry.createdAt).toLocaleDateString("en-IN", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            })
+          : "—";
 
-            {/* Contact Details */}
-            <div className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl">
-                  <span className="text-[10px] font-black uppercase text-slate-400 block mb-1">
-                    Phone
-                  </span>
-                  <div className="flex items-center gap-1.5 font-bold text-slate-900 text-sm">
-                    <Phone className="w-4 h-4 text-[#00AEEF]" />
-                    {selectedEnquiry.phone}
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div
+              onClick={() => setSelectedEnquiry(null)}
+              className="fixed inset-0 bg-slate-950/45 backdrop-blur-xs animate-in fade-in"
+            />
+            <div className="relative max-w-xl w-full bg-white rounded-2xl shadow-2xl border border-slate-200/80 z-10 overflow-hidden animate-in zoom-in-95 max-h-[90vh] flex flex-col">
+              {/* Clean Light Header */}
+              <div className="px-6 py-5 border-b border-slate-100 flex items-start justify-between gap-4 bg-white">
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-full bg-[#0A0A5C] text-white font-semibold text-sm flex items-center justify-center shrink-0">
+                    {initials}
                   </div>
-                </div>
-                <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl">
-                  <span className="text-[10px] font-black uppercase text-slate-400 block mb-1">
-                    Email
-                  </span>
-                  <div className="flex items-center gap-1.5 font-bold text-slate-900 text-sm">
-                    <Mail className="w-4 h-4 text-[#00AEEF]" />
-                    <span className="truncate text-xs">
-                      {selectedEnquiry.email}
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
+                      Lab Setup Enquiry
                     </span>
-                  </div>
-                </div>
-                <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl">
-                  <span className="text-[10px] font-black uppercase text-slate-400 block mb-1">
-                    Service
-                  </span>
-                  <div className="font-bold text-slate-900 text-sm">
-                    {selectedEnquiry.service?.name}
-                  </div>
-                </div>
-                <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl">
-                  <span className="text-[10px] font-black uppercase text-slate-400 block mb-1">
-                    Submitted
-                  </span>
-                  <div className="font-bold text-slate-900 text-sm">
-                    {selectedEnquiry.createdAt
-                      ? new Date(selectedEnquiry.createdAt).toLocaleDateString(
-                          "en-IN",
-                          {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          },
-                        )
-                      : "—"}
-                  </div>
-                </div>
-              </div>
-
-              {/* Notes (Optional) */}
-              <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider flex items-center gap-1.5">
-                    <MessageSquare className="w-3.5 h-3.5 text-[#00AEEF]" />
-                    Notes (Optional)
-                  </span>
-                  <span className="text-[9px] font-bold text-slate-500 bg-slate-200/70 px-2 py-0.5 rounded-full">
-                    Customer Requirements
-                  </span>
-                </div>
-                <p className="text-sm text-slate-900 leading-relaxed font-medium whitespace-pre-wrap">
-                  {selectedEnquiry.notes ||
-                    selectedEnquiry.message ||
-                    "No notes provided."}
-                </p>
-              </div>
-
-              {/* Requirement Summary (if distinct from Notes) */}
-              {selectedEnquiry.notes &&
-                selectedEnquiry.message &&
-                selectedEnquiry.notes !== selectedEnquiry.message && (
-                  <div className="bg-slate-50/70 border border-slate-200 p-3.5 rounded-xl">
-                    <span className="text-[10px] font-black uppercase text-slate-400 block mb-1">
-                      Requirement Summary
-                    </span>
-                    <p className="text-xs text-slate-600 leading-relaxed font-medium">
-                      {selectedEnquiry.message}
+                    <h2 className="text-lg font-semibold text-slate-900 tracking-tight truncate mt-0.5">
+                      {selectedEnquiry.name}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {selectedEnquiry.service?.name || "Lab Setup"} · Submitted{" "}
+                      {submittedDate}
                     </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setSelectedEnquiry(null)}
+                  className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer p-1.5 shrink-0"
+                  aria-label="Close modal"
+                >
+                  <X className="w-4.5 h-4.5" />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="p-6 space-y-5 overflow-y-auto">
+                {/* Clean Contact & Service Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 rounded-xl border border-slate-200/80 bg-slate-50/50">
+                  <div className="p-3.5 space-y-1">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                      Phone
+                    </span>
+                    <a
+                      href={`tel:${selectedEnquiry.phone}`}
+                      className="inline-flex items-center gap-2 text-sm font-medium text-slate-900 hover:text-[#005CA9] transition-colors"
+                    >
+                      <Phone className="w-3.5 h-3.5 text-slate-400 stroke-[1.75]" />
+                      <span>{selectedEnquiry.phone}</span>
+                    </a>
+                  </div>
+                  <div className="p-3.5 space-y-1 min-w-0">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                      Email
+                    </span>
+                    <a
+                      href={`mailto:${selectedEnquiry.email}`}
+                      className="inline-flex items-center gap-2 text-sm font-medium text-slate-900 hover:text-[#005CA9] transition-colors max-w-full"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0 stroke-[1.75]" />
+                      <span className="truncate">{selectedEnquiry.email}</span>
+                    </a>
+                  </div>
+                </div>
+
+                {/* Requirements / Notes */}
+                <div className="space-y-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                    <MessageSquare className="w-3.5 h-3.5 text-slate-400 stroke-[1.75]" />
+                    <span>Customer Requirements</span>
+                  </span>
+                  <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-4 text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">
+                    {selectedEnquiry.notes ||
+                      selectedEnquiry.message ||
+                      "No additional requirements provided."}
+                  </div>
+                </div>
+
+                {/* Requirement Summary (if distinct from Notes) */}
+                {selectedEnquiry.notes &&
+                  selectedEnquiry.message &&
+                  selectedEnquiry.notes !== selectedEnquiry.message && (
+                    <div className="space-y-1.5">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">
+                        Original Message
+                      </span>
+                      <p className="text-xs text-slate-600 leading-relaxed bg-white border border-slate-200/70 rounded-xl p-3">
+                        {selectedEnquiry.message}
+                      </p>
+                    </div>
+                  )}
+
+                {/* Linked Account */}
+                {selectedEnquiry.user && (
+                  <div className="bg-blue-50/60 border border-blue-100 px-3.5 py-2.5 rounded-xl flex items-center gap-2.5">
+                    <User className="w-4 h-4 text-[#005CA9] shrink-0" />
+                    <div className="text-xs min-w-0">
+                      <span className="font-semibold text-slate-900">
+                        {selectedEnquiry.user.name}
+                      </span>
+                      <span className="text-slate-500 ml-1.5 truncate">
+                        ({selectedEnquiry.user.email})
+                      </span>
+                    </div>
                   </div>
                 )}
 
-              {/* Linked Account */}
-              {selectedEnquiry.user && (
-                <div className="bg-blue-50 border border-blue-200 p-4 rounded-xl flex items-center gap-3">
-                  <User className="w-5 h-5 text-blue-600 shrink-0" />
-                  <div>
-                    <span className="text-[10px] font-black uppercase text-blue-500 block">
-                      Linked Customer Account
-                    </span>
-                    <span className="font-bold text-blue-900 text-sm">
-                      {selectedEnquiry.user.name}
-                    </span>
-                    <span className="text-xs text-blue-600 block">
-                      {selectedEnquiry.user.email}
-                    </span>
+                {/* Segmented Status Selector */}
+                <div className="space-y-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 block">
+                    Enquiry Status
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+                    {STATUS_OPTIONS.map((s) => {
+                      const active = currentStatus === s.value;
+                      return (
+                        <button
+                          key={s.value}
+                          onClick={() =>
+                            handleUpdateStatus(selectedEnquiry.id, s.value)
+                          }
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                            active
+                              ? "bg-white text-slate-900 shadow-xs"
+                              : "text-slate-500 hover:text-slate-800"
+                          }`}
+                        >
+                          {s.label}
+                        </button>
+                      );
+                    })}
                   </div>
-                </div>
-              )}
-
-              {/* Status Update */}
-              <div>
-                <span className="text-xs font-extrabold uppercase text-slate-600 block mb-2">
-                  Update Status
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {STATUS_OPTIONS.map((s) => {
-                    const current = getStatusForEnquiry(selectedEnquiry.id);
-                    return (
-                      <button
-                        key={s.value}
-                        onClick={() =>
-                          handleUpdateStatus(selectedEnquiry.id, s.value)
-                        }
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                          current === s.value
-                            ? s.color + " shadow-xs font-black ring-1 ring-slate-400"
-                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                        }`}
-                      >
-                        {s.label}
-                      </button>
-                    );
-                  })}
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex gap-2 pt-2 border-t border-slate-100">
-                <a
-                  href={`tel:${selectedEnquiry.phone}`}
-                  className="flex-1 flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs transition-all"
-                >
-                  <Phone className="w-3.5 h-3.5" />
-                  Call Now
-                </a>
-                <a
-                  href={`mailto:${selectedEnquiry.email}`}
-                  className="flex-1 flex items-center justify-center gap-2 bg-[#00AEEF] hover:bg-[#0096D6] text-white px-4 py-2.5 rounded-xl font-bold text-xs transition-all"
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                  Email Reply
-                </a>
-                <button
-                  onClick={() => handleDeleteEnquiry(selectedEnquiry.id)}
-                  className="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5"
-                  title="Delete Enquiry"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Delete
-                </button>
-                <button
-                  onClick={() => setSelectedEnquiry(null)}
-                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs transition-all cursor-pointer"
-                >
-                  Close
-                </button>
+              {/* Clean Footer Actions */}
+              <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <a
+                    href={`tel:${selectedEnquiry.phone}`}
+                    className="inline-flex items-center justify-center gap-1.5 bg-[#0A0A5C] hover:bg-[#005CA9] text-white px-4 py-2 rounded-xl font-semibold text-xs transition-colors"
+                  >
+                    <Phone className="w-3.5 h-3.5" />
+                    <span>Call Now</span>
+                  </a>
+                  <a
+                    href={`mailto:${selectedEnquiry.email}`}
+                    className="inline-flex items-center justify-center gap-1.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-4 py-2 rounded-xl font-semibold text-xs transition-colors"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Email Reply</span>
+                  </a>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => handleDeleteEnquiry(selectedEnquiry.id)}
+                    className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                    title="Delete Enquiry"
+                    aria-label="Delete Enquiry"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => setSelectedEnquiry(null)}
+                    className="px-3.5 py-2 text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 rounded-xl font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   FileText,
   Download,
   UserPlus,
+  Trash2,
 } from "lucide-react";
 import {
   AssignExecutiveModal,
@@ -20,6 +21,10 @@ import {
   IncentiveRuleTypeOption,
   RecordPayoutModal,
 } from "@/components/admin/incentives/IncentiveModals";
+import {
+  TablePagination,
+  paginateRows,
+} from "@/components/admin/TablePagination";
 
 interface IncentiveRuleRow {
   id: string;
@@ -56,6 +61,7 @@ interface ExecutiveStatRow {
   pendingIncentive: number;
   ordersCount: number;
   customersCount: number;
+  profitMarginPct?: number;
 }
 
 interface OrderRow {
@@ -124,6 +130,8 @@ interface IncentivesPayload {
   orders: OrderRow[];
   rules: IncentiveRuleRow[];
   incentiveRecords: IncentiveRecordRow[];
+  stores?: Array<{ id: string; name: string; code: string }>;
+  isStoreLocked?: boolean;
 }
 
 export default function AdminIncentivesPage() {
@@ -136,11 +144,14 @@ export default function AdminIncentivesPage() {
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
   // Filters
+  const [storeFilter, setStoreFilter] = useState("ALL");
   const [channelFilter, setChannelFilter] = useState("EXECUTIVE_ELIGIBLE");
   const [executiveId, setExecutiveId] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [ordersPage, setOrdersPage] = useState(1);
+  const [ordersPageSize, setOrdersPageSize] = useState(10);
 
   // New Rule Form
   const [showRuleModal, setShowRuleModal] = useState(false);
@@ -160,6 +171,8 @@ export default function AdminIncentivesPage() {
   const [payoutTarget, setPayoutTarget] = useState<IncentiveRecordRow | null>(
     null,
   );
+  const [deleteRuleTarget, setDeleteRuleTarget] = useState<IncentiveRuleRow | null>(null);
+  const [deletingRule, setDeletingRule] = useState(false);
   const [payoutAmount, setPayoutAmount] = useState("");
   const [payoutMethod, setPayoutMethod] = useState("BANK_TRANSFER");
   const [payoutRef, setPayoutRef] = useState("");
@@ -169,6 +182,7 @@ export default function AdminIncentivesPage() {
     setErrorMsg(null);
     try {
       const params = new URLSearchParams();
+      if (storeFilter !== "ALL") params.set("storeId", storeFilter);
       if (channelFilter !== "ALL") params.set("channel", channelFilter);
       if (executiveId !== "ALL") params.set("executiveId", executiveId);
       if (statusFilter !== "ALL") params.set("status", statusFilter);
@@ -184,12 +198,13 @@ export default function AdminIncentivesPage() {
         return;
       }
       setData(json.data);
+      setOrdersPage(1);
     } catch {
       setErrorMsg("Network error loading incentive data.");
     } finally {
       setLoading(false);
     }
-  }, [channelFilter, executiveId, statusFilter, startDate, endDate]);
+  }, [storeFilter, channelFilter, executiveId, statusFilter, startDate, endDate]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -233,6 +248,31 @@ export default function AdminIncentivesPage() {
     if (ok) {
       setShowRuleModal(false);
       setRuleName("");
+    }
+  };
+
+  const handleConfirmDeleteRule = async () => {
+    if (!deleteRuleTarget) return;
+    setDeletingRule(true);
+    setErrorMsg(null);
+    setActionMsg(null);
+    try {
+      const res = await fetch(
+        `/api/admin/incentives?id=${encodeURIComponent(deleteRuleTarget.id)}`,
+        { method: "DELETE" },
+      );
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setErrorMsg(json.message || "Failed to delete rule.");
+        return;
+      }
+      setActionMsg(json.message || "Incentive rule deleted.");
+      setDeleteRuleTarget(null);
+      await loadData();
+    } catch {
+      setErrorMsg("Network error deleting rule.");
+    } finally {
+      setDeletingRule(false);
     }
   };
 
@@ -422,14 +462,15 @@ export default function AdminIncentivesPage() {
         </div>
       </div>
 
-      {/* Filters & Tabs */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-slate-200">
-        <div className="flex items-center gap-1.5 flex-wrap">
+      {/* Clean Separated Tabs + Contextual Filter Bar */}
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        {/* Row 1: Single-line Underline Tabs */}
+        <div className="flex items-center gap-1 px-3 border-b border-slate-100 overflow-x-auto">
           {[
-            { id: "overview", label: "Order Attribution", icon: TrendingUp },
-            { id: "executives", label: "Executives", icon: Users },
-            { id: "payouts", label: "Approvals & Payouts", icon: FileText },
-            { id: "rules", label: "Incentive Rules", icon: Sliders },
+            { id: "overview", label: "Orders", icon: TrendingUp },
+            { id: "executives", label: "Profit Leaderboard", icon: Users },
+            { id: "payouts", label: "Payouts", icon: FileText },
+            { id: "rules", label: "Rules", icon: Sliders },
           ].map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.id;
@@ -437,10 +478,10 @@ export default function AdminIncentivesPage() {
               <button
                 key={t.id}
                 onClick={() => setActiveTab(t.id as typeof activeTab)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+                className={`px-3.5 py-3 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                   active
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-600 hover:bg-slate-100"
+                    ? "border-slate-900 text-slate-900"
+                    : "border-transparent text-slate-500 hover:text-slate-800"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -450,43 +491,66 @@ export default function AdminIncentivesPage() {
           })}
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        {/* Row 2: Simple Contextual Filters */}
+        <div className="px-4 py-3 bg-slate-50/50 flex items-center gap-2 flex-wrap">
+          {!data?.isStoreLocked && (data?.stores?.length || 0) > 0 && (
+            <select
+              aria-label="Filter by store"
+              value={storeFilter}
+              onChange={(e) => {
+                setStoreFilter(e.target.value);
+                setExecutiveId("ALL");
+              }}
+              className="px-3 py-1.5 text-xs font-semibold border border-slate-200 rounded-lg bg-white text-slate-800"
+            >
+              <option value="ALL">All Stores</option>
+              {data!.stores!.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.code}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             value={channelFilter}
             onChange={(e) => setChannelFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
+            className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-700"
           >
             <option value="EXECUTIVE_ELIGIBLE">POS, B2B &amp; Assigned</option>
-            <option value="ALL">All Orders (incl. Direct Online)</option>
+            <option value="ALL">All Orders</option>
             <option value="WALK_IN">Walk-in POS</option>
             <option value="B2B">B2B Orders</option>
-            <option value="ONLINE">Website &amp; Mobile App</option>
+            <option value="ONLINE">Online</option>
           </select>
-          <select
-            value={executiveId}
-            onChange={(e) => setExecutiveId(e.target.value)}
-            className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
-          >
-            <option value="ALL">All Executives</option>
-            {data?.executiveStats.map((ex) => (
-              <option key={ex.id} value={ex.id}>
-                {ex.name}
-              </option>
-            ))}
-          </select>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="PENDING">Pending</option>
-            <option value="APPROVED">Approved</option>
-            <option value="PARTIALLY_PAID">Partially Paid</option>
-            <option value="PAID">Paid</option>
-            <option value="REJECTED">Rejected</option>
-            <option value="REVERSED">Reversed</option>
-          </select>
+          {activeTab !== "executives" && activeTab !== "rules" && (
+            <select
+              value={executiveId}
+              onChange={(e) => setExecutiveId(e.target.value)}
+              className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-700"
+            >
+              <option value="ALL">All Salesmen</option>
+              {data?.executiveStats.map((ex) => (
+                <option key={ex.id} value={ex.id}>
+                  {ex.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {activeTab === "payouts" && (
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-700"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="PENDING">Pending</option>
+              <option value="APPROVED">Approved</option>
+              <option value="PARTIALLY_PAID">Partially Paid</option>
+              <option value="PAID">Paid</option>
+              <option value="REJECTED">Rejected</option>
+              <option value="REVERSED">Reversed</option>
+            </select>
+          )}
           <input
             type="date"
             value={startDate}
@@ -503,7 +567,13 @@ export default function AdminIncentivesPage() {
       </div>
 
       {/* Tab 1: Order Attribution */}
-      {activeTab === "overview" && (
+      {activeTab === "overview" && (() => {
+        const paginatedOrders = paginateRows(
+          data?.orders || [],
+          ordersPage,
+          ordersPageSize,
+        );
+        return (
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
@@ -519,7 +589,7 @@ export default function AdminIncentivesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {(data?.orders || []).map((ord) => (
+                {paginatedOrders.slice.map((ord) => (
                   <tr key={ord.id} className="hover:bg-slate-50/70">
                     <td className="py-3 px-4 font-bold text-slate-900">
                       {ord.orderNumber}
@@ -576,59 +646,159 @@ export default function AdminIncentivesPage() {
               </tbody>
             </table>
           </div>
+          <TablePagination
+            currentPage={paginatedOrders.currentPage}
+            totalPages={paginatedOrders.totalPages}
+            totalItems={paginatedOrders.totalItems}
+            startIndex={paginatedOrders.startIndex}
+            endIndex={paginatedOrders.endIndex}
+            pageSize={ordersPageSize}
+            onPageChange={setOrdersPage}
+            onPageSizeChange={(size) => {
+              setOrdersPageSize(size);
+              setOrdersPage(1);
+            }}
+            className="px-4 py-3"
+          />
         </div>
-      )}
+        );
+      })()}
 
-      {/* Tab 2: Executive Performance */}
-      {activeTab === "executives" && (
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500 font-semibold">
-                  <th className="py-3 px-4">Executive</th>
-                  <th className="py-3 px-4 text-right">Orders</th>
-                  <th className="py-3 px-4 text-right">Customers</th>
-                  <th className="py-3 px-4 text-right">Sales</th>
-                  <th className="py-3 px-4 text-right">Target</th>
-                  <th className="py-3 px-4 text-right">Earned</th>
-                  <th className="py-3 px-4 text-right">Paid</th>
-                  <th className="py-3 px-4 text-right">Pending</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {(data?.executiveStats || []).map((ex) => (
-                  <tr key={ex.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4">
-                      <div className="font-bold text-slate-900">{ex.name}</div>
-                      <div className="text-[10px] text-slate-400">
-                        {ex.role.replace(/_/g, " ")} · {ex.storeName}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-right">{ex.ordersCount}</td>
-                    <td className="py-3 px-4 text-right">{ex.customersCount}</td>
-                    <td className="py-3 px-4 text-right font-semibold">
-                      ₹{ex.achievedSales.toLocaleString("en-IN")}
-                    </td>
-                    <td className="py-3 px-4 text-right text-slate-500">
-                      ₹{ex.monthlyTarget.toLocaleString("en-IN")}
-                    </td>
-                    <td className="py-3 px-4 text-right font-bold text-emerald-600">
-                      ₹{ex.earnedIncentive.toLocaleString("en-IN")}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      ₹{ex.paidIncentive.toLocaleString("en-IN")}
-                    </td>
-                    <td className="py-3 px-4 text-right font-semibold text-amber-600">
-                      ₹{ex.pendingIncentive.toLocaleString("en-IN")}
-                    </td>
+      {/* Tab 2: Salesman Net Profit Leaderboard */}
+      {activeTab === "executives" && (() => {
+        const ranked = [...(data?.executiveStats || [])].sort(
+          (a, b) => b.execProfit - a.execProfit || b.achievedSales - a.achievedSales,
+        );
+        const topProfit = Math.max(1, ranked[0]?.execProfit || 0);
+
+        return (
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+              <div className="text-xs font-bold text-slate-800">
+                Salesman Leaderboard <span className="text-slate-400 font-medium">· Ranked by Net Profit</span>
+              </div>
+              <span className="text-[11px] font-medium text-slate-500">
+                {ranked.length} {ranked.length === 1 ? "salesman" : "salesmen"}
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-[10.5px] uppercase text-slate-500 font-semibold">
+                    <th className="py-3 px-4 w-14">Rank</th>
+                    <th className="py-3 px-4">Salesman</th>
+                    <th className="py-3 px-4 text-right">Orders</th>
+                    <th className="py-3 px-4 text-right">Sales</th>
+                    <th className="py-3 px-4 text-right">Net Profit</th>
+                    <th className="py-3 px-4 w-32">Share</th>
+                    <th className="py-3 px-4 text-right">Margin</th>
+                    <th className="py-3 px-4 text-right">Incentive</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100 tabular-nums">
+                  {ranked.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-10 text-center text-slate-400">
+                        No salesmen performance data found for the selected filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    ranked.map((ex, idx) => {
+                      const rank = idx + 1;
+                      const margin =
+                        typeof ex.profitMarginPct === "number"
+                          ? ex.profitMarginPct
+                          : ex.achievedSales > 0
+                            ? Math.round((ex.execProfit / ex.achievedSales) * 1000) / 10
+                            : 0;
+                      const barPct =
+                        ex.execProfit > 0
+                          ? Math.min(100, Math.round((ex.execProfit / topProfit) * 100))
+                          : 0;
+                      const rankClass =
+                        rank === 1
+                          ? "bg-amber-100 text-amber-800 border-amber-300"
+                          : rank === 2
+                            ? "bg-slate-200 text-slate-700 border-slate-300"
+                            : rank === 3
+                              ? "bg-orange-100 text-orange-800 border-orange-300"
+                              : "bg-slate-50 text-slate-500 border-slate-200";
+
+                      return (
+                        <tr key={ex.id} className="hover:bg-slate-50/70">
+                          <td className="py-3 px-4">
+                            <span
+                              className={`inline-flex items-center justify-center w-7 h-7 rounded-full border text-[11px] font-bold ${rankClass}`}
+                            >
+                              #{rank}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-bold text-slate-900">{ex.name}</div>
+                            <div className="text-[10.5px] text-slate-400">
+                              {ex.role.replace(/_/g, " ")} · {ex.storeName}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-right font-medium text-slate-700">
+                            {ex.ordersCount}
+                          </td>
+                          <td className="py-3 px-4 text-right font-semibold text-slate-800">
+                            ₹{ex.achievedSales.toLocaleString("en-IN")}
+                          </td>
+                          <td
+                            className={`py-3 px-4 text-right font-bold ${
+                              ex.execProfit < 0
+                                ? "text-rose-600"
+                                : ex.execProfit === 0
+                                  ? "text-slate-400"
+                                  : "text-emerald-600"
+                            }`}
+                          >
+                            ₹{ex.execProfit.toLocaleString("en-IN")}
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all ${
+                                  rank === 1 ? "bg-emerald-500" : "bg-[#2563EB]"
+                                }`}
+                                style={{ width: `${barPct}%` }}
+                              />
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${
+                                margin < 0
+                                  ? "bg-rose-50 text-rose-700"
+                                  : margin > 0
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : "bg-slate-100 text-slate-500"
+                              }`}
+                            >
+                              {margin}%
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <div className="font-semibold text-slate-900">
+                              ₹{ex.earnedIncentive.toLocaleString("en-IN")}
+                            </div>
+                            {ex.pendingIncentive > 0 && (
+                              <div className="text-[10px] text-amber-600 font-medium">
+                                Pending ₹{ex.pendingIncentive.toLocaleString("en-IN")}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Tab 3: Approvals & Payouts */}
       {activeTab === "payouts" && (
@@ -749,7 +919,7 @@ export default function AdminIncentivesPage() {
                   <th className="py-3 px-4 text-right">Rate / Amount</th>
                   <th className="py-3 px-4 text-right">Priority</th>
                   <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Toggle</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -789,12 +959,23 @@ export default function AdminIncentivesPage() {
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <button
-                          onClick={() => void handleToggleRule(r)}
-                          className="px-2.5 py-1 rounded border border-slate-200 text-[11px] font-semibold hover:bg-slate-100 cursor-pointer"
-                        >
-                          {r.isActive ? "Deactivate" : "Activate"}
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            onClick={() => void handleToggleRule(r)}
+                            className="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold hover:bg-slate-100 cursor-pointer"
+                          >
+                            {r.isActive ? "Deactivate" : "Activate"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteRuleTarget(r)}
+                            title="Delete rule"
+                            aria-label="Delete rule"
+                            className="p-1.5 rounded-lg border border-rose-200 text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -843,6 +1024,46 @@ export default function AdminIncentivesPage() {
         onClose={() => setPayoutTarget(null)}
         onSubmit={handleRecordPayout}
       />
+      {/* Delete Rule In-App Confirmation Modal */}
+      {deleteRuleTarget && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            onClick={() => !deletingRule && setDeleteRuleTarget(null)}
+          />
+          <div className="relative z-10 w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">
+              <Trash2 className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-slate-900">
+                Delete Incentive Rule?
+              </h3>
+              <p className="text-xs text-slate-500">
+                Permanently remove <strong>&ldquo;{deleteRuleTarget.name}&rdquo;</strong> ({deleteRuleTarget.targetRole || deleteRuleTarget.ruleType})?
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={deletingRule}
+                onClick={() => setDeleteRuleTarget(null)}
+                className="py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingRule}
+                onClick={() => void handleConfirmDeleteRule()}
+                className="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {deletingRule ? "Deleting..." : "Delete Rule"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

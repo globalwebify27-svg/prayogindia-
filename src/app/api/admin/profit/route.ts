@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { IncentiveStatus, OrderStatus, Prisma } from "@prisma/client";
+import { IncentiveStatus, OrderStatus, Prisma, SalesChannel } from "@prisma/client";
 import { db, isDatabaseAvailable } from "@/lib/db";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getSecurityHeaders } from "@/lib/security";
@@ -83,6 +83,7 @@ export async function GET(request: Request) {
     if (customerType && customerType !== "ALL") {
       if (customerType === "B2B") where.customerType = "B2B";
       else if (customerType === "WALK_IN") where.customerType = "WALK_IN";
+      else if (customerType === "PHONE_CALL") where.salesChannel = SalesChannel.PHONE_CALL;
       else if (customerType === "B2C") where.customerType = { in: ["B2C", "REGISTERED", "GUEST"] };
     }
 
@@ -202,13 +203,16 @@ export async function GET(request: Request) {
       return {
         id: ord.id,
         orderNumber: ord.orderNumber,
+        salesChannel: ord.salesChannel,
         customerName: ord.user?.name || "Customer",
         customerType:
-          ord.customerType === "B2B"
-            ? "B2B"
-            : ord.customerType === "WALK_IN"
-              ? "Walk-in"
-              : "B2C",
+          ord.salesChannel === SalesChannel.PHONE_CALL
+            ? "Phone Call"
+            : ord.customerType === "B2B"
+              ? "B2B"
+              : ord.customerType === "WALK_IN"
+                ? "Walk-in"
+                : "B2C",
         storeLocation: ord.store?.name || ord.salesExecutive?.store?.name || "Central Hub",
         salesExecutive: ord.salesExecutive?.name || "Direct Website",
         date: ord.createdAt.toISOString().split("T")[0],
@@ -223,6 +227,27 @@ export async function GET(request: Request) {
         incentivePct,
         incentiveAmount,
         category: ord.items[0]?.product?.category?.name || "Uncategorized",
+        items: ord.items.map((it) => {
+          const purchaseSnapshot =
+            it.purchasePriceSnapshot ?? it.product?.purchasePrice ?? 0;
+          const computedLineProfit =
+            typeof it.lineNetProfit === "number"
+              ? round2(it.lineNetProfit)
+              : round2((it.price - purchaseSnapshot) * it.quantity);
+          return {
+            id: it.id,
+            productName: it.product?.name || "Product",
+            quantity: it.quantity,
+            originalUnitPrice: it.originalUnitPrice ?? it.price,
+            discountPct: it.discountPct ?? 0,
+            discountAmount: it.discountAmount ?? 0,
+            soldPrice: it.price,
+            purchasePriceSnapshot: purchaseSnapshot,
+            minSellingPriceSnapshot: it.minSellingPriceSnapshot ?? null,
+            lineNetProfit: computedLineProfit,
+            approvedByAdminId: it.approvedByAdminId ?? null,
+          };
+        }),
       };
     });
 

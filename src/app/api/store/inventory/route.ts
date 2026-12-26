@@ -35,8 +35,8 @@ export async function GET(request: Request) {
 
   const effectiveTarget =
     staff.role === "SUPER_ADMIN" || staff.role === "REGIONAL_MANAGER"
-      ? requestedStore || staff.storeCode || staff.storeId || "RANCHI"
-      : staff.storeId || staff.storeCode || "RANCHI";
+      ? requestedStore || staff.storeCode || staff.storeId || "PATNA"
+      : staff.storeId || staff.storeCode || "PATNA";
 
   const dbStore = await db.store.findFirst({
     where: {

@@ -208,7 +208,7 @@ model StaffUser {
   passwordHash String
   role         StaffRole
   storeId      String?     // NULL for SUPER_ADMIN
-  store        Store?      @relation(fields: [storeId], references: [id], onDelete: SetNull)
+  store                Store?                      @relation(fields: [storeId], references: [id], onDelete: SetNull)
   phone        String?
   employeeCode String?     @unique
   salesTarget  Float?
@@ -224,7 +224,9 @@ model StaffUser {
   orderAssignments   ExecutiveOrderAssignment[]
   incentiveRulesList IncentiveRule[]
   incentiveRecords   ExecutiveIncentive[]
-  incentivePayouts   IncentivePayout[]
+  incentivePayouts         IncentivePayout[]
+  discountApprovalRequests DiscountApprovalRequest[] @relation("DiscountRequestStaff")
+  discountApprovalReviews  DiscountApprovalRequest[] @relation("DiscountRequestReviewer")
 
   @@index([username])
   @@index([storeId])
@@ -252,6 +254,15 @@ enum SalesChannel {
   MOBILE_APP
   B2B
   WALK_IN
+  PHONE_CALL
+}
+
+enum DiscountApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  USED
 }
 
 enum B2BInquiryStatus {
@@ -449,6 +460,8 @@ model Product {
   price               Float
   mrp                 Float?
   purchasePrice       Float?
+  minSellingPrice     Float?        // Lowest allowed selling price per unit (floor price)
+  maxDiscountPct      Float?        // Synced max allowed discount % derived from price & minSellingPrice
   salesmanIncentivePct Float         @default(0)
   gstRate             Float          @default(18) // GST percentage per product (e.g., 18 for 18%)
   weight         Float           @default(0)  // Weight in grams for shipping calculation
@@ -640,9 +653,15 @@ model OrderItem {
   variant               ProductVariant? @relation(fields: [variantId], references: [id])
   productName           String          // Historical Snapshot
   productSku            String          // Historical Snapshot
-  price                 Float           // Selling Price Snapshot
-  purchasePriceSnapshot Float?          // Historical Purchase Cost Snapshot at Sale Time
-  quantity              Int
+  price                   Float           // Actual Sold Unit Price Snapshot (after discount)
+  originalUnitPrice       Float?          // Listed Unit Price Snapshot before discount
+  discountPct             Float           @default(0) // Negotiated % discount applied to this line
+  discountAmount          Float           @default(0) // Rupee discount amount on this line
+  purchasePriceSnapshot   Float?          // Historical Purchase Cost Snapshot at Sale Time
+  minSellingPriceSnapshot Float?          // Historical Floor Price Snapshot at Sale Time
+  lineNetProfit           Float?          // (price - purchasePriceSnapshot) * quantity
+  approvedByAdminId       String?         // SUPER_ADMIN id if sold below floor with approval
+  quantity                Int
 
   @@index([orderId])
   @@index([productId])
@@ -1726,5 +1745,35 @@ model IncentiveAdjustment {
   @@index([incentiveId])
   @@index([orderId])
   @@index([staffUserId])
+}
+
+// ─────────────────────────────────────────────
+// Below-Floor Discount Approval Requests (SUPER_ADMIN Only)
+// ─────────────────────────────────────────────
+model DiscountApprovalRequest {
+  id            String                 @id @default(uuid())
+  storeId       String?
+  staffUserId   String
+  staffUser     StaffUser              @relation("DiscountRequestStaff", fields: [staffUserId], references: [id])
+  salesChannel  SalesChannel           @default(PHONE_CALL)
+  customerId    String?
+  customerName  String
+  customerPhone String
+  itemsJson     Json                   // Array of DiscountApprovalItemSnapshot
+  reason        String                 // Mandatory salesman reason note
+  status        DiscountApprovalStatus @default(PENDING)
+  reviewedById  String?
+  reviewedBy    StaffUser?             @relation("DiscountRequestReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt    DateTime?
+  adminNote     String?
+  orderId       String?
+  expiresAt     DateTime
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  @@index([status])
+  @@index([staffUserId])
+  @@index([storeId])
+  @@index([expiresAt])
 }
 

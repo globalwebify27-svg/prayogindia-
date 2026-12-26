@@ -33,7 +33,14 @@ import {
   GraduationCap,
   Wrench,
   LayoutGrid,
+  AlertTriangle,
+  Phone,
+  Store,
+  ShoppingBag,
 } from "lucide-react";
+import { ConfirmLogoutModal } from "@/components/ui/ConfirmLogoutModal";
+import { evaluateLineDiscount, roundMoney } from "@/lib/discountGuard";
+import { DiscountSyncInputs } from "@/components/pos/DiscountSyncInputs";
 import { StaffPortalLoginForm } from "@/components/auth/StaffPortalLoginForm";
 import {
   STORES,
@@ -162,6 +169,30 @@ export default function StoreKioskPage() {
   const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(null);
   const [stockFilterMode, setStockFilterMode] = useState<"IN_STOCK" | "ALL">("ALL");
   const [productsList, setProductsList] = useState<Product[]>([]);
+  const [productPricingMeta, setProductPricingMeta] = useState<
+    Record<
+      string,
+      {
+        purchasePrice: number | null;
+        minSellingPrice: number | null;
+        maxDiscountPct: number | null;
+      }
+    >
+  >({});
+  const [lineDiscounts, setLineDiscounts] = useState<Record<string, number>>({});
+  const [salesChannel, setSalesChannel] = useState<"WALK_IN" | "B2B" | "PHONE_CALL">("WALK_IN");
+  const [approvalModalOpen, setApprovalModalOpen] = useState(false);
+  const [approvalReason, setApprovalReason] = useState("");
+  const [submittingApproval, setSubmittingApproval] = useState(false);
+  const [activeApprovalId, setActiveApprovalId] = useState<string | null>(null);
+  const [submittedApprovalId, setSubmittedApprovalId] = useState<string | null>(null);
+  const [checkingApproval, setCheckingApproval] = useState(false);
+  const [approvalFeedback, setApprovalFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+  const [showLockConfirm, setShowLockConfirm] = useState(false);
+  const [lockingOut, setLockingOut] = useState(false);
   const [apiCategories, setApiCategories] = useState<string[]>([]);
   const [apiCategoryTree, setApiCategoryTree] = useState<CategoryTreeItem[]>([]);
   const [loadingProducts, setLoadingProducts] = useState<boolean>(false);
@@ -295,15 +326,19 @@ export default function StoreKioskPage() {
     }
   };
 
-  const handleLockKiosk = async () => {
-    if (
-      confirm("Lock this kiosk tablet? Store manager will need to login again.")
-    ) {
-      try {
-        await fetch("/api/staff/auth/logout", { method: "POST" });
-      } catch {
-        // Proceed with UI lock regardless
-      }
+  const handleLockKiosk = () => {
+    setShowLockConfirm(true);
+  };
+
+  const confirmLockKiosk = async () => {
+    setLockingOut(true);
+    try {
+      await fetch("/api/staff/auth/logout", { method: "POST" });
+    } catch {
+      // Proceed with UI lock regardless
+    } finally {
+      setLockingOut(false);
+      setShowLockConfirm(false);
       setShowProfileDrawer(false);
       setStaffUser(null);
       setIsDeviceUnlocked(false);
@@ -348,6 +383,9 @@ export default function StoreKioskPage() {
           subcategory?: string;
           price: number;
           mrp?: number;
+          purchasePrice?: number | null;
+          minSellingPrice?: number | null;
+          maxDiscountPct?: number | null;
           stock?: number;
           inStock?: boolean;
           description?: string;
@@ -357,7 +395,23 @@ export default function StoreKioskPage() {
           reviews?: number;
         }
         const rawProducts = (Array.isArray(json.products) ? json.products : []) as RawWalkInApiProduct[];
+        const pricingMap: Record<
+          string,
+          {
+            purchasePrice: number | null;
+            minSellingPrice: number | null;
+            maxDiscountPct: number | null;
+          }
+        > = {};
         const apiProducts: Product[] = rawProducts.map((item) => {
+          pricingMap[item.id] = {
+            purchasePrice:
+              typeof item.purchasePrice === "number" ? item.purchasePrice : null,
+            minSellingPrice:
+              typeof item.minSellingPrice === "number" ? item.minSellingPrice : null,
+            maxDiscountPct:
+              typeof item.maxDiscountPct === "number" ? item.maxDiscountPct : null,
+          };
           const firstImg = item.images?.[0];
           const rawPrimary =
             (typeof firstImg === "object" ? firstImg?.url || firstImg?.imageUrl : firstImg) ||
@@ -438,6 +492,7 @@ export default function StoreKioskPage() {
             documents: [],
           };
         });
+        setProductPricingMeta(pricingMap);
         setProductsList(apiProducts);
       }
     } catch (err) {
@@ -657,7 +712,27 @@ export default function StoreKioskPage() {
   }, [productsList, search, selectedCategory, selectedSubcategory, stockFilterMode]);
 
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
-  const subtotal = cart.reduce((s, i) => s + i.product.price * i.quantity, 0);
+  const evaluatedCartLines = cart.map((item) => {
+    const meta = productPricingMeta[item.product.id];
+    const evalResult = evaluateLineDiscount({
+      listPrice: item.product.price,
+      discountPct: lineDiscounts[item.product.id] ?? 0,
+      quantity: item.quantity,
+      purchasePrice: meta?.purchasePrice ?? null,
+      minSellingPrice: meta?.minSellingPrice ?? null,
+    });
+    return { item, eval: evalResult };
+  });
+  const belowFloorLines = evaluatedCartLines.filter((l) => l.eval.isBelowFloor);
+  const totalDiscountAmount = roundMoney(
+    evaluatedCartLines.reduce((s, l) => s + l.eval.lineDiscountTotal, 0),
+  );
+  const totalEstimatedProfit = roundMoney(
+    evaluatedCartLines.reduce((s, l) => s + l.eval.lineNetProfit, 0),
+  );
+  const subtotal = roundMoney(
+    evaluatedCartLines.reduce((s, l) => s + l.eval.lineSellingTotal, 0),
+  );
   const [couponCode, setCouponCode] = useState("");
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
@@ -698,7 +773,16 @@ export default function StoreKioskPage() {
       const idx = prev.findIndex((i) => i.product.id === product.id);
       if (idx < 0) return prev;
       const newQty = prev[idx].quantity - 1;
-      if (newQty <= 0) return prev.filter((_, i) => i !== idx);
+      if (newQty <= 0) {
+        setLineDiscounts((d) => {
+          if (!(product.id in d)) return d;
+          const next = { ...d };
+          delete next[product.id];
+          return next;
+        });
+        setActiveApprovalId(null);
+        return prev.filter((_, i) => i !== idx);
+      }
       const updated = [...prev];
       updated[idx] = { ...updated[idx], quantity: newQty };
       return updated;
@@ -707,10 +791,164 @@ export default function StoreKioskPage() {
 
   const deleteFromCart = useCallback((productId: string) => {
     setCart((prev) => prev.filter((i) => i.product.id !== productId));
+    setLineDiscounts((prev) => {
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
+    setActiveApprovalId(null);
   }, []);
+
+  const handleUpdateLineDiscount = (productId: string, rawPct: string) => {
+    const parsed = rawPct === "" ? 0 : Number(rawPct);
+    const clamped = Number.isFinite(parsed)
+      ? Math.max(0, Math.min(100, parsed))
+      : 0;
+    setLineDiscounts((prev) => ({ ...prev, [productId]: clamped }));
+    setActiveApprovalId(null);
+    setApprovalFeedback(null);
+  };
+
+  const handleResetAllDiscountsToFloor = () => {
+    const next: Record<string, number> = { ...lineDiscounts };
+    for (const { item, eval: ev } of evaluatedCartLines) {
+      if (ev.isBelowFloor) {
+        next[item.product.id] = ev.maxAllowedDiscountPct;
+      }
+    }
+    setLineDiscounts(next);
+    setActiveApprovalId(null);
+    setApprovalFeedback(null);
+  };
+
+  const handleSubmitApprovalRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (belowFloorLines.length === 0) return;
+    if (!approvalReason.trim()) {
+      setApprovalFeedback({
+        type: "error",
+        message: "Please enter a reason for the Super Admin approval request.",
+      });
+      return;
+    }
+    setSubmittingApproval(true);
+    setApprovalFeedback(null);
+    try {
+      const res = await fetch("/api/staff/discount-approvals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          salesChannel,
+          customerName: customerName.trim() || "Walk-in Customer",
+          customerPhone: customerPhone.trim() || undefined,
+          reason: approvalReason.trim(),
+          items: cart.map((i) => ({
+            productId: i.product.id,
+            quantity: i.quantity,
+            discountPct: lineDiscounts[i.product.id] ?? 0,
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setApprovalFeedback({
+          type: "error",
+          message: data.message || "Failed to submit approval request.",
+        });
+        return;
+      }
+      setApprovalModalOpen(false);
+      setApprovalReason("");
+      const createdId = String(data.data?.id || "");
+      setSubmittedApprovalId(createdId || null);
+      setApprovalFeedback({
+        type: "success",
+        message: `Sent to Super Admin (Admin → Discount Approvals). Ref: ${createdId.slice(-6).toUpperCase()}`,
+      });
+    } catch {
+      setApprovalFeedback({
+        type: "error",
+        message: "Network error submitting approval request.",
+      });
+    } finally {
+      setSubmittingApproval(false);
+    }
+  };
+
+  const handleCheckApprovalStatus = async () => {
+    setCheckingApproval(true);
+    try {
+      const res = await fetch("/api/staff/discount-approvals", { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok || !data.success || !Array.isArray(data.data)) {
+        setApprovalFeedback({
+          type: "error",
+          message: data.message || "Could not check approval status.",
+        });
+        return;
+      }
+      const list = data.data as Array<{
+        id: string;
+        status: string;
+        adminNote?: string | null;
+      }>;
+      const target = submittedApprovalId
+        ? list.find((r) => r.id === submittedApprovalId)
+        : list.find((r) => r.status === "APPROVED" || r.status === "PENDING");
+
+      if (!target) {
+        setApprovalFeedback({
+          type: "error",
+          message: "No matching approval request found.",
+        });
+        return;
+      }
+      const ref = target.id.slice(-6).toUpperCase();
+      if (target.status === "APPROVED") {
+        setActiveApprovalId(target.id);
+        setApprovalFeedback({
+          type: "success",
+          message: `Approved by Super Admin! (Ref: ${ref}) — Checkout is now unlocked.`,
+        });
+      } else if (target.status === "REJECTED") {
+        setSubmittedApprovalId(null);
+        setActiveApprovalId(null);
+        setApprovalFeedback({
+          type: "error",
+          message: `Rejected by Super Admin (Ref: ${ref})${target.adminNote ? `: ${target.adminNote}` : "."}`,
+        });
+      } else if (target.status === "USED") {
+        setSubmittedApprovalId(null);
+        setActiveApprovalId(null);
+        setApprovalFeedback({
+          type: "error",
+          message: `Approval (Ref: ${ref}) was already used. Submit a new request if needed.`,
+        });
+      } else {
+        setApprovalFeedback({
+          type: "success",
+          message: `Still pending Super Admin review (Ref: ${ref}). Open Admin → Discount Approvals to approve.`,
+        });
+      }
+    } catch {
+      setApprovalFeedback({
+        type: "error",
+        message: "Network error checking approval status.",
+      });
+    } finally {
+      setCheckingApproval(false);
+    }
+  };
 
   const handleSubmitOrder = async () => {
     if (cart.length === 0 || submitting) return;
+    if (belowFloorLines.length > 0 && !activeApprovalId) {
+      const first = belowFloorLines[0];
+      setCheckoutError(
+        `Discounted price (₹${first.eval.discountedUnitPrice}) is below floor (₹${first.eval.floorPrice}) for "${first.item.product.name}". Reduce discount or request Super Admin approval.`,
+      );
+      return;
+    }
     if (!customerName.trim() || !customerPhone.trim()) {
       setCheckoutError("Customer Name and Mobile Number are required.");
       return;
@@ -724,10 +962,13 @@ export default function StoreKioskPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           storeId: rawStoreId,
+          salesChannel,
+          discountApprovalRequestId: activeApprovalId || undefined,
           items: cart.map((i) => ({
             productId: i.product.id,
             sku: i.product.sku,
             quantity: i.quantity,
+            discountPct: lineDiscounts[i.product.id] ?? 0,
           })),
           customerName: customerName.trim(),
           customerPhone: customerPhone.trim(),
@@ -1240,46 +1481,47 @@ export default function StoreKioskPage() {
         {view === "browse" && cartCount > 0 && (
           <aside
             aria-label="Kiosk Floating Cart"
-            className="absolute bottom-4 inset-x-4 sm:inset-x-6 z-40 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.12)] px-5 sm:px-7 py-3 sm:py-3.5 flex items-center justify-between gap-4 transition-all animate-in fade-in slide-in-from-bottom-4 duration-300 ease-out"
+            className="absolute bottom-3 inset-x-2.5 sm:bottom-4 sm:inset-x-6 z-40 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.12)] px-3 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4 transition-all animate-in fade-in slide-in-from-bottom-4 duration-300 ease-out"
           >
             {/* Left: Cart Icon + My Cart & Item Count */}
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
               <div className="relative">
-                <ShoppingCart className="w-6 h-6 text-[#0A2558] stroke-[2]" />
-                <span className="absolute -top-2 -right-2.5 bg-[#EF4444] text-white text-[10px] font-black w-4.5 h-4.5 rounded-full flex items-center justify-center shadow-xs ring-2 ring-white">
+                <ShoppingCart className="w-5 h-5 sm:w-6 sm:h-6 text-[#0A2558] stroke-[2]" />
+                <span className="absolute -top-2 -right-2 bg-[#EF4444] text-white text-[9.5px] sm:text-[10px] font-black w-4 h-4 sm:w-4.5 sm:h-4.5 rounded-full flex items-center justify-center shadow-xs ring-2 ring-white">
                   {cartCount}
                 </span>
               </div>
               <div className="flex flex-col text-left">
-                <span className="font-extrabold text-slate-900 text-sm sm:text-base leading-tight">
+                <span className="hidden sm:inline font-extrabold text-slate-900 text-sm sm:text-base leading-tight">
                   My Cart
                 </span>
-                <span className="text-[11px] sm:text-xs text-slate-400 font-medium leading-tight mt-0.5">
+                <span className="text-[11px] sm:text-xs text-slate-500 sm:text-slate-400 font-semibold sm:font-medium leading-tight whitespace-nowrap">
                   {cartCount} {cartCount === 1 ? "Item" : "Items"}
                 </span>
               </div>
             </div>
 
             {/* Divider */}
-            <div className="h-8 w-px bg-slate-200 shrink-0 mx-2 sm:mx-4" />
+            <div className="h-7 sm:h-8 w-px bg-slate-200 shrink-0 mx-0.5 sm:mx-3" />
 
             {/* Center: Total Amount */}
-            <div className="flex flex-col text-left mr-auto">
-              <span className="text-[11px] sm:text-xs text-slate-400 font-medium leading-tight">
-                Total Amount
+            <div className="flex flex-col text-left mr-auto min-w-0">
+              <span className="text-[10px] sm:text-xs text-slate-400 font-medium leading-tight whitespace-nowrap">
+                <span className="sm:hidden">Total</span>
+                <span className="hidden sm:inline">Total Amount</span>
               </span>
-              <span className="font-black text-base sm:text-lg text-[#0070F3] leading-tight mt-0.5">
-                ₹{grandTotal.toLocaleString()}
+              <span className="font-black text-sm sm:text-lg text-[#0070F3] leading-tight mt-0.5 tabular-nums whitespace-nowrap">
+                ₹{grandTotal.toLocaleString("en-IN")}
               </span>
             </div>
 
             {/* Right: View Cart Button */}
             <button
               onClick={() => setView("cart")}
-              className="bg-[#0070F3] hover:bg-blue-600 active:scale-95 text-white font-bold text-xs sm:text-sm px-6 sm:px-8 py-2.5 sm:py-3 rounded-xl shadow-xs flex items-center gap-2 transition cursor-pointer shrink-0"
+              className="bg-[#0070F3] hover:bg-blue-600 active:scale-95 text-white font-bold text-xs sm:text-sm px-3.5 sm:px-7 py-2 sm:py-3 rounded-xl shadow-xs flex items-center gap-1.5 sm:gap-2 transition cursor-pointer shrink-0 whitespace-nowrap"
             >
               <span>View Cart</span>
-              <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5]" />
             </button>
           </aside>
         )}
@@ -1311,26 +1553,31 @@ export default function StoreKioskPage() {
 
       <div className="relative w-full max-w-md bg-white h-full shadow-2xl flex flex-col justify-between border-l border-slate-100 animate-in slide-in-from-right duration-300 z-10">
         {/* Cart Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-white">
-          <div className="flex items-center gap-2">
-            <ShoppingCart className="w-5 h-5 text-[#00AEEF]" />
-            <h2 className="text-base sm:text-lg font-black text-slate-900">
-              Your Cart
-            </h2>
-            <span className="bg-[#00AEEF] text-white text-xs font-black px-2.5 py-0.5 rounded-full">
-              {cartCount} {cartCount === 1 ? "item" : "items"}
-            </span>
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-[#00AEEF]/10 flex items-center justify-center">
+              <ShoppingCart className="w-4 h-4 text-[#00AEEF]" />
+            </div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-bold text-slate-900 tracking-tight">
+                Your Cart
+              </h2>
+              <span className="bg-[#00AEEF]/10 text-[#0077B6] text-[11px] font-bold px-2 py-0.5 rounded-full">
+                {cartCount} {cartCount === 1 ? "item" : "items"}
+              </span>
+            </div>
           </div>
           <button
             onClick={() => setView("browse")}
-            className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+            className="p-2 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+            aria-label="Close cart"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Cart Items List */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-slate-50/40">
           {cart.length === 0 ? (
             <div className="text-center py-20 text-slate-400 space-y-3">
               <ShoppingCart className="w-12 h-12 mx-auto stroke-1 text-slate-300" />
@@ -1345,62 +1592,136 @@ export default function StoreKioskPage() {
               </button>
             </div>
           ) : (
-            cart.map((item) => (
+            evaluatedCartLines.map(({ item, eval: ev }) => (
               <div
                 key={item.product.id}
-                className="flex items-center gap-3 p-3 bg-white rounded-2xl border border-slate-200/90 shadow-2xs hover:border-slate-300 transition-all"
+                className={`p-3.5 rounded-2xl border transition-all space-y-3 ${
+                  ev.isBelowFloor
+                    ? "bg-rose-50/70 border-rose-300 shadow-xs"
+                    : "bg-white border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300"
+                }`}
               >
-                <div className="w-14 h-14 rounded-xl bg-slate-50 p-1 border border-slate-200/80 shrink-0 relative overflow-hidden">
-                  <Image
-                    src={item.product.image}
-                    alt={item.product.name}
-                    fill
-                    className="object-contain"
-                  />
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <h4 className="text-xs font-bold text-slate-900 truncate leading-tight">
-                    {item.product.name}
-                  </h4>
-                  <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                    {item.product.sku}
+                <div className="flex items-start gap-3">
+                  <div className="w-14 h-14 rounded-xl bg-slate-50 p-1.5 border border-slate-100 shrink-0 relative overflow-hidden">
+                    <Image
+                      src={item.product.image}
+                      alt={item.product.name}
+                      fill
+                      sizes="56px"
+                      className="object-contain"
+                    />
                   </div>
-                  <div className="text-xs font-black text-slate-900 mt-1">
-                    ₹
-                    {(item.product.price * item.quantity).toLocaleString(
-                      "en-IN",
-                    )}
+
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <h4 className="text-[13px] font-semibold text-slate-900 line-clamp-1 leading-snug">
+                        {item.product.name}
+                      </h4>
+                      <button
+                        onClick={() => deleteFromCart(item.product.id)}
+                        className="p-1 -mt-0.5 -mr-1 text-slate-300 hover:text-rose-500 transition-colors cursor-pointer shrink-0"
+                        title="Remove item"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10.5px] tabular-nums">
+                      <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">
+                        List ₹{ev.listPrice.toLocaleString("en-IN")}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">
+                        Buy ₹{ev.purchasePrice.toLocaleString("en-IN")}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-[#005CA9] font-semibold">
+                        Floor ₹{ev.floorPrice.toLocaleString("en-IN")}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-lg p-0.5 shrink-0">
-                  <button
-                    onClick={() => removeFromCart(item.product)}
-                    className="p-1 text-slate-500 hover:bg-slate-100 rounded cursor-pointer active:scale-90"
-                    aria-label="Decrease"
-                  >
-                    <Minus className="w-3 h-3" />
-                  </button>
-                  <span className="text-xs font-black px-1.5 text-slate-900 min-w-[18px] text-center">
-                    {item.quantity}
-                  </span>
-                  <button
-                    onClick={() => addToCart(item.product)}
-                    className="p-1 text-slate-500 hover:bg-slate-100 rounded cursor-pointer active:scale-90"
-                    aria-label="Increase"
-                  >
-                    <Plus className="w-3 h-3" />
-                  </button>
+                {/* Discount control + Quantity + Line Total */}
+                <div className="flex items-end justify-between gap-3 pt-2.5 border-t border-slate-100">
+                  <div className="space-y-1">
+                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Discount
+                    </span>
+                    <DiscountSyncInputs
+                      listPrice={ev.listPrice}
+                      floorPrice={ev.floorPrice}
+                      discountPct={lineDiscounts[item.product.id] ?? 0}
+                      discountAmountPerUnit={ev.discountAmountPerUnit}
+                      maxAllowedDiscountPct={ev.maxAllowedDiscountPct}
+                      isBelowFloor={ev.isBelowFloor}
+                      onChangeDiscountPct={(pct) =>
+                        handleUpdateLineDiscount(item.product.id, String(pct))
+                      }
+                    />
+                  </div>
+
+                  <div className="flex flex-col items-end gap-1.5 shrink-0">
+                    <div className="inline-flex items-center h-7 bg-slate-50 border border-slate-200 rounded-lg p-0.5">
+                      <button
+                        onClick={() => removeFromCart(item.product)}
+                        className="w-6 h-full flex items-center justify-center text-slate-500 hover:bg-white hover:text-slate-900 rounded-md cursor-pointer active:scale-95 transition-colors"
+                        aria-label="Decrease"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <span className="text-xs font-bold px-2 text-slate-900 tabular-nums">
+                        {item.quantity}
+                      </span>
+                      <button
+                        onClick={() => addToCart(item.product)}
+                        className="w-6 h-full flex items-center justify-center text-slate-500 hover:bg-white hover:text-slate-900 rounded-md cursor-pointer active:scale-95 transition-colors"
+                        aria-label="Increase"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
+
+                    <div className="text-right leading-tight">
+                      <div className="text-sm font-bold text-slate-900 tabular-nums">
+                        ₹{ev.lineSellingTotal.toLocaleString("en-IN")}
+                        {ev.discountPct > 0 && (
+                          <span className="ml-1 text-[10px] font-medium text-slate-400">
+                            @₹{ev.discountedUnitPrice.toLocaleString("en-IN")}
+                          </span>
+                        )}
+                      </div>
+                      <span
+                        className={`inline-block mt-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold tabular-nums ${
+                          ev.lineNetProfit >= 0
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-rose-50 text-rose-600"
+                        }`}
+                      >
+                        Profit ₹{ev.lineNetProfit.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                <button
-                  onClick={() => deleteFromCart(item.product.id)}
-                  className="p-1 text-slate-400 hover:text-red-500 transition-colors cursor-pointer shrink-0"
-                  title="Remove item"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                {ev.isBelowFloor && (
+                  <div className="flex items-center justify-between gap-2 bg-rose-100/80 border border-rose-200 text-rose-800 rounded-xl px-3 py-2 text-[11px] font-semibold">
+                    <span className="flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      ₹{ev.discountedUnitPrice.toLocaleString("en-IN")} is below floor ₹{ev.floorPrice.toLocaleString("en-IN")}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleUpdateLineDiscount(
+                          item.product.id,
+                          String(ev.maxAllowedDiscountPct),
+                        )
+                      }
+                      className="underline font-bold cursor-pointer hover:text-rose-950"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                )}
               </div>
             ))
           )}
@@ -1408,83 +1729,218 @@ export default function StoreKioskPage() {
 
         {/* Cart Footer */}
         {cart.length > 0 && (
-          <div className="p-4 sm:p-5 border-t border-slate-100 bg-white space-y-3">
+          <div className="px-5 pt-4 pb-5 border-t border-slate-100 bg-white space-y-3 shrink-0 shadow-[0_-4px_20px_rgba(15,23,42,0.04)]">
             {/* Coupon Code Input */}
             <div className="flex gap-2">
               <input
                 type="text"
-                placeholder="COUPON  CODE"
+                placeholder="Enter coupon code"
                 value={couponCode}
                 onChange={(e) => setCouponCode(e.target.value)}
-                className="flex-1 bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs uppercase font-mono font-bold placeholder:text-slate-400 focus:outline-none focus:border-[#00AEEF]"
+                className="flex-1 bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-xs uppercase font-medium tracking-wide placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 focus:outline-none focus:border-[#00AEEF] transition-colors"
               />
               <button
                 onClick={handleApplyCoupon}
-                className="bg-slate-900 text-white text-xs font-black px-4 py-2 rounded-xl hover:bg-[#00AEEF] transition-colors cursor-pointer"
+                className="bg-slate-900 text-white text-xs font-semibold px-4 py-2 rounded-xl hover:bg-[#00AEEF] transition-colors cursor-pointer shrink-0"
               >
                 Apply
               </button>
             </div>
 
             {appliedCoupon && (
-              <p className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
+              <p className="text-[11px] font-semibold text-emerald-600 flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" /> Coupon {appliedCoupon}{" "}
-                applied (-₹{couponDiscount.toLocaleString("en-IN")})
+                applied (−₹{couponDiscount.toLocaleString("en-IN")})
               </p>
             )}
 
             {/* Calculations Breakdown */}
-            <div className="space-y-1.5 text-xs text-slate-600 pt-1">
+            <div className="space-y-1.5 text-xs pt-0.5 tabular-nums">
+              {totalDiscountAmount > 0 && (
+                <div className="flex justify-between text-amber-700 font-semibold">
+                  <span>Negotiated Discount</span>
+                  <span>−₹{totalDiscountAmount.toLocaleString("en-IN")}</span>
+                </div>
+              )}
               <div className="flex justify-between font-medium">
                 <span className="text-slate-500">Subtotal</span>
-                <span className="font-extrabold text-slate-900">
+                <span className="font-semibold text-slate-900">
                   ₹{subtotal.toLocaleString("en-IN")}
                 </span>
               </div>
               {couponDiscount > 0 && (
-                <div className="flex justify-between text-emerald-600 font-bold">
-                  <span>Discount</span>
-                  <span>-₹{couponDiscount.toLocaleString("en-IN")}</span>
+                <div className="flex justify-between text-emerald-600 font-semibold">
+                  <span>Coupon Discount</span>
+                  <span>−₹{couponDiscount.toLocaleString("en-IN")}</span>
                 </div>
               )}
               <div className="flex justify-between text-[11px]">
                 <span className="text-slate-400">
-                  GST (18% Included) &amp; Store Pickup
+                  GST (18% Included) · Store Pickup
                 </span>
-                <span className="text-emerald-600 font-bold">Free Handover</span>
+                <span className="text-emerald-600 font-semibold">Free Handover</span>
               </div>
-              <div className="flex justify-between font-black text-base text-slate-900 pt-2 border-t border-slate-100">
+
+              <div
+                className={`flex justify-between items-center rounded-xl px-3 py-1.5 text-[11px] font-semibold ${
+                  totalEstimatedProfit >= 0
+                    ? "bg-emerald-50/80 text-emerald-700"
+                    : "bg-rose-50 text-rose-600"
+                }`}
+              >
+                <span>Est. Order Profit</span>
+                <span>₹{totalEstimatedProfit.toLocaleString("en-IN")}</span>
+              </div>
+
+              <div className="flex justify-between items-baseline font-bold text-base text-slate-900 pt-2 border-t border-slate-100">
                 <span>Total</span>
-                <span className="text-[#00AEEF]">
+                <span className="text-lg text-[#00AEEF]">
                   ₹{finalTotal.toLocaleString("en-IN")}
                 </span>
               </div>
             </div>
 
+            {approvalFeedback && (
+              <div
+                className={`p-2.5 rounded-xl text-[11px] font-semibold border ${
+                  approvalFeedback.type === "success"
+                    ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                    : "bg-rose-50 text-rose-800 border-rose-200"
+                }`}
+              >
+                {approvalFeedback.message}
+              </div>
+            )}
+
+            {belowFloorLines.length > 0 && !activeApprovalId && (
+              <div className="bg-rose-50 border border-rose-200 rounded-xl p-2.5 space-y-2 text-[11px]">
+                <div className="flex items-start gap-1.5 text-rose-800 font-semibold">
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>
+                    {belowFloorLines.length} item(s) below floor price. Adjust discount or request Super Admin approval.
+                  </span>
+                </div>
+                <div className="flex gap-1.5">
+                  {submittedApprovalId ? (
+                    <button
+                      type="button"
+                      disabled={checkingApproval}
+                      onClick={() => void handleCheckApprovalStatus()}
+                      className="flex-1 bg-[#005CA9] hover:bg-[#004A87] disabled:opacity-60 text-white font-bold py-1.5 rounded-lg text-[10px] cursor-pointer"
+                    >
+                      {checkingApproval ? "Checking..." : "Check Approval Status"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setApprovalModalOpen(true)}
+                      className="flex-1 bg-slate-900 hover:bg-black text-white font-bold py-1.5 rounded-lg text-[10px] cursor-pointer"
+                    >
+                      Request Approval
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubmittedApprovalId(null);
+                      handleResetAllDiscountsToFloor();
+                    }}
+                    className="px-3 bg-white border border-slate-200 text-slate-700 font-bold py-1.5 rounded-lg text-[10px] cursor-pointer"
+                  >
+                    Reset All
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Action Buttons */}
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button
                 onClick={() => setView("browse")}
-                className="border border-slate-300 hover:border-slate-400 text-slate-800 py-3 rounded-xl font-black text-xs uppercase tracking-wider text-center transition-colors cursor-pointer"
+                className="border border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 py-3 rounded-xl font-semibold text-xs text-center transition-colors cursor-pointer"
               >
-                Full Cart
+                Continue Shopping
               </button>
               <button
+                disabled={belowFloorLines.length > 0 && !activeApprovalId}
                 onClick={() => setView("checkout")}
-                className="bg-[#00AEEF] hover:bg-[#0096D6] text-white py-3 rounded-xl font-black text-xs uppercase tracking-wider text-center transition-all shadow-md shadow-[#00AEEF]/25 flex items-center justify-center gap-1 cursor-pointer"
+                className="bg-[#00AEEF] hover:bg-[#0096D6] disabled:bg-slate-200 disabled:text-slate-400 text-white py-3 rounded-xl font-bold text-xs uppercase tracking-wider text-center transition-all shadow-sm shadow-[#00AEEF]/25 flex items-center justify-center gap-1 cursor-pointer disabled:cursor-not-allowed"
               >
                 <span>Checkout</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex items-center justify-center gap-1.5 text-[10px] text-slate-400 pt-1">
+            <div className="flex items-center justify-center gap-1.5 text-[10.5px] text-slate-400 pt-0.5">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
               <span>Pan-India Dispatch · 100% Genuine</span>
             </div>
           </div>
         )}
       </div>
+
+      {/* Super Admin Discount Approval Modal */}
+      {approvalModalOpen && (
+        <div className="fixed inset-0 z-[60] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-black text-slate-900">
+                  Request Super Admin Approval
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Below-floor discount needs one-time Super Admin approval.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setApprovalModalOpen(false)}
+                className="p-1 rounded-full hover:bg-slate-100 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5 max-h-40 overflow-y-auto text-[11px]">
+              {belowFloorLines.map(({ item, eval: ev }) => (
+                <div key={item.product.id} className="flex justify-between gap-2">
+                  <span className="font-bold text-slate-800 truncate">
+                    {item.product.name} (×{item.quantity})
+                  </span>
+                  <span className="font-bold text-rose-700 shrink-0">
+                    ₹{ev.discountedUnitPrice} &lt; Floor ₹{ev.floorPrice}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <form onSubmit={handleSubmitApprovalRequest} className="space-y-3">
+              <textarea
+                rows={3}
+                required
+                value={approvalReason}
+                onChange={(e) => setApprovalReason(e.target.value)}
+                placeholder="Reason (e.g. regular client, bulk order)..."
+                className="w-full rounded-xl border border-slate-200 p-2.5 text-xs outline-none focus:border-[#00AEEF]"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setApprovalModalOpen(false)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingApproval}
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  {submittingApproval ? "Submitting..." : "Submit Request"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 
@@ -1517,6 +1973,35 @@ export default function StoreKioskPage() {
             <h3 className="text-xs font-black uppercase text-slate-800 tracking-wider">
               Customer Information
             </h3>
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              Order Channel
+            </label>
+            <div className="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+              {(
+                [
+                  { id: "WALK_IN", label: "Walk-in", Icon: Store },
+                  { id: "B2B", label: "B2B", Icon: ShoppingBag },
+                  { id: "PHONE_CALL", label: "Phone Call", Icon: Phone },
+                ] as const
+              ).map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setSalesChannel(id)}
+                  className={`flex items-center justify-center gap-1 py-2 rounded-xl border transition-colors cursor-pointer ${
+                    salesChannel === id
+                      ? "bg-emerald-600 text-white border-emerald-600"
+                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1814,6 +2299,11 @@ export default function StoreKioskPage() {
 
   const handleStartNewSession = () => {
     setCart([]);
+    setLineDiscounts({});
+    setActiveApprovalId(null);
+    setSubmittedApprovalId(null);
+    setApprovalFeedback(null);
+    setSalesChannel("WALK_IN");
     setCustomerName("");
     setCustomerPhone("");
     setCustomerEmail("");
@@ -1911,6 +2401,40 @@ export default function StoreKioskPage() {
         storeName={store.name}
         storeId={rawStoreId}
         onLogout={handleLockKiosk}
+        onProceedWithApproval={(approval) => {
+          const nextCart: KioskCartItem[] = [];
+          const nextDiscounts: Record<string, number> = {};
+          for (const it of approval.items) {
+            const match = productsList.find((p) => p.id === it.productId);
+            if (!match) continue;
+            nextCart.push({ product: match, quantity: it.quantity });
+            nextDiscounts[match.id] = it.discountPct;
+          }
+          if (nextCart.length === 0) {
+            alert("Approved product(s) are not available in this store catalog right now.");
+            return;
+          }
+          setCart(nextCart);
+          setLineDiscounts(nextDiscounts);
+          if (
+            approval.salesChannel === "WALK_IN" ||
+            approval.salesChannel === "B2B" ||
+            approval.salesChannel === "PHONE_CALL"
+          ) {
+            setSalesChannel(approval.salesChannel);
+          }
+          if (approval.customerName && approval.customerName !== "Walk-in Customer") {
+            setCustomerName(approval.customerName);
+          }
+          setActiveApprovalId(approval.id);
+          setSubmittedApprovalId(null);
+          setApprovalFeedback({
+            type: "success",
+            message: `Approved by Super Admin (#${approval.id.slice(-6).toUpperCase()}) — Checkout unlocked!`,
+          });
+          setShowProfileDrawer(false);
+          setView("checkout");
+        }}
         onViewInvoice={(order) => setProfileInvoiceOrder(order)}
       />
 
@@ -1982,6 +2506,17 @@ export default function StoreKioskPage() {
           </aside>
         )}
       </AnimatePresence>
+      {/* Custom In-App Lock & Logout Confirmation Modal */}
+      <ConfirmLogoutModal
+        open={showLockConfirm}
+        loading={lockingOut}
+        title="Lock & Sign Out?"
+        description="This will lock the store terminal. You will need to log in again to resume billing."
+        confirmLabel="Lock & Logout"
+        loadingLabel="Locking..."
+        onCancel={() => setShowLockConfirm(false)}
+        onConfirm={() => void confirmLockKiosk()}
+      />
     </div>
   );
 }

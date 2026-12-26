@@ -83,10 +83,9 @@ export function CreateIncentiveRuleModal({
             onChange={(e) => setRuleRole(e.target.value)}
             className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
           >
-            <option value="SALES_EXECUTIVE">SALES_EXECUTIVE</option>
-            <option value="STORE_MANAGER">STORE_MANAGER</option>
-            <option value="POS_CASHIER">POS_CASHIER</option>
-            <option value="REGIONAL_MANAGER">REGIONAL_MANAGER</option>
+            <option value="KIOSK_USER">Kiosk Salesman (KIOSK_USER)</option>
+            <option value="SALES_EXECUTIVE">Sales Executive (SALES_EXECUTIVE)</option>
+            <option value="STORE_MANAGER">Store Manager (STORE_MANAGER)</option>
           </select>
         )}
         <div className="grid grid-cols-2 gap-2.5">

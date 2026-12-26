@@ -1,0 +1,100 @@
+{
+  "header": {
+    "statusBadge": "Support Desk Active",
+    "statusHours": "Mon–Sat 9AM–7PM IST",
+    "title": "Send an Enquiry",
+    "subtitle": "Fill out the details below and our robotics engineering team will connect with you.",
+    "submitButtonLabel": "Submit Enquiry"
+  },
+  "inquiryDomains": [
+    "Robotics & STEM Lab Setup (BOQ)",
+    "Microcontrollers & Dev Boards (Arduino/RPi)",
+    "Drone, UAV Parts & Flight Controllers",
+    "Electronic Components & Sensor Arrays",
+    "Bulk Institutional Orders & School POs",
+    "Custom Mechatronics R&D Project"
+  ],
+  "contactInfo": {
+    "title": "CONTACT INFORMATION",
+    "phoneLabel": "INSTITUTIONAL SUPPORT",
+    "phone": "+91 87097 89641",
+    "emailLabel": "DIRECT INQUIRY",
+    "email": "support@prayogindia.com",
+    "addressLabel": "REGIONAL & TECH HUBS",
+    "primaryAddress": "Prayog Tech Hub, Plot 42, Electronics City Phase 1, Bengaluru, Karnataka - 560100",
+    "secondaryAddress": "1st Floor, City Centre, Club Road, Ranchi - 834001",
+    "supportHoursNote": "Our academic counselors and robotics engineers are available Mon–Sat (9AM – 7PM) for immediate assistance.",
+    "whatsappNumber": "918709789641",
+    "whatsappLabel": "Chat on WhatsApp Directly",
+    "whatsappPrefill": "Hello Prayog India! I have a question regarding hardware / lab setups.",
+    "existingCustomerLabel": "Existing Customer?",
+    "supportLinkLabel": "Support Tickets"
+  },
+  "trustHighlights": [
+    {
+      "id": "trust-1",
+      "icon": "zap",
+      "title": "Rapid Technical Response",
+      "description": "Under 2 hours during desk hours by robotics engineers"
+    },
+    {
+      "id": "trust-2",
+      "icon": "shield",
+      "title": "100% Genuine Components",
+      "description": "OEM direct sourcing with replacement warranties & datasheets"
+    },
+    {
+      "id": "trust-3",
+      "icon": "building",
+      "title": "Institutional Tech Hubs",
+      "description": "Walk-in labs & distribution in Bengaluru, Ranchi & Patna"
+    }
+  ],
+  "hubsSection": {
+    "title": "Experience Centers",
+    "subtitle": "Visit our walk-in stores to test microcontrollers, drone kits, and robotics setups in person.",
+    "exploreLinkLabel": "Explore all stores",
+    "exploreLinkHref": "/walk-in"
+  },
+  "hubs": [
+    {
+      "id": "hub-ranchi",
+      "city": "Ranchi",
+      "role": "Regional Hub & Walk-in Store",
+      "badge": "Express 24h Hub",
+      "address": "1st Floor, City Centre, Club Road, Ranchi, Jharkhand - 834001",
+      "phone": "+91 87097 89641",
+      "hours": "Mon – Sat: 9:30 AM – 7:30 PM",
+      "mapUrl": "https://maps.google.com/?q=Club+Road+Ranchi+Jharkhand"
+    }
+  ],
+  "faqTitle": "FAQ",
+  "faqs": [
+    {
+      "id": "faq-1",
+      "question": "How quickly do you respond to institutional BOQ and lab quotations?",
+      "answer": "Our mechatronics engineering and sales desk prepares and emails customized technical BOQs and GST-compliant estimates within 2 to 4 business hours."
+    },
+    {
+      "id": "faq-2",
+      "question": "Do you provide official GST Tax Invoices for university or school grants?",
+      "answer": "Yes. Every order and institutional procurement includes a 100% compliant B2B Tax Invoice with your institution's GSTIN, SAC/HSN codes, and official seal."
+    },
+    {
+      "id": "faq-3",
+      "question": "Can I visit a physical store to test components before purchasing?",
+      "answer": "Absolutely! You are welcome to visit our Experience Centers in Bengaluru (Electronics City), Ranchi (Club Road / Main Road), and Patna (Kankarbagh) for hands-on trials of microcontrollers, drones, and robotics modules."
+    },
+    {
+      "id": "faq-4",
+      "question": "What if a component arrives damaged or doesn't work?",
+      "answer": "We provide a 7-day instant replacement guarantee for all verified manufacturing defects. Our technical support engineers will assist you via video call or dispatch a fresh replacement immediately."
+    },
+    {
+      "id": "faq-5",
+      "question": "Do you offer on-site faculty training and lab installation?",
+      "answer": "Yes. For turnkey Robotics, AI, and ATL Lab setups, our certified field application engineers visit your campus for installation, wiring, and hands-on faculty workshops."
+    }
+  ],
+  "updatedAt": "2026-12-24T06:52:29.650Z"
+}

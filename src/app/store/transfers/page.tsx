@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import {
   ArrowLeftRight,
   CheckCircle2,
+  AlertCircle,
   RefreshCw,
   Plus,
   Search,
@@ -52,6 +53,7 @@ export default function StoreTransfersPage() {
   const [transfers, setTransfers] = useState<StoreTransferRecord[]>([]);
   const [availableStores, setAvailableStores] = useState<TransferStoreOption[]>([]);
   const [catalogProducts, setCatalogProducts] = useState<TransferCatalogProduct[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
   const [storeCode, setStoreCode] = useState("PATNA");
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"all" | "incoming" | "outgoing">("all");
@@ -64,26 +66,84 @@ export default function StoreTransfersPage() {
   // New Request Form State
   const [targetSourceStore, setTargetSourceStore] = useState("RANCHI");
   const [requestItems, setRequestItems] = useState<{ productId: string; name: string; sku: string; quantity: number }[]>([]);
+  const [productQueries, setProductQueries] = useState<Record<number, string>>({});
+  const [openPickerIdx, setOpenPickerIdx] = useState<number | null>(null);
   const [requestNotes, setRequestNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [actionSuccess, setActionSuccess] = useState("");
   const [actionError, setActionError] = useState("");
+  const [toast, setToast] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
+  const showToast = (type: "success" | "error", message: string) => {
+    setToast({ type, message });
+    setTimeout(() => {
+      setToast((curr) => (curr?.message === message ? null : curr));
+    }, 4500);
+  };
 
   const storeCodeRef = React.useRef(storeCode);
   useEffect(() => {
     storeCodeRef.current = storeCode;
   }, [storeCode]);
 
-  const fetchTransfers = React.useCallback(async (overrideStore?: string) => {
-    setLoading(true);
+  const fetchCatalogPicker = React.useCallback(async (overrideStore?: string) => {
+    setCatalogLoading(true);
     try {
       const active = (overrideStore || storeCodeRef.current || "PATNA").toLowerCase();
-      const [res, invRes] = await Promise.all([
-        fetch(`/api/store/transfers?storeId=${active}`),
-        fetch(`/api/store/inventory?storeId=${active}`),
-      ]);
+      const catRes = await fetch(`/api/pos/products?storeId=${active}&lite=1`);
+      const catData = await catRes.json();
+      const rawProducts = Array.isArray(catData?.products)
+        ? catData.products
+        : Array.isArray(catData?.data)
+          ? catData.data
+          : [];
+      if (catData?.success && rawProducts.length > 0) {
+        const mapped: TransferCatalogProduct[] = rawProducts
+          .map((p: { id?: string; productId?: string; name?: string; sku?: string; stock?: number }) => ({
+            id: String(p.id || p.productId || ""),
+            productId: String(p.productId || p.id || ""),
+            name: String(p.name || "Product"),
+            sku: String(p.sku || ""),
+            quantity: Number(p.stock ?? 0),
+          }))
+          .filter((p: TransferCatalogProduct) => Boolean(p.id))
+          .sort((a: TransferCatalogProduct, b: TransferCatalogProduct) =>
+            a.name.localeCompare(b.name),
+          );
+        setCatalogProducts(mapped);
+        if (mapped.length > 0) {
+          setRequestItems((prev) =>
+            prev.length === 0
+              ? [
+                  {
+                    productId: mapped[0].productId || mapped[0].id,
+                    name: mapped[0].name,
+                    sku: mapped[0].sku,
+                    quantity: 10,
+                  },
+                ]
+              : prev,
+          );
+        }
+      }
+    } catch {
+      // Fallback
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, []);
+
+  const fetchTransfers = React.useCallback(async (overrideStore?: string) => {
+    setLoading(true);
+    const active = (overrideStore || storeCodeRef.current || "PATNA").toLowerCase();
+    // Load lightweight picker catalog in parallel without blocking the transfers table
+    void fetchCatalogPicker(active);
+    try {
+      const res = await fetch(`/api/store/transfers?storeId=${active}`, { cache: "no-store" });
       const data = await res.json();
-      const invData = await invRes.json();
 
       if (data.success) {
         setTransfers(data.data || []);
@@ -98,31 +158,12 @@ export default function StoreTransfersPage() {
           setStoreCode(data.store.toUpperCase());
         }
       }
-
-      if (invData?.success && Array.isArray(invData.data?.items)) {
-        const items = invData.data.items;
-        setCatalogProducts(items);
-        if (items.length > 0) {
-          setRequestItems((prev) =>
-            prev.length === 0
-              ? [
-                  {
-                    productId: items[0].productId || items[0].id,
-                    name: items[0].name,
-                    sku: items[0].sku,
-                    quantity: 10,
-                  },
-                ]
-              : prev,
-          );
-        }
-      }
     } catch {
       // Fallback
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [fetchCatalogPicker]);
 
   useEffect(() => {
     let active = true;
@@ -235,12 +276,17 @@ export default function StoreTransfersPage() {
 
       const data = await res.json();
       if (data.success) {
-        alert(data.message || "Stock marked as RECEIVED. Inventory updated!");
+        showToast(
+          "success",
+          data.message || "Stock marked as RECEIVED. Inventory updated!",
+        );
         fetchTransfers();
         setSelectedTransfer(null);
       } else {
-        alert(data.message || "Failed to confirm receipt.");
+        showToast("error", data.message || "Failed to confirm receipt.");
       }
+    } catch {
+      showToast("error", "Network error confirming stock receipt.");
     } finally {
       setSubmitting(false);
     }
@@ -297,9 +343,9 @@ export default function StoreTransfersPage() {
       s === "RECEIVED & STOCK UPDATED"
     ) {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 whitespace-nowrap">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-          Received ✓
+          Received
         </span>
       );
     }
@@ -311,94 +357,113 @@ export default function StoreTransfersPage() {
   };
 
   return (
-    <div className="space-y-5 font-sans">
-      {/* ── 1. Header ── */}
-      <div className="bg-white border border-slate-200/90 p-5 sm:p-6 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-2xs">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="bg-[#2563EB] text-white text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase">
-              {storeCode} Branch Transfers
-            </span>
-            <span className="text-slate-500 text-xs font-semibold">
-              Stock Replenishment &amp; Logistics
-            </span>
-          </div>
-          <h1 className="text-xl font-black text-slate-900 tracking-tight">
-            Inter-Branch Stock Transfers
+    <div className="space-y-5 font-sans max-w-6xl mx-auto">
+      {/* Compact Header */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Stock Transfers
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Request stock from Central Warehouse (Ranchi) and confirm receipts upon physical arrival.
-          </p>
+          <span className="text-[11px] font-semibold text-[#2563EB] bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
+            {storeCode}
+          </span>
         </div>
 
         <div className="flex items-center gap-2">
           <button
+            onClick={() => fetchTransfers()}
+            disabled={loading}
+            title="Refresh transfers"
+            aria-label="Refresh transfers"
+            className="inline-flex items-center justify-center p-2 bg-white hover:bg-slate-50 text-slate-600 rounded-xl border border-slate-200 transition-colors cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          </button>
+
+          <button
             onClick={() => setShowRequestModal(true)}
-            className="flex items-center gap-2 bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-all shadow-sm active:scale-95 cursor-pointer"
+            className="inline-flex items-center gap-1.5 bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition-colors shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Request Stock</span>
           </button>
+        </div>
+      </div>
 
+      {/* In-app Toast Notification */}
+      {toast && (
+        <div
+          className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-xs font-semibold shadow-2xs ${
+            toast.type === "success"
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+              : "bg-rose-50 border-rose-200 text-rose-700"
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            {toast.type === "success" ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            )}
+            <span>{toast.message}</span>
+          </span>
           <button
-            onClick={() => fetchTransfers()}
-            disabled={loading}
-            className="flex items-center gap-1.5 text-xs font-bold bg-slate-50 hover:bg-slate-100 text-slate-700 px-3.5 py-2.5 rounded-xl border border-slate-200 transition-all cursor-pointer shadow-2xs"
+            type="button"
+            onClick={() => setToast(null)}
+            className="text-current opacity-60 hover:opacity-100 cursor-pointer"
+            aria-label="Dismiss"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span className="hidden sm:inline">Refresh</span>
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
-      </div>
+      )}
 
-      {/* ── 2. Filter Tabs & Search Bar ── */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-2xs">
-        {/* Tab Pills */}
-        <div className="flex items-center gap-1.5">
-          {[
-            { id: "all", label: "All Branch Transfers" },
-            { id: "incoming", label: "Incoming to Store" },
-            { id: "outgoing", label: "Outgoing from Store" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as "all" | "incoming" | "outgoing")}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === tab.id
-                  ? "bg-[#2563EB] text-white shadow-xs"
-                  : "bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200/80"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Search */}
-        <div className="relative w-full sm:w-72">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search transfer # or component..."
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 pl-9 text-xs focus:bg-white focus:outline-none focus:border-[#2563EB]"
-          />
-        </div>
-      </div>
-
-      {/* ── 3. Transfers Table ── */}
+      {/* Unified Table Card */}
       <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs">
+        {/* Clean Toolbar */}
+        <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+            {[
+              { id: "all", label: "All" },
+              { id: "incoming", label: "Incoming" },
+              { id: "outgoing", label: "Outgoing" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as "all" | "incoming" | "outgoing")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  activeTab === tab.id
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative w-full sm:w-72">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search transfer # or product..."
+              className="w-full bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2 pl-9 text-xs focus:outline-none focus:border-[#2563EB] transition-colors"
+            />
+          </div>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-[10px] uppercase font-black text-slate-400 border-b border-slate-100">
+            <thead className="bg-slate-50/70 text-[10.5px] uppercase font-semibold text-slate-400 border-b border-slate-100">
               <tr>
-                <th className="py-3 px-3.5 whitespace-nowrap">Transfer #</th>
-                <th className="py-3 px-3 whitespace-nowrap">Source Store</th>
-                <th className="py-3 px-3 whitespace-nowrap">Destination Store</th>
-                <th className="py-3 px-3 whitespace-nowrap">Items / Manifest</th>
-                <th className="py-3 px-3 whitespace-nowrap">Status</th>
-                <th className="py-3 px-3.5 text-right whitespace-nowrap">Actions</th>
+                <th className="py-3 px-4 whitespace-nowrap">Transfer #</th>
+                <th className="py-3 px-4 whitespace-nowrap">From</th>
+                <th className="py-3 px-4 whitespace-nowrap">To</th>
+                <th className="py-3 px-4 whitespace-nowrap">Items</th>
+                <th className="py-3 px-4 whitespace-nowrap">Status</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-medium">
@@ -467,18 +532,28 @@ export default function StoreTransfersPage() {
                         </span>
                       </td>
 
-                      <td className="py-3 px-3 text-slate-600 max-w-[180px]">
-                        <span className="font-bold text-slate-800">
-                          {tr.items?.length || 1} distinct item(s)
+                      <td className="py-3 px-4 text-slate-600 max-w-[200px]">
+                        <span className="font-semibold text-slate-800">
+                          {tr.items?.length || 1} item{(tr.items?.length || 1) === 1 ? "" : "s"}
                         </span>
-                        <div
-                          className="text-[10px] text-slate-400 truncate mt-0.5"
-                          title={tr.items
-                            ?.map((i) => `${i.name} (×${i.quantity})`)
-                            .join(", ")}
-                        >
+                        <div className="text-[11px] text-slate-400 truncate mt-0.5">
                           {tr.items
-                            ?.map((i) => `${i.name} (×${i.quantity})`)
+                            ?.map((i) => {
+                              const raw = i as unknown as {
+                                name?: string;
+                                productName?: string;
+                                sku?: string;
+                                quantity?: number;
+                                product?: { name?: string };
+                              };
+                              const label =
+                                raw.name ||
+                                raw.productName ||
+                                raw.product?.name ||
+                                raw.sku ||
+                                "Item";
+                              return `${label} ×${raw.quantity ?? 1}`;
+                            })
                             .join(", ")}
                         </div>
                       </td>
@@ -604,7 +679,7 @@ export default function StoreTransfersPage() {
             className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs animate-in fade-in"
           />
 
-          <div className="relative max-w-2xl w-full bg-white rounded-3xl p-6 sm:p-7 shadow-2xl z-10 space-y-5 text-xs animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
+          <div className="relative max-w-2xl w-full bg-white rounded-3xl p-6 shadow-2xl z-10 space-y-4 text-xs animate-in zoom-in-95 overflow-visible">
             {/* Modal Header */}
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
@@ -672,8 +747,9 @@ export default function StoreTransfersPage() {
                   <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
                     Components &amp; Quantities Needed
                   </label>
-                  <span className="text-[11px] font-mono text-slate-400">
-                    {requestItems.length} {requestItems.length === 1 ? "SKU" : "SKUs"} selected
+                  <span className="text-[11px] font-medium text-slate-400">
+                    {requestItems.length} {requestItems.length === 1 ? "SKU" : "SKUs"} selected ·{" "}
+                    {catalogLoading ? "Loading products..." : `${catalogProducts.length} products`}
                   </span>
                 </div>
 
@@ -683,36 +759,113 @@ export default function StoreTransfersPage() {
                       key={idx}
                       className="p-3 bg-slate-50/70 hover:bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center gap-3 transition-colors"
                     >
-                      {/* Product Select (min-w-0 prevents flex blowout) */}
-                      <div className="flex-1 min-w-0">
-                        <div className="text-[10px] font-mono text-slate-400 uppercase mb-0.5">
-                          Product Component
+                      {/* Searchable Product Picker (all catalog SKUs) */}
+                      <div className="flex-1 min-w-0 relative">
+                        <div className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                          Product
                         </div>
-                        <select
-                          value={item.productId}
-                          onChange={(e) => {
-                            const sel = catalogProducts.find(
-                              (p) => (p.productId || p.id) === e.target.value,
-                            );
-                            if (sel) {
-                              const updated = [...requestItems];
-                              updated[idx] = {
-                                productId: sel.productId || sel.id,
-                                name: sel.name,
-                                sku: sel.sku,
-                                quantity: item.quantity,
-                              };
-                              setRequestItems(updated);
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            type="text"
+                            value={
+                              openPickerIdx === idx
+                                ? (productQueries[idx] ?? "")
+                                : `${item.name}${item.sku ? ` (${item.sku})` : ""}`
                             }
-                          }}
-                          className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#2563EB] truncate shadow-2xs"
-                        >
-                          {catalogProducts.map((p) => (
-                            <option key={p.productId || p.id} value={p.productId || p.id}>
-                              {p.name} ({p.sku})
-                            </option>
-                          ))}
-                        </select>
+                            onFocus={() => {
+                              setOpenPickerIdx(idx);
+                              setProductQueries((p) => ({ ...p, [idx]: "" }));
+                            }}
+                            onBlur={() => {
+                              setTimeout(() => {
+                                setOpenPickerIdx((curr) => (curr === idx ? null : curr));
+                              }, 150);
+                            }}
+                            onChange={(e) => {
+                              setOpenPickerIdx(idx);
+                              setProductQueries((p) => ({
+                                ...p,
+                                [idx]: e.target.value,
+                              }));
+                            }}
+                            placeholder="Type product name or SKU..."
+                            className="w-full h-9 bg-white border border-slate-200 rounded-xl pl-8 pr-3 text-xs font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 transition-all"
+                          />
+                        </div>
+
+                        {openPickerIdx === idx && (() => {
+                          const q = (productQueries[idx] || "").toLowerCase().trim();
+                          const matches = catalogProducts
+                            .filter((p) =>
+                              !q
+                                ? true
+                                : p.name.toLowerCase().includes(q) ||
+                                  p.sku.toLowerCase().includes(q),
+                            )
+                            .slice(0, 50);
+
+                          return (
+                            <div className="absolute z-50 left-0 right-0 mt-1.5 max-h-52 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-2xl divide-y divide-slate-100">
+                              {catalogLoading && catalogProducts.length === 0 ? (
+                                <div className="px-3 py-4 text-center text-[11px] text-slate-500 flex items-center justify-center gap-2">
+                                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#2563EB]" />
+                                  <span>Loading products...</span>
+                                </div>
+                              ) : matches.length === 0 ? (
+                                <div className="px-3 py-4 text-center text-[11px] text-slate-400">
+                                  No products match &ldquo;{productQueries[idx]}&rdquo;
+                                </div>
+                              ) : (
+                                matches.map((p) => {
+                                  const pid = p.productId || p.id;
+                                  const isSelected = pid === item.productId;
+                                  const stock = p.quantity ?? 0;
+                                  return (
+                                    <button
+                                      key={pid}
+                                      type="button"
+                                      onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        const updated = [...requestItems];
+                                        updated[idx] = {
+                                          productId: pid,
+                                          name: p.name,
+                                          sku: p.sku,
+                                          quantity: item.quantity,
+                                        };
+                                        setRequestItems(updated);
+                                        setOpenPickerIdx(null);
+                                        setProductQueries((prev) => ({ ...prev, [idx]: "" }));
+                                      }}
+                                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-3 hover:bg-blue-50 transition-colors cursor-pointer ${
+                                        isSelected ? "bg-blue-50/80" : ""
+                                      }`}
+                                    >
+                                      <div className="min-w-0">
+                                        <div className="font-semibold text-slate-900 truncate">
+                                          {p.name}
+                                        </div>
+                                        <div className="text-[10px] font-mono text-slate-400">
+                                          {p.sku}
+                                        </div>
+                                      </div>
+                                      <span
+                                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 tabular-nums ${
+                                          stock > 0
+                                            ? "bg-emerald-50 text-emerald-700"
+                                            : "bg-slate-100 text-slate-500"
+                                        }`}
+                                      >
+                                        {stock > 0 ? `${stock} in stock` : "0 stock"}
+                                      </span>
+                                    </button>
+                                  );
+                                })
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       {/* Quantity Stepper Control */}

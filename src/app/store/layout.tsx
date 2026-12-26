@@ -22,8 +22,12 @@ import {
   UserCheck,
   CreditCard,
   Award,
+  BadgePercent,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { PrayogLogo } from "@/components/PrayogLogo";
+import { ConfirmLogoutModal } from "@/components/ui/ConfirmLogoutModal";
 import { StaffSessionUser } from "@/lib/staffAuth";
 
 export default function StoreManagerLayout({
@@ -34,8 +38,11 @@ export default function StoreManagerLayout({
   const pathname = usePathname();
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [staff, setStaff] = useState<StaffSessionUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     fetch("/api/staff/auth/me")
@@ -63,11 +70,15 @@ export default function StoreManagerLayout({
   }, [router]);
 
   const handleLogout = async () => {
+    setLoggingOut(true);
     try {
       await fetch("/api/staff/auth/logout", { method: "POST" });
       router.replace("/login-staff");
     } catch {
       router.replace("/login-staff");
+    } finally {
+      setLoggingOut(false);
+      setShowLogoutConfirm(false);
     }
   };
 
@@ -105,6 +116,11 @@ export default function StoreManagerLayout({
           label: "Branch Orders",
           href: "/store/orders",
           icon: ShoppingBag,
+        },
+        {
+          label: "Discount Approvals",
+          href: "/store/approvals",
+          icon: BadgePercent,
         },
       ],
     },
@@ -210,7 +226,7 @@ export default function StoreManagerLayout({
           </div>
 
           <button
-            onClick={handleLogout}
+            onClick={() => setShowLogoutConfirm(true)}
             className="bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-600 p-2 rounded-xl border border-slate-200 transition-all cursor-pointer"
             title="Sign Out"
           >
@@ -232,9 +248,9 @@ export default function StoreManagerLayout({
         {/* Sidebar Nav (Section 1: Dedicated independent scrollable column) */}
         <aside
           className={`
-            no-print fixed md:static inset-y-0 left-0 z-40 md:z-auto w-64 bg-white border-r border-slate-200/90 p-4 flex flex-col justify-between shrink-0
+            no-print fixed md:static inset-y-0 left-0 z-40 md:z-auto w-64 ${sidebarCollapsed ? "md:w-[72px] md:px-2.5" : "md:w-64"} bg-white border-r border-slate-200/90 p-4 flex flex-col justify-between shrink-0
             h-full overflow-y-auto overscroll-contain shadow-xl md:shadow-2xs
-            transform transition-transform duration-200 ease-in-out md:translate-x-0
+            transform transition-[transform,width] duration-200 ease-in-out md:translate-x-0
             [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-200 hover:[&::-webkit-scrollbar-thumb]:bg-slate-300
             ${mobileNavOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
           `}
@@ -252,28 +268,45 @@ export default function StoreManagerLayout({
               </button>
             </div>
 
-            {/* Store Scope Badge */}
-            <div className="bg-slate-50 border border-slate-200 px-3.5 py-2.5 rounded-xl flex items-center justify-between">
-              <div>
+            {/* Store Scope Badge + Desktop Collapse Toggle */}
+            <div
+              className={`bg-slate-50 border border-slate-200 rounded-xl flex items-center ${
+                sidebarCollapsed ? "md:justify-center md:p-2 px-3.5 py-2.5 justify-between" : "px-3 py-2.5 justify-between gap-2"
+              }`}
+            >
+              <div className={sidebarCollapsed ? "md:hidden" : "min-w-0"}>
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   Branch Portal
                 </div>
                 <div className="text-xs font-black text-slate-900 flex items-center gap-1.5 mt-0.5">
-                  <Store className="w-3.5 h-3.5 text-[#2563EB]" /> {storeCode}{" "}
-                  Store
+                  <Store className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                  <span className="truncate">{storeCode} Store</span>
                 </div>
               </div>
-              <span
-                className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"
-                title="Store Online"
-              />
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed((c) => !c)}
+                title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                className="hidden md:inline-flex items-center justify-center p-1.5 rounded-lg text-slate-400 hover:text-slate-800 hover:bg-slate-200/70 transition-colors cursor-pointer shrink-0"
+              >
+                {sidebarCollapsed ? (
+                  <PanelLeftOpen className="w-4 h-4" />
+                ) : (
+                  <PanelLeftClose className="w-4 h-4" />
+                )}
+              </button>
             </div>
 
             {/* Navigation Links */}
             <nav className="space-y-4">
               {navSections.map((sec) => (
                 <div key={sec.title} className="space-y-1">
-                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-3 py-0.5">
+                  <div
+                    className={`text-[10px] font-black uppercase tracking-wider text-slate-400 px-3 py-0.5 ${
+                      sidebarCollapsed ? "md:hidden" : ""
+                    }`}
+                  >
                     {sec.title}
                   </div>
                   {sec.items.map((item) => {
@@ -286,18 +319,27 @@ export default function StoreManagerLayout({
                         key={item.href}
                         href={item.href}
                         onClick={() => setMobileNavOpen(false)}
-                        className={`flex items-center justify-between px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                        title={sidebarCollapsed ? item.label : undefined}
+                        className={`flex items-center rounded-xl text-xs font-bold transition-colors ${
+                          sidebarCollapsed
+                            ? "md:justify-center md:px-2 md:py-2.5 px-3.5 py-2 justify-between"
+                            : "px-3.5 py-2 justify-between"
+                        } ${
                           active
                             ? "bg-[#2563EB] text-white shadow-md shadow-blue-500/20"
                             : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
                         }`}
                       >
                         <div className="flex items-center gap-2.5">
-                          <Icon className="w-4 h-4" />
-                          <span>{item.label}</span>
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span className={sidebarCollapsed ? "md:hidden" : ""}>
+                            {item.label}
+                          </span>
                         </div>
                         <ChevronRight
-                          className={`w-3.5 h-3.5 ${active ? "opacity-90" : "opacity-30"}`}
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            sidebarCollapsed ? "md:hidden" : ""
+                          } ${active ? "opacity-90" : "opacity-30"}`}
                         />
                       </Link>
                     );
@@ -310,13 +352,18 @@ export default function StoreManagerLayout({
           <div className="pt-4 border-t border-slate-100 space-y-2.5">
             <button
               type="button"
-              onClick={handleLogout}
-              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-slate-200 hover:border-rose-200 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-600 text-xs font-bold transition-all cursor-pointer"
+              onClick={() => setShowLogoutConfirm(true)}
+              title={sidebarCollapsed ? "Log Out" : undefined}
+              className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-slate-200 hover:border-rose-200 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-600 text-xs font-bold transition-colors cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Log Out</span>
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
+              <span className={sidebarCollapsed ? "md:hidden" : ""}>Log Out</span>
             </button>
-            <div className="text-[10px] text-slate-400 text-center font-medium">
+            <div
+              className={`text-[10px] text-slate-400 text-center font-medium ${
+                sidebarCollapsed ? "md:hidden" : ""
+              }`}
+            >
               Prayog India Retail POS v2.6
             </div>
           </div>
@@ -327,6 +374,15 @@ export default function StoreManagerLayout({
           {children}
         </main>
       </div>
+
+      <ConfirmLogoutModal
+        open={showLogoutConfirm}
+        loading={loggingOut}
+        title="Log Out of Store Portal?"
+        description="You will be signed out of the branch portal and need to log in again to continue."
+        onCancel={() => setShowLogoutConfirm(false)}
+        onConfirm={() => void handleLogout()}
+      />
     </div>
   );
 }

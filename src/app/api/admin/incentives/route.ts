@@ -140,7 +140,9 @@ export async function GET(request: Request) {
           status: "ACTIVE",
           ...(staff.role === "STORE_MANAGER" && staff.storeId
             ? { storeId: staff.storeId }
-            : {}),
+            : storeIdFilter && storeIdFilter !== "ALL"
+              ? { storeId: storeIdFilter }
+              : {}),
         },
         select: {
           id: true,
@@ -208,6 +210,11 @@ export async function GET(request: Request) {
         },
       }),
     ]);
+
+    const stores = await db.store.findMany({
+      select: { id: true, name: true, code: true },
+      orderBy: { name: "asc" },
+    });
 
     let totalRevenue = 0;
     let totalCost = 0;
@@ -361,7 +368,12 @@ export async function GET(request: Request) {
         pendingIncentive,
         ordersCount: execOrders.length,
         customersCount: new Set(execOrders.map((o) => o.clientName)).size,
+        profitMarginPct:
+          achievedSales > 0 ? round2((execProfit / achievedSales) * 100) : 0,
       };
+    }).sort((a, b) => {
+      if (b.execProfit !== a.execProfit) return b.execProfit - a.execProfit;
+      return b.achievedSales - a.achievedSales;
     });
 
     const activeRecords = incentiveRecords.filter(
@@ -398,6 +410,8 @@ export async function GET(request: Request) {
           orders: attributedOrders,
           rules,
           incentiveRecords,
+          stores,
+          isStoreLocked: staff.role === "STORE_MANAGER",
         },
       },
       { headers },
@@ -761,11 +775,35 @@ export async function DELETE(request: Request) {
     );
   }
 
-  // Soft-deactivate to preserve historical rule references on ExecutiveIncentive
-  const updated = await db.incentiveRule.update({
-    where: { id },
-    data: { isActive: false },
-  });
+  try {
+    const usedCount = await db.executiveIncentive.count({
+      where: { ruleId: id },
+    });
+    if (usedCount > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "This rule is linked to existing incentive payouts. Deactivate it instead of deleting.",
+        },
+        { status: 409, headers },
+      );
+    }
 
-  return NextResponse.json({ success: true, data: updated }, { headers });
+    await db.incentiveRule.delete({ where: { id } });
+    return NextResponse.json(
+      { success: true, message: "Incentive rule deleted." },
+      { headers },
+    );
+  } catch (err) {
+    return NextResponse.json(
+      {
+        success: false,
+        message:
+          (err instanceof Error ? err.message : String(err)) ||
+          "Failed to delete rule.",
+      },
+      { status: 500, headers },
+    );
+  }
 }

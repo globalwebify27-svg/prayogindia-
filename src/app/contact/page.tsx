@@ -1,5 +1,8 @@
 import { Metadata } from "next";
 import { ContactView } from "@/components/contact/ContactView";
+import { getContactContent } from "@/lib/contactContentStore";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Contact Us & Official Office | Prayog India Store",
@@ -8,5 +11,6 @@ export const metadata: Metadata = {
 };
 
 export default function ContactPage() {
-  return <ContactView />;
+  const content = getContactContent();
+  return <ContactView content={content} />;
 }

@@ -2,11 +2,30 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { RefreshCw, Search, ArrowRight, AlertTriangle } from "lucide-react";
+import { RefreshCw, Search, ArrowRight, AlertTriangle, ChevronDown, ChevronRight, ShieldCheck } from "lucide-react";
+import {
+  TablePagination,
+  paginateRows,
+} from "@/components/admin/TablePagination";
+
+interface ProfitOrderItem {
+  id: string;
+  productName: string;
+  quantity: number;
+  originalUnitPrice: number;
+  discountPct: number;
+  discountAmount: number;
+  soldPrice: number;
+  purchasePriceSnapshot: number;
+  minSellingPriceSnapshot: number | null;
+  lineNetProfit: number;
+  approvedByAdminId: string | null;
+}
 
 interface ProfitOrderRow {
   id: string;
   orderNumber: string;
+  salesChannel?: string;
   customerName: string;
   customerType: string;
   storeLocation: string;
@@ -23,6 +42,7 @@ interface ProfitOrderRow {
   incentivePct: number;
   incentiveAmount: number;
   category: string;
+  items?: ProfitOrderItem[];
 }
 
 interface ProfitTotals {
@@ -62,6 +82,18 @@ export default function AdminProfitPage() {
   const [categoryId, setCategoryId] = useState("ALL");
   const [customerType, setCustomerType] = useState("ALL");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [expandedOrderIds, setExpandedOrderIds] = useState<Set<string>>(new Set());
+
+  const toggleExpandOrder = (id: string) => {
+    setExpandedOrderIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const loadProfitData = useCallback(async () => {
     setLoading(true);
@@ -98,6 +130,7 @@ export default function AdminProfitPage() {
       );
       setExecutives(json.data?.filters?.executives || []);
       setCategories(json.data?.filters?.categories || []);
+      setPage(1);
     } catch {
       setErrorMsg("Network error loading profit report.");
       setOrders([]);
@@ -131,6 +164,8 @@ export default function AdminProfitPage() {
     }
     return { name: bestName, profit: Math.round(bestProfit * 100) / 100 };
   }, [orders]);
+
+  const paginatedOrders = paginateRows(orders, page, pageSize);
 
   return (
     <div className="p-5 sm:p-7 space-y-5 animate-in fade-in duration-300 max-w-7xl mx-auto">
@@ -270,10 +305,11 @@ export default function AdminProfitPage() {
           onChange={(e) => setCustomerType(e.target.value)}
           className="px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white"
         >
-          <option value="ALL">All Channels (B2B/B2C)</option>
+          <option value="ALL">All Channels</option>
           <option value="B2B">B2B</option>
-          <option value="B2C">B2C / Online</option>
           <option value="WALK_IN">Walk-in POS</option>
+          <option value="PHONE_CALL">Phone Call</option>
+          <option value="B2C">B2C / Online</option>
         </select>
         <div className="flex gap-1.5">
           <input
@@ -324,66 +360,165 @@ export default function AdminProfitPage() {
                   </td>
                 </tr>
               ) : (
-                orders.map((ord) => (
-                  <tr key={ord.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4">
-                      <div className="font-bold text-slate-900">{ord.orderNumber}</div>
-                      <div className="text-[11px] text-slate-400">{ord.date}</div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="font-medium text-slate-800">{ord.customerName}</div>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">
-                        {ord.customerType} · {ord.category}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-slate-700 font-medium">
-                      {ord.salesExecutive}
-                    </td>
-                    <td className="py-3 px-4 text-right font-semibold text-slate-900">
-                      ₹{ord.sellingPrice.toLocaleString("en-IN")}
-                    </td>
-                    <td className="py-3 px-4 text-right text-slate-600">
-                      ₹{ord.purchaseCost.toLocaleString("en-IN")}
-                    </td>
-                    <td className="py-3 px-4 text-right text-slate-500">
-                      ₹{(ord.shippingCost + ord.additionalCharges).toLocaleString("en-IN")}
-                    </td>
-                    <td
-                      className={`py-3 px-4 text-right font-bold ${
-                        ord.netProfit < 0
-                          ? "text-red-600"
-                          : ord.netProfit === 0
-                            ? "text-slate-500"
-                            : "text-emerald-600"
-                      }`}
-                    >
-                      ₹{ord.netProfit.toLocaleString("en-IN")}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                          ord.profitMarginPct < 0
-                            ? "bg-red-50 text-red-700"
-                            : "bg-emerald-50 text-emerald-700"
-                        }`}
+                paginatedOrders.slice.map((ord) => {
+                  const isExpanded = expandedOrderIds.has(ord.id);
+                  const hasItems = Array.isArray(ord.items) && ord.items.length > 0;
+                  return (
+                    <React.Fragment key={ord.id}>
+                      <tr
+                        onClick={() => hasItems && toggleExpandOrder(ord.id)}
+                        className={`hover:bg-slate-50/70 ${hasItems ? "cursor-pointer" : ""}`}
                       >
-                        {ord.profitMarginPct}%
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <div className="font-semibold text-slate-900">
-                        ₹{ord.incentiveAmount.toLocaleString("en-IN")}
-                      </div>
-                      {ord.incentivePct > 0 && (
-                        <div className="text-[10px] text-slate-400">{ord.incentivePct}%</div>
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-1.5">
+                            {hasItems ? (
+                              isExpanded ? (
+                                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              ) : (
+                                <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              )
+                            ) : null}
+                            <div>
+                              <div className="font-bold text-slate-900">{ord.orderNumber}</div>
+                              <div className="text-[11px] text-slate-400">{ord.date}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="font-medium text-slate-800">{ord.customerName}</div>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-semibold">
+                            {ord.customerType} · {ord.category}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-slate-700 font-medium">
+                          {ord.salesExecutive}
+                        </td>
+                        <td className="py-3 px-4 text-right font-semibold text-slate-900">
+                          ₹{ord.sellingPrice.toLocaleString("en-IN")}
+                        </td>
+                        <td className="py-3 px-4 text-right text-slate-600">
+                          ₹{ord.purchaseCost.toLocaleString("en-IN")}
+                        </td>
+                        <td className="py-3 px-4 text-right text-slate-500">
+                          ₹{(ord.shippingCost + ord.additionalCharges).toLocaleString("en-IN")}
+                        </td>
+                        <td
+                          className={`py-3 px-4 text-right font-bold ${
+                            ord.netProfit < 0
+                              ? "text-red-600"
+                              : ord.netProfit === 0
+                                ? "text-slate-500"
+                                : "text-emerald-600"
+                          }`}
+                        >
+                          ₹{ord.netProfit.toLocaleString("en-IN")}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                              ord.profitMarginPct < 0
+                                ? "bg-red-50 text-red-700"
+                                : "bg-emerald-50 text-emerald-700"
+                            }`}
+                          >
+                            {ord.profitMarginPct}%
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="font-semibold text-slate-900">
+                            ₹{ord.incentiveAmount.toLocaleString("en-IN")}
+                          </div>
+                          {ord.incentivePct > 0 && (
+                            <div className="text-[10px] text-slate-400">{ord.incentivePct}%</div>
+                          )}
+                        </td>
+                      </tr>
+                      {isExpanded && hasItems && (
+                        <tr className="bg-slate-50/80">
+                          <td colSpan={9} className="px-6 py-3">
+                            <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+                              <table className="w-full text-[11px]">
+                                <thead className="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-200">
+                                  <tr>
+                                    <th className="py-2 px-3 text-left">Product</th>
+                                    <th className="py-2 px-3 text-right">Qty</th>
+                                    <th className="py-2 px-3 text-right">List</th>
+                                    <th className="py-2 px-3 text-right">Disc %</th>
+                                    <th className="py-2 px-3 text-right">Sold Price</th>
+                                    <th className="py-2 px-3 text-right">Purchase</th>
+                                    <th className="py-2 px-3 text-right">Floor</th>
+                                    <th className="py-2 px-3 text-right">Line Profit</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {ord.items!.map((it) => (
+                                    <tr key={it.id}>
+                                      <td className="py-2 px-3 font-medium text-slate-800">
+                                        {it.productName}
+                                        {it.approvedByAdminId && (
+                                          <span className="ml-2 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[9.5px] font-bold">
+                                            <ShieldCheck className="w-2.5 h-2.5" />
+                                            Admin Approved
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td className="py-2 px-3 text-right">{it.quantity}</td>
+                                      <td className="py-2 px-3 text-right text-slate-500">
+                                        ₹{it.originalUnitPrice.toLocaleString("en-IN")}
+                                      </td>
+                                      <td className="py-2 px-3 text-right text-amber-700 font-semibold">
+                                        {it.discountPct > 0 ? `${it.discountPct}%` : "—"}
+                                      </td>
+                                      <td className="py-2 px-3 text-right font-semibold text-slate-900">
+                                        ₹{it.soldPrice.toLocaleString("en-IN")}
+                                      </td>
+                                      <td className="py-2 px-3 text-right text-slate-600">
+                                        ₹{it.purchasePriceSnapshot.toLocaleString("en-IN")}
+                                      </td>
+                                      <td className="py-2 px-3 text-right text-blue-700">
+                                        {it.minSellingPriceSnapshot !== null
+                                          ? `₹${it.minSellingPriceSnapshot.toLocaleString("en-IN")}`
+                                          : "—"}
+                                      </td>
+                                      <td
+                                        className={`py-2 px-3 text-right font-bold ${
+                                          it.lineNetProfit < 0
+                                            ? "text-red-600"
+                                            : "text-emerald-600"
+                                        }`}
+                                      >
+                                        ₹{it.lineNetProfit.toLocaleString("en-IN")}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </td>
+                        </tr>
                       )}
-                    </td>
-                  </tr>
-                ))
+                    </React.Fragment>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
+
+        <TablePagination
+          currentPage={paginatedOrders.currentPage}
+          totalPages={paginatedOrders.totalPages}
+          totalItems={paginatedOrders.totalItems}
+          startIndex={paginatedOrders.startIndex}
+          endIndex={paginatedOrders.endIndex}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          className="px-4 py-3"
+        />
       </div>
     </div>
   );

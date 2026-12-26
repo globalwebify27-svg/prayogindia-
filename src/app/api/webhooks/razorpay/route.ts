@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { deductStoreInventory } from "@/lib/inventoryEngine";
 import { NotificationService } from "@/lib/notifications";
 import { LoyaltyEngine } from "@/lib/loyaltyEngine";
+import { recordAuditLog } from "@/lib/auditLogger";
 
 async function generateInvoiceNumber(): Promise<string> {
   const year = new Date().getFullYear();
@@ -26,6 +27,15 @@ export async function POST(request: Request) {
         .digest("hex");
 
       if (expectedSignature !== signature) {
+        await recordAuditLog({
+          actionCategory: "SYSTEM_SECURITY",
+          action: "WEBHOOK_SIGNATURE_INVALID",
+          entityType: "Webhook",
+          entityId: "razorpay",
+          description: "Rejected Razorpay webhook due to invalid HMAC signature.",
+          actor: { name: "Razorpay Webhook", role: "SYSTEM" },
+          req: request,
+        });
         return NextResponse.json(
           { success: false, message: "Invalid webhook signature." },
           { status: 400 },
@@ -198,6 +208,114 @@ export async function POST(request: Request) {
         message: `Your payment of ₹${order.totalAmount.toLocaleString("en-IN")} for Order #${order.orderNumber} has been confirmed.`,
         data: { orderId: order.id, orderNumber: order.orderNumber },
       }).catch(() => {});
+
+      await recordAuditLog({
+        actionCategory: "PAYMENT_FINANCE",
+        action: "PAYMENT_CAPTURED",
+        entityType: "Payment",
+        entityId: order.orderNumber || order.id,
+        description: `Razorpay webhook confirmed payment for order ${order.orderNumber} (₹${order.totalAmount})`,
+        actor: {
+          id: order.userId,
+          name: order.user?.name || "Razorpay Webhook",
+          email: order.user?.email || null,
+          role: "SYSTEM",
+        },
+        newValue: {
+          status: "PAID",
+          method: paymentEntity?.method || "razorpay",
+          gatewayOrderId,
+          gatewayPaymentId,
+          amount: order.totalAmount,
+        },
+        req: request,
+      });
+    }
+
+    // ─────────────────────────────────────────────
+    // 1b. Payment Failed Event
+    // ─────────────────────────────────────────────
+    if (eventType === "payment.failed") {
+      const paymentEntity = payload.payment?.entity;
+      const gatewayOrderId = paymentEntity?.order_id;
+      const gatewayPaymentId = paymentEntity?.id;
+      const orderIdFromNotes = paymentEntity?.notes?.orderId;
+      const failureReason =
+        paymentEntity?.error_description ||
+        paymentEntity?.error_reason ||
+        paymentEntity?.error_code ||
+        "Payment declined by bank/gateway";
+
+      const order = await db.order.findFirst({
+        where: {
+          OR: [
+            ...(orderIdFromNotes
+              ? [{ id: orderIdFromNotes }, { orderNumber: orderIdFromNotes }]
+              : []),
+            ...(gatewayOrderId ? [{ payment: { gatewayOrderId } }] : []),
+          ],
+        },
+        include: { user: true, payment: true },
+      });
+
+      if (order && order.paymentStatus !== "PAID") {
+        await db.$transaction(async (tx) => {
+          await tx.order.update({
+            where: { id: order.id },
+            data: { status: "PAYMENT_FAILED", paymentStatus: "FAILED" },
+          });
+          if (order.payment) {
+            await tx.payment.update({
+              where: { id: order.payment.id },
+              data: {
+                status: "FAILED",
+                failureReason,
+                gatewayPaymentId: gatewayPaymentId || order.payment.gatewayPaymentId,
+                gatewayResponse: paymentEntity || undefined,
+              },
+            });
+          } else {
+            await tx.payment.create({
+              data: {
+                orderId: order.id,
+                gatewayOrderId: gatewayOrderId || undefined,
+                gatewayPaymentId: gatewayPaymentId || undefined,
+                amount: order.totalAmount,
+                status: "FAILED",
+                method: paymentEntity?.method || "razorpay",
+                failureReason,
+                gatewayResponse: paymentEntity || undefined,
+              },
+            });
+          }
+        });
+      }
+
+      await recordAuditLog({
+        actionCategory: "PAYMENT_FINANCE",
+        action: "PAYMENT_FAILED",
+        entityType: "Payment",
+        entityId: order?.orderNumber || gatewayOrderId || gatewayPaymentId || "unknown",
+        description: `Payment failed${order ? ` for order ${order.orderNumber} (₹${order.totalAmount})` : ""}: ${failureReason}`,
+        actor: {
+          id: order?.userId || null,
+          name: order?.user?.name || "Razorpay Webhook",
+          email: order?.user?.email || paymentEntity?.email || null,
+          role: "SYSTEM",
+        },
+        newValue: {
+          status: "FAILED",
+          failureReason,
+          errorCode: paymentEntity?.error_code || null,
+          errorSource: paymentEntity?.error_source || null,
+          errorStep: paymentEntity?.error_step || null,
+          method: paymentEntity?.method || null,
+          gatewayOrderId: gatewayOrderId || null,
+          gatewayPaymentId: gatewayPaymentId || null,
+          amount: order?.totalAmount ?? (paymentEntity?.amount ? paymentEntity.amount / 100 : null),
+        },
+        req: request,
+      });
     }
 
     // ─────────────────────────────────────────────
@@ -222,6 +340,20 @@ export async function POST(request: Request) {
               refundAmount: (refundEntity?.amount || 0) / 100,
               refundedAt: new Date(),
             },
+          });
+          await recordAuditLog({
+            actionCategory: "PAYMENT_FINANCE",
+            action: "REFUND_PROCESSED",
+            entityType: "Payment",
+            entityId: payment.order.orderNumber || payment.order.id,
+            description: `Razorpay refund processed for order ${payment.order.orderNumber} (₹${(refundEntity?.amount || 0) / 100})`,
+            actor: { name: "Razorpay Webhook", role: "SYSTEM" },
+            newValue: {
+              refundId: refundEntity?.id || null,
+              paymentId,
+              amount: (refundEntity?.amount || 0) / 100,
+            },
+            req: request,
           });
         }
       }

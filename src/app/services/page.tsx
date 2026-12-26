@@ -1,5 +1,8 @@
 import { Metadata } from "next";
 import { ServicesLandingView } from "@/components/services/ServicesLandingView";
+import { getAllServicesContent } from "@/lib/servicesContentStore";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Turnkey STEM, Robotics & Drone Lab Setup Services | Prayog India",
@@ -8,5 +11,6 @@ export const metadata: Metadata = {
 };
 
 export default function ServicesPage() {
-  return <ServicesLandingView />;
+  const services = getAllServicesContent();
+  return <ServicesLandingView services={services} />;
 }

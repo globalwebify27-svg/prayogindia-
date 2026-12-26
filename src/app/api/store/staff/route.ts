@@ -58,7 +58,7 @@ export async function GET(request: Request) {
   const effectiveTarget =
     staff.role === "STORE_MANAGER"
       ? staff.storeId || staff.storeCode
-      : requestedStore || staff.storeId || staff.storeCode || "RANCHI";
+      : requestedStore || staff.storeId || staff.storeCode || "PATNA";
 
   if (isDatabaseAvailable() && effectiveTarget) {
     try {
@@ -147,7 +147,7 @@ export async function GET(request: Request) {
   }
 
   return NextResponse.json(
-    { success: true, store: staff.storeCode || "RANCHI", total: 0, data: [] },
+    { success: true, store: staff.storeCode || "PATNA", total: 0, data: [] },
     { headers },
   );
 }
@@ -191,13 +191,13 @@ export async function POST(request: Request) {
       );
     }
 
-    // Store Managers can ONLY create POS_CASHIER or KIOSK_USER (Salesman) accounts
-    if (role !== "POS_CASHIER" && role !== "KIOSK_USER") {
+    // Store Managers can ONLY create SALES_EXECUTIVE or KIOSK_USER (Salesman) accounts
+    if (role !== "SALES_EXECUTIVE" && role !== "KIOSK_USER" && role !== "POS_CASHIER") {
       return NextResponse.json(
         {
           success: false,
           message:
-            "Forbidden: Store Managers can only create Salesman ('POS_CASHIER' or 'KIOSK_USER') accounts.",
+            "Forbidden: Store Managers can only create Salesman ('SALES_EXECUTIVE' or 'KIOSK_USER') accounts.",
         },
         { status: 403, headers },
       );
@@ -220,7 +220,7 @@ export async function POST(request: Request) {
     const effectiveTarget =
       staff.role === "STORE_MANAGER"
         ? staff.storeId || staff.storeCode
-        : requestedStoreId || staff.storeId || staff.storeCode;
+        : requestedStoreId || staff.storeId || staff.storeCode || "PATNA";
 
     const storeObj = await resolveManagerStore(staff, effectiveTarget);
     if (!storeObj) {

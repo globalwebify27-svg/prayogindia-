@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
+import {
+  calculateMaxDiscountPct,
+  calculateMinSellingPrice,
+} from "@/lib/discountGuard";
 import { resolveDbProductCategoryForWrite } from "@/lib/categoryDbResolver";
 
 // PATCH /api/admin/products/[slug] - Full Product Detail Update
@@ -30,6 +34,8 @@ export async function PATCH(
       price,
       mrp,
       purchasePrice,
+      minSellingPrice,
+      maxDiscountPct,
       salesmanIncentivePct,
       stock,
       inStock,
@@ -90,6 +96,41 @@ export async function PATCH(
             purchasePrice === null || purchasePrice === ""
               ? null
               : parseFloat(purchasePrice);
+        }
+        if (minSellingPrice !== undefined || maxDiscountPct !== undefined) {
+          const effectiveListPrice =
+            price !== undefined ? parseFloat(price) : existing.price;
+
+          const resolvedMin =
+            minSellingPrice === null || minSellingPrice === ""
+              ? maxDiscountPct !== undefined && maxDiscountPct !== null && maxDiscountPct !== ""
+                ? calculateMinSellingPrice(effectiveListPrice, parseFloat(maxDiscountPct))
+                : null
+              : minSellingPrice !== undefined
+                ? parseFloat(minSellingPrice)
+                : calculateMinSellingPrice(effectiveListPrice, parseFloat(maxDiscountPct));
+
+          if (
+            resolvedMin !== null &&
+            (!Number.isFinite(resolvedMin) ||
+              resolvedMin < 0 ||
+              resolvedMin > effectiveListPrice)
+          ) {
+            return NextResponse.json(
+              {
+                success: false,
+                message:
+                  "Lowest allowed selling price must be between ₹0 and the listed selling price.",
+              },
+              { status: 400 },
+            );
+          }
+
+          updateData.minSellingPrice = resolvedMin;
+          updateData.maxDiscountPct =
+            resolvedMin !== null
+              ? calculateMaxDiscountPct(effectiveListPrice, resolvedMin)
+              : null;
         }
         if (salesmanIncentivePct !== undefined) {
           updateData.salesmanIncentivePct =

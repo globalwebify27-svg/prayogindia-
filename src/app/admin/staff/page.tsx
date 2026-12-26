@@ -607,9 +607,8 @@ export default function AdminStaffManagementPage() {
           {[
             { id: "ALL", label: "All Roles" },
             { id: "STORE_MANAGER", label: "Managers" },
-            { id: "POS_CASHIER", label: "Salesmen" },
-            { id: "KIOSK_USER", label: "Tablets" },
-            { id: "REGIONAL_MANAGER", label: "Regional" },
+            { id: "SALES_EXECUTIVE", label: "Sales Executives" },
+            { id: "KIOSK_USER", label: "Kiosk Salesmen" },
             { id: "SUPER_ADMIN", label: "Super Admins" },
           ].map((tab) => {
             const active = roleFilter === tab.id;
@@ -1399,14 +1398,11 @@ export default function AdminStaffManagementPage() {
                         <option value="STORE_MANAGER">
                           Store Manager (Branch Portal)
                         </option>
-                        <option value="POS_CASHIER">
-                          Salesman / POS Counter
+                        <option value="SALES_EXECUTIVE">
+                          Sales Executive
                         </option>
                         <option value="KIOSK_USER">
                           Salesman / Store Tablet
-                        </option>
-                        <option value="REGIONAL_MANAGER">
-                          Regional Manager (Multi-Store)
                         </option>
                         <option value="SUPER_ADMIN">
                           Super Admin (Global Access)
@@ -1414,8 +1410,8 @@ export default function AdminStaffManagementPage() {
                       </>
                     ) : (
                       <>
-                        <option value="POS_CASHIER">
-                          Salesman / POS Counter
+                        <option value="SALES_EXECUTIVE">
+                          Sales Executive
                         </option>
                         <option value="KIOSK_USER">
                           Salesman / Store Tablet

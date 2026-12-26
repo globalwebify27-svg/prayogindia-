@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { Prisma } from "@prisma/client";
+import { Prisma, SalesChannel } from "@prisma/client";
 import { db } from "@/lib/db";
 import { hasRequiredRole, hasStoreAccess } from "@/lib/staffAuth";
 import { getStaffOrAdminSession } from "@/lib/adminAuth";
 import { resolveStoreRecord } from "@/lib/inventoryEngine";
 import { recordAuditLog } from "@/lib/auditLogger";
 import { syncOrderProfitAndIncentives } from "@/lib/profitAndIncentive";
+import {
+  evaluateLineDiscount,
+  DiscountApprovalItemSnapshot,
+} from "@/lib/discountGuard";
 
 export const dynamic = "force-dynamic";
 
@@ -190,17 +194,29 @@ function formatDbOrderForUi(order: DbStoreOrderShape, storeRecord?: { name?: str
     salesmanRole:
       typeof gw.salesmanRole === "string" ? gw.salesmanRole : undefined,
     deviceId: typeof gw.deviceId === "string" ? gw.deviceId : undefined,
-    items: (order.items || []).map((it) => ({
-      id: it.id,
-      productId: it.productId,
-      name: it.productName || it.product?.name || "Product",
-      sku: it.productSku || it.product?.sku || "",
-      quantity: it.quantity,
-      unitPrice: it.price,
-      price: it.price,
-      gstRate: it.product?.gstRate ?? 18,
-      total: Number(it.price || 0) * Number(it.quantity || 0),
-    })),
+    items: (order.items || []).map((it) => {
+      const origRate =
+        typeof (it as { originalUnitPrice?: number | null }).originalUnitPrice === "number"
+          ? Number((it as { originalUnitPrice?: number | null }).originalUnitPrice)
+          : it.price;
+      const lineDiscPct = Number((it as { discountPct?: number | null }).discountPct || 0);
+      const lineDiscAmt = Number((it as { discountAmount?: number | null }).discountAmount || 0);
+      return {
+        id: it.id,
+        productId: it.productId,
+        name: it.productName || it.product?.name || "Product",
+        sku: it.productSku || it.product?.sku || "",
+        quantity: it.quantity,
+        rate: origRate,
+        originalUnitPrice: origRate,
+        unitPrice: it.price,
+        price: it.price,
+        discount: lineDiscAmt,
+        discountPct: lineDiscPct,
+        gstRate: it.product?.gstRate ?? 18,
+        total: Number(it.price || 0) * Number(it.quantity || 0),
+      };
+    }),
     createdAt: order.createdAt instanceof Date ? order.createdAt.toISOString() : order.createdAt,
     updatedAt: order.updatedAt instanceof Date ? order.updatedAt.toISOString() : order.updatedAt,
   };
@@ -396,6 +412,8 @@ export async function POST(req: NextRequest) {
       splitBreakdown: rawSplitBreakdown,
       discountAmount: rawDiscountAmount,
       couponCode: rawCouponCode,
+      salesChannel: rawSalesChannel,
+      discountApprovalRequestId: rawApprovalRequestId,
       paymentReference,
       deviceId,
       notes,
@@ -449,7 +467,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const normalizedItems: Array<{ productId?: string; sku?: string; quantity: number }> = [];
+    const normalizedItems: Array<{
+      productId?: string;
+      sku?: string;
+      quantity: number;
+      discountPct: number;
+    }> = [];
     for (const row of rawItems) {
       const qty = Number(row?.quantity);
       if (!Number.isInteger(qty) || qty <= 0) {
@@ -464,10 +487,15 @@ export async function POST(req: NextRequest) {
           { status: 400 },
         );
       }
+      const rawDiscPct = Number(row?.discountPct ?? 0);
+      const safeDiscPct = Number.isFinite(rawDiscPct)
+        ? Math.max(0, Math.min(100, rawDiscPct))
+        : 0;
       normalizedItems.push({
         productId: row.productId ? String(row.productId).trim() : undefined,
         sku: row.sku ? String(row.sku).trim() : undefined,
         quantity: qty,
+        discountPct: safeDiscPct,
       });
     }
 
@@ -563,8 +591,22 @@ export async function POST(req: NextRequest) {
       const consolidatedByProduct = new Map<
         string,
         {
-          product: { id: string; name: string; sku: string; price: number; gstRate: number };
+          product: {
+            id: string;
+            name: string;
+            sku: string;
+            price: number;
+            purchasePrice: number | null;
+            minSellingPrice: number | null;
+            gstRate: number;
+          };
+          listPrice: number;
           unitPrice: number;
+          discountPct: number;
+          lineDiscountTotal: number;
+          floorPrice: number;
+          lineNetProfit: number;
+          isBelowFloor: boolean;
           quantity: number;
           availableStock: number;
         }
@@ -600,8 +642,9 @@ export async function POST(req: NextRequest) {
 
         const inv = product.storeInventory?.[0];
         const availableStock = Math.max(0, (inv?.quantity ?? 0) - (inv?.reservedQuantity ?? 0));
-        // Authoritative canonical price from DB (identical across Website, App, and Offline Store)
-        const unitPrice = Number(product.price);
+        // Authoritative canonical list price from DB
+        const listPrice = Number(product.price);
+        const lineDiscountPctRaw = line.discountPct;
 
         const existing = consolidatedByProduct.get(product.id);
         const cumulativeQty = (existing?.quantity ?? 0) + line.quantity;
@@ -614,24 +657,99 @@ export async function POST(req: NextRequest) {
           );
         }
 
+        const evalLine = evaluateLineDiscount({
+          listPrice,
+          discountPct: lineDiscountPctRaw,
+          quantity: cumulativeQty,
+          purchasePrice: product.purchasePrice,
+          minSellingPrice: product.minSellingPrice,
+        });
+
         consolidatedByProduct.set(product.id, {
           product: {
             id: product.id,
             name: product.name,
             sku: product.sku,
             price: product.price,
+            purchasePrice: product.purchasePrice ?? null,
+            minSellingPrice: product.minSellingPrice ?? null,
             gstRate: product.gstRate ?? 18,
           },
-          unitPrice,
+          listPrice: evalLine.listPrice,
+          unitPrice: evalLine.discountedUnitPrice,
+          discountPct: evalLine.discountPct,
+          lineDiscountTotal: evalLine.lineDiscountTotal,
+          floorPrice: evalLine.floorPrice,
+          lineNetProfit: evalLine.lineNetProfit,
+          isBelowFloor: evalLine.isBelowFloor,
           quantity: cumulativeQty,
           availableStock,
         });
       }
 
-      // Calculate authoritative subtotal, discounts, GST, and grand total
+      // Check floor price guard & optional SUPER_ADMIN approval request
       const lineItems = Array.from(consolidatedByProduct.values());
+      const belowFloorItems = lineItems.filter((li) => li.isBelowFloor);
+      let approvedByAdminId: string | null = null;
+      let approvalRequestToConsumeId: string | null = null;
+
+      if (belowFloorItems.length > 0) {
+        const cleanApprovalId = String(rawApprovalRequestId || "").trim();
+        if (!cleanApprovalId) {
+          const first = belowFloorItems[0];
+          throw new OrderCheckoutError(
+            `Discounted price (₹${first.unitPrice}) for '${first.product.name}' is below the allowed minimum price (₹${first.floorPrice}). Please reduce the discount or request Super Admin approval.`,
+            400,
+            "BELOW_FLOOR_PRICE",
+          );
+        }
+
+        const approvalReq = await tx.discountApprovalRequest.findUnique({
+          where: { id: cleanApprovalId },
+        });
+        if (
+          !approvalReq ||
+          approvalReq.staffUserId !== staff.id ||
+          approvalReq.status !== "APPROVED" ||
+          approvalReq.expiresAt < new Date()
+        ) {
+          throw new OrderCheckoutError(
+            "Valid, unexpired Super Admin approval is required to sell below the minimum allowed price.",
+            403,
+            "INVALID_APPROVAL_REQUEST",
+          );
+        }
+
+        const approvedItems = Array.isArray(approvalReq.itemsJson)
+          ? (approvalReq.itemsJson as unknown as DiscountApprovalItemSnapshot[])
+          : [];
+
+        for (const bfi of belowFloorItems) {
+          const match = approvedItems.find((a) => a.productId === bfi.product.id);
+          if (
+            !match ||
+            bfi.unitPrice + 0.01 < match.requestedUnitPrice ||
+            bfi.quantity > match.quantity
+          ) {
+            throw new OrderCheckoutError(
+              `Super Admin approval does not cover the requested price/quantity for '${bfi.product.name}'.`,
+              403,
+              "APPROVAL_MISMATCH",
+            );
+          }
+        }
+
+        approvedByAdminId = approvalReq.reviewedById || null;
+        approvalRequestToConsumeId = approvalReq.id;
+      }
+
+      // Calculate authoritative subtotal, discounts, GST, and grand total
       const subtotal = lineItems.reduce(
         (sum, item) => sum + item.unitPrice * item.quantity,
+        0,
+      );
+      const totalLineDiscountAmount = lineItems.reduce(
+        (sum, item) => sum + item.lineDiscountTotal,
         0,
       );
 
@@ -809,12 +927,20 @@ export async function POST(req: NextRequest) {
         : generatePosInvoiceNumber(storeRecord.code);
       const shippingTag = `[POS:${storeRecord.code}] ${storeRecord.address}, ${storeRecord.city}, ${storeRecord.state} - ${storeRecord.pincode}`;
 
+      const requestedChannelUpper = String(rawSalesChannel || "WALK_IN").toUpperCase();
+      const resolvedSalesChannel: SalesChannel =
+        requestedChannelUpper === "PHONE_CALL"
+          ? SalesChannel.PHONE_CALL
+          : requestedChannelUpper === "B2B"
+            ? SalesChannel.B2B
+            : SalesChannel.WALK_IN;
+
       const createdOrder = await tx.order.create({
         data: {
           orderNumber,
           userId: customerUser.id,
-          customerType: "WALK_IN",
-          salesChannel: "WALK_IN",
+          customerType: resolvedSalesChannel === SalesChannel.B2B ? "B2B" : "WALK_IN",
+          salesChannel: resolvedSalesChannel,
           incentiveEligible: true,
           salesExecutiveId: staff.id,
           storeId: storeRecord.id,
@@ -823,7 +949,7 @@ export async function POST(req: NextRequest) {
           paymentMethod,
           paymentId: paymentReference ? String(paymentReference).trim() : invoiceNumber,
           subtotal,
-          discountAmount: manualDiscount,
+          discountAmount: manualDiscount + totalLineDiscountAmount,
           couponCode: appliedCouponCode,
           couponDiscount,
           gstAmount,
@@ -836,11 +962,28 @@ export async function POST(req: NextRequest) {
               productName: li.product.name,
               productSku: li.product.sku,
               price: li.unitPrice,
+              originalUnitPrice: li.listPrice,
+              discountPct: li.discountPct,
+              discountAmount: li.lineDiscountTotal,
+              purchasePriceSnapshot: li.product.purchasePrice,
+              minSellingPriceSnapshot: li.floorPrice,
+              lineNetProfit: li.lineNetProfit,
+              approvedByAdminId: li.isBelowFloor ? approvedByAdminId : null,
               quantity: li.quantity,
             })),
           },
         },
       });
+
+      if (approvalRequestToConsumeId) {
+        await tx.discountApprovalRequest.update({
+          where: { id: approvalRequestToConsumeId },
+          data: {
+            status: "USED",
+            orderId: createdOrder.id,
+          },
+        });
+      }
 
       // Deduct stock atomically ONLY when sale is completed & paid
       const invTxRecords: Array<{

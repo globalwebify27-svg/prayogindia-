@@ -22,10 +22,12 @@ export interface BillItem {
   hsn?: string;
   quantity: number;
   rate?: number;
+  originalUnitPrice?: number;
   price?: number;
   mrp?: number;
   unitPrice?: number;
   discount?: number;
+  discountPct?: number;
   total?: number;
   product?: { name?: string };
 }
@@ -138,7 +140,8 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
     (resolvedStoreCode === "patna"
       ? "PRAYOG INDIA, Boring Road Tech Plaza, Near Science College, Patna, BR - 800001"
       : "PRAYOG INDIA, City centre mall, Club Road,Ranchi, JHARKHAND, 834001");
-  const phone = order.storePhone || (resolvedStoreCode === "patna" ? "8409498926" : "8409498926");
+  const rawPhone = order.storePhone || (resolvedStoreCode === "patna" ? "8409498926" : "8409498926");
+  const phone = rawPhone.replace(/^\+91\s*/, "").trim();
   const gstin = order.gstin || (resolvedStoreCode === "patna" ? "10AAGCP8845K1Z3" : "20ALEPH2363L1ZE");
 
   // Resolve Customer Info
@@ -227,14 +230,30 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
       sum + (item.total || (item.rate || item.price || 0) * (item.quantity || 1)),
     0
   );
-  // Calculate discount & taxable subtotal
+  const originalItemsSubtotal = items.reduce(
+    (sum, item) =>
+      sum + (item.originalUnitPrice ?? item.rate ?? item.price ?? 0) * (item.quantity || 1),
+    0
+  );
+  const sumLineDiscounts = items.reduce(
+    (sum, item) => sum + (Number(item.discount) || 0),
+    0
+  );
+  // Calculate discount & taxable subtotal without double-counting per-line discounts
   const discountAmount =
     order.discount ?? order.discountAmount ?? order.couponDiscount ?? 0;
-  const calculatedShipping = Math.max(0, totalAmount - itemsSubtotal + discountAmount);
+  const orderLevelDiscount = Math.max(0, discountAmount - sumLineDiscounts);
+  const calculatedShipping = Math.max(
+    0,
+    Math.round(totalAmount - itemsSubtotal + orderLevelDiscount),
+  );
+  const rawExpectedTotal = itemsSubtotal - orderLevelDiscount + calculatedShipping;
+  const roundOff = Number((totalAmount - rawExpectedTotal).toFixed(2));
+  const discountBase = originalItemsSubtotal > 0 ? originalItemsSubtotal : itemsSubtotal;
   const discountPercent =
     order.discountPercent ??
-    (discountAmount > 0 && itemsSubtotal > 0
-      ? Number(((discountAmount / itemsSubtotal) * 100).toFixed(2))
+    (discountAmount > 0 && discountBase > 0
+      ? Number(((discountAmount / discountBase) * 100).toFixed(2))
       : 0);
   const taxableSubtotal = Math.round(totalAmount / 1.18);
   const subTotalWithoutTax = totalAmount > 0 ? taxableSubtotal : 0;
@@ -367,7 +386,7 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
       )
       .join("\n");
     const body = encodeURIComponent(
-      `Dear ${customerName},\n\nThank you for shopping at Prayog India (${displayStoreName}).\n\nInvoice Number: ${invoiceNo}\nDate: ${fullCreatedOn}\nStore: ${displayStoreName}\n${salesExecutive ? `Sales Executive: ${salesExecutive}\n` : ""}\nItems:\n${itemLines}\n\n${discountAmount > 0 ? `Discount: -₹${discountAmount.toLocaleString("en-IN")}\n` : ""}GST (18% Included): ₹${gstAmount.toLocaleString("en-IN")}\nTotal Amount: ₹${totalAmount.toLocaleString("en-IN")}\nPayment Method: ${paymentMode.toUpperCase()} (${isOrderPaid ? "PAID" : "DUE"})\n\nRegards,\nPrayog India\nSupport: +91 ${phone}`,
+      `Dear ${customerName},\n\nThank you for shopping at Prayog India (${displayStoreName}).\n\nInvoice Number: ${invoiceNo}\nDate: ${fullCreatedOn}\nStore: ${displayStoreName}\n${salesExecutive ? `Sales Executive: ${salesExecutive}\n` : ""}\nItems:\n${itemLines}\n\n${discountAmount > 0 ? `Additional Discount: -₹${discountAmount.toLocaleString("en-IN")}\n` : ""}GST (18% Included): ₹${gstAmount.toLocaleString("en-IN")}\nTotal Amount: ₹${totalAmount.toLocaleString("en-IN")}\nPayment Method: ${paymentMode.toUpperCase()} (${isOrderPaid ? "PAID" : "DUE"})\n\nRegards,\nPrayog India\nSupport: +91 ${phone}`,
     );
     window.open(`mailto:${encodeURIComponent(customerEmail)}?subject=${subject}&body=${body}`, "_blank");
   };
@@ -562,14 +581,21 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                   </thead>
                   <tbody className="divide-y divide-slate-300 text-slate-900 font-medium">
                     {items.map((item, idx) => {
-                      const rate = item.rate || item.price || item.unitPrice || 0;
+                      const rate = item.originalUnitPrice ?? item.rate ?? item.price ?? item.unitPrice ?? 0;
                       const qty = item.quantity || 1;
-                      const itTotal = item.total || rate * qty;
+                      const itTotal = item.total ?? (item.unitPrice ?? item.price ?? rate) * qty;
                       const proportionalDisc =
                         discountAmount > 0 && itemsSubtotal > 0
                           ? Number(((itTotal / itemsSubtotal) * discountAmount).toFixed(2))
                           : 0;
-                      const itemDiscVal = item.discount ?? proportionalDisc;
+                      const itemDiscVal =
+                        typeof item.discount === "number" && item.discount > 0
+                          ? item.discount
+                          : proportionalDisc;
+                      const itemDiscPct =
+                        typeof item.discountPct === "number" && item.discountPct > 0
+                          ? item.discountPct
+                          : discountPercent;
                       const itemSku =
                         item.sku && item.sku.length > 1 && !item.sku.match(/^\d+$/)
                           ? `[${item.sku}] `
@@ -593,9 +619,9 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                           </td>
                           <td className="py-2 px-3 border-r border-slate-300 text-right font-mono text-xs leading-tight align-top">
                             <div>{itemDiscVal > 0 ? itemDiscVal.toFixed(2) : "0.00"}</div>
-                            {discountPercent > 0 && (
+                            {itemDiscPct > 0 && (
                               <div className="text-[11px] text-slate-600">
-                                ({discountPercent}%)
+                                ({itemDiscPct}%)
                               </div>
                             )}
                           </td>
@@ -659,13 +685,24 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                     </div>
                   )}
 
-                  <div className="flex justify-between text-slate-800">
-                    <span>Cash Discount</span>
-                    <span className="font-mono text-slate-900">
-                      ₹{discountAmount.toLocaleString("en-IN")}
-                      {discountPercent > 0 ? ` (${discountPercent}%)` : ""}
-                    </span>
-                  </div>
+                  {discountAmount > 0 && (
+                    <div className="flex justify-between text-slate-800">
+                      <span>Additional Discount</span>
+                      <span className="font-mono text-slate-900">
+                        −₹{discountAmount.toLocaleString("en-IN")}
+                        {discountPercent > 0 ? ` (${discountPercent}%)` : ""}
+                      </span>
+                    </div>
+                  )}
+
+                  {Math.abs(roundOff) >= 0.01 && (
+                    <div className="flex justify-between text-slate-500 text-[11px]">
+                      <span>Round Off</span>
+                      <span className="font-mono">
+                        {roundOff > 0 ? "+" : "−"}₹{Math.abs(roundOff).toFixed(2)}
+                      </span>
+                    </div>
+                  )}
 
                   <div className="flex justify-between text-slate-600 text-[11px]">
                     <span>GST (18% Included)</span>
@@ -689,7 +726,7 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                   </div>
 
                   <div className="flex justify-between text-slate-800">
-                    <span>Txn Mode :</span>
+                    <span>Txn Mode</span>
                     <span className="font-mono uppercase text-slate-900">
                       {paymentMode}
                     </span>

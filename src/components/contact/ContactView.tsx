@@ -3,7 +3,8 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
-import { COMPANY_INFO } from "@/data/companyData";
+import type { ContactPageContent, TrustIconKey } from "@/lib/contactContentStore";
+import { WhatsAppButton } from "@/components/common/ServiceActionButtons";
 import {
   Phone,
   Mail,
@@ -21,81 +22,30 @@ import {
   Check,
   ExternalLink,
   ChevronDown,
-  HelpCircle,
+  Plus,
+  Minus,
 } from "lucide-react";
 
-const INQUIRY_DOMAINS = [
-  "Robotics & STEM Lab Setup (BOQ)",
-  "Microcontrollers & Dev Boards (Arduino/RPi)",
-  "Drone, UAV Parts & Flight Controllers",
-  "Electronic Components & Sensor Arrays",
-  "Bulk Institutional Orders & School POs",
-  "Custom Mechatronics R&D Project",
-];
+const TRUST_ICON_MAP: Record<
+  TrustIconKey,
+  { Icon: React.ComponentType<{ className?: string }>; colorClass: string }
+> = {
+  zap: { Icon: Zap, colorClass: "text-[#2563EB]" },
+  shield: { Icon: ShieldCheck, colorClass: "text-emerald-600" },
+  building: { Icon: Building2, colorClass: "text-[#FF7A00]" },
+};
 
-const FAQS = [
-  {
-    question: "How quickly do you respond to institutional BOQ and lab quotations?",
-    answer:
-      "Our mechatronics engineering and sales desk prepares and emails customized technical BOQs and GST-compliant estimates within 2 to 4 business hours.",
-  },
-  {
-    question: "Do you provide official GST Tax Invoices for university or school grants?",
-    answer:
-      "Yes. Every order and institutional procurement includes a 100% compliant B2B Tax Invoice with your institution's GSTIN, SAC/HSN codes, and official seal.",
-  },
-  {
-    question: "Can I visit a physical store to test components before purchasing?",
-    answer:
-      "Absolutely! You are welcome to visit our Experience Centers in Bengaluru (Electronics City), Ranchi (Club Road / Main Road), and Patna (Kankarbagh) for hands-on trials of microcontrollers, drones, and robotics modules.",
-  },
-  {
-    question: "What if a component arrives damaged or doesn't work?",
-    answer:
-      "We provide a 7-day instant replacement guarantee for all verified manufacturing defects. Our technical support engineers will assist you via video call or dispatch a fresh replacement immediately.",
-  },
-  {
-    question: "Do you offer on-site faculty training and lab installation?",
-    answer:
-      "Yes. For turnkey Robotics, AI, and ATL Lab setups, our certified field application engineers visit your campus for installation, wiring, and hands-on faculty workshops.",
-  },
-];
+interface ContactViewProps {
+  content: ContactPageContent;
+}
 
-const REGIONAL_HUBS = [
-  {
-    city: "Bengaluru",
-    role: "Headquarters & R&D Hub",
-    badge: "Tech Hub & Lab",
-    address: "Prayog Tech Hub, Plot 42, Electronics City Phase 1, Bengaluru, Karnataka - 560100",
-    phone: "+91 87097 89641",
-    hours: "Mon – Sat: 9:00 AM – 6:30 PM",
-    mapUrl: "https://maps.google.com/?q=Electronics+City+Phase+1+Bengaluru",
-  },
-  {
-    city: "Ranchi",
-    role: "Regional Hub & Walk-in Store",
-    badge: "Express 24h Hub",
-    address: "1st Floor, City Centre, Club Road, Ranchi, Jharkhand - 834001",
-    phone: "+91 87097 89641",
-    hours: "Mon – Sat: 9:30 AM – 7:30 PM",
-    mapUrl: "https://maps.google.com/?q=Club+Road+Ranchi+Jharkhand",
-  },
-  {
-    city: "Patna",
-    role: "Regional Experience Center",
-    badge: "Walk-in Store",
-    address: "Prayog STEM Center, Kankarbagh Main Road, Patna, Bihar - 800020",
-    phone: "+91 87097 89641",
-    hours: "Mon – Sat: 9:30 AM – 7:00 PM",
-    mapUrl: "https://maps.google.com/?q=Kankarbagh+Patna+Bihar",
-  },
-];
-
-export const ContactView: React.FC = () => {
+export const ContactView: React.FC<ContactViewProps> = ({ content }) => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [domain, setDomain] = useState(INQUIRY_DOMAINS[0]);
+  const [domain, setDomain] = useState(
+    content.inquiryDomains[0] || "General Inquiry",
+  );
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -127,7 +77,9 @@ export const ContactView: React.FC = () => {
   };
 
   const whatsappMessage = encodeURIComponent(
-    `Hi Prayog India, my name is ${name || "Customer"}. I am reaching out regarding: ${domain || "Product Inquiry"}.`,
+    name
+      ? `Hi Prayog India, my name is ${name}. I am reaching out regarding: ${domain || "Product Inquiry"}.`
+      : content.contactInfo.whatsappPrefill,
   );
 
   return (
@@ -142,9 +94,17 @@ export const ContactView: React.FC = () => {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
             </span>
-            <span className="text-slate-900 font-extrabold">Support Desk Active</span>
-            <span className="text-slate-300">·</span>
-            <span className="text-slate-500 font-medium">Mon–Sat 9AM–7PM IST</span>
+            <span className="text-slate-900 font-semibold">
+              {content.header.statusBadge}
+            </span>
+            {content.header.statusHours && (
+              <>
+                <span className="text-slate-300">·</span>
+                <span className="text-slate-500 font-medium">
+                  {content.header.statusHours}
+                </span>
+              </>
+            )}
           </div>
         </div>
 
@@ -154,11 +114,11 @@ export const ContactView: React.FC = () => {
           {/* ── LEFT PANEL: Clean White Form ("Send an Enquiry") (7 cols) ── */}
           <div className="lg:col-span-7 p-6 sm:p-10 lg:p-12 bg-white flex flex-col justify-between space-y-6">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight">
-                Send an Enquiry
+              <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">
+                {content.header.title}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Fill out the details below and our robotics engineering team will connect with you.
+                {content.header.subtitle}
               </p>
             </div>
 
@@ -167,7 +127,7 @@ export const ContactView: React.FC = () => {
                 {/* Row 1: Full Name & Email Address */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block font-black text-slate-600 text-[10px] tracking-wider uppercase mb-1.5">
+                    <label className="block font-semibold text-slate-600 text-[11px] tracking-wide uppercase mb-1.5">
                       FULL NAME <span className="text-rose-500">*</span>
                     </label>
                     <input
@@ -181,7 +141,7 @@ export const ContactView: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block font-black text-slate-600 text-[10px] tracking-wider uppercase mb-1.5">
+                    <label className="block font-semibold text-slate-600 text-[11px] tracking-wide uppercase mb-1.5">
                       EMAIL ADDRESS <span className="text-rose-500">*</span>
                     </label>
                     <input
@@ -198,7 +158,7 @@ export const ContactView: React.FC = () => {
                 {/* Row 2: Phone Number & Interested Domain / Course */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block font-black text-slate-600 text-[10px] tracking-wider uppercase mb-1.5">
+                    <label className="block font-semibold text-slate-600 text-[11px] tracking-wide uppercase mb-1.5">
                       PHONE NUMBER <span className="text-rose-500">*</span>
                     </label>
                     <input
@@ -212,7 +172,7 @@ export const ContactView: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block font-black text-slate-600 text-[10px] tracking-wider uppercase mb-1.5">
+                    <label className="block font-semibold text-slate-600 text-[11px] tracking-wide uppercase mb-1.5">
                       INTERESTED DOMAIN / SUBJECT <span className="text-rose-500">*</span>
                     </label>
                     <div className="relative">
@@ -221,7 +181,7 @@ export const ContactView: React.FC = () => {
                         onChange={(e) => setDomain(e.target.value)}
                         className="w-full bg-[#F8FAFC] hover:bg-slate-100/70 focus:bg-white text-slate-900 pl-4 pr-10 py-3 rounded-xl border border-slate-200/90 focus:outline-none focus:ring-2 focus:ring-[#081E36]/20 focus:border-[#081E36] font-semibold text-xs sm:text-sm transition-all appearance-none cursor-pointer truncate"
                       >
-                        {INQUIRY_DOMAINS.map((item) => (
+                        {content.inquiryDomains.map((item) => (
                           <option key={item} value={item}>
                             {item}
                           </option>
@@ -235,7 +195,7 @@ export const ContactView: React.FC = () => {
                 {/* Row 3: Your Message */}
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="block font-black text-slate-600 text-[10px] tracking-wider uppercase">
+                    <label className="block font-semibold text-slate-600 text-[11px] tracking-wide uppercase">
                       YOUR MESSAGE <span className="text-rose-500">*</span>
                     </label>
                     <span className="text-[10px] text-slate-400">
@@ -258,7 +218,7 @@ export const ContactView: React.FC = () => {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="bg-[#081E36] hover:bg-[#0A2540] active:bg-[#06182C] text-white px-7 py-3 rounded-xl font-black text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer transition-all shadow-md shadow-[#081E36]/25 active:scale-95 disabled:opacity-70"
+                    className="bg-[#081E36] hover:bg-[#0A2540] active:bg-[#06182C] text-white px-7 py-3 rounded-xl font-semibold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer transition-all shadow-sm active:scale-95 disabled:opacity-70"
                   >
                     {isSubmitting ? (
                       <>
@@ -267,7 +227,7 @@ export const ContactView: React.FC = () => {
                       </>
                     ) : (
                       <>
-                        <span>Submit Enquiry</span>
+                        <span>{content.header.submitButtonLabel}</span>
                         <Send className="w-3.5 h-3.5" />
                       </>
                     )}
@@ -280,7 +240,7 @@ export const ContactView: React.FC = () => {
                   <CheckCircle2 className="w-7 h-7" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-slate-900">
+                  <h3 className="text-lg font-semibold text-slate-900">
                     Enquiry Submitted Successfully!
                   </h3>
                   <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed mt-1">
@@ -303,7 +263,7 @@ export const ContactView: React.FC = () => {
                     Submit Another Enquiry
                   </button>
                   <a
-                    href={`https://wa.me/${COMPANY_INFO.whatsapp}?text=${whatsappMessage}`}
+                    href={`https://wa.me/${content.contactInfo.whatsappNumber}?text=${whatsappMessage}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs"
@@ -320,8 +280,8 @@ export const ContactView: React.FC = () => {
           <div className="lg:col-span-5 bg-[#081E36] p-6 sm:p-10 lg:p-12 text-white flex flex-col justify-between space-y-8">
             <div className="space-y-7">
               <div>
-                <h2 className="text-base sm:text-lg font-black tracking-widest text-white uppercase">
-                  CONTACT INFORMATION
+                <h2 className="text-base sm:text-lg font-semibold tracking-wider text-white uppercase">
+                  {content.contactInfo.title}
                 </h2>
                 <div className="w-10 h-0.5 bg-[#FFC20E] mt-2.5 rounded-full" />
               </div>
@@ -335,18 +295,18 @@ export const ContactView: React.FC = () => {
                   </div>
                   <div className="min-w-0 flex-1">
                     <span className="text-[10px] font-bold text-slate-400 tracking-widest uppercase block">
-                      INSTITUTIONAL SUPPORT
+                      {content.contactInfo.phoneLabel}
                     </span>
                     <a
-                      href={`tel:${COMPANY_INFO.phone}`}
-                      className="text-sm sm:text-base font-black text-white hover:text-[#FFC20E] transition-colors mt-0.5 block truncate"
+                      href={`tel:${content.contactInfo.phone}`}
+                      className="text-sm sm:text-base font-semibold text-white hover:text-[#FFC20E] transition-colors mt-0.5 block truncate"
                     >
-                      {COMPANY_INFO.phone}
+                      {content.contactInfo.phone}
                     </a>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleCopy(COMPANY_INFO.phone, "phone")}
+                    onClick={() => handleCopy(content.contactInfo.phone, "phone")}
                     className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 transition-colors shrink-0 cursor-pointer"
                     title="Copy Phone"
                   >
@@ -365,18 +325,18 @@ export const ContactView: React.FC = () => {
                   </div>
                   <div className="min-w-0 flex-1">
                     <span className="text-[10px] font-bold text-slate-400 tracking-widest uppercase block">
-                      DIRECT INQUIRY
+                      {content.contactInfo.emailLabel}
                     </span>
                     <a
-                      href={`mailto:${COMPANY_INFO.email}`}
+                      href={`mailto:${content.contactInfo.email}`}
                       className="text-sm sm:text-base font-bold text-white hover:text-[#FFC20E] transition-colors mt-0.5 block truncate"
                     >
-                      {COMPANY_INFO.email}
+                      {content.contactInfo.email}
                     </a>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleCopy(COMPANY_INFO.email, "email")}
+                    onClick={() => handleCopy(content.contactInfo.email, "email")}
                     className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-slate-300 transition-colors shrink-0 cursor-pointer"
                     title="Copy Email"
                   >
@@ -395,14 +355,16 @@ export const ContactView: React.FC = () => {
                   </div>
                   <div className="min-w-0 flex-1">
                     <span className="text-[10px] font-bold text-slate-400 tracking-widest uppercase block">
-                      REGIONAL &amp; TECH HUBS
+                      {content.contactInfo.addressLabel}
                     </span>
                     <p className="text-xs sm:text-sm font-semibold text-slate-200 leading-snug mt-1">
-                      {COMPANY_INFO.address}, {COMPANY_INFO.city}, {COMPANY_INFO.state} - {COMPANY_INFO.pincode}
+                      {content.contactInfo.primaryAddress}
                     </p>
-                    <p className="text-xs text-slate-400 mt-1.5">
-                      1st Floor, City Centre, Club Road, Ranchi - 834001
-                    </p>
+                    {content.contactInfo.secondaryAddress && (
+                      <p className="text-xs text-slate-400 mt-1.5">
+                        {content.contactInfo.secondaryAddress}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -411,29 +373,25 @@ export const ContactView: React.FC = () => {
             {/* Bottom Support Note & WhatsApp CTA */}
             <div className="pt-6 border-t border-white/10 space-y-4">
               <p className="text-xs text-slate-300 leading-relaxed font-normal">
-                Our academic counselors and robotics engineers are available Mon–Sat (9AM – 7PM) for immediate assistance.
+                {content.contactInfo.supportHoursNote}
               </p>
 
-              <a
-                href={`https://wa.me/${COMPANY_INFO.whatsapp}?text=${whatsappMessage}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white py-3 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md shadow-emerald-900/30 active:scale-98"
-              >
-                <MessageSquare className="w-4 h-4 fill-white" />
-                <span>Chat on WhatsApp Directly</span>
-              </a>
+              <WhatsAppButton
+                href={`https://wa.me/${content.contactInfo.whatsappNumber}?text=${whatsappMessage}`}
+                label={content.contactInfo.whatsappLabel}
+                className="w-full"
+              />
 
               <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
                 <span className="flex items-center gap-1.5">
                   <Headphones className="w-3.5 h-3.5 text-[#FFC20E]" />
-                  <span>Existing Customer?</span>
+                  <span>{content.contactInfo.existingCustomerLabel}</span>
                 </span>
                 <Link
                   href="/account/support"
                   className="text-[#FFC20E] font-bold hover:underline flex items-center gap-1"
                 >
-                  <span>Support Tickets</span>
+                  <span>{content.contactInfo.supportLinkLabel}</span>
                   <ArrowRight className="w-3 h-3" />
                 </Link>
               </div>
@@ -441,152 +399,155 @@ export const ContactView: React.FC = () => {
           </div>
         </div>
 
-        {/* ── 3 Trust Highlights ── */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-sm transition-all flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0">
-              <Zap className="w-5 h-5 text-[#2563EB]" />
-            </div>
-            <div>
-              <div className="text-xs font-black text-slate-900">Rapid Technical Response</div>
-              <div className="text-[11.5px] text-slate-500 mt-0.5">Under 2 hours during desk hours by robotics engineers</div>
-            </div>
-          </div>
-
-          <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-sm transition-all flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-5 h-5 text-emerald-600" />
-            </div>
-            <div>
-              <div className="text-xs font-black text-slate-900">100% Genuine Components</div>
-              <div className="text-[11.5px] text-slate-500 mt-0.5">OEM direct sourcing with replacement warranties &amp; datasheets</div>
-            </div>
-          </div>
-
-          <div className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-sm transition-all flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center shrink-0">
-              <Building2 className="w-5 h-5 text-[#FF7A00]" />
-            </div>
-            <div>
-              <div className="text-xs font-black text-slate-900">Institutional Tech Hubs</div>
-              <div className="text-[11.5px] text-slate-500 mt-0.5">Walk-in labs &amp; distribution in Bengaluru, Ranchi &amp; Patna</div>
-            </div>
-          </div>
-        </div>
-
-        {/* ── Regional Hubs & Experience Stores Section ── */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div>
-              <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
-                Our Physical Experience Centers &amp; Hubs
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Visit our walk-in stores to test microcontrollers, drone kits, and robotics setups in person.
-              </p>
-            </div>
-            <Link
-              href="/walk-in"
-              className="text-xs font-extrabold text-[#2563EB] hover:underline flex items-center gap-1"
-            >
-              <span>Explore All Walk-in Stores</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {REGIONAL_HUBS.map((hub) => (
-              <div
-                key={hub.city}
-                className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs hover:shadow-md hover:border-blue-200 transition-all flex flex-col justify-between space-y-4 group"
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-black text-slate-900">{hub.city}</span>
-                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-blue-50 text-[#2563EB] border border-blue-200/60">
-                      {hub.badge}
-                    </span>
-                  </div>
-                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
-                    {hub.role}
-                  </div>
-                  <p className="text-xs text-slate-600 leading-snug">
-                    {hub.address}
-                  </p>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-500 pt-1">
-                    <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>{hub.hours}</span>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <a
-                    href={`tel:${hub.phone}`}
-                    className="text-xs font-bold text-slate-800 hover:text-[#2563EB] transition-colors flex items-center gap-1.5"
-                  >
-                    <Phone className="w-3.5 h-3.5 text-[#2563EB]" />
-                    <span>Call Store</span>
-                  </a>
-                  <a
-                    href={hub.mapUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs font-bold text-[#2563EB] hover:underline flex items-center gap-1"
-                  >
-                    <span>Get Directions</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ── Frequently Asked Questions Accordion ── */}
-        <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm space-y-5">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-blue-50 text-[#2563EB] flex items-center justify-center">
-              <HelpCircle className="w-4.5 h-4.5" />
-            </div>
-            <div>
-              <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
-                Frequently Asked Questions
-              </h2>
-              <p className="text-xs text-slate-500">
-                Quick answers regarding ordering, warranties, institutional POs, and tech support.
-              </p>
-            </div>
-          </div>
-
-          <div className="divide-y divide-slate-100">
-            {FAQS.map((faq, index) => {
-              const isOpen = openFaqIndex === index;
+        {/* ── Trust Strip (Minimalist Hairline Layout) ── */}
+        {content.trustHighlights.length > 0 && (
+          <div className="border-t border-b border-slate-200 py-6 sm:py-7 grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+            {content.trustHighlights.map((item) => {
+              const { Icon, colorClass } =
+                TRUST_ICON_MAP[item.icon] || TRUST_ICON_MAP.zap;
               return (
-                <div key={faq.question} className="py-3.5 first:pt-0 last:pb-0">
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaqIndex(isOpen ? null : index)}
-                    className="w-full flex items-center justify-between gap-4 text-left cursor-pointer group"
-                  >
-                    <span className="text-xs sm:text-sm font-bold text-slate-800 group-hover:text-[#2563EB] transition-colors">
-                      {faq.question}
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
-                        isOpen ? "rotate-180 text-[#2563EB]" : ""
-                      }`}
-                    />
-                  </button>
-                  {isOpen && (
-                    <p className="text-xs text-slate-600 leading-relaxed pt-2 sm:pr-8 animate-in fade-in duration-150">
-                      {faq.answer}
-                    </p>
-                  )}
+                <div key={item.id} className="flex items-start gap-3.5">
+                  <Icon
+                    className={`w-5 h-5 ${colorClass} shrink-0 mt-0.5 stroke-[1.75]`}
+                  />
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">
+                      {item.title}
+                    </div>
+                    <div className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      {item.description}
+                    </div>
+                  </div>
                 </div>
               );
             })}
           </div>
-        </div>
+        )}
+
+        {/* ── Regional Hubs & Experience Stores Section (Minimalist Layout) ── */}
+        {content.hubs.length > 0 && (
+          <section className="pt-4 sm:pt-6 space-y-6 sm:space-y-8">
+            <div className="flex items-end justify-between flex-wrap gap-3">
+              <div>
+                <h2 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">
+                  {content.hubsSection.title}
+                </h2>
+                <p className="text-sm text-slate-500 mt-1">
+                  {content.hubsSection.subtitle}
+                </p>
+              </div>
+              {content.hubsSection.exploreLinkLabel && (
+                <Link
+                  href={content.hubsSection.exploreLinkHref || "/walk-in"}
+                  className="text-xs sm:text-sm font-medium text-slate-900 hover:text-[#2563EB] transition-colors inline-flex items-center gap-1.5 border-b border-slate-300 hover:border-[#2563EB] pb-0.5"
+                >
+                  <span>{content.hubsSection.exploreLinkLabel}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10">
+              {content.hubs.map((hub) => (
+                <div
+                  key={hub.id}
+                  className="border-t border-slate-200 pt-5 flex flex-col justify-between gap-5"
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="text-lg sm:text-xl font-medium text-slate-900 tracking-tight">
+                        {hub.city}
+                      </h3>
+                      {hub.badge && (
+                        <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider shrink-0">
+                          {hub.badge}
+                        </span>
+                      )}
+                    </div>
+                    {hub.role && (
+                      <div className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
+                        {hub.role}
+                      </div>
+                    )}
+                    <p className="text-sm text-slate-600 leading-relaxed pt-0.5">
+                      {hub.address}
+                    </p>
+                    {hub.hours && (
+                      <div className="flex items-center gap-2 text-xs text-slate-500 pt-1">
+                        <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0 stroke-[1.75]" />
+                        <span>{hub.hours}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                    {hub.phone && (
+                      <a
+                        href={`tel:${hub.phone}`}
+                        className="text-xs font-medium text-slate-800 hover:text-[#2563EB] transition-colors inline-flex items-center gap-1.5"
+                      >
+                        <Phone className="w-3.5 h-3.5 text-slate-500 stroke-[1.75]" />
+                        <span>Call Store</span>
+                      </a>
+                    )}
+                    {hub.mapUrl && (
+                      <a
+                        href={hub.mapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-medium text-[#2563EB] hover:underline inline-flex items-center gap-1"
+                      >
+                        <span>Get Directions</span>
+                        <ExternalLink className="w-3 h-3 stroke-[1.75]" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ── FAQ Section (Minimalist Clean Layout) ── */}
+        {content.faqs.length > 0 && (
+          <section className="pt-8 sm:pt-12 pb-6 sm:pb-10">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight mb-6 sm:mb-8">
+              {content.faqTitle || "FAQ"}
+            </h2>
+
+            <div className="border-t border-b border-slate-200 divide-y divide-slate-200">
+              {content.faqs.map((faq, index) => {
+                const isOpen = openFaqIndex === index;
+                return (
+                  <div key={faq.id} className="py-5 sm:py-6">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenFaqIndex(isOpen ? null : index)}
+                      className="w-full flex items-center justify-between gap-6 text-left cursor-pointer group"
+                    >
+                      <span className="text-base sm:text-lg md:text-[19px] font-normal text-slate-900 group-hover:text-[#0A0A5C] transition-colors leading-snug">
+                        {faq.question}
+                      </span>
+                      <span className="text-slate-500 group-hover:text-slate-900 shrink-0 transition-colors">
+                        {isOpen ? (
+                          <Minus className="w-4 h-4 stroke-[1.75]" />
+                        ) : (
+                          <Plus className="w-4 h-4 stroke-[1.75]" />
+                        )}
+                      </span>
+                    </button>
+                    {isOpen && (
+                      <div className="pt-3 sm:pt-3.5 max-w-3xl text-sm text-slate-600 leading-relaxed animate-in fade-in duration-150">
+                        {faq.answer}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
       </div>
     </div>

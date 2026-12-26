@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
+import {
+  calculateMaxDiscountPct,
+  calculateMinSellingPrice,
+} from "@/lib/discountGuard";
 import { PRODUCTS } from "@/data/mockData";
 import { registerProductInEngine } from "@/lib/inventoryEngine";
 import { resolveCanonicalCategoryPair } from "@/lib/categoryResolver";
@@ -228,6 +232,8 @@ export async function POST(request: Request) {
       price,
       mrp,
       purchasePrice,
+      minSellingPrice,
+      maxDiscountPct,
       salesmanIncentivePct,
       stock,
       sku,
@@ -415,6 +421,34 @@ export async function POST(request: Request) {
         );
       }
 
+      const parsedMinSellingPrice =
+        minSellingPrice !== undefined && minSellingPrice !== null && minSellingPrice !== ""
+          ? parseFloat(minSellingPrice)
+          : maxDiscountPct !== undefined && maxDiscountPct !== null && maxDiscountPct !== ""
+            ? calculateMinSellingPrice(parsedPrice, parseFloat(maxDiscountPct))
+            : null;
+
+      if (
+        parsedMinSellingPrice !== null &&
+        (!Number.isFinite(parsedMinSellingPrice) ||
+          parsedMinSellingPrice < 0 ||
+          parsedMinSellingPrice > parsedPrice)
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "Lowest allowed selling price must be between ₹0 and the listed selling price.",
+          },
+          { status: 400 },
+        );
+      }
+
+      const syncedMaxDiscountPct =
+        parsedMinSellingPrice !== null
+          ? calculateMaxDiscountPct(parsedPrice, parsedMinSellingPrice)
+          : null;
+
       const createdProduct = await db.product.create({
         data: {
           name,
@@ -427,6 +461,8 @@ export async function POST(request: Request) {
             purchasePrice !== undefined && purchasePrice !== null && purchasePrice !== ""
               ? parseFloat(purchasePrice)
               : null,
+          minSellingPrice: parsedMinSellingPrice,
+          maxDiscountPct: syncedMaxDiscountPct,
           salesmanIncentivePct:
             salesmanIncentivePct !== undefined && salesmanIncentivePct !== null && salesmanIncentivePct !== ""
               ? parseFloat(salesmanIncentivePct)

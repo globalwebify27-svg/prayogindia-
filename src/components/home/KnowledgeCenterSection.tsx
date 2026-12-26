@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { LEARNING_HUB_URL } from "@/lib/externalLinks";
 import Image from "next/image";
 import { BookOpen, Clock, ArrowRight } from "lucide-react";
 
@@ -61,21 +62,25 @@ export const KnowledgeCenterSection: React.FC = () => {
             </p>
           </div>
 
-          <Link
-            href="/learning"
+          <a
+            href={LEARNING_HUB_URL}
+            target="_blank"
+            rel="noopener noreferrer"
             className="text-xs sm:text-sm font-semibold text-[#2563EB] hover:underline flex items-center gap-1 group self-start sm:self-auto cursor-pointer"
           >
             <span>Explore All 50+ Guides</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </Link>
+          </a>
         </div>
 
         {/* Guides Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {BLOG_POSTS.map((post) => (
-            <Link
+            <a
               key={post.id}
-              href={`/learning`}
+              href={LEARNING_HUB_URL}
+              target="_blank"
+              rel="noopener noreferrer"
               className="bg-white rounded-3xl border border-slate-200 overflow-hidden hover:border-[#2563EB] hover:shadow-xl transition-all duration-300 flex flex-col justify-between group"
             >
               <div>
@@ -114,7 +119,7 @@ export const KnowledgeCenterSection: React.FC = () => {
                 <span>Read Full Guide</span>
                 <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
               </div>
-            </Link>
+            </a>
           ))}
         </div>
       </div>

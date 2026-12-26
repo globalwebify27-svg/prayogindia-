@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ConfirmLogoutModal } from "@/components/ui/ConfirmLogoutModal";
 import {
   LayoutDashboard,
   Boxes,
@@ -43,6 +44,7 @@ import {
   Quote,
   LayoutTemplate,
   LayoutGrid,
+  Phone,
   Image as ImageIcon,
   CreditCard,
   Search,
@@ -54,6 +56,7 @@ import {
   PanelLeftOpen,
   ExternalLink,
   TrendingUp,
+  ShieldAlert,
 } from "lucide-react";
 import { PrayogLogo } from "@/components/PrayogLogo";
 
@@ -90,6 +93,12 @@ const NAV_GROUPS: NavGroup[] = [
         icon: Tablet,
       },
       {
+        label: "Discount Approvals",
+        href: "/admin/approvals",
+        icon: BadgePercent,
+        badge: "ADMIN",
+      },
+      {
         label: "Cancellation Desk",
         href: "/admin/cancellations",
         icon: XCircle,
@@ -121,7 +130,7 @@ const NAV_GROUPS: NavGroup[] = [
         icon: Handshake,
       },
       {
-        label: "Service Enquiries",
+        label: "Lab Setup Enquiry",
         href: "/admin/services",
         icon: Wrench,
         badge: "NEW",
@@ -234,6 +243,16 @@ const NAV_GROUPS: NavGroup[] = [
         icon: LayoutTemplate,
       },
       {
+        label: "Contact Page",
+        href: "/admin/contact",
+        icon: Phone,
+      },
+      {
+        label: "Service Pages",
+        href: "/admin/services/content",
+        icon: Wrench,
+      },
+      {
         label: "Learning Hub",
         href: "/admin/learning",
         icon: BookOpen,
@@ -278,6 +297,12 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Users & Roles",
         href: "/admin/staff",
         icon: UserCog,
+      },
+      {
+        label: "System & Audit Logs",
+        href: "/admin/audit",
+        icon: ShieldAlert,
+        badge: "ADMIN",
       },
       {
         label: "Careers & Jobs",
@@ -390,6 +415,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
   const [filterQuery, setFilterQuery] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const collapsed = useSyncExternalStore(
@@ -524,7 +550,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
   const renderSidebarContent = (isCollapsedDesktop: boolean) => (
     <div
-      className={`flex flex-col h-full bg-[#0B1F4B] text-slate-200 select-none border-r border-white/10 overflow-hidden transition-all duration-200 ${
+      className={`flex flex-col h-full bg-[#0B1F4B] text-slate-200 select-none border-r border-white/10 overflow-hidden transition-[width] duration-200 ${
         isCollapsedDesktop ? "w-[72px]" : "w-[272px]"
       }`}
     >
@@ -620,7 +646,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       </div>
 
       {/* Navigation List */}
-      <nav className="flex-1 overflow-y-auto px-3 py-2.5 space-y-2.5 text-sm [scrollbar-width:thin] [scrollbar-color:#1E3A7A_transparent]">
+      <nav className="flex-1 overflow-y-auto [scrollbar-gutter:stable] px-3 py-2.5 space-y-2.5 text-sm [scrollbar-width:thin] [scrollbar-color:#1E3A7A_transparent]">
         {/* Overview Dashboard */}
         {!filterQuery && (
           <div className="pb-2.5 border-b border-white/10">
@@ -630,7 +656,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
               title={isCollapsedDesktop ? "Overview Dashboard" : undefined}
               className={`group flex items-center ${
                 isCollapsedDesktop ? "justify-center px-2" : "justify-between px-3"
-              } py-2.5 rounded-lg transition-all duration-150 ${
+              } py-2.5 rounded-lg transition-colors duration-150 ${
                 isDashboardActive
                   ? "bg-[#0084FF] text-white shadow-sm shadow-[#0084FF]/30 font-semibold"
                   : "text-slate-200 hover:text-white hover:bg-white/[0.07] font-medium"
@@ -691,7 +717,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                       href={item.href}
                       onClick={onCloseMobile}
                       title={`${grp.group}: ${item.label}`}
-                      className={`group flex items-center justify-center p-2 rounded-lg transition-all duration-150 ${
+                      className={`group flex items-center justify-center p-2 rounded-lg transition-colors duration-150 ${
                         isActive
                           ? "bg-[#0084FF] text-white shadow-sm shadow-[#0084FF]/30"
                           : "text-slate-400 hover:text-white hover:bg-white/[0.07]"
@@ -750,7 +776,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                         key={item.href}
                         href={item.href}
                         onClick={onCloseMobile}
-                        className={`group flex items-center justify-between px-3 py-2.5 rounded-lg text-[13.5px] leading-snug transition-all duration-150 ${
+                        className={`group flex items-center justify-between px-3 py-2.5 rounded-lg text-[13.5px] leading-snug transition-colors duration-150 ${
                           isActive
                             ? "bg-[#0084FF] text-white shadow-sm shadow-[#0084FF]/30 font-semibold"
                             : "text-slate-200/90 hover:text-white hover:bg-white/[0.07] font-medium"
@@ -801,7 +827,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
         <button
           type="button"
-          onClick={handleLogout}
+          onClick={() => setShowLogoutConfirm(true)}
           disabled={loggingOut}
           title={isCollapsedDesktop ? "Log Out" : undefined}
           className={`w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg bg-white/[0.05] hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/40 text-rose-300 hover:text-rose-200 text-sm font-semibold transition-all cursor-pointer disabled:opacity-60`}
@@ -811,6 +837,15 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
             <span>{loggingOut ? "Signing out..." : "Log Out"}</span>
           )}
         </button>
+
+        <ConfirmLogoutModal
+          open={showLogoutConfirm}
+          loading={loggingOut}
+          title="Log Out of Admin Portal?"
+          description="You will be signed out of the Prayog Operations Portal and need to log in again to continue."
+          onCancel={() => setShowLogoutConfirm(false)}
+          onConfirm={() => void handleLogout()}
+        />
       </div>
     </div>
   );
@@ -819,7 +854,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     <>
       {/* Desktop Persistent Fixed Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 h-screen z-40 bg-[#0B1F4B] transition-all duration-200 ${
+        className={`hidden lg:flex flex-col shrink-0 h-screen z-40 bg-[#0B1F4B] transition-[width] duration-200 ${
           collapsed ? "w-[72px]" : "w-[272px]"
         }`}
       >

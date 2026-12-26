@@ -113,6 +113,8 @@ export const ServicesSection: React.FC<FullSectionsProps> = ({
                     <img
                       src={srv.banner}
                       alt={srv.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     <div className="absolute top-2 left-2 sm:top-2.5 sm:left-2.5 bg-white/90 backdrop-blur-md p-1 sm:p-1.5 rounded-lg sm:rounded-xl border border-slate-200 text-[#2563EB] shadow-xs">

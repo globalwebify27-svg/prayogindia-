@@ -5,6 +5,7 @@ import { getAuthenticatedCustomer } from "@/lib/authUtils";
 import { NotificationService } from "@/lib/notifications";
 import { getSecurityHeaders } from "@/lib/security";
 import { LoyaltyEngine } from "@/lib/loyaltyEngine";
+import { recordAuditLog } from "@/lib/auditLogger";
 
 const getAuthenticatedUser = getAuthenticatedCustomer;
 
@@ -143,6 +144,22 @@ export async function POST(request: Request) {
             failureReason: "Signature verification failed",
             gatewayPaymentId: razorpay_payment_id,
           },
+        });
+        await recordAuditLog({
+          actionCategory: "PAYMENT_FINANCE",
+          action: "PAYMENT_VERIFICATION_FAILED",
+          entityType: "Payment",
+          entityId: order.orderNumber || order.id,
+          description: `Razorpay signature verification failed for order ${order.orderNumber} (₹${order.totalAmount})`,
+          actor: { id: user.id, name: user.name, email: user.email, role: "CUSTOMER" },
+          newValue: {
+            status: "FAILED",
+            failureReason: "Signature verification failed",
+            razorpayOrderId: razorpay_order_id,
+            razorpayPaymentId: razorpay_payment_id,
+            amount: order.totalAmount,
+          },
+          req: request,
         });
         return NextResponse.json(
           { success: false, message: "Payment verification failed." },
@@ -315,6 +332,22 @@ export async function POST(request: Request) {
       customerEmail: order.user.email || undefined,
     }).catch((err) => console.warn("[Non-blocking notification error]", err));
 
+    await recordAuditLog({
+      actionCategory: "PAYMENT_FINANCE",
+      action: "PAYMENT_VERIFIED",
+      entityType: "Payment",
+      entityId: result.orderNumber || result.id,
+      description: `Razorpay payment verified for order ${result.orderNumber} (₹${order.totalAmount})`,
+      actor: { id: user.id, name: user.name, email: user.email, role: "CUSTOMER" },
+      newValue: {
+        status: "PAID",
+        razorpayOrderId: razorpay_order_id,
+        razorpayPaymentId: razorpay_payment_id,
+        amount: order.totalAmount,
+      },
+      req: request,
+    });
+
     return NextResponse.json({
       success: true,
       message: "Payment verified and order confirmed.",
@@ -327,6 +360,15 @@ export async function POST(request: Request) {
     });
   } catch (error: unknown) {
     console.error("[Payment Verify Error]", error);
+    await recordAuditLog({
+      actionCategory: "PAYMENT_FINANCE",
+      action: "PAYMENT_VERIFICATION_FAILED",
+      entityType: "Payment",
+      entityId: user.id,
+      description: `Payment verification error: ${error instanceof Error ? error.message : "Unknown error"}`,
+      actor: { id: user.id, name: user.name, email: user.email, role: "CUSTOMER" },
+      req: request,
+    });
     return NextResponse.json(
       {
         success: false,

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
+import { LEARNING_HUB_URL } from "@/lib/externalLinks";
 import {
   Search,
   User,
@@ -955,45 +956,16 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
               </div>
 
-              {/* 5. Learning Hub */}
-              <div className="relative group py-1.5">
-                <Link
-                  href="/learning"
-                  className={`px-2.5 py-1.5 rounded-lg transition-colors inline-block ${
-                    pathname?.startsWith("/learning")
-                      ? "text-[#2563EB] font-bold bg-[#EFF6FF]"
-                      : "text-slate-700 hover:text-[#2563EB] hover:bg-slate-50"
-                  }`}
+              {/* 5. Learning Hub (External Redirect) */}
+              <div className="relative py-1.5">
+                <a
+                  href={LEARNING_HUB_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1.5 rounded-lg transition-colors inline-flex items-center gap-1 text-slate-700 hover:text-[#2563EB] hover:bg-slate-50"
                 >
                   <span>Learning Hub</span>
-                </Link>
-
-                {/* Dropdown */}
-                <div className="absolute top-full left-1/2 -translate-x-1/2 pt-1.5 opacity-0 translate-y-1 pointer-events-none group-hover:opacity-100 group-hover:translate-y-0 group-hover:pointer-events-auto transition-all duration-150 ease-out z-50">
-                  <div className="w-60 bg-white rounded-xl shadow-xl border border-slate-200/90 p-1.5 space-y-0.5 text-xs font-semibold text-slate-700 normal-case">
-                    <Link
-                      href="/learning?tab=internship"
-                      className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-[#EFF6FF] hover:text-[#2563EB] transition-colors group/sub"
-                    >
-                      <span>Internship Program</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover/sub:text-[#2563EB] group-hover/sub:translate-x-0.5 transition-all shrink-0" />
-                    </Link>
-                    <Link
-                      href="/learning?tab=workshops"
-                      className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-[#EFF6FF] hover:text-[#2563EB] transition-colors group/sub"
-                    >
-                      <span>Workshops</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover/sub:text-[#2563EB] group-hover/sub:translate-x-0.5 transition-all shrink-0" />
-                    </Link>
-                    <Link
-                      href="/learning?tab=certifications"
-                      className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-[#EFF6FF] hover:text-[#2563EB] transition-colors group/sub"
-                    >
-                      <span>Certifications</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover/sub:text-[#2563EB] group-hover/sub:translate-x-0.5 transition-all shrink-0" />
-                    </Link>
-                  </div>
-                </div>
+                </a>
               </div>
 
               {/* 6. About */}
@@ -1572,6 +1544,8 @@ export const Header: React.FC<HeaderProps> = ({
                       >
                         <Link
                           href={cat.href}
+                          prefetch={true}
+                          onMouseEnter={() => router.prefetch(cat.href)}
                           onClick={() => {
                             setCategoryDropdownOpen(false);
                             setHoveredCategorySlug(null);
@@ -1628,6 +1602,12 @@ export const Header: React.FC<HeaderProps> = ({
                         <Link
                           key={sub.slug}
                           href={`/categories/${activeCategory.slug}/${sub.slug}`}
+                          prefetch={true}
+                          onMouseEnter={() =>
+                            router.prefetch(
+                              `/categories/${activeCategory.slug}/${sub.slug}`,
+                            )
+                          }
                           onClick={() => {
                             setCategoryDropdownOpen(false);
                             setHoveredCategorySlug(null);

@@ -61,6 +61,83 @@ export async function GET(req: NextRequest) {
     const search = (searchParams.get("search") || "").trim().toLowerCase();
     const categoryFilter = (searchParams.get("category") || "").trim();
     const subcategoryFilter = (searchParams.get("subcategory") || "").trim();
+    const isLite =
+      searchParams.get("lite") === "1" || searchParams.get("lite") === "true";
+
+    // Fast lightweight projection for dropdown pickers (e.g. Stock Transfers modal)
+    if (isLite) {
+      const liteProducts = await db.product.findMany({
+        select: {
+          id: true,
+          name: true,
+          sku: true,
+          storeInventory: {
+            where: { storeId: storeRecord.id },
+            select: {
+              quantity: true,
+              reservedQuantity: true,
+            },
+          },
+          storeSettings: {
+            where: { storeId: storeRecord.id },
+            select: {
+              isEnabled: true,
+            },
+          },
+        },
+        orderBy: { name: "asc" },
+      });
+
+      let products = liteProducts
+        .filter((p) => {
+          const setting = p.storeSettings?.[0];
+          return setting ? setting.isEnabled : true;
+        })
+        .map((p) => {
+          const inv = p.storeInventory?.[0];
+          const available = Math.max(
+            0,
+            (inv?.quantity ?? 0) - (inv?.reservedQuantity ?? 0),
+          );
+          return {
+            id: p.id,
+            name: p.name,
+            sku: p.sku,
+            stock: available,
+            inStock: available > 0,
+          };
+        });
+
+      if (search) {
+        products = products.filter(
+          (p) =>
+            p.name.toLowerCase().includes(search) ||
+            p.sku.toLowerCase().includes(search),
+        );
+      }
+
+      return NextResponse.json(
+        {
+          success: true,
+          store: {
+            id: storeRecord.id,
+            code: storeRecord.code,
+            name: storeRecord.name,
+          },
+          products,
+          meta: {
+            storeId: storeRecord.code,
+            total: products.length,
+            lite: true,
+          },
+        },
+        {
+          headers: {
+            "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+          },
+        },
+      );
+    }
 
     const [dbProducts, dbCategories] = await Promise.all([
       db.product.findMany({
@@ -173,6 +250,9 @@ export async function GET(req: NextRequest) {
           price: unitPrice,
           basePrice: p.price,
           mrp: p.mrp ?? unitPrice,
+          purchasePrice: p.purchasePrice ?? null,
+          minSellingPrice: p.minSellingPrice ?? null,
+          maxDiscountPct: p.maxDiscountPct ?? null,
           gstRate: p.gstRate ?? 18,
           brand: p.brand,
           rating: p.rating ?? 4.9,

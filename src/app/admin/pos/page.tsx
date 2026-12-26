@@ -5,6 +5,7 @@ import Image from "next/image";
 import {
   Tablet,
   Search,
+  X,
   Plus,
   Minus,
   Trash2,
@@ -38,8 +39,11 @@ import {
   QrCode as QrCodeIcon,
   Wallet,
   Calendar,
+  AlertTriangle,
 } from "lucide-react";
 import { PRODUCTS, Product } from "@/data/mockData";
+import { evaluateLineDiscount, roundMoney } from "@/lib/discountGuard";
+import { DiscountSyncInputs } from "@/components/pos/DiscountSyncInputs";
 import { StoreAccessManager } from "@/components/admin/pos/StoreAccessManager";
 
 function formatDateOrNow(value?: string | number | Date): string {
@@ -114,6 +118,15 @@ interface POSCartItem {
   product: Product;
   quantity: number;
   unitPrice: number;
+  discountPct?: number;
+}
+
+type PosSalesChannel = "WALK_IN" | "B2B" | "PHONE_CALL";
+
+interface PosPricingMeta {
+  purchasePrice: number | null;
+  minSellingPrice: number | null;
+  maxDiscountPct: number | null;
 }
 
 export type StoreId = "RANCHI" | "PATNA" | "DELHI";
@@ -582,6 +595,7 @@ export default function WalkInPOSPage() {
   >("ranchi");
 
   // 6.2 Customer Information & 2.2 Customer Types State
+  const [salesChannel, setSalesChannel] = useState<PosSalesChannel>("WALK_IN");
   const [customerType, setCustomerType] =
     useState<CustomerType>("Walk-in Customer");
   const [customerName, setCustomerName] = useState("");
@@ -597,9 +611,22 @@ export default function WalkInPOSPage() {
   const [apiProducts, setApiProducts] = useState<
     Record<string, { availableQuantity: number }>
   >({});
+  const [productPricingMeta, setProductPricingMeta] = useState<
+    Record<string, PosPricingMeta>
+  >({});
   const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
   const [catalogCategories, setCatalogCategories] = useState<string[]>([]);
   const [catalogCategoryTree, setCatalogCategoryTree] = useState<CategoryTreeItem[]>([]);
+
+  // Below-floor Super Admin Approval workflow state
+  const [approvalModalOpen, setApprovalModalOpen] = useState(false);
+  const [approvalReason, setApprovalReason] = useState("");
+  const [submittingApproval, setSubmittingApproval] = useState(false);
+  const [activeApprovalId, setActiveApprovalId] = useState<string | null>(null);
+  const [approvalFeedback, setApprovalFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
 
   // Helper: get live stock for a product from API-fetched data
   const getLocalStock = (productId: string): number => {
@@ -608,6 +635,7 @@ export default function WalkInPOSPage() {
 
   // Search & Cart State
   const [searchQuery, setSearchQuery] = useState("");
+  const [inStockOnly, setInStockOnly] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("All");
   const [posCart, setPosCart] = useState<POSCartItem[]>([]);
@@ -727,6 +755,7 @@ export default function WalkInPOSPage() {
         const items = Array.isArray(data.products) ? data.products : Array.isArray(data.data) ? data.data : [];
         if (data?.success && items.length > 0) {
           const stockMap: Record<string, { availableQuantity: number }> = {};
+          const pricingMap: Record<string, PosPricingMeta> = {};
           interface PosApiItem {
             id: string;
             slug?: string;
@@ -738,6 +767,9 @@ export default function WalkInPOSPage() {
             subcategory?: string;
             price?: number;
             mrp?: number;
+            purchasePrice?: number | null;
+            minSellingPrice?: number | null;
+            maxDiscountPct?: number | null;
             description?: string;
             features?: string[];
             applications?: string[];
@@ -755,6 +787,14 @@ export default function WalkInPOSPage() {
           const syncedProducts: Product[] = (items as PosApiItem[]).map((item) => {
             const avail = Number(item.stock ?? item.availableQuantity ?? item.localStock ?? 0);
             stockMap[item.id] = { availableQuantity: avail };
+            pricingMap[item.id] = {
+              purchasePrice:
+                typeof item.purchasePrice === "number" ? item.purchasePrice : null,
+              minSellingPrice:
+                typeof item.minSellingPrice === "number" ? item.minSellingPrice : null,
+              maxDiscountPct:
+                typeof item.maxDiscountPct === "number" ? item.maxDiscountPct : null,
+            };
             const firstImg = item.images?.[0];
             const rawPrimary =
               (typeof firstImg === "object" ? firstImg?.url || firstImg?.imageUrl : firstImg) ||
@@ -824,6 +864,7 @@ export default function WalkInPOSPage() {
             };
           });
           setApiProducts(stockMap);
+          setProductPricingMeta(pricingMap);
           setCatalogProducts(syncedProducts);
           const apiCats = Array.isArray(data.categories)
             ? data.categories.filter((c: unknown): c is string => typeof c === "string" && c.trim().length > 0)
@@ -877,10 +918,28 @@ export default function WalkInPOSPage() {
     }
   };
 
-  // Calculations
-  const subtotal = posCart.reduce(
-    (sum, item) => sum + item.unitPrice * item.quantity,
-    0,
+  // Calculations with per-product negotiated discount & floor price guard
+  const evaluatedCartLines = posCart.map((item) => {
+    const meta = productPricingMeta[item.product.id];
+    const evalResult = evaluateLineDiscount({
+      listPrice: item.unitPrice,
+      discountPct: item.discountPct ?? 0,
+      quantity: item.quantity,
+      purchasePrice: meta?.purchasePrice ?? null,
+      minSellingPrice: meta?.minSellingPrice ?? null,
+    });
+    return { item, eval: evalResult };
+  });
+
+  const belowFloorLines = evaluatedCartLines.filter((l) => l.eval.isBelowFloor);
+  const totalDiscountAmount = roundMoney(
+    evaluatedCartLines.reduce((sum, l) => sum + l.eval.lineDiscountTotal, 0),
+  );
+  const totalEstimatedProfit = roundMoney(
+    evaluatedCartLines.reduce((sum, l) => sum + l.eval.lineNetProfit, 0),
+  );
+  const subtotal = roundMoney(
+    evaluatedCartLines.reduce((sum, l) => sum + l.eval.lineSellingTotal, 0),
   );
   const gstAmount = Math.round(subtotal * 0.18);
   const grandTotal = subtotal + gstAmount;
@@ -923,7 +982,8 @@ export default function WalkInPOSPage() {
     const matchesSubcategory =
       selectedSubcategory === "All" ||
       (p.subcategory || "").toLowerCase() === selectedSubcategory.toLowerCase();
-    return matchesSearch && matchesCategory && matchesSubcategory;
+    const matchesStock = !inStockOnly || getLocalStock(p.id) > 0;
+    return matchesSearch && matchesCategory && matchesSubcategory && matchesStock;
   });
 
   const handleAddToCart = (product: Product) => {
@@ -996,9 +1056,118 @@ export default function WalkInPOSPage() {
 
   const handleRemoveItem = (productId: string) => {
     setPosCart((prev) => prev.filter((item) => item.product.id !== productId));
+    setActiveApprovalId(null);
+  };
+
+  const handleUpdateDiscount = (productId: string, rawPct: string) => {
+    const parsed = rawPct === "" ? 0 : Number(rawPct);
+    const clamped = Number.isFinite(parsed)
+      ? Math.max(0, Math.min(100, parsed))
+      : 0;
+    setPosCart((prev) =>
+      prev.map((item) =>
+        item.product.id === productId
+          ? { ...item, discountPct: clamped }
+          : item,
+      ),
+    );
+    setActiveApprovalId(null);
+    setApprovalFeedback(null);
+  };
+
+  const handleResetLineToFloor = (productId: string, maxAllowedPct: number) => {
+    setPosCart((prev) =>
+      prev.map((item) =>
+        item.product.id === productId
+          ? { ...item, discountPct: maxAllowedPct }
+          : item,
+      ),
+    );
+    setActiveApprovalId(null);
+  };
+
+  const handleResetAllToFloor = () => {
+    setPosCart((prev) =>
+      prev.map((item) => {
+        const meta = productPricingMeta[item.product.id];
+        const evaluated = evaluateLineDiscount({
+          listPrice: item.unitPrice,
+          discountPct: item.discountPct ?? 0,
+          quantity: item.quantity,
+          purchasePrice: meta?.purchasePrice ?? null,
+          minSellingPrice: meta?.minSellingPrice ?? null,
+        });
+        return evaluated.isBelowFloor
+          ? { ...item, discountPct: evaluated.maxAllowedDiscountPct }
+          : item;
+      }),
+    );
+    setActiveApprovalId(null);
+    setApprovalFeedback(null);
+  };
+
+  const handleSubmitDiscountApproval = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (belowFloorLines.length === 0) return;
+    if (!approvalReason.trim()) {
+      setApprovalFeedback({
+        type: "error",
+        message: "Please provide a reason for the Super Admin approval request.",
+      });
+      return;
+    }
+
+    setSubmittingApproval(true);
+    setApprovalFeedback(null);
+    try {
+      const res = await fetch("/api/staff/discount-approvals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          salesChannel,
+          customerName: customerName || `${customerType}`,
+          customerPhone: customerPhone || undefined,
+          reason: approvalReason.trim(),
+          items: posCart.map((i) => ({
+            productId: i.product.id,
+            quantity: i.quantity,
+            discountPct: i.discountPct ?? 0,
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setApprovalFeedback({
+          type: "error",
+          message: data.message || "Failed to submit approval request.",
+        });
+        return;
+      }
+      setApprovalModalOpen(false);
+      setApprovalReason("");
+      setApprovalFeedback({
+        type: "success",
+        message: `Approval request submitted! Super Admin will review it in Discount Approvals. (Ref: ${String(data.data?.id || "").slice(-6).toUpperCase()})`,
+      });
+    } catch {
+      setApprovalFeedback({
+        type: "error",
+        message: "Network error submitting approval request.",
+      });
+    } finally {
+      setSubmittingApproval(false);
+    }
   };
 
   const handleCompleteSale = async () => {
+    if (belowFloorLines.length > 0 && !activeApprovalId) {
+      const first = belowFloorLines[0];
+      alert(
+        `Discounted price (₹${first.eval.discountedUnitPrice}) is below the allowed minimum price (₹${first.eval.floorPrice}) for "${first.item.product.name}". Reduce the discount to floor or request Super Admin approval.`,
+      );
+      return;
+    }
+
     if (remainingBalance > 0) {
       alert(
         `Cannot complete checkout. Remaining balance unpaid: ₹${remainingBalance.toLocaleString()}`,
@@ -1028,10 +1197,13 @@ export default function WalkInPOSPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           storeId: currentStoreId,
+          salesChannel,
+          discountApprovalRequestId: activeApprovalId || undefined,
           items: posCart.map((i) => ({
             productId: i.product.id,
             sku: i.product.sku,
             quantity: i.quantity,
+            discountPct: i.discountPct ?? 0,
           })),
           customerName: customerName || `${customerType}`,
           customerPhone: customerPhone || "0000000000",
@@ -1113,6 +1285,9 @@ export default function WalkInPOSPage() {
     setCompanyName("");
     setGstin("");
     setCompanyAddress("");
+    setActiveApprovalId(null);
+    setApprovalFeedback(null);
+    setSalesChannel("WALK_IN");
   };
 
   // -------------------------------------------------------------
@@ -1708,20 +1883,61 @@ export default function WalkInPOSPage() {
               {/* Left Catalogue Grid (Span 7) */}
               <div className="lg:col-span-7 space-y-4">
                 {/* Search & Category Filter */}
-                <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-xs space-y-3">
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      placeholder="Fast Scan SKU or Search (e.g. PRG-ARD-001, Raspberry Pi, Pixhawk)..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#00AEEF]"
-                    />
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <div className="relative flex-1 min-w-0">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        placeholder="Scan SKU or search product (press Enter to add)"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && searchQuery.trim()) {
+                            e.preventDefault();
+                            const firstInStock = filteredProducts.find(
+                              (p) => getLocalStock(p.id) > 0,
+                            );
+                            if (firstInStock) {
+                              handleAddToCart(firstInStock);
+                              setSearchQuery("");
+                            }
+                          }
+                        }}
+                        className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#005CA9] rounded-xl pl-10 pr-8 py-2.5 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#005CA9]/15 transition-all"
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery("")}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                          aria-label="Clear search"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setInStockOnly((v) => !v)}
+                      className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold border whitespace-nowrap transition-colors cursor-pointer shrink-0 inline-flex items-center justify-center gap-1.5 ${
+                        inStockOnly
+                          ? "bg-emerald-600 text-white border-emerald-600"
+                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          inStockOnly ? "bg-white" : "bg-emerald-500"
+                        }`}
+                      />
+                      <span>In Stock Only</span>
+                    </button>
                   </div>
 
                   {/* Category Pills (Synchronized with canonical Website/App DB parent categories) */}
-                  <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
+                  <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
                     {[
                       "All",
                       ...(catalogCategories.length > 0
@@ -1736,9 +1952,9 @@ export default function WalkInPOSPage() {
                           setSelectedCategory(cat);
                           setSelectedSubcategory("All");
                         }}
-                        className={`px-3 py-1.5 rounded-xl font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                           selectedCategory === cat
-                            ? "bg-[#00AEEF] text-white shadow-xs"
+                            ? "bg-[#0A0A5C] text-white"
                             : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                         }`}
                       >
@@ -1783,7 +1999,19 @@ export default function WalkInPOSPage() {
                 </div>
 
                 {/* Product Quick-Click Grid */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[600px] overflow-y-auto pr-1">
+                {filteredProducts.length === 0 ? (
+                  <div className="bg-white border border-slate-200 rounded-2xl py-12 text-center space-y-2">
+                    <p className="text-sm font-semibold text-slate-700">
+                      No matching products found
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {inStockOnly
+                        ? "Try turning off 'In Stock Only' or searching another SKU."
+                        : "Try a different keyword or category."}
+                    </p>
+                  </div>
+                ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[640px] overflow-y-auto pr-1">
                   {filteredProducts.map((product) => {
                     const storeStock = getLocalStock(product.id);
                     const isStoreAvailable = storeStock > 0;
@@ -1791,165 +2019,209 @@ export default function WalkInPOSPage() {
                     return (
                       <div
                         key={product.id}
-                        className={`bg-white border rounded-2xl p-3 hover:shadow-md transition-all flex flex-col justify-between group relative ${
+                        className={`bg-white border rounded-2xl p-3 transition-all flex flex-col justify-between group relative ${
                           isStoreAvailable
-                            ? "border-slate-200 hover:border-[#00AEEF]"
-                            : "border-red-200 bg-slate-50/60 opacity-75"
+                            ? "border-slate-200 hover:border-[#005CA9] hover:shadow-sm"
+                            : "border-slate-200/70 bg-slate-50/70 opacity-75"
                         }`}
                       >
                         <div
-                          className="cursor-pointer"
-                          onClick={() => handleAddToCart(product)}
+                          className={isStoreAvailable ? "cursor-pointer" : "cursor-not-allowed"}
+                          onClick={() => isStoreAvailable && handleAddToCart(product)}
                         >
                           <div className="relative h-24 w-full rounded-xl overflow-hidden bg-slate-50 mb-2">
                             <Image
                               src={product.image}
                               alt={product.name}
                               fill
-                              className="object-contain p-1"
+                              sizes="(max-width: 640px) 45vw, 200px"
+                              className="object-contain p-1.5"
                             />
                           </div>
-                          <div className="flex items-center justify-between gap-1 mb-0.5">
-                            <span className="text-[9px] font-mono font-bold text-slate-400 uppercase">
+                          <div className="flex items-center justify-between gap-1 mb-1">
+                            <span className="text-[10px] font-mono text-slate-400 truncate">
                               {product.sku}
                             </span>
                             <span
-                              className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded border ${
+                              className={`inline-flex items-center gap-1 text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
                                 isStoreAvailable
-                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                  : "bg-red-50 text-red-700 border-red-200"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-slate-200/80 text-slate-500"
                               }`}
                             >
-                              {isStoreAvailable
-                                ? `${selectedStore.toUpperCase()}: ${storeStock} in stock`
-                                : `${selectedStore.toUpperCase()}: OUT OF STOCK`}
+                              <span
+                                className={`w-1 h-1 rounded-full ${
+                                  isStoreAvailable ? "bg-emerald-500" : "bg-slate-400"
+                                }`}
+                              />
+                              {isStoreAvailable ? `${storeStock} left` : "Out"}
                             </span>
                           </div>
-                          <h3 className="text-xs font-bold text-slate-900 line-clamp-2 leading-tight group-hover:text-[#00AEEF]">
+                          <h3 className="text-xs font-semibold text-slate-900 line-clamp-2 leading-snug group-hover:text-[#005CA9] transition-colors">
                             {product.name}
                           </h3>
                         </div>
 
-                        <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
-                          <span className="text-xs font-extrabold text-slate-900">
-                            ₹{product.price.toLocaleString()}
+                        <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between">
+                          <span className="text-sm font-bold text-slate-900">
+                            ₹{product.price.toLocaleString("en-IN")}
                           </span>
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => handleAddToCart(product)}
-                              disabled={!isStoreAvailable}
-                              title={
-                                isStoreAvailable
-                                  ? "Add to Bill"
-                                  : "Out of Stock at this store"
-                              }
-                              className={`w-6 h-6 rounded-lg flex items-center justify-center transition-colors ${
-                                isStoreAvailable
-                                  ? "bg-[#00AEEF]/10 text-[#00AEEF] group-hover:bg-[#00AEEF] group-hover:text-white cursor-pointer"
-                                  : "bg-slate-100 text-slate-300 cursor-not-allowed"
-                              }`}
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleAddToCart(product)}
+                            disabled={!isStoreAvailable}
+                            title={
+                              isStoreAvailable
+                                ? "Add to Bill"
+                                : "Out of stock at this store"
+                            }
+                            className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                              isStoreAvailable
+                                ? "bg-[#0A0A5C]/8 text-[#0A0A5C] hover:bg-[#0A0A5C] hover:text-white cursor-pointer"
+                                : "bg-slate-100 text-slate-300 cursor-not-allowed"
+                            }`}
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Add</span>
+                          </button>
                         </div>
                       </div>
                     );
                   })}
                 </div>
+                )}
               </div>
 
               {/* Right Column: Customer Info, POS Cart & Split Payment Engine (Span 5) */}
               <div className="lg:col-span-5 space-y-4">
-                {/* 6.2 Customer Details & 2.2 Customer Types Form */}
-                <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
+                {/* Customer Details Card */}
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-xs font-black uppercase text-slate-900 flex items-center gap-1.5">
-                      <User className="w-4 h-4 text-[#00AEEF]" /> 1. Customer
-                      &amp; Tax Profile
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                      <User className="w-3.5 h-3.5 text-[#005CA9]" />
+                      <span>Customer Details</span>
                     </h2>
-                    <span className="text-[10px] font-bold text-slate-400">
-                      Section 2.2
+                    <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                      <Gift className="w-3 h-3" />+
+                      {
+                        calculateEarnedRewards(grandTotal, customerType)
+                          .coinsEarned
+                      }{" "}
+                      coins
                     </span>
                   </div>
 
-                  {/* 2.2 Customer Type Selection Pills */}
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-extrabold uppercase text-slate-400 block">
-                      Select Customer Type:
-                    </label>
-                    <div className="grid grid-cols-3 gap-1.5 text-[10px] font-extrabold">
+                  {/* Order Channel Selector (Sales Incentive Attribution) */}
+                  <div className="space-y-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                      Order Channel
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5 text-[11px] font-semibold">
                       {(
                         [
-                          "Walk-in Customer",
-                          "B2B Customer",
-                          "Registered Customer",
-                          "B2C Customer",
-                          "Guest Customer",
-                        ] as CustomerType[]
-                      ).map((t) => {
-                        const isSelected = customerType === t;
-
+                          { id: "WALK_IN", label: "Walk-in", Icon: Store },
+                          { id: "B2B", label: "B2B", Icon: ShoppingBag },
+                          { id: "PHONE_CALL", label: "Phone Call", Icon: Phone },
+                        ] as Array<{
+                          id: PosSalesChannel;
+                          label: string;
+                          Icon: React.ComponentType<{ className?: string }>;
+                        }>
+                      ).map(({ id, label, Icon }) => {
+                        const active = salesChannel === id;
                         return (
                           <button
-                            key={t}
+                            key={id}
                             type="button"
-                            onClick={() => setCustomerType(t)}
-                            className={`p-1.5 rounded-xl border text-center transition-all cursor-pointer truncate ${
-                              isSelected
-                                ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                            onClick={() => {
+                              setSalesChannel(id);
+                              if (id === "B2B") {
+                                setCustomerType("B2B Customer");
+                                setIsB2B(true);
+                              } else if (id === "WALK_IN" && customerType === "B2B Customer") {
+                                setCustomerType("Walk-in Customer");
+                              }
+                            }}
+                            className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl border transition-colors cursor-pointer ${
+                              active
+                                ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
                                 : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                             }`}
                           >
-                            {t.replace(" Customer", "")}
+                            <Icon className="w-3.5 h-3.5" />
+                            <span>{label}</span>
                           </button>
                         );
                       })}
                     </div>
                   </div>
 
-                  {/* Active Pricing & Rewards Banner */}
-                  <div className="p-2.5 rounded-2xl bg-[#00AEEF]/5 border border-[#00AEEF]/20 flex items-center justify-between text-[10px]">
-                    <span className="font-bold text-[#00AEEF] flex items-center gap-1">
-                      <BadgePercent className="w-3.5 h-3.5" />
+                  {/* Customer Type Pills */}
+                  <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                    {(
+                      [
+                        "Walk-in Customer",
+                        "B2B Customer",
+                        "Registered Customer",
+                        "B2C Customer",
+                        "Guest Customer",
+                      ] as CustomerType[]
+                    ).map((t) => {
+                      const isSelected = customerType === t;
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => setCustomerType(t)}
+                          className={`px-2.5 py-1.5 rounded-lg border transition-colors cursor-pointer ${
+                            isSelected
+                              ? "bg-[#0A0A5C] text-white border-[#0A0A5C]"
+                              : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                          }`}
+                        >
+                          {t.replace(" Customer", "")}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Active Pricing Label */}
+                  <div className="text-[11px] font-medium text-[#005CA9] flex items-center gap-1.5">
+                    <BadgePercent className="w-3.5 h-3.5 shrink-0" />
+                    <span>
                       {
                         CUSTOMER_TYPE_RULES[getCustomerTypeCode(customerType)]
                           .pricing.ruleName
                       }
-                    </span>
-                    <span className="text-emerald-700 font-extrabold flex items-center gap-1">
-                      <Gift className="w-3.5 h-3.5" />+
-                      {
-                        calculateEarnedRewards(grandTotal, customerType)
-                          .coinsEarned
-                      }{" "}
-                      Coins
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
-                      placeholder="Customer Name"
+                      placeholder="Full name"
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
-                      className="bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-semibold text-slate-800"
+                      className="bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#005CA9] rounded-xl px-3 py-2 text-xs font-medium text-slate-800 placeholder:text-slate-400 outline-none"
                     />
                     <input
                       type="tel"
-                      placeholder="Mobile (10 Digits)"
+                      maxLength={10}
+                      placeholder="10-digit mobile"
                       value={customerPhone}
-                      onChange={(e) => setCustomerPhone(e.target.value)}
-                      className="bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-semibold text-slate-800"
+                      onChange={(e) =>
+                        setCustomerPhone(e.target.value.replace(/\D/g, ""))
+                      }
+                      className="bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#005CA9] rounded-xl px-3 py-2 text-xs font-medium text-slate-800 placeholder:text-slate-400 outline-none"
                     />
                   </div>
 
                   <input
                     type="email"
-                    placeholder="Email for E-Invoice (e.g. buyer@gmail.com)"
+                    placeholder="Email for e-invoice (optional)"
                     value={customerEmail}
                     onChange={(e) => setCustomerEmail(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2 text-xs font-semibold text-slate-800"
+                    className="w-full bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#005CA9] rounded-xl px-3 py-2 text-xs font-medium text-slate-800 placeholder:text-slate-400 outline-none"
                   />
 
                   <div className="flex items-center justify-between pt-1">
@@ -2006,19 +2278,23 @@ export default function WalkInPOSPage() {
                   )}
                 </div>
 
-                {/* POS Cart Items */}
-                <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-xs space-y-3">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                    <h2 className="text-xs font-black uppercase text-slate-900 flex items-center gap-1.5">
-                      <ShoppingBag className="w-4 h-4 text-[#00AEEF]" /> 2. POS
-                      Cart ({posCart.length} items)
+                {/* Current Bill Card */}
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                      <ShoppingBag className="w-3.5 h-3.5 text-[#005CA9]" />
+                      <span>Current Bill</span>
+                      <span className="ml-1 px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">
+                        {posCart.length}
+                      </span>
                     </h2>
                     {posCart.length > 0 && (
                       <button
+                        type="button"
                         onClick={() => setPosCart([])}
-                        className="text-[10px] font-extrabold text-red-500 hover:underline cursor-pointer"
+                        className="text-[11px] font-semibold text-rose-500 hover:underline cursor-pointer"
                       >
-                        Clear All
+                        Clear
                       </button>
                     )}
                   </div>
@@ -2028,52 +2304,117 @@ export default function WalkInPOSPage() {
                       Scan items or click products on the left to add to bill.
                     </div>
                   ) : (
-                    <div className="space-y-2 max-h-48 overflow-y-auto pr-1 divide-y divide-slate-100">
-                      {posCart.map((item) => (
+                    <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                      {evaluatedCartLines.map(({ item, eval: ev }) => (
                         <div
                           key={item.product.id}
-                          className="pt-2 flex items-center justify-between gap-2 text-xs"
+                          className={`p-2.5 rounded-xl border space-y-2 text-xs transition-colors ${
+                            ev.isBelowFloor
+                              ? "bg-rose-50/70 border-rose-300"
+                              : "bg-slate-50/70 border-slate-200"
+                          }`}
                         >
-                          <div className="flex-1 truncate">
-                            <h4 className="font-extrabold text-slate-900 truncate">
-                              {item.product.name}
-                            </h4>
-                            <span className="text-[10px] text-slate-400 font-mono">
-                              ₹{item.unitPrice} each
-                            </span>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <h4 className="font-bold text-slate-900 truncate">
+                                {item.product.name}
+                              </h4>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-500 font-mono mt-0.5">
+                                <span>List: ₹{ev.listPrice.toLocaleString("en-IN")}</span>
+                                <span className="text-slate-600">
+                                  Buy: ₹{ev.purchasePrice.toLocaleString("en-IN")}
+                                </span>
+                                <span className="font-bold text-[#005CA9]">
+                                  Floor: ₹{ev.floorPrice.toLocaleString("en-IN")}
+                                  {ev.isUsingPurchaseFallback ? " (cost)" : ""}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateQuantity(item.product.id, -1)}
+                                className="w-5 h-5 rounded-md bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <span className="font-extrabold text-slate-800 w-5 text-center">
+                                {item.quantity}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateQuantity(item.product.id, 1)}
+                                className="w-5 h-5 rounded-md bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveItem(item.product.id)}
+                                className="text-slate-400 hover:text-rose-600 p-1 ml-0.5 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
 
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              onClick={() =>
-                                handleUpdateQuantity(item.product.id, -1)
+                          {/* Per-product Discount (% & ₹ synced) & Live Profit row */}
+                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+                            <DiscountSyncInputs
+                              listPrice={ev.listPrice}
+                              floorPrice={ev.floorPrice}
+                              discountPct={item.discountPct ?? 0}
+                              discountAmountPerUnit={ev.discountAmountPerUnit}
+                              maxAllowedDiscountPct={ev.maxAllowedDiscountPct}
+                              isBelowFloor={ev.isBelowFloor}
+                              focusBorderClass="focus:border-[#005CA9]"
+                              onChangeDiscountPct={(pct) =>
+                                handleUpdateDiscount(item.product.id, String(pct))
                               }
-                              className="w-5 h-5 rounded-md bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
-                            >
-                              <Minus className="w-3 h-3" />
-                            </button>
-                            <span className="font-extrabold text-slate-800 w-4 text-center">
-                              {item.quantity}
-                            </span>
-                            <button
-                              onClick={() =>
-                                handleUpdateQuantity(item.product.id, 1)
-                              }
-                              className="w-5 h-5 rounded-md bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => handleRemoveItem(item.product.id)}
-                              className="text-slate-400 hover:text-red-500 p-1 ml-1 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            />
+
+                            <div className="text-right shrink-0">
+                              <div className="font-black text-slate-900">
+                                ₹{ev.lineSellingTotal.toLocaleString("en-IN")}
+                                {ev.discountPct > 0 && (
+                                  <span className="ml-1 text-[10px] font-normal text-slate-500">
+                                    (@₹{ev.discountedUnitPrice})
+                                  </span>
+                                )}
+                              </div>
+                              <div
+                                className={`text-[10px] font-bold ${
+                                  ev.lineNetProfit >= 0
+                                    ? "text-emerald-700"
+                                    : "text-rose-600"
+                                }`}
+                              >
+                                Profit: ₹{ev.lineNetProfit.toLocaleString("en-IN")}
+                              </div>
+                            </div>
                           </div>
 
-                          <span className="font-black text-slate-900 w-16 text-right">
-                            ₹{(item.unitPrice * item.quantity).toLocaleString()}
-                          </span>
+                          {ev.isBelowFloor && (
+                            <div className="flex items-center justify-between gap-2 bg-rose-100/80 border border-rose-200 text-rose-800 rounded-lg px-2.5 py-1.5 text-[10px] font-semibold">
+                              <span className="flex items-center gap-1">
+                                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                Discounted ₹{ev.discountedUnitPrice} is below floor ₹{ev.floorPrice}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleResetLineToFloor(
+                                    item.product.id,
+                                    ev.maxAllowedDiscountPct,
+                                  )
+                                }
+                                className="underline font-bold hover:text-rose-950 shrink-0 cursor-pointer"
+                              >
+                                Reset
+                              </button>
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -2081,18 +2422,36 @@ export default function WalkInPOSPage() {
 
                   {/* Totals Summary */}
                   <div className="pt-3 border-t border-slate-200 space-y-1 text-xs">
+                    {totalDiscountAmount > 0 && (
+                      <div className="flex justify-between text-amber-700 font-semibold">
+                        <span>Total Negotiated Discount:</span>
+                        <span>-₹{totalDiscountAmount.toLocaleString("en-IN")}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-slate-500 font-medium">
                       <span>Subtotal (Net):</span>
-                      <span>₹{subtotal.toLocaleString()}</span>
+                      <span>₹{subtotal.toLocaleString("en-IN")}</span>
                     </div>
                     <div className="flex justify-between text-slate-500 font-medium">
                       <span>GST (18% Tax):</span>
-                      <span>₹{gstAmount.toLocaleString()}</span>
+                      <span>₹{gstAmount.toLocaleString("en-IN")}</span>
                     </div>
+                    {posCart.length > 0 && (
+                      <div
+                        className={`flex justify-between font-bold text-[11px] ${
+                          totalEstimatedProfit >= 0
+                            ? "text-emerald-700"
+                            : "text-rose-600"
+                        }`}
+                      >
+                        <span>Estimated Order Profit:</span>
+                        <span>₹{totalEstimatedProfit.toLocaleString("en-IN")}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-base font-black text-slate-900 pt-1 border-t border-slate-200">
                       <span>Total Order Amount:</span>
                       <span className="text-[#00AEEF]">
-                        ₹{grandTotal.toLocaleString()}
+                        ₹{grandTotal.toLocaleString("en-IN")}
                       </span>
                     </div>
                   </div>
@@ -2240,14 +2599,69 @@ export default function WalkInPOSPage() {
                     </div>
                   </div>
 
+                  {/* Floor Price Guard Alert & Approval Request Trigger */}
+                  {approvalFeedback && (
+                    <div
+                      className={`p-3 rounded-xl text-xs font-semibold border flex items-start gap-2 ${
+                        approvalFeedback.type === "success"
+                          ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                          : "bg-rose-50 text-rose-800 border-rose-200"
+                      }`}
+                    >
+                      {approvalFeedback.type === "success" ? (
+                        <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                      ) : (
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      )}
+                      <span>{approvalFeedback.message}</span>
+                    </div>
+                  )}
+
+                  {belowFloorLines.length > 0 && !activeApprovalId && (
+                    <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 space-y-2.5 text-xs">
+                      <div className="flex items-start gap-2 text-rose-800 font-semibold">
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>
+                          {belowFloorLines.length} item(s) discounted below allowed minimum price. Checkout is locked until you adjust discounts or get Super Admin approval.
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setApprovalModalOpen(true)}
+                          className="flex-1 bg-slate-900 hover:bg-black text-white font-bold py-2 px-3 rounded-xl text-[11px] transition-colors cursor-pointer"
+                        >
+                          Request Super Admin Approval
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleResetAllToFloor}
+                          className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold py-2 px-3 rounded-xl text-[11px] transition-colors cursor-pointer"
+                        >
+                          Reset All to Floor
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Complete Walk-in Order CTA */}
                   <button
-                    disabled={posCart.length === 0 || remainingBalance > 0}
+                    disabled={
+                      posCart.length === 0 ||
+                      remainingBalance > 0 ||
+                      (belowFloorLines.length > 0 && !activeApprovalId)
+                    }
                     onClick={handleCompleteSale}
                     className="w-full bg-[#00AEEF] hover:bg-[#0096D6] disabled:bg-slate-200 disabled:text-slate-400 text-white font-extrabold py-3.5 rounded-2xl text-xs uppercase tracking-wider transition-all shadow-lg shadow-[#00AEEF]/25 flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <CheckCircle2 className="w-4 h-4 text-[#FFC20E]" />
-                    <span>Complete Walk-in Sale & Generate Invoice</span>
+                    <span>
+                      {salesChannel === "PHONE_CALL"
+                        ? "Complete Phone Call Order & Generate Invoice"
+                        : salesChannel === "B2B"
+                          ? "Complete B2B Order & Generate Invoice"
+                          : "Complete Walk-in Sale & Generate Invoice"}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -2263,6 +2677,90 @@ export default function WalkInPOSPage() {
           initialOpenCreate={openCreateStoreMode}
           onStoresUpdated={setDynamicStores}
         />
+      )}
+
+      {/* Below-Floor Discount Super Admin Approval Modal */}
+      {approvalModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-lg p-6 space-y-4 animate-in zoom-in-95 duration-150">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">
+                  Request Super Admin Discount Approval
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Send this quote below floor price for one-time Super Admin review.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setApprovalModalOpen(false)}
+                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2 max-h-48 overflow-y-auto text-xs">
+              {belowFloorLines.map(({ item, eval: ev }) => (
+                <div
+                  key={item.product.id}
+                  className="flex items-center justify-between gap-2 pb-2 border-b last:border-b-0 last:pb-0 border-slate-200"
+                >
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-900 truncate">
+                      {item.product.name} (×{item.quantity})
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      List ₹{ev.listPrice} · Floor ₹{ev.floorPrice} · Cost ₹{ev.purchasePrice}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-bold text-rose-700">
+                      ₹{ev.discountedUnitPrice} ({ev.discountPct}% off)
+                    </p>
+                    <p className="text-[10px] font-semibold text-slate-600">
+                      Est. Profit: ₹{ev.lineNetProfit}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <form onSubmit={handleSubmitDiscountApproval} className="space-y-3">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">
+                  Reason for Below-Floor Discount *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={approvalReason}
+                  onChange={(e) => setApprovalReason(e.target.value)}
+                  placeholder="e.g. Regular institutional client ordering bulk robotics kits..."
+                  className="w-full rounded-xl border border-slate-200 p-3 text-xs text-slate-800 outline-none focus:border-[#005CA9]"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setApprovalModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingApproval}
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {submittingApproval ? "Submitting..." : "Submit Request"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Print-specific CSS: Print only the receipt, hide all dashboard UI */}

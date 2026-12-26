@@ -75,7 +75,8 @@ export const BrowsingHistorySection: React.FC<BrowsingHistorySectionProps> = ({
         }
       }
 
-      setProductsList(merged);
+      // Cap carousel DOM size for instant rendering and smooth scrolling
+      setProductsList(merged.slice(0, 18));
     };
 
     loadProducts();

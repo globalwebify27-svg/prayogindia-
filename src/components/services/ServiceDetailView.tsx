@@ -4,9 +4,20 @@ import React, { useState, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
-import { SERVICES_DATA } from "@/data/servicesData";
+import {
+  SERVICES_DATA,
+} from "@/data/servicesData";
+import {
+  EditableServiceContent,
+  hydrateServiceContent,
+} from "@/lib/servicesContentTypes";
 import { useUIStore } from "@/store/useUIStore";
 import { EmailOtpVerifier } from "@/components/common/EmailOtpVerifier";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
+import {
+  RequestQuoteButton,
+  WhatsAppButton,
+} from "@/components/common/ServiceActionButtons";
 import {
   CheckCircle2,
   AlertCircle,
@@ -32,12 +43,19 @@ import {
 
 interface ServiceDetailProps {
   slug: string;
+  initialService?: EditableServiceContent;
 }
 
-export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
+export const ServiceDetailView: React.FC<ServiceDetailProps> = ({
+  slug,
+  initialService,
+}) => {
   const service =
-    SERVICES_DATA.find((s) => s.slug === slug || s.id === slug) ||
-    SERVICES_DATA[0];
+    initialService ||
+    hydrateServiceContent(
+      SERVICES_DATA.find((s) => s.slug === slug || s.id === slug) ||
+        SERVICES_DATA[0],
+    );
 
   const openB2BModal = useUIStore((s) => s.openB2BModal);
   const [selectedGalleryImg, setSelectedGalleryImg] = useState<string | null>(
@@ -240,10 +258,10 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/70 pb-24 lg:pb-16 font-sans">
-      {/* ── Breadcrumb Bar ── */}
-      <div className="bg-white border-b border-slate-200/80 sticky top-0 z-30 shadow-2xs">
-        <div className="w-full px-3.5 sm:px-6 lg:px-8 xl:px-10 2xl:px-12 py-2.5 sm:py-3 flex items-center justify-between gap-2">
+    <div className="min-h-screen w-full overflow-x-hidden bg-white pb-24 lg:pb-20 font-sans">
+      {/* ── Breadcrumb Bar (Scrolls naturally with page) ── */}
+      <div className="border-b border-slate-100">
+        <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-12 py-3 flex items-center justify-between gap-2">
           <CategoryBreadcrumb
             items={[
               { label: "Services", href: "/services" },
@@ -252,7 +270,7 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
           />
           <Link
             href="/services"
-            className="text-[11px] sm:text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors flex items-center gap-1.5 shrink-0 bg-slate-100 hover:bg-slate-200/80 px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl"
+            className="text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors inline-flex items-center gap-1.5 shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span className="hidden xs:inline">All Services</span>
@@ -261,359 +279,280 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
         </div>
       </div>
 
-      <div className="w-full px-3.5 sm:px-6 lg:px-8 xl:px-10 2xl:px-12 pt-4 sm:pt-6 space-y-5 sm:space-y-6 lg:space-y-8">
-        {/* ── Executive Hero Card ── */}
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-0">
-            {/* Left: Headline, Key Value Props & Specs */}
-            <div className="lg:col-span-7 p-4 sm:p-7 lg:p-8 flex flex-col justify-between space-y-4 sm:space-y-6">
-              <div className="space-y-3 sm:space-y-4">
-                {/* Badges Strip */}
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-[#00AEEF] border border-blue-200/60">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#00AEEF] animate-pulse" />
-                    Turnkey Solution
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                    <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600" />
-                    NEP 2020 Aligned
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-700 border border-slate-200">
-                    <Award className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-600" />
-                    Govt & ATL Ready
-                  </span>
-                </div>
+      <div className="w-full px-4 sm:px-6 lg:px-10 xl:px-12 pt-8 sm:pt-12 space-y-12 sm:space-y-16">
+        {/* ── Clean Borderless Hero Section ── */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          {/* Left: Headline, Key Value Props & Specs */}
+          <div className="lg:col-span-7 flex flex-col justify-between space-y-6">
+            <div className="space-y-4">
+              <h1 className="text-3xl sm:text-4xl lg:text-[42px] font-semibold text-slate-900 tracking-tight leading-tight">
+                {service.name}
+              </h1>
 
-                {/* Title */}
-                <h1 className="text-xl sm:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight leading-snug sm:leading-tight">
-                  {service.name}
-                </h1>
-
-                {/* Description */}
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-xl font-medium">
-                  {service.shortDescription}
-                </p>
-              </div>
-
-              {/* 4 Key Specifications Metric Cards */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 pt-2 border-t border-slate-100">
-                <div className="bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 space-y-0.5 sm:space-y-1">
-                  <div className="flex items-center gap-1.5 text-slate-400 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">
-                    <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#00AEEF]" />
-                    <span>Timeline</span>
-                  </div>
-                  <div className="text-xs sm:text-sm font-black text-slate-900">
-                    7–14 Days
-                  </div>
-                  <div className="text-[10px] text-slate-500 font-medium">
-                    Turnkey Setup
-                  </div>
-                </div>
-
-                <div className="bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 space-y-0.5 sm:space-y-1">
-                  <div className="flex items-center gap-1.5 text-slate-400 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">
-                    <Cpu className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-blue-600" />
-                    <span>Hardware</span>
-                  </div>
-                  <div className="text-xs sm:text-sm font-black text-slate-900">
-                    OEM Direct
-                  </div>
-                  <div className="text-[10px] text-slate-500 font-medium">
-                    Lab Grade
-                  </div>
-                </div>
-
-                <div className="bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 space-y-0.5 sm:space-y-1">
-                  <div className="flex items-center gap-1.5 text-slate-400 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">
-                    <GraduationCap className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-purple-600" />
-                    <span>Training</span>
-                  </div>
-                  <div className="text-xs sm:text-sm font-black text-slate-900">
-                    Certified
-                  </div>
-                  <div className="text-[10px] text-slate-500 font-medium">
-                    Educator Master
-                  </div>
-                </div>
-
-                <div className="bg-slate-50 border border-slate-200/70 rounded-xl p-2.5 space-y-0.5 sm:space-y-1">
-                  <div className="flex items-center gap-1.5 text-slate-400 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider">
-                    <ShieldCheck className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600" />
-                    <span>Warranty</span>
-                  </div>
-                  <div className="text-xs sm:text-sm font-black text-slate-900">
-                    1-Year AMC
-                  </div>
-                  <div className="text-[10px] text-slate-500 font-medium">
-                    On-Site Support
-                  </div>
-                </div>
-              </div>
-
-              {/* Action Buttons Strip */}
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1 sm:pt-2">
-                <button
-                  type="button"
-                  onClick={handleOpenQuotation}
-                  className="flex-1 sm:flex-initial bg-[#0B132B] hover:bg-[#00AEEF] text-white px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer active:scale-95"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Request Quote</span>
-                </button>
-
-                <a
-                  href={`https://wa.me/918709789641?text=${whatsappMessage}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-700 text-white px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer active:scale-95"
-                >
-                  <MessageSquare className="w-3.5 h-3.5 fill-white" />
-                  <span>WhatsApp</span>
-                </a>
-
-                <a
-                  href="tel:+918709789641"
-                  className="hidden sm:flex text-xs font-bold text-slate-700 hover:text-slate-900 items-center gap-1.5 px-3 py-2 rounded-xl hover:bg-slate-100 transition-colors"
-                >
-                  <Phone className="w-3.5 h-3.5 text-slate-400" />
-                  <span>+91 87097 89641</span>
-                </a>
-              </div>
-            </div>
-
-            {/* Right: Feature Image Card */}
-            <div className="lg:col-span-5 relative h-52 sm:h-72 lg:h-auto min-h-0 lg:min-h-full bg-slate-100 overflow-hidden border-t lg:border-t-0 lg:border-l border-slate-200">
-              <Image
-                src={service.bannerImage || service.image}
-                alt={service.name}
-                fill
-                priority
-                className="object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent flex items-end p-3.5 sm:p-5">
-                <div className="bg-white/95 backdrop-blur-md rounded-xl p-2.5 sm:p-3 border border-white/40 shadow-sm flex items-center gap-2.5">
-                  <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#00AEEF] text-white flex items-center justify-center shrink-0">
-                    <Wrench className="w-3.5 h-3.5" />
-                  </div>
-                  <div>
-                    <span className="text-[9px] font-bold uppercase text-slate-500 tracking-wider block">
-                      Turnkey Deployment
-                    </span>
-                    <span className="text-[11px] sm:text-xs font-bold text-slate-900">
-                      Official Prayog India Setup
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ── 2-Column Section: Service Content & Interactive Quotation Desk ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 lg:gap-8 items-start">
-          {/* Left Column (7 cols): Clean Modular Content Architecture */}
-          <div className="lg:col-span-7 space-y-4 sm:space-y-6">
-            {/* Card 1: Scope & Overview */}
-            <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-7 border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
-              <div className="flex items-center gap-2">
-                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-[#00AEEF] bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200/60">
-                  Service Scope
-                </span>
-              </div>
-              <h2 className="text-base sm:text-xl font-bold text-slate-900 tracking-tight">
-                Turnkey Architecture & Lab Scope
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-medium">
-                {service.description || service.shortDescription}
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
+                {service.shortDescription}
               </p>
 
-              <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 flex items-start gap-2.5 mt-2 sm:mt-4">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <div className="text-[11px] sm:text-xs text-slate-700 leading-relaxed">
-                  <span className="font-bold text-slate-900">
-                    Full Compliance Guarantee:{" "}
-                  </span>
-                  Turnkey installations adhere to CBSE/ICSE STEM guidelines,
-                  National Education Policy (NEP 2020), and ISO-certified
-                  electrical ESD safety protocols.
-                </div>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-slate-500 pt-1">
+                {service.highlights.map((label, idx) => {
+                  const Icon =
+                    idx === 0 ? ShieldCheck : idx === 1 ? Award : Wrench;
+                  const color =
+                    idx === 0
+                      ? "text-emerald-600"
+                      : idx === 1
+                        ? "text-slate-500"
+                        : "text-[#005CA9]";
+                  return (
+                    <span
+                      key={`${label}-${idx}`}
+                      className="inline-flex items-center gap-1.5"
+                    >
+                      <Icon className={`w-3.5 h-3.5 ${color} stroke-[1.75]`} />
+                      <span>{label}</span>
+                    </span>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Card 2: Deliverables & Inclusions */}
-            <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-7 border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200/60 block w-fit mb-1">
-                    Deliverables & Inclusions
+            {/* 4 Key Metrics Strip (Hairline top divider, no boxes) */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-5 pt-6 border-t border-slate-200">
+              {service.metrics.map((metric, idx) => {
+                const Icon =
+                  idx === 0
+                    ? Clock
+                    : idx === 1
+                      ? Cpu
+                      : idx === 2
+                        ? GraduationCap
+                        : ShieldCheck;
+                const iconColor =
+                  idx === 3 ? "text-emerald-600" : "text-[#005CA9]";
+                return (
+                  <div key={`${metric.label}-${idx}`} className="space-y-1">
+                    <div className="flex items-center gap-1.5 text-slate-400 text-[11px] font-medium uppercase tracking-wider">
+                      <Icon
+                        className={`w-3.5 h-3.5 ${iconColor} stroke-[1.75]`}
+                      />
+                      <span>{metric.label}</span>
+                    </div>
+                    <div className="text-sm sm:text-base font-semibold text-slate-900">
+                      {metric.value}
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {metric.sublabel}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Action Buttons Strip (Desktop only — mobile uses single sticky bottom bar) */}
+            <div className="hidden lg:flex items-center gap-3 pt-1">
+              <RequestQuoteButton onClick={handleOpenQuotation} />
+              <WhatsAppButton
+                href={`https://wa.me/${service.whatsappNumber}?text=${whatsappMessage}`}
+              />
+              <a
+                href={`tel:${service.helplinePhone}`}
+                className="inline-flex text-xs font-medium text-slate-700 hover:text-[#005CA9] items-center gap-1.5 px-2 py-2 transition-colors whitespace-nowrap"
+              >
+                <Phone className="w-3.5 h-3.5 text-slate-400 stroke-[1.75]" />
+                <span>{service.helplinePhone}</span>
+              </a>
+            </div>
+          </div>
+
+          {/* Right: Clean Rounded Feature Image (No outer border) */}
+          <div className="lg:col-span-5 relative aspect-[4/3] lg:aspect-[5/4] w-full rounded-2xl bg-slate-100 overflow-hidden">
+            <Image
+              src={service.bannerImage || service.image}
+              alt={service.name}
+              fill
+              priority
+              sizes="(max-width: 1024px) 100vw, 42vw"
+              className="object-cover"
+            />
+          </div>
+        </section>
+
+        {/* ── Single-Scroll 2-Column Layout (Zero Card Borders, Zero Sticky Columns) ── */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start border-t border-slate-200 pt-10 sm:pt-12">
+          {/* Left Column (7 cols): Borderless Editorial Content */}
+          <div className="lg:col-span-7 space-y-12">
+            {/* 1. Scope & Overview */}
+            <section className="space-y-4">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500 block">
+                Service Scope
+              </span>
+              <h2 className="text-2xl font-semibold text-slate-900 tracking-tight">
+                {service.scopeHeading}
+              </h2>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                {service.description || service.shortDescription}
+              </p>
+              {service.complianceNote && (
+                <div className="flex items-start gap-2.5 pt-2 text-xs sm:text-sm text-slate-700">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5 stroke-[1.75]" />
+                  <span>
+                    <strong className="font-semibold text-slate-900">
+                      Full Compliance Guarantee:{" "}
+                    </strong>
+                    {service.complianceNote}
                   </span>
-                  <h2 className="text-base sm:text-xl font-bold text-slate-900 tracking-tight">
-                    What is Included in this Setup
+                </div>
+              )}
+            </section>
+
+            {/* 2. Deliverables & Inclusions */}
+            <section className="border-t border-slate-200 pt-10 space-y-5">
+              <div className="flex items-baseline justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500 block mb-1">
+                    Deliverables &amp; Inclusions
+                  </span>
+                  <h2 className="text-2xl font-semibold text-slate-900 tracking-tight">
+                    {service.deliverablesHeading}
                   </h2>
                 </div>
-                <span className="text-[11px] font-semibold text-slate-400 hidden sm:block shrink-0">
-                  {service.features.length} Items Included
+                <span className="text-xs text-slate-400 hidden sm:block shrink-0">
+                  {service.features.length} items
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3.5">
                 {service.features.map((feat, idx) => (
-                  <div
-                    key={idx}
-                    className="p-2.5 sm:p-3 rounded-xl bg-slate-50 border border-slate-200/80 hover:bg-slate-100/70 transition-colors flex items-start gap-2.5"
-                  >
-                    <div className="w-5 h-5 rounded-md bg-blue-100 text-[#00AEEF] flex items-center justify-center shrink-0 mt-0.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-blue-700" />
-                    </div>
-                    <span className="text-xs font-semibold text-slate-800 leading-snug">
+                  <div key={idx} className="flex items-start gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#005CA9] shrink-0 mt-0.5 stroke-[1.75]" />
+                    <span className="text-sm text-slate-800 leading-snug">
                       {feat}
                     </span>
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
 
-            {/* Card 3: 4-Stage Setup Process */}
-            <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-7 border border-slate-200/90 shadow-xs space-y-3.5 sm:space-y-4">
+            {/* 3. 4-Stage Setup Process */}
+            <section className="border-t border-slate-200 pt-10 space-y-6">
               <div>
-                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200/60 block w-fit mb-1">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500 block mb-1">
                   Implementation Workflow
                 </span>
-                <h2 className="text-base sm:text-xl font-bold text-slate-900 tracking-tight">
-                  4-Stage Turnkey Deployment Roadmap
+                <h2 className="text-2xl font-semibold text-slate-900 tracking-tight">
+                  {service.roadmapHeading}
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-                {[
-                  {
-                    step: "01",
-                    title: "Space Audit & Layout Plan",
-                    desc: "Site survey, electrical load review, CAD workbench floor layout design.",
-                    icon: Layers,
-                  },
-                  {
-                    step: "02",
-                    title: "Hardware Dispatch & Staging",
-                    desc: "Dispatch of OEM robotics kits, microcontrollers, ESD tools, and test gear.",
-                    icon: Cpu,
-                  },
-                  {
-                    step: "03",
-                    title: "On-Site Lab Installation",
-                    desc: "Assembly of modular benches, 3D printers, workstations, and safety systems.",
-                    icon: Wrench,
-                  },
-                  {
-                    step: "04",
-                    title: "Faculty Training & Handover",
-                    desc: "Hands-on educator training workshops, curriculum handoff, and AMC start.",
-                    icon: GraduationCap,
-                  },
-                ].map((item, idx) => {
-                  const StepIcon = item.icon;
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
+                {service.roadmapSteps.map((item, idx) => {
+                  const StepIcon =
+                    idx === 0
+                      ? Layers
+                      : idx === 1
+                        ? Cpu
+                        : idx === 2
+                          ? Wrench
+                          : GraduationCap;
                   return (
                     <div
                       key={idx}
-                      className="p-3 sm:p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5 hover:border-slate-300 transition-colors"
+                      className="border-t border-slate-100 pt-4 space-y-1.5"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="inline-block text-[9px] sm:text-[10px] font-bold text-blue-700 bg-blue-100/70 px-2 py-0.5 rounded-md">
-                          Step {item.step}
+                      <div className="flex items-center justify-between text-slate-400">
+                        <span className="text-xs font-semibold text-[#005CA9]">
+                          {item.step}
                         </span>
-                        <StepIcon className="w-3.5 h-3.5 text-slate-400" />
+                        <StepIcon className="w-4 h-4 stroke-[1.5]" />
                       </div>
-                      <h3 className="text-xs font-bold text-slate-900">
+                      <h3 className="text-sm font-semibold text-slate-900">
                         {item.title}
                       </h3>
-                      <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                         {item.desc}
                       </p>
                     </div>
                   );
                 })}
               </div>
-            </div>
+            </section>
 
-            {/* Card 4: Applicable For / Institutional Scope */}
-            <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-7 border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
+            {/* 4. Applicable For / Institutional Scope */}
+            <section className="border-t border-slate-200 pt-10 space-y-5">
               <div>
-                <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200 block w-fit mb-1">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500 block mb-1">
                   Institutional Scope
                 </span>
-                <h2 className="text-base sm:text-xl font-bold text-slate-900 tracking-tight">
-                  Applicable For Academic & Maker Tiers
+                <h2 className="text-2xl font-semibold text-slate-900 tracking-tight">
+                  {service.applicationsHeading}
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3">
                 {service.applications.map((app, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-slate-800 text-xs font-semibold"
+                    className="flex items-center gap-2.5 text-slate-800 text-sm"
                   >
-                    <div className="w-1.5 h-1.5 rounded-full bg-[#00AEEF] shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#005CA9] shrink-0" />
                     <span>{app}</span>
                   </div>
                 ))}
               </div>
-            </div>
+            </section>
 
-            {/* Card 5: Gallery / Reference Installations */}
+            {/* 5. Gallery / Reference Installations */}
             {service.gallery && service.gallery.length > 0 && (
-              <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-7 border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
+              <section className="border-t border-slate-200 pt-10 space-y-5">
+                <div className="flex items-baseline justify-between gap-2 flex-wrap">
                   <div>
-                    <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-200/60 block w-fit mb-1">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500 block mb-1">
                       Visual Proof
                     </span>
-                    <h2 className="text-base sm:text-xl font-bold text-slate-900 tracking-tight">
-                      Photos of Reference Installations
+                    <h2 className="text-2xl font-semibold text-slate-900 tracking-tight">
+                      {service.galleryHeading}
                     </h2>
                   </div>
-                  <span className="text-[11px] font-semibold text-slate-400">
-                    Tap to zoom
-                  </span>
+                  <span className="text-xs text-slate-400">Tap to zoom</span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
                   {service.gallery.map((img, idx) => (
                     <div
                       key={idx}
                       onClick={() => setSelectedGalleryImg(img)}
-                      className="relative h-28 sm:h-36 rounded-xl sm:rounded-2xl overflow-hidden bg-slate-100 cursor-pointer group border border-slate-200 shadow-2xs"
+                      className="relative h-32 sm:h-40 rounded-xl overflow-hidden bg-slate-100 cursor-pointer group"
                     >
                       <Image
                         src={img}
                         alt={`Installation reference photo ${idx + 1}`}
                         fill
+                        sizes="(max-width: 640px) 50vw, 20vw"
                         className="object-cover group-hover:scale-105 transition-transform duration-300"
                       />
-                      <div className="absolute inset-0 bg-slate-950/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                        <Maximize2 className="w-4 h-4 sm:w-5 sm:h-5 drop-shadow-md" />
+                      <div className="absolute inset-0 bg-slate-950/25 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                        <Maximize2 className="w-4 h-4 sm:w-5 sm:h-5" />
                       </div>
                     </div>
                   ))}
                 </div>
-              </div>
+              </section>
             )}
           </div>
 
-          {/* Right Column (5 cols): Sticky Institutional Quotation Desk */}
-          <div ref={formRef} id="quotation-form" className="lg:col-span-5 sticky top-20 space-y-4">
-            <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200 shadow-xs space-y-4">
+          {/* Right Column (5 cols): Flat Borderless Quotation Form (Scrolls naturally) */}
+          <div ref={formRef} id="quotation-form" className="lg:col-span-5 space-y-6">
+            <div className="bg-slate-50/80 rounded-2xl p-5 sm:p-7 space-y-5">
               {/* Header */}
-              <div className="border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200/60">
-                    Institutional Sales Desk
-                  </span>
-                </div>
-                <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                  Request Official Quotation
+              <div className="border-b border-slate-200/80 pb-4">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-[#005CA9] block mb-1">
+                  Institutional Sales Desk
+                </span>
+                <h3 className="text-xl font-semibold text-slate-900 tracking-tight">
+                  {service.quoteHeading}
                 </h3>
-                <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5">
-                  Get custom itemized BOQ, curriculum plan & institutional pricing schedule.
+                <p className="text-xs text-slate-500 mt-1">
+                  {service.quoteSubtitle}
                 </p>
               </div>
 
@@ -638,15 +577,15 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
                       <input
                         ref={institutionInputRef}
                         type="text"
-                        placeholder="e.g. St. Xavier's School / IIT / ABC Academy"
+                        placeholder="Enter institution or organization name"
                         value={formOrg}
                         onChange={(e) => handleChange("org", e.target.value, setFormOrg)}
                         onBlur={() => handleBlur("org", formOrg)}
                         aria-invalid={!!(touched.org && fieldErrors.org)}
-                        className={`w-full pl-9 pr-3 py-2 rounded-lg border font-medium transition-all text-xs placeholder:text-slate-400 outline-none ${
+                        className={`w-full pl-9 pr-3 py-2.5 rounded-lg border font-medium transition-all text-xs placeholder:text-slate-400 placeholder:font-normal outline-none ${
                           touched.org && fieldErrors.org
                             ? "border-rose-400 bg-rose-50/20 text-slate-900 focus:ring-2 focus:ring-rose-400"
-                            : "bg-slate-50 text-slate-900 border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#00AEEF] focus:bg-white"
+                            : "bg-white text-slate-900 border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#005CA9]/20 focus:border-[#005CA9]"
                         }`}
                       />
                     </div>
@@ -670,15 +609,15 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
                       <input
                         ref={nameInputRef}
                         type="text"
-                        placeholder="Dr. / Prof. / Principal Name"
+                        placeholder="Enter full name"
                         value={formName}
                         onChange={(e) => handleChange("name", e.target.value, setFormName)}
                         onBlur={() => handleBlur("name", formName)}
                         aria-invalid={!!(touched.name && fieldErrors.name)}
-                        className={`w-full pl-9 pr-3 py-2 rounded-lg border font-medium transition-all text-xs placeholder:text-slate-400 outline-none ${
+                        className={`w-full pl-9 pr-3 py-2.5 rounded-lg border font-medium transition-all text-xs placeholder:text-slate-400 placeholder:font-normal outline-none ${
                           touched.name && fieldErrors.name
                             ? "border-rose-400 bg-rose-50/20 text-slate-900 focus:ring-2 focus:ring-rose-400"
-                            : "bg-slate-50 text-slate-900 border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#00AEEF] focus:bg-white"
+                            : "bg-white text-slate-900 border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#005CA9]/20 focus:border-[#005CA9]"
                         }`}
                       />
                     </div>
@@ -690,89 +629,88 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
                     )}
                   </div>
 
-                  {/* Contact Number & Email in 2 columns */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block font-bold text-slate-700 text-[10px] sm:text-[11px] uppercase tracking-wider mb-1">
-                        Phone / WhatsApp <span className="text-rose-500">*</span>
-                      </label>
-                      <div className={`flex rounded-lg border overflow-hidden transition-all ${
-                        touched.phone && fieldErrors.phone
-                          ? "border-rose-400 bg-rose-50/20 ring-2 ring-rose-400"
-                          : "border-slate-200 focus-within:ring-2 focus-within:ring-[#00AEEF] focus-within:border-[#00AEEF]"
-                      }`}>
-                        <span className="bg-slate-100 text-slate-500 font-bold px-2.5 py-2 border-r border-slate-200 flex items-center select-none text-xs shrink-0">
-                          <Phone className="w-3 h-3 text-slate-400 mr-1.5" />
-                          +91
-                        </span>
-                        <input
-                          ref={phoneInputRef}
-                          type="tel"
-                          inputMode="numeric"
-                          maxLength={10}
-                          placeholder="9876543210"
-                          value={formPhone}
-                          onChange={(e) => {
-                            const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 10);
-                            handleChange("phone", digitsOnly, setFormPhone);
-                          }}
-                          onBlur={() => handleBlur("phone", formPhone)}
-                          aria-invalid={!!(touched.phone && fieldErrors.phone)}
-                          className="w-full px-3 py-2 bg-slate-50 text-slate-900 font-medium transition-all text-xs placeholder:text-slate-400 outline-none focus:bg-white"
-                        />
-                      </div>
-                      {touched.phone && fieldErrors.phone && (
-                        <p className="text-[11px] text-rose-600 font-semibold flex items-center gap-1 mt-1 animate-in fade-in">
-                          <AlertCircle className="w-3 h-3 shrink-0" />
-                          <span>{fieldErrors.phone}</span>
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label className="block font-bold text-slate-700 text-[10px] sm:text-[11px] uppercase tracking-wider mb-1">
-                        Email Address <span className="text-rose-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Mail className={`w-3.5 h-3.5 absolute left-3 top-2.5 transition-colors ${
-                          touched.email && fieldErrors.email ? "text-rose-500" : "text-slate-400"
-                        }`} />
-                        <input
-                          ref={emailInputRef}
-                          type="email"
-                          placeholder="principal@school.edu"
-                          value={formEmail}
-                          onChange={(e) => handleChange("email", e.target.value, setFormEmail)}
-                          onBlur={() => handleBlur("email", formEmail)}
-                          aria-invalid={!!(touched.email && fieldErrors.email)}
-                          className={`w-full pl-9 pr-3 py-2 rounded-lg border font-medium transition-all text-xs placeholder:text-slate-400 outline-none ${
-                            touched.email && fieldErrors.email
-                              ? "border-rose-400 bg-rose-50/20 text-slate-900 focus:ring-2 focus:ring-rose-400"
-                              : "bg-slate-50 text-slate-900 border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#00AEEF] focus:bg-white"
-                          }`}
-                        />
-                      </div>
-                      {touched.email && fieldErrors.email && (
-                        <p className="text-[11px] text-rose-600 font-semibold flex items-center gap-1 mt-1 animate-in fade-in">
-                          <AlertCircle className="w-3 h-3 shrink-0" />
-                          <span>{fieldErrors.email}</span>
-                        </p>
-                      )}
-                      <EmailOtpVerifier
-                        email={formEmail}
-                        isVerified={Boolean(emailVerificationToken)}
-                        verifiedEmail={verifiedEmail}
-                        onVerified={(token, vEmail) => {
-                          setEmailVerificationToken(token);
-                          setVerifiedEmail(vEmail);
-                          setFormError(null);
+                  {/* Contact Number (Full Width) */}
+                  <div>
+                    <label className="block font-bold text-slate-700 text-[10px] sm:text-[11px] uppercase tracking-wider mb-1">
+                      Phone / WhatsApp <span className="text-rose-500">*</span>
+                    </label>
+                    <div className={`flex rounded-lg border overflow-hidden transition-all ${
+                      touched.phone && fieldErrors.phone
+                        ? "border-rose-400 bg-rose-50/20 ring-2 ring-rose-400"
+                        : "border-slate-200 bg-white focus-within:ring-2 focus-within:ring-[#005CA9]/20 focus-within:border-[#005CA9]"
+                    }`}>
+                      <span className="bg-slate-100/80 text-slate-600 font-semibold px-3 py-2.5 border-r border-slate-200 flex items-center select-none text-xs shrink-0">
+                        <Phone className="w-3 h-3 text-slate-400 mr-1.5" />
+                        +91
+                      </span>
+                      <input
+                        ref={phoneInputRef}
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        placeholder="Enter 10-digit mobile number"
+                        value={formPhone}
+                        onChange={(e) => {
+                          const digitsOnly = e.target.value.replace(/\D/g, "").slice(0, 10);
+                          handleChange("phone", digitsOnly, setFormPhone);
                         }}
-                        onReset={() => {
-                          setEmailVerificationToken(null);
-                          setVerifiedEmail(null);
-                        }}
+                        onBlur={() => handleBlur("phone", formPhone)}
+                        aria-invalid={!!(touched.phone && fieldErrors.phone)}
+                        className="w-full px-3 py-2.5 bg-white text-slate-900 font-medium transition-all text-xs placeholder:text-slate-400 placeholder:font-normal outline-none"
                       />
                     </div>
+                    {touched.phone && fieldErrors.phone && (
+                      <p className="text-[11px] text-rose-600 font-semibold flex items-center gap-1 mt-1 animate-in fade-in">
+                        <AlertCircle className="w-3 h-3 shrink-0" />
+                        <span>{fieldErrors.phone}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Email Address (Full Width for clean OTP verification row) */}
+                  <div>
+                    <label className="block font-bold text-slate-700 text-[10px] sm:text-[11px] uppercase tracking-wider mb-1">
+                      Email Address <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <Mail className={`w-3.5 h-3.5 absolute left-3 top-3 transition-colors ${
+                        touched.email && fieldErrors.email ? "text-rose-500" : "text-slate-400"
+                      }`} />
+                      <input
+                        ref={emailInputRef}
+                        type="email"
+                        placeholder="Enter official email address"
+                        value={formEmail}
+                        onChange={(e) => handleChange("email", e.target.value, setFormEmail)}
+                        onBlur={() => handleBlur("email", formEmail)}
+                        aria-invalid={!!(touched.email && fieldErrors.email)}
+                        className={`w-full pl-9 pr-3 py-2.5 rounded-lg border font-medium transition-all text-xs placeholder:text-slate-400 placeholder:font-normal outline-none ${
+                          touched.email && fieldErrors.email
+                            ? "border-rose-400 bg-rose-50/20 text-slate-900 focus:ring-2 focus:ring-rose-400"
+                            : "bg-white text-slate-900 border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#005CA9]/20 focus:border-[#005CA9]"
+                        }`}
+                      />
+                    </div>
+                    {touched.email && fieldErrors.email && (
+                      <p className="text-[11px] text-rose-600 font-semibold flex items-center gap-1 mt-1 animate-in fade-in">
+                        <AlertCircle className="w-3 h-3 shrink-0" />
+                        <span>{fieldErrors.email}</span>
+                      </p>
+                    )}
+                    <EmailOtpVerifier
+                      email={formEmail}
+                      isVerified={Boolean(emailVerificationToken)}
+                      verifiedEmail={verifiedEmail}
+                      onVerified={(token, vEmail) => {
+                        setEmailVerificationToken(token);
+                        setVerifiedEmail(vEmail);
+                        setFormError(null);
+                      }}
+                      onReset={() => {
+                        setEmailVerificationToken(null);
+                        setVerifiedEmail(null);
+                      }}
+                    />
                   </div>
 
                   {/* Notes (Optional) */}
@@ -791,14 +729,14 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
                       <FileText className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
                       <textarea
                         rows={2}
-                        placeholder="Estimated budget, student batch size, space dimensions..."
+                        placeholder="Share your requirements, batch size, or timeline"
                         value={formNotes}
                         onChange={(e) => handleChange("notes", e.target.value, setFormNotes)}
                         onBlur={() => handleBlur("notes", formNotes)}
-                        className={`w-full pl-9 pr-3 py-2 rounded-lg border font-medium transition-all text-xs placeholder:text-slate-400 outline-none ${
+                        className={`w-full pl-9 pr-3 py-2.5 rounded-lg border font-medium transition-all text-xs placeholder:text-slate-400 placeholder:font-normal outline-none ${
                           touched.notes && fieldErrors.notes
                             ? "border-rose-400 bg-rose-50/20 text-slate-900 focus:ring-2 focus:ring-rose-400"
-                            : "bg-slate-50 text-slate-900 border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#00AEEF] focus:bg-white"
+                            : "bg-white text-slate-900 border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#005CA9]/20 focus:border-[#005CA9]"
                         }`}
                       />
                     </div>
@@ -865,47 +803,45 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
               )}
 
               {/* Trust Guarantees */}
-              <div className="border-t border-slate-100 pt-3 grid grid-cols-3 gap-2 text-center text-[10px] text-slate-500 font-bold">
-                <div className="p-1.5 bg-slate-50 rounded-lg border border-slate-100">
-                  Free BOQ
-                </div>
-                <div className="p-1.5 bg-slate-50 rounded-lg border border-slate-100">
-                  GST Invoicing
-                </div>
-                <div className="p-1.5 bg-slate-50 rounded-lg border border-slate-100">
-                  Pan-India AMC
-                </div>
+              <div className="border-t border-slate-200/70 pt-3 flex items-center justify-between text-[11px] text-slate-500 font-medium">
+                <span>Free BOQ</span>
+                <span className="text-slate-300">•</span>
+                <span>GST Invoicing</span>
+                <span className="text-slate-300">•</span>
+                <span>Pan-India AMC</span>
               </div>
             </div>
 
-            {/* Direct Helpline Card */}
-            <div className="bg-white rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 border border-slate-200 shadow-xs space-y-2">
-              <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block">
+            {/* Direct Helpline Strip (Borderless) */}
+            <div className="px-1 space-y-2.5">
+              <span className="text-[11px] font-medium uppercase text-slate-400 tracking-wider block">
                 Direct Engineering Helpline
               </span>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <a
-                  href={`https://wa.me/918709789641?text=${whatsappMessage}`}
+                  href={`https://wa.me/${service.whatsappNumber}?text=${whatsappMessage}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 p-2 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200/80 hover:bg-emerald-100 transition-colors text-xs font-semibold"
+                  className="flex items-center gap-2.5 text-emerald-700 hover:text-emerald-800 transition-colors text-xs sm:text-sm font-medium"
                 >
-                  <MessageSquare className="w-3.5 h-3.5 text-emerald-600 fill-emerald-600 shrink-0" />
-                  <span className="truncate">Chat on WhatsApp (+91 87097 89641)</span>
+                  <WhatsAppIcon className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="truncate">
+                    Chat on WhatsApp ({service.helplinePhone})
+                  </span>
                 </a>
                 <a
-                  href="tel:+918709789641"
-                  className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 text-slate-800 border border-slate-200 hover:bg-slate-100 transition-colors text-xs font-semibold"
+                  href={`tel:${service.helplinePhone}`}
+                  className="flex items-center gap-2.5 text-slate-700 hover:text-[#005CA9] transition-colors text-xs sm:text-sm font-medium"
                 >
-                  <Phone className="w-3.5 h-3.5 text-[#00AEEF] shrink-0" />
-                  <span>Call: +91 87097 89641</span>
+                  <Phone className="w-4 h-4 text-slate-400 shrink-0 stroke-[1.75]" />
+                  <span>{service.helplinePhone}</span>
                 </a>
                 <a
-                  href="mailto:institutional@prayogindia.in"
-                  className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 text-slate-800 border border-slate-200 hover:bg-slate-100 transition-colors text-xs font-semibold"
+                  href={`mailto:${service.helplineEmail}`}
+                  className="flex items-center gap-2.5 text-slate-700 hover:text-[#005CA9] transition-colors text-xs sm:text-sm font-medium"
                 >
-                  <Mail className="w-3.5 h-3.5 text-[#00AEEF] shrink-0" />
-                  <span className="truncate">institutional@prayogindia.in</span>
+                  <Mail className="w-4 h-4 text-slate-400 shrink-0 stroke-[1.75]" />
+                  <span className="truncate">{service.helplineEmail}</span>
                 </a>
               </div>
             </div>
@@ -931,6 +867,7 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
               src={selectedGalleryImg}
               alt="Preview"
               fill
+              sizes="100vw"
               className="object-contain"
             />
           </div>
@@ -942,25 +879,15 @@ export const ServiceDetailView: React.FC<ServiceDetailProps> = ({ slug }) => {
         aria-label="Mobile service enquiry actions"
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200/90 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] px-3 sm:px-4 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))]"
       >
-        <div className="max-w-md mx-auto grid grid-cols-2 gap-2">
-          <a
-            href={`https://wa.me/918709789641?text=${whatsappMessage}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="h-10 sm:h-11 bg-[#25D366] hover:bg-[#20bd5a] active:scale-95 text-white rounded-lg sm:rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer whitespace-nowrap"
-          >
-            <MessageSquare className="w-3.5 h-3.5 fill-white shrink-0" />
-            <span>WhatsApp</span>
-          </a>
-
-          <button
-            type="button"
+        <div className="max-w-md mx-auto grid grid-cols-2 gap-2.5">
+          <RequestQuoteButton
             onClick={handleOpenQuotation}
-            className="h-10 sm:h-11 bg-[#0B132B] hover:bg-[#00AEEF] active:scale-95 text-white rounded-lg sm:rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-xs transition-all cursor-pointer whitespace-nowrap"
-          >
-            <Send className="w-3.5 h-3.5 shrink-0" />
-            <span>Request Quote</span>
-          </button>
+            className="px-2 text-[11px] tracking-wide"
+          />
+          <WhatsAppButton
+            href={`https://wa.me/${service.whatsappNumber}?text=${whatsappMessage}`}
+            className="px-2 text-[11px] tracking-wide"
+          />
         </div>
       </aside>
     </div>

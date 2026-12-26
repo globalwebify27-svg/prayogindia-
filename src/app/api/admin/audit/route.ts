@@ -28,6 +28,8 @@ export async function GET(req: NextRequest) {
     const skip = (page - 1) * limit;
 
     const category = searchParams.get("category") as AuditActionCategory | null;
+    const actionFilter = searchParams.get("action")?.trim() || "";
+    const failedOnly = searchParams.get("failedOnly") === "true";
     const search = searchParams.get("search")?.trim() || "";
     const storeIdParam = searchParams.get("storeId");
     const startDate = searchParams.get("startDate");
@@ -68,6 +70,23 @@ export async function GET(req: NextRequest) {
       where.actionCategory = category;
     }
 
+    // 2b. Failed Payments / Specific Action Filter
+    if (failedOnly) {
+      where.AND = [
+        ...(Array.isArray(where.AND) ? where.AND : []),
+        {
+          OR: [
+            { action: { contains: "FAIL", mode: "insensitive" } },
+            { action: { contains: "REJECT", mode: "insensitive" } },
+            { action: { contains: "INVALID", mode: "insensitive" } },
+          ],
+        },
+        { actionCategory: "PAYMENT_FINANCE" },
+      ];
+    } else if (actionFilter) {
+      where.action = { contains: actionFilter, mode: "insensitive" };
+    }
+
     // 3. Search Filter (action, entityType, entityId, actorName, actorEmail, description)
     if (search) {
       where.OR = [
@@ -93,28 +112,62 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const [total, logs] = await Promise.all([
-      prisma.auditLog.count({ where }),
-      prisma.auditLog.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        skip,
-        take: limit,
-        include: {
-          store: {
-            select: {
-              id: true,
-              name: true,
-              code: true,
-              city: true,
+    const scopeWhere: Prisma.AuditLogWhereInput =
+      where.storeId !== undefined ? { storeId: where.storeId } : {};
+
+    const [total, logs, failedPaymentsCount, securityCount, todayCount] =
+      await Promise.all([
+        prisma.auditLog.count({ where }),
+        prisma.auditLog.findMany({
+          where,
+          orderBy: { createdAt: "desc" },
+          skip,
+          take: limit,
+          include: {
+            store: {
+              select: {
+                id: true,
+                name: true,
+                code: true,
+                city: true,
+              },
             },
           },
-        },
-      }),
-    ]);
+        }),
+        prisma.auditLog.count({
+          where: {
+            ...scopeWhere,
+            actionCategory: "PAYMENT_FINANCE",
+            OR: [
+              { action: { contains: "FAIL", mode: "insensitive" } },
+              { action: { contains: "REJECT", mode: "insensitive" } },
+              { action: { contains: "INVALID", mode: "insensitive" } },
+            ],
+          },
+        }),
+        prisma.auditLog.count({
+          where: {
+            ...scopeWhere,
+            actionCategory: "SYSTEM_SECURITY",
+          },
+        }),
+        prisma.auditLog.count({
+          where: {
+            ...scopeWhere,
+            createdAt: {
+              gte: new Date(new Date().setHours(0, 0, 0, 0)),
+            },
+          },
+        }),
+      ]);
 
     return NextResponse.json({
       logs,
+      summary: {
+        failedPaymentsCount,
+        securityCount,
+        todayCount,
+      },
       pagination: {
         page,
         limit,

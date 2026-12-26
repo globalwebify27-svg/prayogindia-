@@ -15,6 +15,8 @@ import {
   Phone,
   ShieldAlert,
   Power,
+  ExternalLink,
+  Link2,
 } from "lucide-react";
 import { PasswordGeneratorField } from "@/components/ui/PasswordGeneratorField";
 
@@ -44,7 +46,7 @@ export default function StoreStaffPage() {
   const [employeeId, setEmployeeId] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"POS_CASHIER" | "KIOSK_USER">("POS_CASHIER");
+  const [role, setRole] = useState<"SALES_EXECUTIVE" | "KIOSK_USER">("SALES_EXECUTIVE");
   const [assignedDevice, setAssignedDevice] = useState("");
   const [onboardingMode, setOnboardingMode] = useState<"PASSWORD" | "INVITE">("PASSWORD");
   const [password, setPassword] = useState("");
@@ -119,6 +121,7 @@ export default function StoreStaffPage() {
           email,
           role,
           assignedDevice,
+          storeId: storeCode !== "STORE" ? storeCode : undefined,
           inviteOnly: useInviteOnly,
           password: useInviteOnly ? undefined : password.trim(),
         }),
@@ -239,7 +242,11 @@ export default function StoreStaffPage() {
     }
   };
 
+  const [roleFilter, setRoleFilter] = useState<"ALL" | "SALESMEN" | "MANAGERS">("ALL");
+
   const filtered = staffList.filter((s) => {
+    if (roleFilter === "MANAGERS" && s.role !== "STORE_MANAGER") return false;
+    if (roleFilter === "SALESMEN" && s.role === "STORE_MANAGER") return false;
     const q = search.toLowerCase().trim();
     return (
       !q ||
@@ -251,28 +258,57 @@ export default function StoreStaffPage() {
     );
   });
 
+  const getRoleLabel = (r: string) => {
+    if (r === "POS_CASHIER") return "POS Salesman";
+    if (r === "KIOSK_USER") return "Kiosk Salesman";
+    if (r === "SALES_EXECUTIVE") return "Sales Executive";
+    if (r === "STORE_MANAGER") return "Store Manager";
+    return r.replace(/_/g, " ");
+  };
+
+  const getInitials = (fullName: string) => {
+    const parts = (fullName || "S").trim().split(/\s+/);
+    return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "S";
+  };
+
   return (
-    <div className="space-y-5 font-sans">
-      {/* Header */}
-      <div className="bg-white border border-slate-200/90 p-5 sm:p-6 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-2xs">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="bg-[#2563EB] text-white text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase">
-              {storeCode} Branch Team
-            </span>
-            <span className="text-slate-500 text-xs font-semibold">
-              Salesmen &amp; Store POS Operators
-            </span>
-          </div>
-          <h1 className="text-xl font-black text-slate-900 tracking-tight">
-            Salesman Management &amp; Store Access
+    <div className="space-y-5 font-sans max-w-6xl mx-auto">
+      {/* Compact Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Store Staff
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Invite salesmen to your store with individual accounts, role permissions, and secure self-service password setup.
-          </p>
+          <span className="text-[11px] font-semibold text-[#2563EB] bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
+            {storeCode}
+          </span>
+          <span className="text-xs text-slate-400 font-medium">
+            {staffList.length} member{staffList.length === 1 ? "" : "s"}
+          </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <a
+            href={`/walk-in/${storeCode.toLowerCase()}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 px-3 py-2 rounded-xl border border-slate-200 transition-colors"
+            title={`Open /walk-in/${storeCode.toLowerCase()}`}
+          >
+            <ExternalLink className="w-3.5 h-3.5 text-[#2563EB]" />
+            <span>Open Kiosk</span>
+          </a>
+
+          <button
+            onClick={fetchStaff}
+            disabled={loading}
+            className="inline-flex items-center justify-center p-2 bg-white hover:bg-slate-50 text-slate-600 rounded-xl border border-slate-200 transition-colors cursor-pointer"
+            title="Refresh staff list"
+            aria-label="Refresh staff list"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          </button>
+
           <button
             onClick={() => {
               setGeneratedLink("");
@@ -280,86 +316,79 @@ export default function StoreStaffPage() {
               setFormError("");
               setShowModal(true);
             }}
-            className="flex items-center gap-2 bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-all shadow-sm active:scale-95 cursor-pointer"
+            className="inline-flex items-center gap-1.5 bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition-colors shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>Add / Invite Salesman</span>
-          </button>
-
-          <button
-            onClick={fetchStaff}
-            disabled={loading}
-            className="flex items-center gap-1.5 text-xs font-bold bg-slate-50 hover:bg-slate-100 text-slate-700 px-3.5 py-2.5 rounded-xl border border-slate-200 transition-all cursor-pointer shadow-2xs"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
+            <span>Add Staff</span>
           </button>
         </div>
       </div>
 
-      {/* Sales Manager POS Access Banner */}
-      <div className="bg-slate-50 border border-slate-200/90 p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-        <div className="text-slate-700 font-semibold">
-          Sales Manager POS Terminal URL for{" "}
-          <span className="font-black text-slate-900">{storeCode}</span>:{" "}
-          <code className="bg-white border border-slate-200 px-2 py-0.5 rounded-md font-mono text-[#2563EB]">
-            /walk-in/{storeCode.toLowerCase()}
-          </code>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <a
-            href={`/walk-in/${storeCode.toLowerCase()}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-[11px] transition-colors"
-          >
-            Open Salesman POS
-          </a>
-        </div>
-      </div>
-
-      {/* Search */}
-      <div className="bg-white border border-slate-200/90 p-3.5 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
-        <div className="relative w-full sm:w-96">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by salesman name, employee ID, phone, email..."
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 pl-9 text-xs text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#2563EB]"
-          />
-        </div>
-        <div className="text-xs text-slate-500 font-semibold">
-          {filtered.length} team member{filtered.length === 1 ? "" : "s"} in {storeCode}
-        </div>
-      </div>
-
-      {/* Staff Directory Table */}
+      {/* Unified Table Card */}
       <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs">
+        {/* Clean Toolbar */}
+        <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative w-full sm:w-80">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, ID, email, or phone..."
+              className="w-full bg-slate-50 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2 pl-9 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] transition-colors"
+            />
+          </div>
+
+          <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+            {(
+              [
+                { key: "ALL", label: "All" },
+                { key: "SALESMEN", label: "Salesmen" },
+                { key: "MANAGERS", label: "Managers" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setRoleFilter(tab.key)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  roleFilter === tab.key
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Clean Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200">
+            <thead className="bg-slate-50/70 text-slate-400 font-semibold uppercase tracking-wider text-[10.5px] border-b border-slate-100">
               <tr>
-                <th className="py-3.5 px-4">Full Name &amp; Contact</th>
-                <th className="py-3.5 px-4">Employee ID</th>
-                <th className="py-3.5 px-4">Role</th>
-                <th className="py-3.5 px-4">Terminal / Counter</th>
-                <th className="py-3.5 px-4">Account Status</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">Staff Member</th>
+                <th className="py-3 px-4 whitespace-nowrap">Login ID</th>
+                <th className="py-3 px-4 whitespace-nowrap">Role</th>
+                <th className="py-3 px-4 whitespace-nowrap">Status</th>
+                <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 font-medium">
+            <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-400">
-                    Loading branch staff directory...
+                  <td colSpan={5} className="py-12 text-center text-slate-400 text-xs">
+                    Loading team members...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-400">
-                    No salesmen found for {storeCode}. Click &ldquo;Add / Invite Salesman&rdquo; to onboard one.
+                  <td colSpan={5} className="py-12 text-center space-y-1">
+                    <p className="text-sm font-semibold text-slate-700">No staff found</p>
+                    <p className="text-xs text-slate-400">
+                      Try a different search or click &ldquo;Add Staff&rdquo; to onboard a salesman.
+                    </p>
                   </td>
                 </tr>
               ) : (
@@ -369,67 +398,78 @@ export default function StoreStaffPage() {
                   const isActive = s.status === "ACTIVE" && !isPendingSetup;
 
                   return (
-                    <tr key={s.id} className="hover:bg-slate-50/60 transition-colors">
+                    <tr key={s.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-900">{s.name}</div>
-                        <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-500 mt-0.5">
-                          {s.email && (
-                            <span className="inline-flex items-center gap-1">
-                              <Mail className="w-3 h-3" /> {s.email}
-                            </span>
-                          )}
-                          {s.phone && (
-                            <span className="inline-flex items-center gap-1">
-                              <Phone className="w-3 h-3" /> {s.phone}
-                            </span>
-                          )}
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                              isManager
+                                ? "bg-blue-100 text-[#2563EB]"
+                                : "bg-slate-100 text-slate-700"
+                            }`}
+                          >
+                            {getInitials(s.name)}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-slate-900 truncate max-w-[260px]">
+                              {s.name}
+                            </div>
+                            {(s.email || s.phone) && (
+                              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-400 mt-0.5">
+                                {s.email && (
+                                  <span className="inline-flex items-center gap-1">
+                                    <Mail className="w-3 h-3" /> {s.email}
+                                  </span>
+                                )}
+                                {s.phone && (
+                                  <span className="inline-flex items-center gap-1 tabular-nums">
+                                    <Phone className="w-3 h-3" /> {s.phone}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4 font-mono font-bold text-slate-700">
-                        @{s.username}
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md ${
-                            isManager
-                              ? "bg-blue-100 text-[#2563EB]"
-                              : s.role === "POS_CASHIER"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-purple-100 text-purple-800"
-                          }`}
-                        >
-                          {s.role === "POS_CASHIER"
-                            ? "SALESMAN (POS COUNTER)"
-                            : s.role === "KIOSK_USER"
-                              ? "SALESMAN (KIOSK)"
-                              : String(s.role || "").replace(/_/g, " ")}
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className="font-mono text-[11.5px] font-semibold text-slate-700 bg-slate-100 px-2 py-1 rounded-lg">
+                          @{s.username}
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-4 text-slate-600">
-                        {s.assignedDevice || `${storeCode} Counter`}
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span
+                          className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap ${
+                            isManager
+                              ? "bg-blue-50 text-[#2563EB]"
+                              : s.role === "POS_CASHIER"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-violet-50 text-violet-700"
+                          }`}
+                        >
+                          {getRoleLabel(s.role)}
+                        </span>
                       </td>
 
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4 whitespace-nowrap">
                         {isPendingSetup ? (
-                          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-                            <ShieldAlert className="w-3 h-3" /> Pending Password Setup
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                            <ShieldAlert className="w-3 h-3" /> Pending Setup
                           </span>
                         ) : isActive ? (
-                          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full whitespace-nowrap">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                             Active
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200">
-                            Deactivated
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                            Inactive
                           </span>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         {!isManager ? (
                           <div className="inline-flex items-center gap-1.5">
                             <button
@@ -438,39 +478,40 @@ export default function StoreStaffPage() {
                                 setRotatePassword("");
                               }}
                               disabled={updatingId === s.id}
-                              className="px-2.5 py-1 text-[10px] font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg cursor-pointer inline-flex items-center gap-1"
-                              title="Set or rotate salesman password"
+                              className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg cursor-pointer inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                              title="Set new password"
                             >
-                              <KeyRound className="w-3 h-3" />
-                              Set Password
+                              <KeyRound className="w-3 h-3 text-slate-500" />
+                              <span>Set Password</span>
                             </button>
 
                             <button
                               onClick={() => handleSendResetLink(s)}
                               disabled={updatingId === s.id}
-                              className="px-2.5 py-1 text-[10px] font-bold text-[#2563EB] bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg cursor-pointer inline-flex items-center gap-1"
-                              title="Generate invite / password setup link"
+                              className="px-2.5 py-1.5 text-[11px] font-semibold text-[#2563EB] bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg cursor-pointer inline-flex items-center gap-1 whitespace-nowrap transition-colors"
+                              title="Generate password setup/reset link"
                             >
-                              <KeyRound className="w-3 h-3" />
-                              {isPendingSetup ? "Invite Link" : "Reset Password"}
+                              <Link2 className="w-3 h-3" />
+                              <span>{isPendingSetup ? "Invite Link" : "Reset Link"}</span>
                             </button>
 
                             <button
                               onClick={() => handleToggleStatus(s)}
                               disabled={updatingId === s.id || isPendingSetup}
-                              className={`px-2.5 py-1 text-[10px] font-bold rounded-lg border cursor-pointer inline-flex items-center gap-1 disabled:opacity-50 ${
+                              className={`p-1.5 rounded-lg border cursor-pointer transition-colors disabled:opacity-40 ${
                                 s.status === "ACTIVE"
-                                  ? "text-rose-700 bg-rose-50 hover:bg-rose-100 border-rose-200"
-                                  : "text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200"
+                                  ? "text-rose-600 bg-rose-50 hover:bg-rose-100 border-rose-200"
+                                  : "text-emerald-600 bg-emerald-50 hover:bg-emerald-100 border-emerald-200"
                               }`}
+                              title={s.status === "ACTIVE" ? "Deactivate account" : "Activate account"}
+                              aria-label={s.status === "ACTIVE" ? "Deactivate account" : "Activate account"}
                             >
-                              <Power className="w-3 h-3" />
-                              {s.status === "ACTIVE" ? "Deactivate" : "Activate"}
+                              <Power className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         ) : (
-                          <span className="text-[10px] font-bold text-slate-400">
-                            Store Manager
+                          <span className="text-[11px] font-medium text-slate-400">
+                            Branch Admin
                           </span>
                         )}
                       </td>
@@ -611,11 +652,11 @@ export default function StoreStaffPage() {
                   </label>
                   <select
                     value={role}
-                    onChange={(e) => setRole(e.target.value as "POS_CASHIER" | "KIOSK_USER")}
+                    onChange={(e) => setRole(e.target.value as "SALES_EXECUTIVE" | "KIOSK_USER")}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#2563EB]"
                   >
-                    <option value="POS_CASHIER">Salesman — POS Counter Billing</option>
-                    <option value="KIOSK_USER">Salesman — Store Tablet Mode</option>
+                    <option value="SALES_EXECUTIVE">Sales Executive</option>
+                    <option value="KIOSK_USER">Kiosk Salesman — Store Tablet Mode</option>
                   </select>
                 </div>
 
@@ -722,8 +763,8 @@ export default function StoreStaffPage() {
                       {submitting
                         ? "Saving..."
                         : onboardingMode === "PASSWORD"
-                          ? "Create Sales Manager Account"
-                          : "Send Salesman Invite"}
+                          ? "Create Staff Account"
+                          : "Send Staff Invite"}
                     </span>
                   </button>
                   <button

@@ -550,13 +550,39 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
         </div>
       </div>
 
-      {/* ── 5. Availability Status ── */}
-      <div className="flex items-center gap-1.5 text-sm sm:text-base font-bold">
-        <span className="text-[#0A1128]">Availability:</span>
-        <span className={currentStock ? "text-[#2E7D32]" : "text-rose-600"}>
-          {currentStock ? "In Stock" : "Out of Stock"}
-        </span>
-      </div>
+      {/* ── 5. Availability Status (Real Stock States with Low-Stock Bar) ── */}
+      {!currentStock || availableStock <= 0 ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base font-bold">
+          <span className="text-[#0A1128]">Availability:</span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs sm:text-[13px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+            <span>Restocking Soon</span>
+          </span>
+        </div>
+      ) : availableStock <= 10 ? (
+        <div className="space-y-1.5 pt-0.5 w-full max-w-[440px]">
+          <p className="text-[13px] sm:text-sm font-semibold text-[#C8645C] leading-snug">
+            Please hurry! Only {availableStock} left in stock
+          </p>
+          <div className="w-full h-[5px] rounded-full bg-slate-200/80 overflow-hidden">
+            <div
+              className="h-full rounded-full transition-all duration-500 ease-out"
+              style={{
+                width: `${Math.max(12, Math.min(100, Math.round((availableStock / 10) * 100)))}%`,
+                background:
+                  availableStock <= 3
+                    ? "linear-gradient(90deg, #B91C1C 0%, #D97706 100%)"
+                    : "linear-gradient(90deg, #B83A32 0%, #5B9D7B 100%)",
+              }}
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center gap-1.5 text-sm sm:text-base font-bold">
+          <span className="text-[#0A1128]">Availability:</span>
+          <span className="text-[#2E7D32]">In Stock</span>
+        </div>
+      )}
 
       {/* ── 6. Variant Selector (if applicable) ── */}
       {product.variants && product.variants.length > 0 && (

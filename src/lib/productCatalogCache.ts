@@ -7,7 +7,7 @@ export interface PopularProduct extends Product {
 const STORAGE_KEY_PRODUCTS = "prayog_live_catalog_cache";
 const STORAGE_KEY_POPULAR = "prayog_live_popular_cache";
 const STORAGE_KEY_FETCHED_AT = "prayog_live_catalog_fetched_at";
-const CATALOG_TTL_MS = 60_000;
+const CATALOG_TTL_MS = 300_000;
 
 let inMemoryProducts: Product[] | null = null;
 let inMemoryPopular: PopularProduct[] | null = null;
@@ -114,7 +114,7 @@ export async function fetchAndCacheLiveCatalog(
 
   activeFetchPromise = (async () => {
     try {
-      const res = await fetch("/api/products?limit=100");
+      const res = await fetch("/api/products?limit=100&lite=1");
       if (!res.ok) throw new Error("Failed to fetch products");
       const json = await res.json();
 

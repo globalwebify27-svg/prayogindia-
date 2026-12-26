@@ -7,7 +7,7 @@ import type { Prisma } from "@prisma/client";
 // Allowed Predefined Sorting Whitelist
 const ALLOWED_SORT_OPTIONS = ["newest", "price-asc", "price-desc", "name"];
 
-const PRODUCTS_CACHE_TTL_MS = 30_000;
+const PRODUCTS_CACHE_TTL_MS = 120_000;
 const productsApiCache = new Map<
   string,
   { payload: Record<string, unknown>; expiresAt: number }
@@ -24,6 +24,8 @@ export async function GET(request: Request) {
     const maxPriceParam = searchParams.get("maxPrice");
     const inStockOnly = searchParams.get("inStock") === "true";
     const sortParam = searchParams.get("sort") || "newest";
+    const isLite =
+      searchParams.get("lite") === "1" || searchParams.get("lite") === "true";
 
     // Tag-based filtering for dynamic homepage sections:
     // ?tag=new-arrivals → newest products (createdAt DESC)
@@ -73,7 +75,7 @@ export async function GET(request: Request) {
       if (cached && cached.expiresAt > Date.now()) {
         return NextResponse.json(cached.payload, {
           headers: {
-            "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+            "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
             "X-Cache": "HIT",
           },
         });
@@ -123,33 +125,86 @@ export async function GET(request: Request) {
       else if (safeSort === "name") orderBy = { name: "asc" };
 
       const [products, total] = await Promise.all([
-        db.product.findMany({
-          where,
-          include: {
-            category: {
-              include: {
-                parent: { select: { id: true, name: true, slug: true, image: true } },
-              },
-            },
-            images: { orderBy: { sortOrder: "asc" }, take: 2 },
-            variants: true,
-            storeInventory: {
-              where: {
-                store: {
-                  OR: [{ code: "RANCHI" }, { isCentralHub: true }],
+        isLite
+          ? db.product.findMany({
+              where,
+              select: {
+                id: true,
+                slug: true,
+                sku: true,
+                name: true,
+                brand: true,
+                price: true,
+                mrp: true,
+                rating: true,
+                reviewCount: true,
+                stock: true,
+                inStock: true,
+                gstRate: true,
+                categoryId: true,
+                specifications: true,
+                category: {
+                  select: {
+                    id: true,
+                    name: true,
+                    slug: true,
+                    image: true,
+                    parent: {
+                      select: { id: true, name: true, slug: true, image: true },
+                    },
+                  },
+                },
+                images: {
+                  orderBy: { sortOrder: "asc" },
+                  take: 2,
+                  select: { imageUrl: true, altText: true },
+                },
+                storeInventory: {
+                  where: {
+                    store: {
+                      OR: [{ code: "RANCHI" }, { isCentralHub: true }],
+                    },
+                  },
+                  select: {
+                    quantity: true,
+                    availableQuantity: true,
+                    status: true,
+                  },
                 },
               },
-              select: {
-                quantity: true,
-                availableQuantity: true,
-                status: true,
+              orderBy,
+              skip: (page - 1) * limit,
+              take: limit,
+            })
+          : db.product.findMany({
+              where,
+              include: {
+                category: {
+                  include: {
+                    parent: {
+                      select: { id: true, name: true, slug: true, image: true },
+                    },
+                  },
+                },
+                images: { orderBy: { sortOrder: "asc" }, take: 2 },
+                variants: true,
+                storeInventory: {
+                  where: {
+                    store: {
+                      OR: [{ code: "RANCHI" }, { isCentralHub: true }],
+                    },
+                  },
+                  select: {
+                    quantity: true,
+                    availableQuantity: true,
+                    status: true,
+                  },
+                },
               },
-            },
-          },
-          orderBy,
-          skip: (page - 1) * limit,
-          take: limit,
-        }),
+              orderBy,
+              skip: (page - 1) * limit,
+              take: limit,
+            }),
         db.product.count({ where }),
       ]);
 
@@ -185,6 +240,17 @@ export async function GET(request: Request) {
 
         return {
           ...p,
+          // In lite mode, keep only lightweight metadata needed by product cards
+          ...(isLite
+            ? {
+                specifications: {
+                  ...(typeof rawSpecs._subcategory === "string"
+                    ? { _subcategory: rawSpecs._subcategory }
+                    : {}),
+                  ...(rawSpecs._popular ? { _popular: true } : {}),
+                },
+              }
+            : {}),
           category: {
             id: parentCat?.id || p.categoryId || "",
             name: resolvedCat.categoryName,
@@ -225,7 +291,7 @@ export async function GET(request: Request) {
 
       return NextResponse.json(responsePayload, {
         headers: {
-          "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+          "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
           "X-Cache": "MISS",
         },
       });

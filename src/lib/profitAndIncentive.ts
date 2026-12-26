@@ -396,6 +396,7 @@ export async function syncOrderProfitAndIncentives(orderId: string): Promise<voi
     const isExecutiveEligibleChannel =
       order.salesChannel === SalesChannel.B2B ||
       order.salesChannel === SalesChannel.WALK_IN ||
+      order.salesChannel === SalesChannel.PHONE_CALL ||
       order.customerType === "B2B" ||
       order.customerType === "WALK_IN";
 
@@ -511,7 +512,13 @@ export async function syncOrderProfitAndIncentives(orderId: string): Promise<voi
       const monthlySalesAgg = await tx.order.aggregate({
         where: {
           salesExecutiveId: split.staffUserId,
-          salesChannel: { in: [SalesChannel.B2B, SalesChannel.WALK_IN] },
+          salesChannel: {
+            in: [
+              SalesChannel.B2B,
+              SalesChannel.WALK_IN,
+              SalesChannel.PHONE_CALL,
+            ],
+          },
           status: { notIn: Array.from(NON_ELIGIBLE_ORDER_STATUSES) },
           createdAt: { gte: monthStart },
         },

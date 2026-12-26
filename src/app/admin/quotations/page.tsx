@@ -619,6 +619,21 @@ export default function QuotationsPage() {
       setSavingEdit(false);
     }
   };
+
+  const handleViewPhase = (phase: "QUOTE" | "PROFORMA" | "INVOICE") => {
+    setIsEditingDoc(false);
+    setDocPhase(phase);
+  };
+
+  const handlePrintPhase = (phase: "QUOTE" | "PROFORMA" | "INVOICE") => {
+    setIsEditingDoc(false);
+    setDocPhase(phase);
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        window.print();
+      }, 150);
+    });
+  };
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [storeFilter, setStoreFilter] = useState("all");
@@ -945,7 +960,7 @@ export default function QuotationsPage() {
     },
     {
       id: "ACCEPTED",
-      label: "Won / Converted Orders",
+      label: "Converted Orders",
       count: acceptedCount,
       valueClass: "text-emerald-600",
       isActive:
@@ -958,6 +973,10 @@ export default function QuotationsPage() {
   return (
     <div className="space-y-6">
       <style>{`
+        @page {
+          size: A4 portrait;
+          margin: 0;
+        }
         @media print {
           body * { visibility: hidden !important; }
           #quotation-print-sheet, #quotation-print-sheet * { visibility: visible !important; }
@@ -965,10 +984,11 @@ export default function QuotationsPage() {
             position: absolute !important;
             left: 0 !important;
             top: 0 !important;
-            width: 100% !important;
-            max-width: 100% !important;
+            width: 210mm !important;
+            min-height: 297mm !important;
+            max-width: none !important;
             margin: 0 !important;
-            padding: 16px !important;
+            padding: 12mm !important;
             border: none !important;
             box-shadow: none !important;
             border-radius: 0 !important;
@@ -1569,7 +1589,7 @@ export default function QuotationsPage() {
               })()}
 
               <button
-                onClick={() => window.print()}
+                onClick={() => handlePrintPhase(docPhase)}
                 className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1 cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
@@ -1656,17 +1676,14 @@ export default function QuotationsPage() {
                     <div className="flex items-center gap-1.5 pt-1">
                       <button
                         type="button"
-                        onClick={() => setDocPhase("QUOTE")}
+                        onClick={() => handleViewPhase("QUOTE")}
                         className="text-[11px] font-semibold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
                       >
                         View
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          setDocPhase("QUOTE");
-                          setTimeout(() => window.print(), 50);
-                        }}
+                        onClick={() => handlePrintPhase("QUOTE")}
                         className="text-[11px] font-semibold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
                       >
                         PDF
@@ -1791,17 +1808,14 @@ export default function QuotationsPage() {
                         <>
                           <button
                             type="button"
-                            onClick={() => setDocPhase("PROFORMA")}
+                            onClick={() => handleViewPhase("PROFORMA")}
                             className="text-[11px] font-semibold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
                           >
                             View
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              setDocPhase("PROFORMA");
-                              setTimeout(() => window.print(), 50);
-                            }}
+                            onClick={() => handlePrintPhase("PROFORMA")}
                             className="text-[11px] font-semibold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
                           >
                             PDF
@@ -1891,17 +1905,14 @@ export default function QuotationsPage() {
                         <>
                           <button
                             type="button"
-                            onClick={() => setDocPhase("INVOICE")}
+                            onClick={() => handleViewPhase("INVOICE")}
                             className="text-[11px] font-semibold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
                           >
                             View
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              setDocPhase("INVOICE");
-                              setTimeout(() => window.print(), 50);
-                            }}
+                            onClick={() => handlePrintPhase("INVOICE")}
                             className="text-[11px] font-semibold px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
                           >
                             PDF
@@ -3026,7 +3037,7 @@ export default function QuotationsPage() {
             return (
               <div
                 id="quotation-print-sheet"
-                className="max-w-[820px] mx-auto bg-white border border-slate-200 shadow-sm p-6 sm:p-8 text-[12px] text-slate-800 leading-[1.4]"
+                className="w-full max-w-[210mm] min-h-[297mm] mx-auto bg-white border border-slate-200 shadow-sm p-8 sm:p-[14mm] flex flex-col text-[12px] text-slate-800 leading-[1.45] print:w-[210mm] print:min-h-[297mm] print:max-w-none print:border-0 print:shadow-none print:p-[12mm] print:m-0"
               >
                 {/* Header */}
                 <div className="border-b border-slate-200 pb-3">
@@ -3038,7 +3049,9 @@ export default function QuotationsPage() {
                       "PLOT 42, TECH INNOVATION CORRIDOR, MAIN ROAD, RANCHI, JH - 834001"}
                   </div>
                   <div className="text-[11px] text-slate-800 font-mono font-semibold">
-                    +91 {storeMeta.phone || "8709789641"}
+                    {storeMeta.phone?.trim().startsWith("+")
+                      ? storeMeta.phone.trim()
+                      : `+91 ${storeMeta.phone || "8709789641"}`}
                   </div>
                   <div className="text-[11px] text-slate-900 font-mono font-bold">
                     GSTIN: 20ALEPH2363L1ZE
@@ -3347,6 +3360,32 @@ export default function QuotationsPage() {
                         </div>
                       </div>
                     )}
+                  </div>
+                </div>
+
+                {/* A4 Bottom Footer */}
+                <div className="mt-auto pt-6 border-t border-slate-200 flex items-end justify-between text-[10.5px] text-slate-500">
+                  <div>
+                    <div className="font-semibold text-slate-700">
+                      Prayog India — {storeMeta.name || "Ranchi Central Hub"}
+                    </div>
+                    <div>
+                      This is a computer-generated{" "}
+                      {docPhase === "QUOTE"
+                        ? "quotation"
+                        : docPhase === "PROFORMA"
+                          ? "proforma invoice"
+                          : "tax invoice"}
+                      .
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-bold text-slate-800">
+                      For Prayog India
+                    </div>
+                    <div className="mt-6 text-slate-500">
+                      Authorized Signatory
+                    </div>
                   </div>
                 </div>
               </div>

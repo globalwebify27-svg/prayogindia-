@@ -4,6 +4,7 @@ import React, { useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { LEARNING_HUB_URL } from "@/lib/externalLinks";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
@@ -449,67 +450,21 @@ export const MobileMenuDrawer: React.FC<MobileMenuDrawerProps> = ({
                     </AnimatePresence>
                   </div>
 
-                  {/* 5. Learning Hub (with Desktop Submenu) */}
+                  {/* 5. Learning Hub (External Redirect) */}
                   <div>
-                    <button
-                      type="button"
-                      onClick={() => toggleAccordion("learning")}
+                    <a
+                      href={LEARNING_HUB_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={onClose}
                       className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-slate-700 hover:text-[#2563EB] hover:bg-slate-50/80 transition-colors cursor-pointer group"
                     >
                       <div className="flex items-center gap-3">
                         <BookOpen className="w-4 h-4 text-slate-400 group-hover:text-[#2563EB] transition-colors" />
                         <span>Learning Hub</span>
                       </div>
-                      <ChevronDown
-                        className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
-                          activeAccordion === "learning" ? "rotate-180 text-[#2563EB]" : ""
-                        }`}
-                      />
-                    </button>
-
-                    <AnimatePresence>
-                      {activeAccordion === "learning" && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          className="divide-y divide-slate-100 bg-slate-50/70 pl-11 pr-4 py-1 border-t border-slate-100 overflow-hidden"
-                        >
-                          <Link
-                            href="/learning?tab=internship"
-                            onClick={onClose}
-                            className="flex items-center justify-between py-2.5 text-xs text-slate-600 font-medium hover:text-[#2563EB] transition-colors"
-                          >
-                            <span>Internship Program</span>
-                            <ChevronRight className="w-3 h-3 text-slate-300" />
-                          </Link>
-                          <Link
-                            href="/learning?tab=workshops"
-                            onClick={onClose}
-                            className="flex items-center justify-between py-2.5 text-xs text-slate-600 font-medium hover:text-[#2563EB] transition-colors"
-                          >
-                            <span>Workshops</span>
-                            <ChevronRight className="w-3 h-3 text-slate-300" />
-                          </Link>
-                          <Link
-                            href="/learning?tab=certifications"
-                            onClick={onClose}
-                            className="flex items-center justify-between py-2.5 text-xs text-slate-600 font-medium hover:text-[#2563EB] transition-colors"
-                          >
-                            <span>Certifications</span>
-                            <ChevronRight className="w-3 h-3 text-slate-300" />
-                          </Link>
-                          <Link
-                            href="/learning"
-                            onClick={onClose}
-                            className="flex items-center justify-between py-2.5 text-xs text-[#2563EB] font-bold hover:underline transition-colors"
-                          >
-                            <span>View Learning Hub →</span>
-                            <ChevronRight className="w-3.5 h-3.5 text-[#2563EB]" />
-                          </Link>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                      <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#2563EB] transition-colors" />
+                    </a>
                   </div>
 
                   {/* 6. About (with Desktop Submenu) */}

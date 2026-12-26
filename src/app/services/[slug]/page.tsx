@@ -1,6 +1,8 @@
 import { Metadata } from "next";
-import { SERVICES_DATA } from "@/data/servicesData";
+import { getServiceContentBySlug } from "@/lib/servicesContentStore";
 import { ServiceDetailView } from "@/components/services/ServiceDetailView";
+
+export const dynamic = "force-dynamic";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -8,9 +10,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const service =
-    SERVICES_DATA.find((s) => s.slug === slug || s.id === slug) ||
-    SERVICES_DATA[0];
+  const service = getServiceContentBySlug(slug);
 
   const title = service
     ? `${service.name} | Prayog India Services`
@@ -32,5 +32,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ServiceSlugPage({ params }: Props) {
   const { slug } = await params;
-  return <ServiceDetailView slug={slug} />;
+  const service = getServiceContentBySlug(slug);
+  return <ServiceDetailView slug={slug} initialService={service} />;
 }
