@@ -29,6 +29,7 @@ import { AddToCartIcon } from "@/components/icons/AddToCartIcon";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { Product, PRODUCTS, getStoreProductStock } from "@/data/mockData";
 import { STORES, StoreId } from "@/data/storeConfig";
+import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 
 interface QuickViewModalProps {
   product: Product | null;
@@ -90,6 +91,7 @@ const QuickViewModalContent: React.FC<{
 }) => {
     const router = useRouter();
     const pathname = usePathname();
+    useBodyScrollLock(true);
     const isWalkInMode = Boolean(
       isWalkIn ||
       (pathname && (pathname.startsWith("/walk-in") || pathname.startsWith("/store-pos") || pathname.includes("/pos")))
@@ -441,7 +443,7 @@ const QuickViewModalContent: React.FC<{
           {/* ── Modal Body (Independent Panels) ── */}
           <div className="flex flex-col lg:flex-row flex-1 overflow-hidden min-h-0">
             {/* Left Column — Media Panel & Trust Assurance */}
-            <div className="lg:w-[44%] bg-slate-50/70 p-5 sm:p-6 flex flex-col justify-between gap-4 border-b lg:border-b-0 lg:border-r border-slate-100 shrink-0 overflow-y-auto lg:overflow-hidden">
+            <div className="lg:w-[44%] bg-slate-50/70 p-5 sm:p-6 flex flex-col justify-between gap-4 border-b lg:border-b-0 lg:border-r border-slate-100 shrink-0 overflow-y-auto overscroll-contain lg:overflow-hidden">
               <div className="space-y-3.5">
                 {/* Media Viewer */}
                 <div className="relative aspect-square max-h-[290px] sm:max-h-[310px] w-full rounded-2xl overflow-hidden bg-white border border-slate-200/90 flex items-center justify-center group shadow-xs">
@@ -937,7 +939,7 @@ const QuickViewModalContent: React.FC<{
                 </div>
 
                 {/* Tab Content Display Area with Locked Stable Height to prevent screen shaking */}
-                <div className="h-[210px] min-h-[210px] max-h-[210px] overflow-y-auto pr-1">
+                <div className="h-[210px] min-h-[210px] max-h-[210px] overflow-y-auto overscroll-contain pr-1">
                   {/* Tab 1: Full Specifications Table */}
                   {activeDetailTab === "specs" && (
                     <div className="rounded-2xl border border-slate-200 overflow-hidden text-xs bg-white shadow-2xs">
