@@ -591,12 +591,13 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
+      {/* Sticky Navigation Wrapper: keeps BOTH Tier 1 (Main Navbar) & Tier 2 (Categories/Search) pinned */}
+      <div className="sticky top-0 z-40 w-full">
       {/* ======================================================== */}
       {/* TIER 1: Main Brand & Navigation Tier (White Bar) */}
-      {/* Scrolls away on desktop so only the action bar sticks */}
       {/* ======================================================== */}
       <div
-        className="w-full bg-white border-b border-slate-200/90 relative z-30 lg:z-50 sticky top-0 lg:relative font-inter site-header"
+        className="w-full bg-white border-b border-slate-200/90 relative z-50 font-inter site-header"
       >
         <div className="w-full px-3.5 sm:px-6 lg:px-8 xl:px-10 2xl:px-12 py-1.5 sm:py-2">
           {/* Mobile Top Header: [ Circular Hamburger ☰ ] [ Centered Logo ] [ Circular Cart with Badge 🛒 ] */}
@@ -1401,12 +1402,10 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* ======================================================== */}
-      {/* TIER 2: Sticky Action Header (Sky Blue Banner with Category Tab, Search & Cart) */}
-      {/* Only this bar sticks to the top head when scrolling down */}
+      {/* TIER 2: Action Header (Sky Blue Banner with Category Tab, Search & Cart) */}
       {/* ======================================================== */}
       <header
-        style={{ position: "sticky", top: 0 }}
-        className={`sticky top-0 z-40 bg-[#D4E4F7] border-b border-slate-300/80 transition-shadow duration-200 font-inter site-header ${
+        className={`relative z-40 bg-[#D4E4F7] border-b border-slate-300/80 transition-shadow duration-200 font-inter site-header ${
           isScrolled ? "shadow-md shadow-slate-900/10" : "border-t border-slate-200/60"
         } w-full`}
       >
@@ -1750,6 +1749,7 @@ export const Header: React.FC<HeaderProps> = ({
 
 
     </header>
+      </div>
 
     {/* ======================================================== */}
     {/* Section 3 Modern Mobile Responsive Navigation Drawer */}
