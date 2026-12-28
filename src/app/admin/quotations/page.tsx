@@ -21,6 +21,8 @@ import {
   History,
   GitCompare,
   ShieldCheck,
+  MoreHorizontal,
+  ArrowLeft,
 } from "lucide-react";
 import { PRODUCTS, Product } from "@/data/mockData";
 import { PrayogLogo } from "@/components/PrayogLogo";
@@ -350,12 +352,16 @@ function getItemProductLink(
 
 export default function QuotationsPage() {
   const [quotations, setQuotations] = useState<QuotationDoc[]>([]);
+  const [availableStores, setAvailableStores] = useState<
+    Array<{ id: string; code: string; name: string; city?: string }>
+  >([]);
   const [loading, setLoading] = useState(true);
   const [selectedDoc, setSelectedDoc] = useState<QuotationDoc | null>(null);
   const [docPhase, setDocPhase] = useState<DocumentPhase>("QUOTE");
   const [isCreatingNew, setIsCreatingNew] = useState(false);
   const [isEditingDoc, setIsEditingDoc] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [moreActionsOpen, setMoreActionsOpen] = useState(false);
   const [editForm, setEditForm] = useState({
     institutionType: "Corporate",
     storeId: "ranchi",
@@ -690,6 +696,37 @@ export default function QuotationsPage() {
     return () => cancelAnimationFrame(rafId);
   }, [fetchQuotations]);
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/admin/stores")
+      .then((res) => res.json())
+      .then((json) => {
+        if (!active || !json?.success || !Array.isArray(json.data)) return;
+        const realStores = (
+          json.data as Array<{ id?: string; code?: string; name?: string; city?: string }>
+        )
+          .filter((s) => Boolean(s?.code || s?.id))
+          .map((s) => ({
+            id: String(s.id || s.code),
+            code: String(s.code || s.id).toLowerCase(),
+            name: String(s.name || s.code || "Store"),
+            city: s.city,
+          }));
+        setAvailableStores(realStores);
+        if (realStores.length > 0) {
+          setSelectedStoreId((prev) =>
+            realStores.some((s) => s.code === prev.toLowerCase() || s.id === prev)
+              ? prev
+              : realStores[0].code,
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleAddItem = (product: Product) => {
     setItems((prev) => [
       ...prev,
@@ -959,14 +996,11 @@ export default function QuotationsPage() {
       isActive: !isCreatingNew && !selectedDoc && statusFilter === "SENT",
     },
     {
-      id: "ACCEPTED",
+      id: "CONVERTED",
       label: "Converted Orders",
-      count: acceptedCount,
+      count: convertedCount,
       valueClass: "text-emerald-600",
-      isActive:
-        !isCreatingNew &&
-        !selectedDoc &&
-        (statusFilter === "ACCEPTED" || statusFilter === "CONVERTED"),
+      isActive: !isCreatingNew && !selectedDoc && statusFilter === "CONVERTED",
     },
   ];
 
@@ -1022,31 +1056,24 @@ export default function QuotationsPage() {
         </button>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 print:hidden">
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 print:hidden">
         {kpiCards.map((card) => (
           <button
             key={card.id}
             type="button"
             aria-pressed={card.isActive}
             onClick={() => handleKpiSelect(card.id)}
-            className={`p-4 rounded-xl border transition-all duration-150 cursor-pointer text-left w-full ${
+            className={`px-4 py-3 rounded-xl border transition-all cursor-pointer text-left w-full ${
               card.isActive
-                ? "bg-slate-50/90 border-[#003E7E] ring-1 ring-[#003E7E]/20 shadow-xs"
-                : "bg-white border-slate-200/90 hover:border-slate-300 hover:bg-slate-50/40"
+                ? "bg-slate-50 border-slate-300 shadow-2xs"
+                : "bg-white border-slate-200/80 hover:border-slate-300"
             }`}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                {card.label}
-              </span>
-              {card.isActive && (
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#003E7E] bg-[#003E7E]/10 px-1.5 py-0.5 rounded">
-                  Active
-                </span>
-              )}
-            </div>
-            <div className={`text-2xl font-bold mt-1 ${card.valueClass}`}>
+            <span className="text-[11px] font-medium text-slate-500 block">
+              {card.label}
+            </span>
+            <div className={`text-2xl font-bold mt-0.5 tabular-nums ${card.valueClass}`}>
               {card.count}
             </div>
           </button>
@@ -1058,432 +1085,501 @@ export default function QuotationsPage() {
         /* Create New Quotation Form */
         <form
           onSubmit={handleCreateQuotation}
-          className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 space-y-8 shadow-xs"
+          className="bg-white rounded-2xl border border-slate-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden"
         >
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+          {/* Form Header */}
+          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-black text-slate-900">
-                Institutional Quotation Draft
+              <h2 className="text-base font-bold text-slate-900">
+                New Quotation
               </h2>
-              <p className="text-xs text-slate-500">
-                Set negotiated B2B unit rates, institutional discounts, and
-                select the servicing store.
+              <p className="text-xs text-slate-500 mt-0.5">
+                Enter client details, line items, and commercial terms.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setIsCreatingNew(false)}
-              className="text-xs text-slate-400 hover:text-slate-800 font-bold p-2 cursor-pointer"
+              className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1 cursor-pointer transition-colors"
             >
-              ✕ Cancel
+              <X className="w-3.5 h-3.5" />
+              <span>Cancel</span>
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700">
-                Institution / Organization Type
-              </label>
-              <input
-                type="text"
-                list="institution-type-options"
-                value={instType}
-                onChange={(e) => setInstType(e.target.value)}
-                placeholder="Select or type organization type..."
-                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none"
-              />
-              <datalist id="institution-type-options">
-                <option value="School / ATL Lab" />
-                <option value="College / Polytechnic" />
-                <option value="University Research Lab" />
-                <option value="Corporate / Enterprise" />
-                <option value="STEM / Robotics Lab" />
-                <option value="Government / Tender" />
-              </datalist>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700">
-                Servicing Fulfillment Store
-              </label>
-              <select
-                value={selectedStoreId}
-                onChange={(e) => setSelectedStoreId(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none"
-              >
-                <option value="ranchi">Ranchi Central Experience Hub</option>
-                <option value="patna">Patna Branch</option>
-                <option value="delhi">Delhi Experience Center</option>
-                <option value="mumbai">Mumbai Hub</option>
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700">
-                Company / Organization Name *
-              </label>
-              <input
-                required
-                type="text"
-                value={compName}
-                onChange={(e) => setCompName(e.target.value)}
-                placeholder="e.g. IIT Delhi Robotics Lab"
-                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700">
-                Contact Person Name *
-              </label>
-              <input
-                required
-                type="text"
-                value={custName}
-                onChange={(e) => setCustName(e.target.value)}
-                placeholder="Dr. Rajesh Vardhan"
-                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700">
-                Contact Mobile (+91) *
-              </label>
-              <input
-                required
-                type="tel"
-                value={custMobile}
-                onChange={(e) => setCustMobile(e.target.value)}
-                placeholder="9876543210"
-                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700">
-                Official Email *
-              </label>
-              <input
-                required
-                type="email"
-                value={custEmail}
-                onChange={(e) => setCustEmail(e.target.value)}
-                placeholder="procurement@iitd.ac.in"
-                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-bold text-slate-900 focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700">
-                GSTIN Number (Optional)
-              </label>
-              <input
-                type="text"
-                value={gstinInput}
-                onChange={(e) => setGstinInput(e.target.value.toUpperCase())}
-                placeholder="07AAAAI0000A1Z5"
-                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-bold text-slate-900 uppercase focus:bg-white focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700">
-                Official Billing Address
-              </label>
-              <textarea
-                rows={2}
-                value={billingAddr}
-                onChange={(e) => setBillingAddr(e.target.value)}
-                placeholder="Accounts Dept, Admin Block, Main Campus..."
-                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-medium text-slate-900 focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[11px] font-bold text-slate-700">
-                Shipping / Lab Delivery Address
-              </label>
-              <textarea
-                rows={2}
-                value={shippingAddr}
-                onChange={(e) => setShippingAddr(e.target.value)}
-                placeholder="Robotics Lab, Room 402, Dept of EE..."
-                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-medium text-slate-900 focus:bg-white focus:outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Line Items Table with Negotiated B2B Rates */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-black uppercase text-slate-900">
-                Quotation Line Items &amp; B2B Pricing
-              </h3>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-500 font-medium">
-                  Quick add catalogue item:
-                </span>
-                <select
-                  onChange={(e) => {
-                    const found = PRODUCTS.find((p) => p.id === e.target.value);
-                    if (found) handleAddItem(found);
-                  }}
-                  defaultValue=""
-                  className="bg-slate-100 border border-slate-200 text-xs font-bold p-1.5 rounded-xl text-slate-700"
-                >
-                  <option value="" disabled>
-                    + Select Product...
-                  </option>
-                  {PRODUCTS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} (Base: ₹{p.price})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="border border-slate-200 rounded-2xl overflow-hidden">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 font-bold text-slate-700">
-                  <tr>
-                    <th className="p-3">Product Description</th>
-                    <th className="p-3">SKU</th>
-                    <th className="p-3 w-32">B2B Unit Price (₹)</th>
-                    <th className="p-3 w-20">Qty</th>
-                    <th className="p-3 w-24">Discount %</th>
-                    <th className="p-3 text-right">Line Total</th>
-                    <th className="p-3 w-12 text-center">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium">
-                  {items.map((item, idx) => {
-                    const discounted =
-                      item.unitPrice * (1 - item.discountPct / 100);
-                    const lineTot = Math.round(discounted * item.quantity);
-                    return (
-                      <tr key={idx}>
-                        <td className="p-3">
-                          <input
-                            type="text"
-                            value={item.productName}
-                            onChange={(e) =>
-                              handleUpdateItem(
-                                idx,
-                                "productName",
-                                e.target.value,
-                              )
-                            }
-                            className="w-full bg-slate-50 border border-slate-200 p-1.5 rounded-lg text-xs font-bold"
-                          />
-                        </td>
-                        <td className="p-3">
-                          <input
-                            type="text"
-                            value={item.productSku}
-                            onChange={(e) =>
-                              handleUpdateItem(
-                                idx,
-                                "productSku",
-                                e.target.value,
-                              )
-                            }
-                            className="w-full bg-slate-50 border border-slate-200 p-1.5 rounded-lg text-xs font-mono"
-                          />
-                        </td>
-                        <td className="p-3">
-                          <input
-                            type="number"
-                            value={item.unitPrice}
-                            onChange={(e) =>
-                              handleUpdateItem(
-                                idx,
-                                "unitPrice",
-                                Number(e.target.value),
-                              )
-                            }
-                            className="w-full bg-slate-50 border border-slate-200 p-1.5 rounded-lg text-xs font-bold text-emerald-700"
-                          />
-                        </td>
-                        <td className="p-3">
-                          <input
-                            type="number"
-                            min={1}
-                            value={item.quantity}
-                            onChange={(e) =>
-                              handleUpdateItem(
-                                idx,
-                                "quantity",
-                                Number(e.target.value),
-                              )
-                            }
-                            className="w-full bg-slate-50 border border-slate-200 p-1.5 rounded-lg text-xs font-bold text-center"
-                          />
-                        </td>
-                        <td className="p-3">
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={item.discountPct}
-                            onChange={(e) =>
-                              handleUpdateItem(
-                                idx,
-                                "discountPct",
-                                Number(e.target.value),
-                              )
-                            }
-                            className="w-full bg-slate-50 border border-slate-200 p-1.5 rounded-lg text-xs font-bold text-center"
-                          />
-                        </td>
-                        <td className="p-3 text-right font-bold text-slate-900 font-mono">
-                          ₹{lineTot.toLocaleString()}
-                        </td>
-                        <td className="p-3 text-center">
-                          {items.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveItem(idx)}
-                              className="text-slate-400 hover:text-rose-600 p-1 cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Quotation Summary Card */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50 p-6 rounded-3xl border border-slate-200">
+          <div className="p-6 space-y-6">
+            {/* Section 1: Client & Store Details */}
             <div className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold text-slate-700">
-                  Special Notes / Scope
-                </label>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="e.g. Turnkey ATL lab setup with 1-year onsite technical workshop."
-                  className="w-full bg-white border border-slate-200 p-2.5 rounded-xl text-xs"
-                />
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Client &amp; Store Details
+              </h3>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Organization Type
+                  </label>
+                  <input
+                    type="text"
+                    list="institution-type-options"
+                    value={instType}
+                    onChange={(e) => setInstType(e.target.value)}
+                    placeholder="Select or type..."
+                    className="w-full h-9 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#003E7E] focus:ring-2 focus:ring-blue-50 px-3 rounded-lg text-xs font-medium text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:outline-none transition-all"
+                  />
+                  <datalist id="institution-type-options">
+                    <option value="School / ATL Lab" />
+                    <option value="College / Polytechnic" />
+                    <option value="University Research Lab" />
+                    <option value="Corporate / Enterprise" />
+                    <option value="STEM / Robotics Lab" />
+                    <option value="Government / Tender" />
+                  </datalist>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Servicing Store
+                  </label>
+                  <select
+                    value={selectedStoreId}
+                    onChange={(e) => setSelectedStoreId(e.target.value)}
+                    className="w-full h-9 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#003E7E] focus:ring-2 focus:ring-blue-50 px-3 rounded-lg text-xs font-medium text-slate-900 focus:outline-none transition-all cursor-pointer"
+                  >
+                    {availableStores.length === 0 ? (
+                      <option value="">Loading stores...</option>
+                    ) : (
+                      availableStores.map((s) => (
+                        <option key={s.id} value={s.code}>
+                          {s.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Company / Organization <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={compName}
+                    onChange={(e) => setCompName(e.target.value)}
+                    placeholder="e.g. IIT Delhi Robotics Lab"
+                    className="w-full h-9 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#003E7E] focus:ring-2 focus:ring-blue-50 px-3 rounded-lg text-xs font-medium text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:outline-none transition-all"
+                  />
+                </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-[11px] font-bold text-slate-700">
-                  Commercial Terms
-                </label>
-                <textarea
-                  rows={3}
-                  value={terms}
-                  onChange={(e) => setTerms(e.target.value)}
-                  className="w-full bg-white border border-slate-200 p-2.5 rounded-xl text-xs font-mono"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Contact Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={custName}
+                    onChange={(e) => setCustName(e.target.value)}
+                    placeholder="Full name"
+                    className="w-full h-9 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#003E7E] focus:ring-2 focus:ring-blue-50 px-3 rounded-lg text-xs font-medium text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:outline-none transition-all"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Mobile (+91) <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    required
+                    type="tel"
+                    value={custMobile}
+                    onChange={(e) => setCustMobile(e.target.value)}
+                    placeholder="9876543210"
+                    className="w-full h-9 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#003E7E] focus:ring-2 focus:ring-blue-50 px-3 rounded-lg text-xs font-medium text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:outline-none transition-all"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Email <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    required
+                    type="email"
+                    value={custEmail}
+                    onChange={(e) => setCustEmail(e.target.value)}
+                    placeholder="name@organization.com"
+                    className="w-full h-9 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#003E7E] focus:ring-2 focus:ring-blue-50 px-3 rounded-lg text-xs font-medium text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:outline-none transition-all"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    GSTIN <span className="text-slate-400 font-normal">(Optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={gstinInput}
+                    onChange={(e) => setGstinInput(e.target.value.toUpperCase())}
+                    placeholder="07AAAAI0000A1Z5"
+                    className="w-full h-9 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#003E7E] focus:ring-2 focus:ring-blue-50 px-3 rounded-lg text-xs font-medium uppercase text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:outline-none transition-all"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Billing Address
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={billingAddr}
+                    onChange={(e) => setBillingAddr(e.target.value)}
+                    placeholder="Street, building, city, state, PIN"
+                    className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-[#003E7E] focus:ring-2 focus:ring-blue-50 px-3 py-2 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none transition-all resize-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Shipping Address
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={shippingAddr}
+                    onChange={(e) => setShippingAddr(e.target.value)}
+                    placeholder="Lab / delivery location, city, state, PIN"
+                    className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-[#003E7E] focus:ring-2 focus:ring-blue-50 px-3 py-2 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none transition-all resize-none"
+                  />
+                </div>
               </div>
             </div>
 
-            <div className="space-y-2 text-xs text-slate-700 self-end">
-              <div className="flex justify-between font-medium">
-                <span>Subtotal (Net of Item Discounts):</span>
-                <span className="font-mono font-bold">
-                  ₹{formSubtotal.toLocaleString()}
-                </span>
+            <div className="border-t border-slate-100" />
+
+            {/* Section 2: Line Items */}
+            <div className="space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Line Items
+                </h3>
+                <div className="flex items-center gap-2">
+                  <select
+                    onChange={(e) => {
+                      const found = PRODUCTS.find((p) => p.id === e.target.value);
+                      if (found) handleAddItem(found);
+                      e.target.value = "";
+                    }}
+                    defaultValue=""
+                    className="h-8 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-medium px-3 rounded-lg text-slate-700 focus:outline-none cursor-pointer max-w-xs"
+                  >
+                    <option value="" disabled>
+                      + Add product from catalog...
+                    </option>
+                    {PRODUCTS.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} (₹{p.price})
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
-              <div className="flex justify-between items-center">
-                <span>GST Tax Rate (%):</span>
-                <input
-                  type="number"
-                  value={gstRate}
-                  onChange={(e) => setGstRate(Number(e.target.value))}
-                  className="w-20 bg-white border border-slate-200 p-1 text-center rounded-lg font-bold"
-                />
+
+              <div className="border border-slate-200 rounded-xl overflow-x-auto">
+                <table className="w-full text-left text-xs min-w-[700px]">
+                  <thead className="bg-slate-50/80 border-b border-slate-200 text-[10.5px] uppercase tracking-wider font-semibold text-slate-500">
+                    <tr>
+                      <th className="py-2.5 px-3">Product</th>
+                      <th className="py-2.5 px-3 w-32">SKU</th>
+                      <th className="py-2.5 px-3 w-28">Unit Price (₹)</th>
+                      <th className="py-2.5 px-3 w-20 text-center">Qty</th>
+                      <th className="py-2.5 px-3 w-20 text-center">Disc %</th>
+                      <th className="py-2.5 px-3 w-28 text-right">Total</th>
+                      <th className="py-2.5 px-2 w-10" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {items.map((item, idx) => {
+                      const discounted =
+                        item.unitPrice * (1 - item.discountPct / 100);
+                      const lineTot = Math.round(discounted * item.quantity * 100) / 100;
+                      return (
+                        <tr key={idx} className="bg-white">
+                          <td className="py-2 px-3">
+                            <input
+                              type="text"
+                              value={item.productName}
+                              onChange={(e) =>
+                                handleUpdateItem(
+                                  idx,
+                                  "productName",
+                                  e.target.value,
+                                )
+                              }
+                              className="w-full h-8 bg-slate-50/70 focus:bg-white border border-slate-200 focus:border-[#003E7E] px-2.5 rounded-lg text-xs font-medium text-slate-900 focus:outline-none"
+                            />
+                          </td>
+                          <td className="py-2 px-3">
+                            <input
+                              type="text"
+                              value={item.productSku}
+                              onChange={(e) =>
+                                handleUpdateItem(
+                                  idx,
+                                  "productSku",
+                                  e.target.value,
+                                )
+                              }
+                              className="w-full h-8 bg-slate-50/70 focus:bg-white border border-slate-200 focus:border-[#003E7E] px-2.5 rounded-lg text-xs text-slate-600 focus:outline-none"
+                            />
+                          </td>
+                          <td className="py-2 px-3">
+                            <input
+                              type="number"
+                              min={0}
+                              value={item.unitPrice}
+                              onChange={(e) =>
+                                handleUpdateItem(
+                                  idx,
+                                  "unitPrice",
+                                  Number(e.target.value),
+                                )
+                              }
+                              className="w-full h-8 bg-slate-50/70 focus:bg-white border border-slate-200 focus:border-[#003E7E] px-2.5 rounded-lg text-xs font-semibold text-slate-900 tabular-nums focus:outline-none"
+                            />
+                          </td>
+                          <td className="py-2 px-3">
+                            <input
+                              type="number"
+                              min={1}
+                              value={item.quantity}
+                              onChange={(e) =>
+                                handleUpdateItem(
+                                  idx,
+                                  "quantity",
+                                  Number(e.target.value),
+                                )
+                              }
+                              className="w-full h-8 bg-slate-50/70 focus:bg-white border border-slate-200 focus:border-[#003E7E] px-2 rounded-lg text-xs font-semibold text-slate-900 text-center tabular-nums focus:outline-none"
+                            />
+                          </td>
+                          <td className="py-2 px-3">
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={item.discountPct}
+                              onChange={(e) =>
+                                handleUpdateItem(
+                                  idx,
+                                  "discountPct",
+                                  Math.min(100, Math.max(0, Number(e.target.value) || 0)),
+                                )
+                              }
+                              className="w-full h-8 bg-slate-50/70 focus:bg-white border border-slate-200 focus:border-[#003E7E] px-2 rounded-lg text-xs font-semibold text-slate-900 text-center tabular-nums focus:outline-none"
+                            />
+                          </td>
+                          <td className="py-2 px-3 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                            ₹{lineTot.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="py-2 px-2 text-center">
+                            {items.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveItem(idx)}
+                                className="w-7 h-7 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer transition-colors"
+                                title="Remove item"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-              <div className="flex justify-between font-medium">
-                <span>GST Tax Amount:</span>
-                <span className="font-mono font-bold">
-                  ₹{formTax.toLocaleString()}
-                </span>
+            </div>
+
+            {/* Section 3: Notes & Totals */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 bg-slate-50/70 p-5 rounded-xl border border-slate-200/80">
+              <div className="lg:col-span-7 space-y-3.5">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Notes / Scope
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Optional project scope or delivery instructions"
+                    className="w-full bg-white border border-slate-200 focus:border-[#003E7E] px-3 py-2 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none resize-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Commercial Terms
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={terms}
+                    onChange={(e) => setTerms(e.target.value)}
+                    className="w-full bg-white border border-slate-200 focus:border-[#003E7E] px-3 py-2 rounded-lg text-xs text-slate-700 leading-relaxed focus:outline-none resize-none"
+                  />
+                </div>
               </div>
-              <div className="flex justify-between items-center">
-                <span>Insured Freight / Dispatch (₹):</span>
-                <input
-                  type="number"
-                  value={shippingFee}
-                  onChange={(e) => setShippingFee(Number(e.target.value))}
-                  className="w-24 bg-white border border-slate-200 p-1 text-center rounded-lg font-bold"
-                />
-              </div>
-              <div className="flex justify-between border-t border-slate-200 pt-3 text-base font-black text-slate-900">
-                <span>Grand Total:</span>
-                <span className="text-[#00AEEF] font-mono">
-                  ₹{formGrandTotal.toLocaleString()}
-                </span>
+
+              <div className="lg:col-span-5 bg-white border border-slate-200/80 rounded-xl p-4 space-y-2.5 text-xs text-slate-600 self-end">
+                <div className="flex justify-between items-center">
+                  <span>Subtotal</span>
+                  <span className="font-semibold text-slate-900 tabular-nums">
+                    ₹{formSubtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center gap-2">
+                  <span>GST Rate (%)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={28}
+                    value={gstRate}
+                    onChange={(e) =>
+                      setGstRate(Math.min(28, Math.max(0, Number(e.target.value) || 0)))
+                    }
+                    className="w-24 h-8 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#003E7E] px-2.5 text-right rounded-lg font-semibold text-slate-900 tabular-nums focus:outline-none"
+                  />
+                </div>
+                <div className="flex justify-between items-center">
+                  <span>GST Amount</span>
+                  <span className="font-semibold text-slate-900 tabular-nums">
+                    ₹{formTax.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center gap-2">
+                  <span>Freight / Shipping (₹)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    value={shippingFee}
+                    onChange={(e) => setShippingFee(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-24 h-8 bg-slate-50 focus:bg-white border border-slate-200 focus:border-[#003E7E] px-2.5 text-right rounded-lg font-semibold text-slate-900 tabular-nums focus:outline-none"
+                  />
+                </div>
+                <div className="flex justify-between items-center border-t border-slate-100 pt-3 text-sm font-bold text-slate-900">
+                  <span>Grand Total</span>
+                  <span className="text-base font-extrabold text-[#003E7E] tabular-nums">
+                    ₹{formGrandTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="flex justify-end gap-3">
+          {/* Footer Actions */}
+          <div className="px-6 py-4 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setIsCreatingNew(false)}
-              className="px-6 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="h-9 px-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-xl bg-[#00AEEF] hover:bg-[#0096D6] text-white text-xs font-black shadow-md cursor-pointer"
+              className="h-9 px-5 rounded-lg bg-[#003E7E] hover:bg-[#002D5C] text-white text-xs font-semibold cursor-pointer transition-colors shadow-xs"
             >
-              Save Official Quotation Draft
+              Save Quotation Draft
             </button>
           </div>
         </form>
       ) : selectedDoc ? (
         /* Document Viewer & Printable Sheet */
         <div className="space-y-6">
-          <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3 print:hidden">
-            <div className="flex items-center gap-2">
+          <div className="bg-white px-4 py-3 rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap items-center justify-between gap-3 print:hidden">
+            {/* Left: Back + Quote # + Status */}
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
-                onClick={() => setSelectedDoc(null)}
-                className="text-xs font-bold text-slate-500 hover:text-slate-900 px-3 py-1.5 rounded-xl bg-slate-100 cursor-pointer"
+                type="button"
+                onClick={() => {
+                  setMoreActionsOpen(false);
+                  setSelectedDoc(null);
+                }}
+                className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 hover:text-slate-900 inline-flex items-center gap-1 cursor-pointer transition-colors"
               >
-                ← Back to List
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
               </button>
-              <span className="font-mono font-bold text-sm text-slate-900">
+              <span className="font-mono font-bold text-sm text-slate-900 truncate">
                 {selectedDoc.quoteNumber}
               </span>
-              <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-slate-100 uppercase">
-                {selectedDoc.status}
+              <span
+                className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md ${
+                  selectedDoc.status === "ACCEPTED" || selectedDoc.status === "CONVERTED"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : selectedDoc.status === "SENT"
+                      ? "bg-sky-50 text-sky-700"
+                      : selectedDoc.status === "REQUESTED" || selectedDoc.status === "NEGOTIATION"
+                        ? "bg-amber-50 text-amber-700"
+                        : "bg-slate-100 text-slate-700"
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    selectedDoc.status === "ACCEPTED" || selectedDoc.status === "CONVERTED"
+                      ? "bg-emerald-500"
+                      : selectedDoc.status === "SENT"
+                        ? "bg-sky-500"
+                        : selectedDoc.status === "REQUESTED" || selectedDoc.status === "NEGOTIATION"
+                          ? "bg-amber-500"
+                          : "bg-slate-400"
+                  }`}
+                />
+                {selectedDoc.status === "REQUESTED"
+                  ? "New Enquiry"
+                  : selectedDoc.status.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}
               </span>
+              {selectedDoc.status === "CONVERTED" && selectedDoc.order && (
+                <span className="hidden md:inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
+                  <CheckCircle2 className="w-3 h-3" />
+                  {getInvoiceNumberDisplay(selectedDoc)} · {selectedDoc.order.orderNumber}
+                </span>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Edit Details & Pricing button */}
+            {/* Right: Edit + Print + 1 Stage Primary Action + More Menu */}
+            <div className="flex items-center gap-2">
               {selectedDoc.status !== "CONVERTED" && !isEditingDoc && (
                 <button
                   type="button"
                   onClick={startEditingDoc}
-                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <Pencil className="w-3.5 h-3.5" /> Edit Details &amp; Pricing
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Edit</span>
                 </button>
               )}
 
-              {/* Send Quote button if in DRAFT / REQUESTED / UNDER_REVIEW */}
+              <button
+                type="button"
+                onClick={() => handlePrintPhase(docPhase)}
+                className="h-8 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print</span>
+              </button>
+
+              {/* Single Stage-Aware Primary Action */}
               {["DRAFT", "REQUESTED", "UNDER_REVIEW", "NEGOTIATION"].includes(
                 selectedDoc.status,
-              ) && (
+              ) ? (
                 <button
+                  type="button"
                   onClick={() =>
                     handleStatusUpdate(
                       selectedDoc.id,
@@ -1491,126 +1587,155 @@ export default function QuotationsPage() {
                       "Sent official quote to customer",
                     )
                   }
-                  className="bg-[#00AEEF] hover:bg-[#0096D6] text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="h-8 px-3.5 rounded-lg bg-[#003E7E] hover:bg-[#002D5C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <Send className="w-3.5 h-3.5" /> Send to Customer
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Send Quote</span>
                 </button>
-              )}
-
-              {/* Document History / Revisions */}
-              <button
-                type="button"
-                onClick={() => {
-                  const revs = selectedDoc.revisions || [];
-                  setCompareRevA(revs[0]?.id || "");
-                  setCompareRevB(revs[1]?.id || revs[0]?.id || "");
-                  setShowRevisionModal(true);
-                }}
-                className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"
-              >
-                <History className="w-3.5 h-3.5" />
-                <span>
-                  Document History ({selectedDoc.revisions?.length || 1})
-                </span>
-              </button>
-
-              {/* Generate Proforma Invoice (opens confirmation modal, or opens existing PI) */}
-              {!["REJECTED", "CANCELLED", "EXPIRED"].includes(
-                selectedDoc.status,
-              ) &&
-                !getActiveProforma(selectedDoc) && (
-                  <button
-                    type="button"
-                    onClick={handleOpenProformaModal}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Generate Proforma
-                    Invoice
-                  </button>
-                )}
-
-              {/* Generate Tax Invoice (directly from Quotation or after Proforma Invoice) */}
-              {!["CONVERTED", "REJECTED", "CANCELLED", "EXPIRED"].includes(
-                selectedDoc.status,
-              ) && (
+              ) : selectedDoc.status === "SENT" && !getActiveProforma(selectedDoc) ? (
                 <button
+                  type="button"
+                  onClick={handleOpenProformaModal}
+                  className="h-8 px-3.5 rounded-lg bg-[#003E7E] hover:bg-[#002D5C] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Generate Proforma</span>
+                </button>
+              ) : !["CONVERTED", "REJECTED", "CANCELLED", "EXPIRED"].includes(
+                  selectedDoc.status,
+                ) ? (
+                <button
+                  type="button"
                   onClick={() => handleConvertToOrder(selectedDoc.id)}
                   disabled={convertingLoading}
-                  className="bg-purple-600 hover:bg-purple-700 text-white text-xs font-black px-5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-md active:scale-95"
+                  className="h-8 px-3.5 rounded-lg bg-[#003E7E] hover:bg-[#002D5C] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <ShoppingBag className="w-4 h-4" />
+                  <ShoppingBag className="w-3.5 h-3.5" />
                   <span>
-                    {convertingLoading
-                      ? "Generating Tax Invoice..."
-                      : "Generate Tax Invoice →"}
+                    {convertingLoading ? "Generating..." : "Generate Tax Invoice"}
                   </span>
                 </button>
-              )}
+              ) : null}
 
-              {selectedDoc.status === "CONVERTED" && selectedDoc.order && (
-                <span className="bg-purple-100 text-purple-800 text-xs font-bold px-3 py-1.5 rounded-xl flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>
-                    {getInvoiceNumberDisplay(selectedDoc)} • Order:{" "}
-                    {selectedDoc.order.orderNumber}
-                  </span>
-                </span>
-              )}
+              {/* Overflow More Menu */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setMoreActionsOpen((v) => !v)}
+                  onBlur={() => setTimeout(() => setMoreActionsOpen(false), 160)}
+                  aria-label="More actions"
+                  className="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <MoreHorizontal className="w-4 h-4" />
+                </button>
 
-              {(() => {
-                const { waUrl, mailUrl } = buildSharePayload(
-                  selectedDoc,
-                  docPhase,
-                );
-                return (
-                  <>
-                    {waUrl && (
-                      <a
-                        href={waUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
-                        title={`Send ${docPhase} via WhatsApp`}
+                {moreActionsOpen && (() => {
+                  const { waUrl, mailUrl } = buildSharePayload(selectedDoc, docPhase);
+                  const canProforma =
+                    !["REJECTED", "CANCELLED", "EXPIRED"].includes(selectedDoc.status) &&
+                    !getActiveProforma(selectedDoc) &&
+                    selectedDoc.status !== "SENT";
+                  const canInvoice =
+                    !["CONVERTED", "REJECTED", "CANCELLED", "EXPIRED"].includes(selectedDoc.status) &&
+                    ["DRAFT", "REQUESTED", "UNDER_REVIEW", "NEGOTIATION", "SENT"].includes(selectedDoc.status) &&
+                    !(selectedDoc.status === "SENT" && getActiveProforma(selectedDoc));
+
+                  return (
+                    <div className="absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-40 text-xs">
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          const revs = selectedDoc.revisions || [];
+                          setCompareRevA(revs[0]?.id || "");
+                          setCompareRevB(revs[1]?.id || revs[0]?.id || "");
+                          setShowRevisionModal(true);
+                          setMoreActionsOpen(false);
+                        }}
+                        className="w-full px-3 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
                       >
-                        <MessageSquare className="w-3.5 h-3.5" /> WhatsApp
-                      </a>
-                    )}
-                    {mailUrl && (
-                      <a
-                        href={mailUrl}
-                        className="bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/80 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
-                        title={`Send ${docPhase} via Email`}
+                        <History className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Document History ({selectedDoc.revisions?.length || 1})</span>
+                      </button>
+
+                      {waUrl && (
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={() => setMoreActionsOpen(false)}
+                          className="w-full px-3 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Send via WhatsApp</span>
+                        </a>
+                      )}
+
+                      {mailUrl && (
+                        <a
+                          href={mailUrl}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={() => setMoreActionsOpen(false)}
+                          className="w-full px-3 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                        >
+                          <Mail className="w-3.5 h-3.5 text-sky-600" />
+                          <span>Send via Email</span>
+                        </a>
+                      )}
+
+                      {(canProforma || canInvoice) && (
+                        <div className="my-1 border-t border-slate-100" />
+                      )}
+
+                      {canProforma && (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setMoreActionsOpen(false);
+                            handleOpenProformaModal();
+                          }}
+                          className="w-full px-3 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Generate Proforma</span>
+                        </button>
+                      )}
+
+                      {canInvoice && (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setMoreActionsOpen(false);
+                            handleConvertToOrder(selectedDoc.id);
+                          }}
+                          className="w-full px-3 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                        >
+                          <ShoppingBag className="w-3.5 h-3.5 text-purple-600" />
+                          <span>Generate Tax Invoice</span>
+                        </button>
+                      )}
+
+                      <div className="my-1 border-t border-slate-100" />
+
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setMoreActionsOpen(false);
+                          handleDeleteQuotation(selectedDoc.id, selectedDoc.quoteNumber);
+                        }}
+                        className="w-full px-3 py-2 text-left text-rose-600 hover:bg-rose-50 flex items-center gap-2 cursor-pointer font-medium"
                       >
-                        <Mail className="w-3.5 h-3.5" /> Email
-                      </a>
-                    )}
-                  </>
-                );
-              })()}
-
-              <button
-                onClick={() => handlePrintPhase(docPhase)}
-                className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1 cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>
-                  {docPhase === "QUOTE"
-                    ? "Print Quote"
-                    : docPhase === "PROFORMA"
-                      ? "Print Proforma"
-                      : "Print Tax Invoice"}
-                </span>
-              </button>
-
-              <button
-                onClick={() =>
-                  handleDeleteQuotation(selectedDoc.id, selectedDoc.quoteNumber)
-                }
-                className="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1 cursor-pointer transition-colors"
-                title="Delete Quotation"
-              >
-                <Trash2 className="w-3.5 h-3.5" /> Delete Quote
-              </button>
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete Quote</span>
+                      </button>
+                    </div>
+                  );
+                })()}
+              </div>
             </div>
           </div>
 
@@ -3393,270 +3518,234 @@ export default function QuotationsPage() {
           })()}
         </div>
       ) : (
-        /* Quotations List & Filters */
-        <div className="space-y-4">
-          {/* Quick Stage Filter Tabs */}
-          <div className="flex flex-wrap items-center gap-2">
-            {[
-              { id: "all", label: "All Enquiries & Quotes", count: totalCount },
-              {
-                id: "REQUESTED",
-                label: "New Customer Enquiries",
-                count: requestedCount,
-                isHot: requestedCount > 0,
-              },
-              { id: "SENT", label: "Sent to Customer", count: sentCount },
-              { id: "ACCEPTED", label: "Accepted Quotes", count: acceptedCount },
-              {
-                id: "CONVERTED",
-                label: "Converted Orders",
-                count: convertedCount,
-              },
-            ].map((tab) => {
-              const active = statusFilter === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setStatusFilter(tab.id)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer border ${
-                    active
-                      ? "border-[#003E7E] bg-[#003E7E] text-white"
-                      : "border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
-                      active
-                        ? "bg-white/20 text-white"
-                        : tab.isHot
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-slate-100 text-slate-600"
+        /* Clean Unified Quotations Table Card */
+        <div className="bg-white rounded-xl border border-slate-200/80 overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          {/* Underline Status Tabs */}
+          <div className="px-4 flex items-center justify-between gap-4 border-b border-slate-100 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-5">
+              {[
+                { id: "all", label: "All", count: totalCount },
+                { id: "REQUESTED", label: "New Enquiries", count: requestedCount },
+                { id: "SENT", label: "Sent", count: sentCount },
+                { id: "ACCEPTED", label: "Accepted", count: acceptedCount },
+                { id: "CONVERTED", label: "Converted", count: convertedCount },
+              ].map((tab) => {
+                const active = statusFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setStatusFilter(tab.id)}
+                    className={`relative py-3 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors flex items-center gap-1.5 ${
+                      active ? "text-slate-900" : "text-slate-500 hover:text-slate-800"
                     }`}
                   >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
+                    <span>{tab.label}</span>
+                    <span className="text-[10.5px] text-slate-400 tabular-nums">
+                      {tab.count}
+                    </span>
+                    {active && (
+                      <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#003E7E] rounded-full" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="bg-white p-3.5 rounded-xl border border-slate-200/90 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="relative w-full sm:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          {/* Single Compact Search & Store Toolbar */}
+          <div className="px-4 py-2.5 bg-slate-50/40 border-b border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search quote #, company, contact..."
-                className="w-full bg-slate-50 border border-slate-200 pl-9 pr-4 py-2 rounded-lg text-xs font-medium text-slate-900 focus:bg-white focus:outline-none"
+                placeholder="Search quote #, company, or contact..."
+                className="w-full h-8 bg-white border border-slate-200 pl-8 pr-3 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-slate-400"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg text-xs font-medium text-slate-700"
-              >
-                <option value="all">All Statuses</option>
-                <option value="REQUESTED">Requested (New Enquiry)</option>
-                <option value="DRAFT">Draft</option>
-                <option value="SENT">Sent to Customer</option>
-                <option value="NEGOTIATION">Changes Requested</option>
-                <option value="ACCEPTED">Accepted</option>
-                <option value="CONVERTED">Converted to Order</option>
-                <option value="REJECTED">Rejected</option>
-              </select>
-
+            <div className="flex items-center gap-2">
               <select
                 value={storeFilter}
                 onChange={(e) => setStoreFilter(e.target.value)}
-                className="bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg text-xs font-medium text-slate-700"
+                className="h-8 bg-white border border-slate-200 px-2.5 rounded-lg text-xs font-medium text-slate-700 focus:outline-none"
               >
                 <option value="all">All Stores</option>
-                <option value="ranchi">Ranchi Central Hub</option>
-                <option value="patna">Patna Branch</option>
-                <option value="delhi">Delhi Experience Center</option>
-                <option value="mumbai">Mumbai Hub</option>
+                {availableStores.map((s) => (
+                  <option key={s.id} value={s.code}>
+                    {s.city || s.name}
+                  </option>
+                ))}
               </select>
 
               <button
+                type="button"
                 onClick={fetchQuotations}
-                className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
+                title="Refresh"
+                aria-label="Refresh quotations"
+                className="h-8 w-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center cursor-pointer"
               >
-                <RefreshCw className="w-4 h-4" />
+                <RefreshCw className="w-3.5 h-3.5" />
               </button>
+
+              {filteredQuotes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleDeleteAllQuotations}
+                  className="h-8 text-xs font-medium text-rose-600 hover:bg-rose-50 px-2.5 rounded-lg border border-transparent hover:border-rose-200 transition cursor-pointer flex items-center gap-1"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Clear All</span>
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-slate-200/90 overflow-hidden flex flex-col">
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
-                B2B Enquiries &amp; Quotations Pipeline
-              </h2>
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-slate-500 font-medium">
-                  {filteredQuotes.length} {filteredQuotes.length === 1 ? "record" : "records"}
-                </span>
-                {filteredQuotes.length > 0 && (
-                  <button
-                    onClick={handleDeleteAllQuotations}
-                    className="text-xs font-medium text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-md transition cursor-pointer flex items-center gap-1"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Clear All</span>
-                  </button>
-                )}
+          {/* Clean Scannable Table */}
+          <div className="overflow-x-auto">
+            {loading ? (
+              <div className="p-14 text-center text-xs font-medium text-slate-400">
+                Loading quotations...
               </div>
-            </div>
+            ) : filteredQuotes.length === 0 ? (
+              <div className="p-14 text-center space-y-2">
+                <FileText className="w-7 h-7 text-slate-300 mx-auto" />
+                <div className="text-xs font-medium text-slate-500">
+                  No quotations found
+                </div>
+              </div>
+            ) : (
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[10.5px] uppercase tracking-wider font-semibold text-slate-400 bg-white">
+                    <th className="py-2.5 px-4 whitespace-nowrap">Quote #</th>
+                    <th className="py-2.5 px-4">Company &amp; Contact</th>
+                    <th className="py-2.5 px-4 whitespace-nowrap">Status</th>
+                    <th className="py-2.5 px-4 text-right whitespace-nowrap">Amount</th>
+                    <th className="py-2.5 px-4 whitespace-nowrap">Valid Until</th>
+                    <th className="py-2.5 px-4 text-right whitespace-nowrap">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredQuotes.map((doc) => {
+                    const isGreen = doc.status === "ACCEPTED" || doc.status === "CONVERTED";
+                    const isAmber = doc.status === "REQUESTED" || doc.status === "NEGOTIATION";
+                    const isBlue = doc.status === "SENT";
+                    const dotColor = isGreen
+                      ? "bg-emerald-500"
+                      : isAmber
+                        ? "bg-amber-500"
+                        : isBlue
+                          ? "bg-sky-500"
+                          : "bg-slate-400";
+                    const pillStyle = isGreen
+                      ? "bg-emerald-50 text-emerald-700"
+                      : isAmber
+                        ? "bg-amber-50 text-amber-700"
+                        : isBlue
+                          ? "bg-sky-50 text-sky-700"
+                          : "bg-slate-100 text-slate-700";
+                    const statusLabel =
+                      doc.status === "REQUESTED"
+                        ? "New Enquiry"
+                        : doc.status
+                            .toLowerCase()
+                            .replace(/\b\w/g, (c) => c.toUpperCase());
 
-            <div className="flex-1 flex flex-col justify-start">
-              {loading ? (
-                <div className="p-16 text-center text-xs font-bold text-slate-400 m-auto">
-                  Loading quotations...
-                </div>
-              ) : filteredQuotes.length === 0 ? (
-                <div className="p-16 text-center space-y-2 m-auto">
-                  <FileText className="w-8 h-8 text-slate-300 mx-auto" />
-                  <div className="text-xs font-bold text-slate-500">
-                    No quotations or enquiries found
-                  </div>
-                </div>
-              ) : (
-                <div className="divide-y divide-slate-100">
-                  {filteredQuotes.map((doc) => (
-                    <div
-                      key={doc.id}
-                      onClick={() => openDoc(doc)}
-                      className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-colors cursor-pointer hover:bg-slate-50/80"
-                    >
-                    <div className="space-y-1.5 min-w-0 flex-1 max-w-2xl">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-bold text-slate-900 text-xs">
-                          {doc.quoteNumber}
-                        </span>
-                        {doc.status === "REQUESTED" ? (
-                          <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/80 inline-flex items-center gap-1">
-                            New Enquiry
-                          </span>
-                        ) : (
+                    return (
+                      <tr
+                        key={doc.id}
+                        onClick={() => openDoc(doc)}
+                        className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                      >
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <div className="font-mono font-semibold text-slate-900">
+                            {doc.quoteNumber}
+                          </div>
+                          <div className="text-[10.5px] text-slate-400 mt-0.5">
+                            {doc.items?.length || 0} item{(doc.items?.length || 0) === 1 ? "" : "s"}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-4 max-w-xs">
+                          <div className="font-semibold text-slate-900 truncate">
+                            {doc.companyName}
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                            {doc.customerName} · {doc.customerPhone}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-4 whitespace-nowrap">
                           <span
-                            className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded-md border ${
-                              doc.status === "ACCEPTED" ||
-                              doc.status === "CONVERTED"
-                                ? "bg-emerald-50/70 text-emerald-700 border-emerald-200/80"
-                                : doc.status === "NEGOTIATION"
-                                  ? "bg-amber-50/70 text-amber-700 border-amber-200/80"
-                                  : doc.status === "SENT"
-                                    ? "bg-sky-50/70 text-sky-700 border-sky-200/80"
-                                    : "bg-slate-100 text-slate-700 border-slate-200/80"
-                            }`}
+                            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium ${pillStyle}`}
                           >
-                            {doc.status}
+                            <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
+                            {statusLabel}
                           </span>
-                        )}
-                        <span
-                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${getPhaseLabel(doc.status).classes}`}
-                        >
-                          {getPhaseLabel(doc.status).label}
-                        </span>
-                        <span className="text-[10px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200/80">
-                          {doc.institutionType || "Corporate"}
-                        </span>
-                        {doc.store && (
-                          <span className="text-[11px] font-medium text-slate-500">
-                            • {doc.store.name}
-                          </span>
-                        )}
-                      </div>
+                        </td>
 
-                      <h3 className="text-sm font-bold text-slate-900">
-                        {doc.companyName}
-                      </h3>
-                      <p className="text-xs text-slate-500">
-                        {doc.items?.length || 0} hardware items • Attn:{" "}
-                        <span className="font-semibold text-slate-700">
-                          {doc.customerName}
-                        </span>{" "}
-                        ({doc.customerPhone})
-                      </p>
+                        <td className="py-3 px-4 text-right whitespace-nowrap font-mono font-bold text-slate-900">
+                          {doc.grandTotal
+                            ? `₹${doc.grandTotal.toLocaleString("en-IN")}`
+                            : "Pending"}
+                        </td>
 
-                      {doc.notes && (
-                        <p className="text-xs text-slate-500 truncate">
-                          <span className="font-medium text-slate-700">Notes:</span>{" "}
-                          {doc.notes.split(/Product Reference Links:/i)[0]?.trim() || doc.notes}
-                        </p>
-                      )}
-
-                      {/* Direct Quick Contact Shortcuts */}
-                      <div className="flex items-center gap-2 pt-0.5">
-                        {doc.customerPhone && (
-                          <a
-                            href={`https://wa.me/${doc.customerPhone.replace(/\D/g, "")}?text=${encodeURIComponent(`Hello ${doc.customerName}, regarding your B2B quotation request #${doc.quoteNumber} from Prayog India.`)}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1.5 text-[11px] font-medium bg-white text-slate-700 border border-slate-200 px-2.5 py-1 rounded-md hover:bg-slate-50 transition-colors"
-                          >
-                            <MessageSquare className="w-3 h-3 text-emerald-600" />
-                            <span>WhatsApp</span>
-                          </a>
-                        )}
-                        {doc.customerEmail && (
-                          <a
-                            href={`mailto:${doc.customerEmail}?subject=${encodeURIComponent(`Prayog India B2B Quotation - ${doc.quoteNumber}`)}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1.5 text-[11px] font-medium bg-white text-slate-700 border border-slate-200 px-2.5 py-1 rounded-md hover:bg-slate-50 transition-colors"
-                          >
-                            <Mail className="w-3 h-3 text-sky-600" />
-                            <span>Email</span>
-                          </a>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-4 self-end sm:self-center shrink-0">
-                      <div className="text-right">
-                        <span className="text-sm font-black text-slate-900 block font-mono">
-                          ₹
-                          {doc.grandTotal?.toLocaleString("en-IN") || "Pending"}
-                        </span>
-                        <span className="text-[10px] text-slate-400 block font-medium">
-                          Valid:{" "}
+                        <td className="py-3 px-4 whitespace-nowrap text-slate-500 tabular-nums">
                           {new Date(doc.validUntil).toLocaleDateString("en-IN")}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          onClick={() => openDoc(doc)}
-                          className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                          title="View / Process Quotation"
+                        </td>
+
+                        <td
+                          className="py-3 px-4 text-right whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">
-                            {doc.status === "REQUESTED" ? "Review Query" : "View"}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteQuotation(doc.id, doc.quoteNumber);
-                          }}
-                          className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-400 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
-                          title="Delete Quotation"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                          <div className="inline-flex items-center gap-1">
+                            {doc.customerPhone && (
+                              <a
+                                href={`https://wa.me/${doc.customerPhone.replace(/\D/g, "")}?text=${encodeURIComponent(`Hello ${doc.customerName}, regarding your B2B quotation request #${doc.quoteNumber} from Prayog India.`)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="WhatsApp"
+                                className="w-7 h-7 rounded-md hover:bg-emerald-50 text-emerald-600 flex items-center justify-center transition-colors"
+                              >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                            {doc.customerEmail && (
+                              <a
+                                href={`mailto:${doc.customerEmail}?subject=${encodeURIComponent(`Prayog India B2B Quotation - ${doc.quoteNumber}`)}`}
+                                title="Email"
+                                className="w-7 h-7 rounded-md hover:bg-sky-50 text-sky-600 flex items-center justify-center transition-colors"
+                              >
+                                <Mail className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openDoc(doc)}
+                              className="h-7 px-2.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>{doc.status === "REQUESTED" ? "Review" : "View"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteQuotation(doc.id, doc.quoteNumber)}
+                              title="Delete"
+                              className="w-7 h-7 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 flex items-center justify-center cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             )}
-            </div>
           </div>
         </div>
       )}

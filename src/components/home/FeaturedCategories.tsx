@@ -481,7 +481,7 @@ export const FeaturedCategories: React.FC<Props> = ({
           </div>
 
           {/* Category Tabs */}
-          <div className="flex items-center gap-3 sm:gap-5 overflow-x-auto scrollbar-none pt-1 sm:pt-0 pb-0.5 -mx-1 px-1">
+          <div className="flex items-center gap-2 sm:gap-2.5 overflow-x-auto scrollbar-none pt-1 sm:pt-0 pb-1 -mx-1 px-1">
             {POPULAR_TABS.map((tab) => (
               <button
                 key={tab.id}
@@ -494,16 +494,15 @@ export const FeaturedCategories: React.FC<Props> = ({
                     });
                   }
                 }}
-                className={`text-xs sm:text-[13px] font-bold uppercase tracking-wider transition-all pb-1 whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`text-xs sm:text-[13px] font-extrabold uppercase tracking-wide px-3.5 py-1.5 rounded-full border transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === tab.id
-                    ? "text-[#2563EB] border-b-2 border-[#2563EB]"
-                    : "text-slate-500 hover:text-slate-800 border-b-2 border-transparent"
+                    ? "bg-[#2563EB] text-white border-[#2563EB] shadow-sm shadow-blue-500/20"
+                    : "bg-slate-50 text-slate-800 border-slate-300/80 hover:bg-slate-100 hover:border-slate-400 hover:text-slate-950"
                 }`}
               >
                 {tab.label}
               </button>
             ))}
-            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0 hidden sm:block" />
           </div>
         </div>
 

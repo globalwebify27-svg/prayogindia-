@@ -7,6 +7,8 @@ import {
   ShipmentManifest,
   CourierPartner,
 } from "@/data/logisticsData";
+import { ShiprocketRateCalculator } from "@/components/shipping/ShiprocketRateCalculator";
+import { TablePagination, paginateRows } from "@/components/admin/TablePagination";
 import {
   DEFAULT_SHIPPING_RATE_TABLE,
   ConfigurableShippingRateTable,
@@ -36,6 +38,8 @@ export default function AdminLogisticsPage() {
   );
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("All");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [loading, setLoading] = useState(false);
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [pendingOrders, setPendingOrders] = useState<
@@ -331,6 +335,8 @@ export default function AdminLogisticsPage() {
     return matchesSearch && matchesStatus;
   });
 
+  const paginatedShipments = paginateRows(filteredShipments, page, pageSize);
+
   return (
     <div className="p-4 sm:p-6 space-y-5 animate-in fade-in duration-300">
       {/* 1. Minimal Header */}
@@ -383,199 +389,8 @@ export default function AdminLogisticsPage() {
         </div>
       )}
 
-      {/* 2. Weight Slab Rates */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-3.5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-            <Scale className="w-4 h-4 text-[#2563EB]" /> Weight Slab Rates
-          </h2>
-          <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full w-fit">
-            Free shipping over ₹{rateTable.freeShippingThreshold.toLocaleString()}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {rateTable.slabs.map((slab) => (
-            <div
-              key={slab.id}
-              className="bg-slate-50/70 border border-slate-200/80 rounded-xl p-3.5 space-y-2"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-700 text-xs">
-                  {slab.label}
-                </span>
-                <button
-                  onClick={() => setEditingSlab(slab)}
-                  className="p-1 hover:bg-white rounded-md text-slate-400 hover:text-slate-800 transition-colors cursor-pointer"
-                  title="Edit Rate"
-                >
-                  <Edit2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <div className="text-xl font-black text-[#0B0F6B]">
-                ₹{slab.baseRateRupees}
-              </div>
-
-              <div className="text-[11px] text-slate-500 space-y-0.5 border-t border-slate-200/70 pt-2">
-                <div className="flex justify-between">
-                  <span>Ranchi</span>
-                  <strong className="text-slate-700">
-                    ₹
-                    {Math.round(
-                      slab.baseRateRupees *
-                        slab.zoneMultipliers["Within City (Ranchi)"],
-                    )}
-                  </strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>Metro</span>
-                  <strong className="text-slate-700">
-                    ₹
-                    {Math.round(
-                      slab.baseRateRupees *
-                        slab.zoneMultipliers["Metro to Metro"],
-                    )}
-                  </strong>
-                </div>
-                <div className="flex justify-between">
-                  <span>Rest of India</span>
-                  <strong className="text-slate-700">
-                    ₹
-                    {Math.round(
-                      slab.baseRateRupees *
-                        slab.zoneMultipliers["Rest of India"],
-                    )}
-                  </strong>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* 3. Shipping Calculator */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-3.5">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-            <Layers className="w-4 h-4 text-[#2563EB]" /> Shipping Rate Estimator
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">
-              Weight (g)
-            </label>
-            <input
-              type="number"
-              value={simWeightGm}
-              onChange={(e) => setSimWeightGm(Number(e.target.value))}
-              className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl font-semibold text-slate-900"
-            />
-          </div>
-
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">
-              PIN Code
-            </label>
-            <input
-              type="text"
-              maxLength={6}
-              value={simPin}
-              onChange={(e) => setSimPin(e.target.value.replace(/\D/g, ""))}
-              className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl font-mono font-semibold text-slate-900"
-            />
-          </div>
-
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">
-              City
-            </label>
-            <input
-              type="text"
-              value={simCity}
-              onChange={(e) => setSimCity(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl font-semibold text-slate-900"
-            />
-          </div>
-
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">
-              Courier
-            </label>
-            <select
-              value={simCourier}
-              onChange={(e) => setSimCourier(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 px-2.5 py-2 rounded-xl font-semibold text-slate-900"
-            >
-              <option value="DELHIVERY">Delhivery</option>
-              <option value="SHIPROCKET">Shiprocket</option>
-              <option value="XPRESSBEES">Xpressbees</option>
-              <option value="BLUEDART">Blue Dart</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">
-              Mode
-            </label>
-            <select
-              value={simMode}
-              onChange={(e) => setSimMode(e.target.value as "Surface Freight" | "Air Freight")}
-              className="w-full bg-slate-50 border border-slate-200 px-2.5 py-2 rounded-xl font-semibold text-slate-900"
-            >
-              <option value="Surface Freight">Surface</option>
-              <option value="Air Freight">Air Express</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block font-semibold text-slate-600 mb-1">
-              Subtotal (₹)
-            </label>
-            <input
-              type="number"
-              value={simSubtotal}
-              onChange={(e) => setSimSubtotal(Number(e.target.value))}
-              className="w-full bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl font-semibold text-slate-900"
-            />
-          </div>
-        </div>
-
-        {/* Battery Restriction Toggle & Result Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-3">
-          <div className="space-y-1">
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={simIsBattery}
-                onChange={(e) => setSimIsBattery(e.target.checked)}
-                className="w-3.5 h-3.5 rounded accent-amber-600"
-              />
-              <span>
-                Battery / Hazardous item (+₹{rateTable.hazardousSurcharge} fee)
-              </span>
-            </label>
-            <div className="text-[11px] text-slate-500">
-              Zone: <strong className="text-slate-700">{simResult.zone}</strong> • Slab: <strong className="text-slate-700">{simResult.slabLabel}</strong>
-            </div>
-          </div>
-
-          <div className="flex items-baseline sm:flex-col sm:items-end justify-between gap-2 shrink-0">
-            <span className="text-[10px] uppercase font-bold text-slate-400">
-              Estimated Fee
-            </span>
-            <div className="text-xl font-black text-[#0B0F6B]">
-              {simResult.isFreeThresholdApplied ? (
-                <span className="text-emerald-600">FREE</span>
-              ) : (
-                <span>₹{simResult.chargeRupees}</span>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* 2. Shiprocket Rate Calculator (weight & dimensions driven) */}
+      <ShiprocketRateCalculator />
 
       {/* 4. Shipments Table */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-4">
@@ -626,7 +441,7 @@ export default function AdminLogisticsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredShipments.map((shp) => (
+              {paginatedShipments.slice.map((shp) => (
                 <tr
                   key={shp.id}
                   className="hover:bg-slate-50/80 transition-colors"
@@ -709,14 +524,26 @@ export default function AdminLogisticsPage() {
                       <span>Sync</span>
                     </button>
 
-                    <button
-                      onClick={() => setSelectedShipmentForLabel(shp)}
-                      className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-700 transition-colors inline-flex items-center gap-1 font-bold text-[11px]"
-                      title="Print Shipping Label"
-                    >
-                      <Printer className="w-3.5 h-3.5" />
-                      <span>Label</span>
-                    </button>
+                    {/^https?:\/\//i.test(shp.labelUrl || "") ? (
+                      <a
+                        href={shp.labelUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 bg-slate-900 hover:bg-black rounded-xl text-white transition-colors inline-flex items-center gap-1 font-bold text-[11px]"
+                        title="Open Shiprocket Shipping Label PDF"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Label</span>
+                      </a>
+                    ) : (
+                      <span
+                        className="p-2 bg-slate-100 rounded-xl text-slate-400 inline-flex items-center gap-1 font-semibold text-[11px] cursor-not-allowed"
+                        title="Label is generated by Shiprocket once the shipment & AWB are created in Shiprocket."
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        <span>Via Shiprocket</span>
+                      </span>
+                    )}
 
                     {shp.status !== "Delivered" &&
                       shp.status !== "Cancelled" && (
@@ -734,6 +561,20 @@ export default function AdminLogisticsPage() {
             </tbody>
           </table>
         </div>
+
+        <TablePagination
+          currentPage={paginatedShipments.currentPage}
+          totalPages={paginatedShipments.totalPages}
+          totalItems={paginatedShipments.totalItems}
+          startIndex={paginatedShipments.startIndex}
+          endIndex={paginatedShipments.endIndex}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
       </div>
 
       {/* Edit Slab Modal */}
@@ -1035,100 +876,8 @@ export default function AdminLogisticsPage() {
         </div>
       )}
 
-      {/* Printable Shipping Label Preview Modal */}
-      {selectedShipmentForLabel && (
-        <div className="fixed inset-0 z-50 overflow-hidden flex items-center justify-center p-4">
-          <div
-            onClick={() => setSelectedShipmentForLabel(null)}
-            className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs"
-          />
-          <div className="relative max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl z-10 space-y-4 text-xs">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <span className="font-mono font-black text-sm text-slate-900">
-                SHIPPING LABEL PREVIEW
-              </span>
-              <button
-                onClick={() => setSelectedShipmentForLabel(null)}
-                className="text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="border-2 border-dashed border-slate-300 p-5 rounded-2xl bg-slate-50/60 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                <div>
-                  <h4 className="font-black text-slate-900 text-sm">
-                    PRAYOG INDIA
-                  </h4>
-                  <span className="text-[10px] text-slate-500">
-                    Logistics Hub, Ranchi
-                  </span>
-                </div>
-                <div className="text-right">
-                  <span className="text-xs font-black text-slate-900 uppercase">
-                    {selectedShipmentForLabel.courierCode}
-                  </span>
-                  <div className="text-[10px] font-bold text-emerald-700">
-                    {selectedShipmentForLabel.mode}
-                  </div>
-                </div>
-              </div>
-
-              <div className="text-center py-2 bg-white rounded-xl border border-slate-200">
-                <div className="font-mono tracking-widest text-lg font-black text-slate-900">
-                  ||| | |||| || ||||| ||| |||
-                </div>
-                <span className="font-mono text-xs font-black text-slate-900 tracking-wider">
-                  {selectedShipmentForLabel.awbNumber}
-                </span>
-              </div>
-
-              <div className="space-y-1 bg-white p-3 rounded-xl border border-slate-200">
-                <span className="text-[10px] font-black uppercase text-slate-400 block">
-                  Deliver Consignment To:
-                </span>
-                <div className="font-black text-slate-900 text-xs">
-                  {selectedShipmentForLabel.customerName}
-                </div>
-                <div className="text-slate-600 font-semibold">
-                  {selectedShipmentForLabel.deliveryCity} —{" "}
-                  {selectedShipmentForLabel.pincode}
-                </div>
-                <div className="text-slate-500 text-[11px]">
-                  Tel: {selectedShipmentForLabel.customerPhone}
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center text-[10px] text-slate-500 pt-1">
-                <span>
-                  Order Ref:{" "}
-                  <strong>{selectedShipmentForLabel.orderNumber}</strong>
-                </span>
-                <span>
-                  Weight:{" "}
-                  <strong>{selectedShipmentForLabel.weightKg} KG</strong>
-                </span>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => {
-                  alert(
-                    `Sending thermal print job for AWB ${selectedShipmentForLabel.awbNumber}...`,
-                  );
-                  setSelectedShipmentForLabel(null);
-                }}
-                className="w-full bg-[#00AEEF] hover:bg-[#0096D6] text-white py-3 rounded-xl font-black uppercase tracking-wider flex items-center justify-center gap-2 shadow-md cursor-pointer"
-              >
-                <Printer className="w-4 h-4 text-[#FFC20E]" />
-                <span>Print Thermal Shipping Label</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Labels are generated exclusively by Shiprocket (external PDF URL). */}
+      {selectedShipmentForLabel && null}
     </div>
   );
 }

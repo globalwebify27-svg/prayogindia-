@@ -66,97 +66,17 @@ export default function AdminReportsPage() {
   const [selectedStore, setSelectedStore] = useState("ALL");
   const [selectedChannel, setSelectedChannel] = useState("ALL");
   const [selectedPaymentStatus, setSelectedPaymentStatus] = useState("ALL");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  // Live reports data state
+  // Live reports data state (hydrated strictly from /api/admin/reports)
   const [reportsData, setReportsData] = useState<AdminReportsState>({
-    storeSalesBreakdown: {
-      RANCHI: {
-        storeName: "Ranchi Main Central Hub",
-        isCentralHub: true,
-        websiteSales: 485200,
-        websiteOrders: 168,
-        mobileSales: 142000,
-        mobileOrders: 54,
-        walkInSales: 215000,
-        walkInOrders: 62,
-        totalSales: 842200,
-        totalOrders: 284,
-      },
-      PATNA: {
-        storeName: "Patna Robotics & STEM Branch",
-        isCentralHub: false,
-        websiteSales: 0,
-        websiteOrders: 0,
-        mobileSales: 0,
-        mobileOrders: 0,
-        walkInSales: 184500,
-        walkInOrders: 58,
-        totalSales: 184500,
-        totalOrders: 58,
-      },
-      DELHI: {
-        storeName: "Delhi NCR Innovation Center",
-        isCentralHub: false,
-        websiteSales: 0,
-        websiteOrders: 0,
-        mobileSales: 0,
-        mobileOrders: 0,
-        walkInSales: 268000,
-        walkInOrders: 79,
-        totalSales: 268000,
-        totalOrders: 79,
-      },
-      MUMBAI: {
-        storeName: "Mumbai Tech Experience Store",
-        isCentralHub: false,
-        websiteSales: 0,
-        websiteOrders: 0,
-        mobileSales: 0,
-        mobileOrders: 0,
-        walkInSales: 195000,
-        walkInOrders: 51,
-        totalSales: 195000,
-        totalOrders: 51,
-      },
-    },
-    stockMovementDeductions: {
-      websiteOrders: {
-        channel: "Website Orders",
-        fulfilledFrom: "Ranchi Central Inventory",
-        totalUnitsDeducted: 340,
-        estimatedValuation: 485200,
-      },
-      mobileAppOrders: {
-        channel: "Mobile App Orders",
-        fulfilledFrom: "Ranchi Central Inventory",
-        totalUnitsDeducted: 112,
-        estimatedValuation: 142000,
-      },
-      ranchiWalkIn: {
-        channel: "Ranchi Walk-in POS Orders",
-        fulfilledFrom: "Ranchi Store Inventory",
-        totalUnitsDeducted: 185,
-        estimatedValuation: 215000,
-      },
-      otherStoresWalkIn: {
-        channel: "Other Store Walk-in Orders (Patna, Delhi, Mumbai)",
-        fulfilledFrom: "Independent Store Inventories",
-        totalUnitsDeducted: 420,
-        estimatedValuation: 647500,
-      },
-      interStoreTransfers: {
-        channel: "Inter-Store Stock Transfers",
-        fulfilledFrom: "Network Reallocation",
-        totalUnitsDeducted: 85,
-        estimatedValuation: 124000,
-      },
-    },
+    storeSalesBreakdown: {},
+    stockMovementDeductions: {},
     summary: {
-      totalRevenue: 1489700,
-      totalOrders: 472,
-      ranchiCentralStockUnits: 4650,
-      networkStockUnits: 8920,
+      totalRevenue: 0,
+      totalOrders: 0,
+      ranchiCentralStockUnits: 0,
+      networkStockUnits: 0,
     },
   });
 

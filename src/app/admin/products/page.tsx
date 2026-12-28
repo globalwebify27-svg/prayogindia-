@@ -3349,6 +3349,32 @@ export default function AdminProductsPage() {
                         </div>
                       </div>
 
+                      {/* Live Shiprocket Chargeable Weight Readout */}
+                      {(() => {
+                        const deadKg = Math.max(0, (Number(weightGrams) || 0) / 1000);
+                        const l = Math.max(0, Number(dimLength) || 0);
+                        const w = Math.max(0, Number(dimWidth) || 0);
+                        const h = Math.max(0, Number(dimHeight) || 0);
+                        const volKg = l > 0 && w > 0 && h > 0 ? (l * w * h) / 5000 : 0;
+                        const chargeableKg = Math.max(deadKg, volKg);
+                        const basis = volKg > deadKg ? "Volumetric" : "Dead Weight";
+                        return (
+                          <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-[11px]">
+                            <div className="flex flex-wrap items-center gap-3 text-slate-600">
+                              <span>
+                                Dead: <strong className="text-slate-900 font-mono">{deadKg.toFixed(3)} kg</strong>
+                              </span>
+                              <span>
+                                Volumetric (L×W×H÷5000): <strong className="text-slate-900 font-mono">{volKg.toFixed(3)} kg</strong>
+                              </span>
+                            </div>
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold border border-blue-200">
+                              Shiprocket Chargeable: <strong className="font-mono">{chargeableKg.toFixed(3)} kg</strong> ({basis})
+                            </span>
+                          </div>
+                        );
+                      })()}
+
                       {/* Shipping Tag */}
                       <div className="pt-2 border-t border-slate-200/60">
                         <label className="block text-xs font-semibold text-slate-700 mb-1.5">

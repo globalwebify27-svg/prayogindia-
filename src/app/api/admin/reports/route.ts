@@ -142,35 +142,7 @@ export async function GET(req: Request) {
         ? dbStores.filter((s) => hasStoreAccess(staff, s.code))
         : dbStores;
 
-    const storesForBreakdown =
-      scopedStores.length > 0
-        ? scopedStores
-        : [
-            {
-              id: "ranchi",
-              code: "RANCHI",
-              name: "Prayog India Ranchi Central Hub",
-              city: "Ranchi",
-              status: "Operational",
-              isCentralHub: true,
-            },
-            {
-              id: "patna",
-              code: "PATNA",
-              name: "Prayog India Patna Branch",
-              city: "Patna",
-              status: "Operational",
-              isCentralHub: false,
-            },
-            {
-              id: "delhi",
-              code: "DELHI",
-              name: "Prayog India Delhi Branch",
-              city: "New Delhi",
-              status: "Operational",
-              isCentralHub: false,
-            },
-          ];
+    const storesForBreakdown = scopedStores;
 
     const matchesDateAndPayment = (o: OrderRecord) => {
       const created = new Date(o.createdAt);

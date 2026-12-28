@@ -16,7 +16,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { signInWithGoogle, getGoogleRedirectResult } from "@/lib/firebase";
-import { PrayogLogo } from "@/components/PrayogLogo";
+import { INDIAN_STATES } from "@/components/checkout/checkoutHelpers";
 import type { User as FirebaseUser } from "firebase/auth";
 
 interface AuthPortalProps {
@@ -710,13 +710,6 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
 
   return (
     <div className="w-full bg-[#F8FAFC] py-3 sm:py-4 px-3.5 sm:px-6 flex flex-col items-center justify-center">
-      {/* Brand Header */}
-      <div className="mb-2 text-center">
-        <Link href="/" className="inline-flex items-center justify-center">
-          <PrayogLogo size="md" />
-        </Link>
-      </div>
-
       {/* Main Authentication Card */}
       <div
         className={`w-full ${
@@ -1141,7 +1134,28 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                         required
                         maxLength={6}
                         value={profilePincode}
-                        onChange={(e) => setProfilePincode(e.target.value.replace(/\D/g, ""))}
+                        onChange={(e) => {
+                          const pin = e.target.value.replace(/\D/g, "");
+                          setProfilePincode(pin);
+                          if (pin.length === 6) {
+                            fetch(`/api/pincode?code=${pin}`)
+                              .then((r) => r.json())
+                              .then((res) => {
+                                if (res?.success) {
+                                  if (res.city) setProfileCity(res.city);
+                                  if (res.state) {
+                                    const matchedState = INDIAN_STATES.find(
+                                      (st) =>
+                                        st.toLowerCase() ===
+                                        String(res.state).trim().toLowerCase(),
+                                    );
+                                    setProfileState(matchedState || res.state);
+                                  }
+                                }
+                              })
+                              .catch(() => {});
+                          }
+                        }}
                         placeholder="6-digit PIN"
                         className="w-full bg-white text-slate-900 px-3.5 py-2.5 text-xs sm:text-sm rounded-full border border-slate-300 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all font-medium"
                       />
@@ -1152,14 +1166,19 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                     <label className="block text-xs sm:text-sm font-bold text-slate-900">
                       State <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="text"
+                    <select
                       required
                       value={profileState}
                       onChange={(e) => setProfileState(e.target.value)}
-                      placeholder="State (e.g. Jharkhand, Bihar, Delhi)"
-                      className="w-full bg-white text-slate-900 px-4 py-2.5 text-xs sm:text-sm rounded-full border border-slate-300 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all font-medium placeholder:text-slate-400"
-                    />
+                      className="w-full bg-white text-slate-900 px-4 py-2.5 text-xs sm:text-sm rounded-full border border-slate-300 focus:outline-none focus:border-slate-900 focus:ring-1 focus:ring-slate-900 transition-all font-medium cursor-pointer"
+                    >
+                      <option value="">Select state</option>
+                      {INDIAN_STATES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <button

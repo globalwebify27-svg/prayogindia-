@@ -316,9 +316,11 @@ export default function AdminServicesPage() {
                   : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
               }`}
             >
-              <Icon
-                className={`w-3.5 h-3.5 ${selectedService === svc.slug ? "text-[#00AEEF]" : svc.color}`}
-              />
+              {svc.slug !== "all" && (
+                <Icon
+                  className={`w-3.5 h-3.5 ${selectedService === svc.slug ? "text-[#00AEEF]" : svc.color}`}
+                />
+              )}
               <span>{svc.label}</span>
               {count > 0 && (
                 <span

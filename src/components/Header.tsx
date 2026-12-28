@@ -709,7 +709,7 @@ export const Header: React.FC<HeaderProps> = ({
               </Link>
 
               <Link
-                href="/account/wishlist"
+                href="/wishlist"
                 className="relative p-1.5 text-slate-700 hover:text-[#2563EB]"
                 aria-label="Wishlist"
               >
@@ -1061,7 +1061,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               {/* Wishlist */}
               <Link
-                href="/account/wishlist"
+                href="/wishlist"
                 className="relative p-1.5 xl:p-2 text-slate-700 hover:text-[#2563EB] transition-colors"
                 aria-label="Wishlist"
               >
@@ -1194,7 +1194,7 @@ export const Header: React.FC<HeaderProps> = ({
                           </Link>
 
                           <Link
-                            href="/account/wishlist"
+                            href="/wishlist"
                             onClick={() => setAccountDropdownOpen(false)}
                             className="w-full text-left px-3 py-2 hover:bg-slate-50 hover:text-[#2563EB] rounded-xl transition-colors flex items-center justify-between font-medium text-slate-700 group"
                           >

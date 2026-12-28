@@ -2611,163 +2611,60 @@ export default function AdminOrdersPage() {
           ord.courierProvider ||
           (ord.freightMode === "Air Freight" ? "Bluedart Air" : "Delhivery Surface");
 
+        const shiprocketLabelUrl = (
+          ord.shipment as { labelUrl?: string } | undefined
+        )?.labelUrl;
+        const hasRealLabelUrl =
+          typeof shiprocketLabelUrl === "string" &&
+          /^https?:\/\//i.test(shiprocketLabelUrl);
+
         return (
-          <div className="fixed inset-0 z-70 overflow-hidden flex items-center justify-center p-3 sm:p-5">
+          <div className="fixed inset-0 z-70 overflow-hidden flex items-center justify-center p-4">
             <div
               onClick={() => setSelectedOrderForLabel(null)}
-              className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs animate-in fade-in transition-opacity"
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
             />
-            <div className="relative max-w-md w-full bg-white rounded-3xl p-5 sm:p-6 shadow-2xl z-10 space-y-4 text-xs animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
-              {/* Header */}
-              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-lg bg-slate-900 text-white">
-                    <Printer className="w-4 h-4 text-[#00AEEF]" />
-                  </div>
-                  <div>
-                    <h3 className="font-mono font-black text-sm text-slate-900">
-                      SHIPPING LABEL PREVIEW
-                    </h3>
-                    <p className="text-[10px] text-slate-500 font-medium">Standard 4x6&quot; Thermal Format</p>
-                  </div>
-                </div>
+            <div className="relative max-w-sm w-full bg-white rounded-2xl p-5 shadow-2xl z-10 space-y-3 text-xs">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Shiprocket Shipping Label
+                </h3>
                 <button
                   type="button"
                   onClick={() => setSelectedOrderForLabel(null)}
-                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                  title="Close Preview"
+                  className="p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                  aria-label="Close"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-
-              {/* 4x6 Thermal Label Container */}
-              <div className="border-2 border-dashed border-slate-400 p-4 sm:p-5 rounded-2xl bg-white shadow-inner space-y-3.5 text-slate-900 font-sans">
-                {/* Brand & Carrier Strip */}
-                <div className="flex items-center justify-between border-b-2 border-slate-900 pb-2">
-                  <div>
-                    <h4 className="font-black text-slate-900 text-sm tracking-wide">
-                      PRAYOG INDIA
-                    </h4>
-                    <span className="text-[9.5px] text-slate-500 font-medium block">
-                      Hardware &amp; Robotics Dispatch Hub, Ranchi
-                    </span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xs font-black text-slate-900 uppercase">
-                      {courier}
-                    </span>
-                    <div className="text-[10px] font-bold text-emerald-700">
-                      {ord.freightMode === "Air Freight" ? "AIR CARGO" : "SURFACE"}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Barcode & AWB Strip */}
-                <div className="text-center py-2 bg-slate-50 rounded-xl border border-slate-200">
-                  <svg className="w-4/5 h-10 mx-auto" viewBox="0 0 200 40">
-                    <rect x="5" y="0" width="3" height="40" fill="#000"/>
-                    <rect x="11" y="0" width="2" height="40" fill="#000"/>
-                    <rect x="16" y="0" width="4" height="40" fill="#000"/>
-                    <rect x="23" y="0" width="1" height="40" fill="#000"/>
-                    <rect x="27" y="0" width="5" height="40" fill="#000"/>
-                    <rect x="35" y="0" width="2" height="40" fill="#000"/>
-                    <rect x="40" y="0" width="4" height="40" fill="#000"/>
-                    <rect x="47" y="0" width="2" height="40" fill="#000"/>
-                    <rect x="52" y="0" width="5" height="40" fill="#000"/>
-                    <rect x="60" y="0" width="3" height="40" fill="#000"/>
-                    <rect x="66" y="0" width="2" height="40" fill="#000"/>
-                    <rect x="71" y="0" width="4" height="40" fill="#000"/>
-                    <rect x="78" y="0" width="1" height="40" fill="#000"/>
-                    <rect x="82" y="0" width="5" height="40" fill="#000"/>
-                    <rect x="90" y="0" width="2" height="40" fill="#000"/>
-                    <rect x="95" y="0" width="4" height="40" fill="#000"/>
-                    <rect x="102" y="0" width="3" height="40" fill="#000"/>
-                    <rect x="108" y="0" width="2" height="40" fill="#000"/>
-                    <rect x="113" y="0" width="5" height="40" fill="#000"/>
-                    <rect x="121" y="0" width="2" height="40" fill="#000"/>
-                    <rect x="126" y="0" width="4" height="40" fill="#000"/>
-                    <rect x="133" y="0" width="1" height="40" fill="#000"/>
-                    <rect x="137" y="0" width="5" height="40" fill="#000"/>
-                    <rect x="145" y="0" width="2" height="40" fill="#000"/>
-                    <rect x="150" y="0" width="4" height="40" fill="#000"/>
-                    <rect x="157" y="0" width="3" height="40" fill="#000"/>
-                    <rect x="163" y="0" width="2" height="40" fill="#000"/>
-                    <rect x="168" y="0" width="5" height="40" fill="#000"/>
-                    <rect x="176" y="0" width="2" height="40" fill="#000"/>
-                    <rect x="181" y="0" width="4" height="40" fill="#000"/>
-                    <rect x="188" y="0" width="2" height="40" fill="#000"/>
-                    <rect x="193" y="0" width="3" height="40" fill="#000"/>
-                  </svg>
-                  <span className="font-mono text-xs font-black text-slate-900 tracking-wider block mt-1">
-                    AWB: {ordAwb}
-                  </span>
-                </div>
-
-                {/* Recipient Box */}
-                <div className="space-y-1 bg-slate-50/80 p-3 rounded-xl border border-slate-200">
-                  <span className="text-[9.5px] font-black uppercase text-slate-400 block tracking-wider">
-                    Deliver Consignment To:
-                  </span>
-                  <div className="font-black text-slate-900 text-sm">
-                    {customerName}
-                  </div>
-                  <div className="text-slate-700 font-medium text-xs leading-relaxed">
-                    {cleanAddress}
-                  </div>
-                  <div className="text-slate-900 font-mono text-[11px] font-bold pt-0.5">
-                    TEL: {customerPhone}
-                  </div>
-                </div>
-
-                {/* Meta Grid */}
-                <div className="grid grid-cols-2 gap-2 text-[10.5px] border-t border-b border-slate-200 py-2">
-                  <div>
-                    <span className="text-slate-400 block">Order Ref:</span>
-                    <strong className="text-slate-900 font-mono text-xs">{ord.orderNumber}</strong>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-slate-400 block">Weight / Items:</span>
-                    <strong className="text-slate-900">{weight} • {Array.isArray(ord.items) ? ord.items.length : 1} Pcs</strong>
-                  </div>
-                </div>
-
-                {/* Payment Box */}
-                <div className={`p-2.5 rounded-xl border-2 text-center ${isCod ? "bg-amber-50 border-amber-300 text-amber-950" : "bg-emerald-50 border-emerald-300 text-emerald-950"}`}>
-                  <div className="text-xs font-black uppercase tracking-wide">
-                    {isCod ? "CASH ON DELIVERY (COD)" : "PREPAID - DO NOT COLLECT CASH"}
-                  </div>
-                  <div className="text-base font-black font-mono mt-0.5">
-                    {isCod ? `COLLECT: ₹${totalAmount.toLocaleString("en-IN")}` : `VALUE: ₹${totalAmount.toLocaleString("en-IN")}`}
-                  </div>
-                </div>
-
-                {/* Return Address */}
-                <div className="text-[9px] text-slate-500 leading-tight pt-1 border-t border-dashed border-slate-300">
-                  <strong>RETURN TO IF UNDELIVERED:</strong><br />
-                  Prayog India Logistics Hub, Main Road, Ranchi, Jharkhand - 834001<br />
-                  GSTIN: 20AAGCP1234F1Z8 | Contact: +91 87097 89641
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => handlePrintShippingLabel(ord)}
-                  className="flex-1 bg-slate-900 hover:bg-black text-white py-3 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md cursor-pointer transition-all active:scale-95"
+              <p className="text-slate-600 leading-relaxed">
+                Shipping labels are generated directly by <strong>Shiprocket</strong> (not locally).
+              </p>
+              {hasRealLabelUrl ? (
+                <a
+                  href={shiprocketLabelUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
                 >
-                  <Printer className="w-4 h-4 text-[#00AEEF]" />
-                  <span>Print Thermal Label (4x6&quot;)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedOrderForLabel(null)}
-                  className="px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold text-xs cursor-pointer transition-colors"
-                >
-                  Close
-                </button>
-              </div>
+                  <Printer className="w-4 h-4" />
+                  <span>Open Shiprocket Label PDF</span>
+                </a>
+              ) : (
+                <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-[11px]">
+                  No Shiprocket label PDF is attached to order{" "}
+                  <strong className="font-mono">{ord.orderNumber}</strong> yet.
+                  Generate/assign the shipment in Shiprocket and sync to download the official label here.
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedOrderForLabel(null)}
+                className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold cursor-pointer"
+              >
+                Close
+              </button>
             </div>
           </div>
         );

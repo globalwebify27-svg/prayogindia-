@@ -15,7 +15,9 @@ import {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const isAccountRoute = pathname === "/account" || pathname.startsWith("/account/");
+  const isAccountRoute =
+    (pathname === "/account" || pathname.startsWith("/account/")) &&
+    pathname !== "/account/wishlist";
   const isStoreRoute =
     pathname === "/store" ||
     pathname.startsWith("/store/") ||

@@ -94,7 +94,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({
         }}
         onOpenWishlist={() => {
           haptic.light();
-          router.push("/account/wishlist");
+          router.push("/wishlist");
         }}
         onOpenSearch={() => {}}
         onOpenB2BModal={() => {
@@ -109,9 +109,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({
 
       <FooterSection />
 
-      {showFloatingWidget && pathname !== "/checkout" && (
-        <FloatingWhatsAppWidget />
-      )}
+      {showFloatingWidget &&
+        pathname !== "/checkout" &&
+        pathname !== "/login" &&
+        pathname !== "/register" && <FloatingWhatsAppWidget />}
 
       {isCartOpen && (
         <CartDrawer

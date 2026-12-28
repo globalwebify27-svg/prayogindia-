@@ -110,7 +110,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     {
       id: "wishlist",
       label: "Wishlist",
-      href: "/account/wishlist",
+      href: "/wishlist",
       icon: Heart,
       badge: wishlistCount > 0 ? wishlistCount : null,
       badgeColor: "bg-rose-500 text-white",

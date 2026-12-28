@@ -1,5 +1,88 @@
 [
   {
+    "id": "qt-1798284070515",
+    "quoteNumber": "PRG-QT-2026-8990",
+    "storeId": "ranchi",
+    "store": {
+      "id": "ranchi",
+      "name": "Prayog India Ranchi Main Branch & Central Hub",
+      "code": "RANCHI",
+      "city": "Ranchi"
+    },
+    "institutionType": "Corporate",
+    "companyName": "companey name ",
+    "customerName": "Dhurander singh",
+    "customerEmail": "tessssting@gmail.com",
+    "customerPhone": "+91870978965555555",
+    "gstin": "GSTNO998844",
+    "billingAddress": "Ranchi jharkhand",
+    "shippingAddress": null,
+    "status": "SENT",
+    "createdAt": "2026-12-26T11:21:10.515Z",
+    "validUntil": "2027-01-25T11:21:10.310Z",
+    "items": [
+      {
+        "productId": "ard-uno-r3",
+        "variantId": null,
+        "productName": "Arduino UNO R3 Official Rev3 Board (ATmega328P)",
+        "productSku": "PRG-ARD-001",
+        "quantity": 5,
+        "unitPrice": 1499,
+        "discountPct": 5,
+        "taxRate": 18,
+        "total": 7120.25
+      },
+      {
+        "productId": "ard-uno-r3",
+        "variantId": null,
+        "productName": "Arduino UNO R3 Official Rev3 Board (ATmega328P)",
+        "productSku": "PRG-ARD-001",
+        "quantity": 10,
+        "unitPrice": 1499,
+        "discountPct": 0,
+        "taxRate": 18,
+        "total": 14990
+      },
+      {
+        "productId": "ard-nano-v3",
+        "variantId": null,
+        "productName": "Arduino Nano V3 CH340 Type-C Microcontroller",
+        "productSku": "PRG-ARD-003",
+        "quantity": 9,
+        "unitPrice": 349,
+        "discountPct": 0,
+        "taxRate": 18,
+        "total": 3141
+      }
+    ],
+    "subtotal": 25626,
+    "discountAmount": 374.75,
+    "taxRate": 18,
+    "taxAmount": 4545.22,
+    "shippingCharge": -22,
+    "grandTotal": 29774.47,
+    "notes": "Official Prayog India Institutional Quotation.",
+    "terms": "1. 100% Advance payment against Proforma Invoice.\n2. Delivery within 3-5 days via Surface / Air Express.\n3. Standard 1-Year OEM warranty with dedicated engineer support.",
+    "revisions": [
+      {
+        "id": "rev-stored-1798284090082",
+        "revisionNumber": 1,
+        "changedByRole": "SUPER_ADMIN",
+        "changedById": "fd1a2709-b054-49e5-997b-cf944198955d",
+        "changedByName": "System Administrator",
+        "changeNotes": "Sent official quote to customer",
+        "isApproved": false,
+        "subtotal": 25626,
+        "discountAmount": 374.75,
+        "taxAmount": 4545.22,
+        "grandTotal": 29774.47,
+        "createdAt": "2026-12-26T11:21:30.082Z",
+        "snapshotJson": "{\"companyName\":\"companey name \",\"customerName\":\"Dhurander singh\",\"status\":\"SENT\",\"subtotal\":25626,\"discountAmount\":374.75,\"taxAmount\":4545.22,\"grandTotal\":29774.47,\"items\":[{\"productId\":\"ard-uno-r3\",\"variantId\":null,\"productName\":\"Arduino UNO R3 Official Rev3 Board (ATmega328P)\",\"productSku\":\"PRG-ARD-001\",\"quantity\":5,\"unitPrice\":1499,\"discountPct\":5,\"taxRate\":18,\"total\":7120.25},{\"productId\":\"ard-uno-r3\",\"variantId\":null,\"productName\":\"Arduino UNO R3 Official Rev3 Board (ATmega328P)\",\"productSku\":\"PRG-ARD-001\",\"quantity\":10,\"unitPrice\":1499,\"discountPct\":0,\"taxRate\":18,\"total\":14990},{\"productId\":\"ard-nano-v3\",\"variantId\":null,\"productName\":\"Arduino Nano V3 CH340 Type-C Microcontroller\",\"productSku\":\"PRG-ARD-003\",\"quantity\":9,\"unitPrice\":349,\"discountPct\":0,\"taxRate\":18,\"total\":3141}]}"
+      }
+    ],
+    "updatedAt": "2026-12-26T11:21:30.082Z"
+  },
+  {
     "id": "20b5afc7-bdfe-4b8b-92c7-8c039bbce0ac",
     "quoteNumber": "PRG-QT-2026-4472",
     "userId": null,
