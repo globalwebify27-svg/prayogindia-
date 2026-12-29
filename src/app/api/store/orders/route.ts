@@ -384,6 +384,7 @@ export async function POST(req: NextRequest) {
         "SUPER_ADMIN",
         "REGIONAL_MANAGER",
         "STORE_MANAGER",
+        "SALES_EXECUTIVE",
         "POS_CASHIER",
         "KIOSK_USER",
       )
@@ -1219,6 +1220,7 @@ export async function PATCH(req: NextRequest) {
         "SUPER_ADMIN",
         "REGIONAL_MANAGER",
         "STORE_MANAGER",
+        "SALES_EXECUTIVE",
         "POS_CASHIER",
         "KIOSK_USER",
       )
