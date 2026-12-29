@@ -55,7 +55,11 @@ export async function PATCH(
           { status: 403, headers },
         );
       }
-      if (target.role !== "POS_CASHIER" && target.role !== "KIOSK_USER") {
+      if (
+        target.role !== "SALES_EXECUTIVE" &&
+        target.role !== "POS_CASHIER" &&
+        target.role !== "KIOSK_USER"
+      ) {
         return NextResponse.json(
           { success: false, message: "Forbidden. Store Managers can only manage Salesman / POS / Kiosk accounts." },
           { status: 403, headers },
