@@ -283,7 +283,7 @@ export default function StoreTransfersPage() {
         fetchTransfers();
         setSelectedTransfer(null);
       } else {
-        showToast("error", data.message || "Failed to confirm receipt.");
+        showToast("error", data.error || data.message || "Failed to confirm receipt.");
       }
     } catch {
       showToast("error", "Network error confirming stock receipt.");

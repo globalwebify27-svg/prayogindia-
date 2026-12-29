@@ -1389,7 +1389,7 @@ export async function updateStockTransferStatus(params: {
             notes: notes ? `${transfer.notes || ""}\n${notes}`.trim() : transfer.notes,
           },
         });
-      });
+      }, { maxWait: 10000, timeout: 30000 });
 
       return {
         success: true,
