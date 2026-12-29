@@ -4,6 +4,7 @@ import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 import { getSecurityHeaders } from "@/lib/security";
 import { recordAuditLog } from "@/lib/auditLogger";
+import { recordQuotationEvent } from "@/lib/quotationEvents";
 import {
   getStoredQuotations,
   saveStoredQuotation,
@@ -593,6 +594,21 @@ export async function PATCH(
         });
       }
 
+      // Outbox event for real-time admin synchronization
+      await recordQuotationEvent(db, {
+        quotationId: updated.id,
+        quoteNumber: updated.quoteNumber,
+        storeId: updated.storeId,
+        type: "UPDATED",
+        payload: {
+          status: updated.status,
+          previousStatus: existing.status,
+          grandTotal: updated.grandTotal,
+          revisionNumber: nextRev,
+          updatedByName: staff.name,
+        },
+      });
+
       // Immutable Unified Audit Log
       await recordAuditLog({
         actionCategory: "QUOTATION_B2B",
@@ -676,19 +692,39 @@ export async function DELETE(
 
   try {
     if (isDatabaseAvailable()) {
-      // Disconnect quotation from any orders first
-      await db.order.updateMany({
-        where: { quotationId: id },
-        data: { quotationId: null },
-      });
+      await db.$transaction(async (tx) => {
+        const toDelete = await tx.quotation.findFirst({
+          where: {
+            OR: [{ id }, { quoteNumber: id }],
+          },
+          select: { id: true, quoteNumber: true, storeId: true, status: true },
+        });
 
-      // Delete items and revisions
-      await db.quotationItem.deleteMany({ where: { quotationId: id } });
-      await db.quotationRevision.deleteMany({ where: { quotationId: id } });
-      await db.quotation.deleteMany({
-        where: {
-          OR: [{ id }, { quoteNumber: id }],
-        },
+        // Disconnect quotation from any orders first
+        await tx.order.updateMany({
+          where: { quotationId: id },
+          data: { quotationId: null },
+        });
+
+        // Delete items and revisions
+        await tx.quotationItem.deleteMany({ where: { quotationId: id } });
+        await tx.quotationRevision.deleteMany({ where: { quotationId: id } });
+        await tx.quotation.deleteMany({
+          where: {
+            OR: [{ id }, { quoteNumber: id }],
+          },
+        });
+
+        await recordQuotationEvent(tx, {
+          quotationId: toDelete?.id || id,
+          quoteNumber: toDelete?.quoteNumber || null,
+          storeId: toDelete?.storeId || null,
+          type: "DELETED",
+          payload: {
+            previousStatus: toDelete?.status || null,
+            deletedByName: staff.name,
+          },
+        });
       });
     }
 

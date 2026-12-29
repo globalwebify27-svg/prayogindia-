@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { CustomerUser } from "./types";
 import { CustomerType } from "@/data/customerTypes";
 import { useCartStore } from "./useCartStore";
+import { useWishlistStore } from "./useWishlistStore";
 
 interface AuthState {
   user: CustomerUser | null;
@@ -14,27 +15,46 @@ interface AuthState {
   initSession: () => Promise<void>;
 }
 
+let activeInitSessionPromise: Promise<void> | null = null;
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   isLoggedIn: false,
 
   loginUser: (userData: CustomerUser) => {
+    const prevUserId = get().user?.id;
     set({ user: userData, isLoggedIn: true });
-    // Merge guest cart items into user's account cart upon login
-    try {
-      const localCart = useCartStore.getState().cart;
-      if (localCart.length > 0) {
-        fetch("/api/cart", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: localCart }),
-        }).catch(() => {});
+
+    if (userData.id) {
+      // Snapshot ONLY genuine guest items (never leak a previous logged-in user's cart/wishlist into another user)
+      const isSwitchingUser = Boolean(prevUserId && prevUserId !== userData.id);
+      const guestCart =
+        isSwitchingUser || useCartStore.getState()._syncedUserId
+          ? []
+          : useCartStore.getState().cart;
+      const guestWishlist =
+        isSwitchingUser || useWishlistStore.getState()._syncedUserId
+          ? []
+          : useWishlistStore.getState().wishlist;
+
+      if (isSwitchingUser) {
+        useCartStore.getState().resetLocalCart();
+        useWishlistStore.getState().resetLocalWishlist();
       }
-    } catch {}
+
+      void Promise.all([
+        useCartStore.getState().syncFromServer(userData.id, guestCart),
+        useWishlistStore.getState().syncFromServer(userData.id, guestWishlist),
+      ]);
+    }
   },
 
   logoutUser: () => {
     fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    // Clear browser-side state & localStorage so no user data leaks across accounts.
+    // Never calls DELETE /api/cart or DELETE /api/wishlist — DB data stays safely persisted.
+    useCartStore.getState().resetLocalCart();
+    useWishlistStore.getState().resetLocalWishlist();
     if (typeof window !== "undefined") {
       try {
         localStorage.removeItem("prayog_saved_addresses");
@@ -76,44 +96,54 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   initSession: async () => {
-    try {
-      const res = await fetch("/api/auth/me");
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data?.success && data?.user) {
-        set({
-          user: {
-            id: data.user.id,
-            name: data.user.name,
-            email: data.user.email,
-            phone: data.user.phone || "",
-            mobileVerified: Boolean(data.user.mobileVerified),
-            customerType: data.user.customerType || "Registered Customer",
-            companyName: data.user.companyName,
-            gstin: data.user.gstin,
-            rewardPoints:
-              typeof data.user.rewardPoints === "number"
-                ? data.user.rewardPoints
-                : 0,
-          },
-          isLoggedIn: true,
-        });
+    if (activeInitSessionPromise) return activeInitSessionPromise;
 
-        // Merge guest cart items if any existed before session hydration
-        try {
-          const localCart = useCartStore.getState().cart;
-          if (localCart.length > 0) {
-            fetch("/api/cart", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ items: localCart }),
-            }).catch(() => {});
+    activeInitSessionPromise = (async () => {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.success && data?.user?.id) {
+          const userId = String(data.user.id);
+          const prevUserId = get().user?.id;
+
+          set({
+            user: {
+              id: userId,
+              name: data.user.name,
+              email: data.user.email,
+              phone: data.user.phone || "",
+              mobileVerified: Boolean(data.user.mobileVerified),
+              customerType: data.user.customerType || "Registered Customer",
+              companyName: data.user.companyName,
+              gstin: data.user.gstin,
+              rewardPoints:
+                typeof data.user.rewardPoints === "number"
+                  ? data.user.rewardPoints
+                  : 0,
+            },
+            isLoggedIn: true,
+          });
+
+          const isSwitchingUser = Boolean(prevUserId && prevUserId !== userId);
+          if (isSwitchingUser) {
+            useCartStore.getState().resetLocalCart();
+            useWishlistStore.getState().resetLocalWishlist();
           }
-        } catch {}
+
+          await Promise.all([
+            useCartStore.getState().syncFromServer(userId),
+            useWishlistStore.getState().syncFromServer(userId),
+          ]);
+        }
+      } catch {
+        // Offline / guest session — stay safely on localStorage
+      } finally {
+        activeInitSessionPromise = null;
       }
-    } catch {
-      // Offline / guest session
-    }
+    })();
+
+    return activeInitSessionPromise;
   },
 }));
 

@@ -1,5 +1,62 @@
 [
   {
+    "id": "enq-1798442808153-l3e8w",
+    "serviceId": "stem-lab-setup",
+    "serviceName": "test name",
+    "name": "Om Kumar (test)",
+    "email": "omkumar41444438@gmail.com",
+    "phone": "+91 8700000666",
+    "message": "Product Reference Links:\n1. test name (1x): http://localhost:3000/products/test-name",
+    "notes": "Product Reference Links:\n1. test name (1x): http://localhost:3000/products/test-name",
+    "status": "NEW",
+    "createdAt": "2026-12-28T07:26:48.153Z",
+    "updatedAt": "2026-12-29T06:26:24.957Z",
+    "service": {
+      "id": "stem-lab-setup",
+      "name": "STEM Lab Setup",
+      "slug": "STEM_LAB_SETUP"
+    },
+    "user": null
+  },
+  {
+    "id": "enq-1798442191241-fun87",
+    "serviceId": "stem-lab-setup",
+    "serviceName": "test",
+    "name": "Om Kumar (test)",
+    "email": "omkumar41333338@gmail.com",
+    "phone": "+91 8709888888",
+    "message": "Product Reference Links:\n1. test (1x): http://localhost:3000/products/test-name",
+    "notes": "Product Reference Links:\n1. test (1x): http://localhost:3000/products/test-name",
+    "status": "NEW",
+    "createdAt": "2026-12-28T07:16:31.241Z",
+    "updatedAt": "2026-12-28T07:16:31.241Z",
+    "service": {
+      "id": "stem-lab-setup",
+      "name": "STEM Lab Setup",
+      "slug": "STEM_LAB_SETUP"
+    },
+    "user": null
+  },
+  {
+    "id": "enq-1798442030738-dz64b",
+    "serviceId": "stem-lab-setup",
+    "serviceName": "test",
+    "name": "Om Kumar (test)",
+    "email": "omkumar4222138@gmail.com",
+    "phone": "+91 8709789644",
+    "message": "Service Quote Request: test (test)",
+    "notes": "Service Quote Request: test (test)",
+    "status": "NEW",
+    "createdAt": "2026-12-28T07:13:50.739Z",
+    "updatedAt": "2026-12-28T07:13:50.739Z",
+    "service": {
+      "id": "stem-lab-setup",
+      "name": "STEM Lab Setup",
+      "slug": "STEM_LAB_SETUP"
+    },
+    "user": null
+  },
+  {
     "id": "enq-1798095668980-lvcuk",
     "serviceId": "robotics-lab-setup",
     "serviceName": "Robotics Lab Setup",

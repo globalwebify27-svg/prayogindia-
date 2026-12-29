@@ -150,33 +150,41 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
 
           {/* Notifications Flyout Tray */}
           {showNotifications && (
-            <div className="fixed inset-x-2 top-15 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 w-auto sm:w-96 max-w-[calc(100vw-16px)] bg-white border border-slate-100 rounded-3xl shadow-[0_20px_50px_rgba(15,35,80,0.12)] z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2.5 w-auto sm:w-[390px] max-w-[calc(100vw-24px)] bg-white border border-slate-200/80 ring-1 ring-slate-900/5 rounded-2xl shadow-xl shadow-slate-900/10 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+              {/* Desktop Pointer Arrow */}
+              <div
+                className="hidden sm:block absolute -top-1.5 right-3.5 w-3 h-3 rotate-45 bg-white border-l border-t border-slate-200/80"
+                aria-hidden="true"
+              />
+
               {/* Flyout Header */}
-              <div className="p-3.5 px-4 bg-[#F8FAFD] border-b border-slate-100 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-800">
-                    Live Alerts
+              <div className="px-4 py-3 bg-white border-b border-slate-100 rounded-t-2xl flex items-center justify-between gap-2 relative z-10">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-sm font-bold text-slate-900 tracking-tight">
+                    Notifications
                   </span>
                   {unreadCount > 0 && (
-                    <span className="text-[10px] font-extrabold bg-[#0084FF] text-white px-2 py-0.5 rounded-full">
-                      {unreadCount} New
+                    <span className="text-[10.5px] font-semibold bg-blue-50 text-[#2563EB] border border-blue-100 px-2 py-0.5 rounded-full">
+                      {unreadCount} new
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3 shrink-0">
                   {unreadCount > 0 && (
                     <button
+                      type="button"
                       onClick={handleMarkAllRead}
-                      className="text-[11px] font-bold text-[#0084FF] hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline cursor-pointer transition-colors"
                     >
-                      Mark read
+                      Mark all read
                     </button>
                   )}
                   {notifications.length > 0 && (
                     <button
+                      type="button"
                       onClick={handleClearAll}
-                      className="text-[11px] font-bold text-slate-400 hover:text-slate-600 cursor-pointer"
+                      className="text-[11px] font-medium text-slate-400 hover:text-slate-700 cursor-pointer transition-colors"
                     >
                       Clear
                     </button>
@@ -191,54 +199,82 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
                     Checking operational alerts...
                   </div>
                 ) : notifications.length === 0 ? (
-                  <div className="p-8 text-center space-y-2">
-                    <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
-                    <p className="text-xs font-bold text-slate-700">
-                      All Systems Operational
+                  <div className="p-9 text-center space-y-2">
+                    <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center mx-auto">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                    </div>
+                    <p className="text-xs font-semibold text-slate-800">
+                      You&apos;re all caught up
                     </p>
                     <p className="text-[11px] text-slate-400">
-                      No unread alerts or pending inventory actions.
+                      No unread alerts or low-stock warnings right now.
                     </p>
                   </div>
                 ) : (
-                  notifications.map((item) => (
-                    <Link
-                      key={item.id}
-                      href={item.link}
-                      onClick={() => setShowNotifications(false)}
-                      className={`p-3.5 px-4 flex items-start gap-3 hover:bg-[#F8FAFD] transition-colors block ${
-                        item.isRead ? "opacity-60 bg-slate-50/40" : "bg-white"
-                      }`}
-                    >
-                      <div className="mt-0.5 p-1.5 rounded-xl bg-slate-100">
-                        {getNotifIcon(item.type)}
-                      </div>
-                      <div className="flex-1 space-y-0.5 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-xs font-bold text-slate-900 truncate">
-                            {item.title}
+                  notifications.map((item) => {
+                    const isOutOfStock = /\b0\s*units?\b/i.test(item.description || "");
+                    const isStockAlert =
+                      item.type === "LOW_STOCK" ||
+                      /low stock|out of stock/i.test(item.title || "");
+                    const badgeLabel = isOutOfStock
+                      ? "Out of stock"
+                      : isStockAlert
+                        ? "Low stock"
+                        : item.timeAgo;
+                    const badgeClass = isOutOfStock
+                      ? "bg-rose-50 text-rose-700 border-rose-200/70"
+                      : isStockAlert
+                        ? "bg-amber-50 text-amber-700 border-amber-200/70"
+                        : "bg-slate-100 text-slate-600 border-slate-200/70";
+                    return (
+                      <Link
+                        key={item.id}
+                        href={item.link}
+                        onClick={() => setShowNotifications(false)}
+                        className={`group px-4 py-3 block transition-colors ${
+                          item.isRead
+                            ? "bg-slate-50/40 opacity-65 hover:bg-slate-50"
+                            : "bg-white hover:bg-slate-50/80"
+                        }`}
+                      >
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {!item.isRead && (
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full bg-[#2563EB] shrink-0"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <p className="text-xs font-semibold text-slate-900 truncate group-hover:text-[#2563EB] transition-colors">
+                                {item.title}
+                              </p>
+                            </div>
+                            <span
+                              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md border shrink-0 whitespace-nowrap ${badgeClass}`}
+                            >
+                              {badgeLabel}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 line-clamp-2 leading-snug">
+                            {item.description}
                           </p>
-                          <span className="text-[10px] text-slate-400 font-mono shrink-0">
-                            {item.timeAgo}
-                          </span>
                         </div>
-                        <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
-                          {item.description}
-                        </p>
-                      </div>
-                    </Link>
-                  ))
+                      </Link>
+                    );
+                  })
                 )}
               </div>
 
               {/* Flyout Footer */}
-              <div className="p-2.5 bg-[#F8FAFD] border-t border-slate-100 text-center">
+              <div className="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 rounded-b-2xl text-center">
                 <Link
                   href="/admin/dashboard"
                   onClick={() => setShowNotifications(false)}
-                  className="text-[11px] font-bold text-slate-600 hover:text-[#0084FF] transition-colors"
+                  className="inline-flex items-center justify-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-[#2563EB] transition-colors"
                 >
-                  View Operations Dashboard →
+                  <span>View Operations Dashboard</span>
+                  <span aria-hidden="true">→</span>
                 </Link>
               </div>
             </div>

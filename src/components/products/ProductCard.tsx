@@ -17,6 +17,11 @@ import { useCartStore, useWishlistStore, useUIStore } from "@/store";
 import { haptic } from "@/utils/haptics";
 import { triggerFlyToCart } from "@/utils/flyToCart";
 import { AddToCartIcon } from "@/components/icons/AddToCartIcon";
+import {
+  PRODUCT_BTN_ADD_TO_CART,
+  PRODUCT_BTN_ADDED,
+  PRODUCT_BTN_WHATSAPP,
+} from "./productButtonStyles";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { recordProductView } from "@/utils/recentProducts";
 import { cn } from "@/lib/utils";
@@ -392,11 +397,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <button
               id={`add-to-cart-${product.id}`}
               onClick={handleAddToCart}
-              className={`w-full h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl border text-[10px] sm:text-xs font-bold uppercase tracking-normal sm:tracking-wider flex items-center justify-center gap-1 sm:gap-2 transition-all duration-150 active:scale-95 cursor-pointer shadow-2xs whitespace-nowrap overflow-hidden ${
-                isAdded
-                  ? "bg-emerald-600 border-emerald-600 text-white"
-                  : "border-[#2563EB] text-[#2563EB] bg-white hover:bg-[#2563EB] hover:text-white active:bg-blue-50"
-              }`}
+              className={`w-full h-8 sm:h-9 px-2 sm:px-3 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-bold uppercase tracking-normal sm:tracking-wider flex items-center justify-center gap-1 sm:gap-2 transition-all duration-150 active:scale-95 cursor-pointer whitespace-nowrap overflow-hidden ${isAdded ? PRODUCT_BTN_ADDED : PRODUCT_BTN_ADD_TO_CART}`}
             >
               {isAdded ? (
                 <>
@@ -419,7 +420,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
-            className="w-full h-8 sm:h-9 px-1.5 sm:px-2 rounded-lg sm:rounded-xl bg-[#25D366] hover:bg-[#20bd5a] text-white text-[9px] sm:text-[11px] font-bold tracking-tight flex items-center justify-center gap-1 sm:gap-1.5 transition-all duration-150 active:scale-95 cursor-pointer shadow-2xs whitespace-nowrap overflow-hidden"
+            className={`w-full h-8 sm:h-9 px-1.5 sm:px-2 rounded-lg sm:rounded-xl text-[9px] sm:text-[11px] font-bold tracking-tight flex items-center justify-center gap-1 sm:gap-1.5 transition-all duration-150 active:scale-95 cursor-pointer whitespace-nowrap overflow-hidden ${PRODUCT_BTN_WHATSAPP}`}
             title="Check availability & order via WhatsApp"
           >
             <WhatsAppIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-white shrink-0" />

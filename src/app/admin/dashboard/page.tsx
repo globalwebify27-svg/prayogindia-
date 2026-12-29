@@ -614,17 +614,13 @@ export default function AdminDashboardPage() {
                   </span>
                 </div>
 
-                <div className="mt-3">
-                  <svg
-                    className="w-full h-8 text-[#00C2E0]"
-                    viewBox="0 0 100 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  >
-                    <path d="M0 20 Q 25 22, 45 12 T 75 8 T 100 3" />
-                  </svg>
+                <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                  <span className="text-slate-500 font-medium">
+                    Store Allocated Stock
+                  </span>
+                  <span className="font-bold text-slate-900 tabular-nums">
+                    {dashboardData.valueByLocation?.formattedTotal || "₹0"}
+                  </span>
                 </div>
               </div>
             </div>

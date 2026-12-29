@@ -46,6 +46,8 @@ interface StoreRecord {
   contactPhone: string;
   contactEmail?: string;
   operatingHours?: string;
+  imageUrl?: string | null;
+  mapUrl?: string | null;
   status: string;
   storeManager?: string;
   assignedManager?: AssignedManager | null;
@@ -140,6 +142,9 @@ export default function AdminStoresPage() {
   // Edit Store Modal
   const [editingStore, setEditingStore] = useState<StoreRecord | null>(null);
   const [editName, setEditName] = useState("");
+  const [editType, setEditType] = useState("");
+  const [editImageUrl, setEditImageUrl] = useState("");
+  const [editMapUrl, setEditMapUrl] = useState("");
   const [editAddress, setEditAddress] = useState("");
   const [editCity, setEditCity] = useState("");
   const [editState, setEditState] = useState("");
@@ -248,6 +253,9 @@ export default function AdminStoresPage() {
   const openEditModal = (store: StoreRecord) => {
     setEditingStore(store);
     setEditName(store.name);
+    setEditType(store.type || "");
+    setEditImageUrl(store.imageUrl || "");
+    setEditMapUrl(store.mapUrl || "");
     setEditAddress(store.address);
     setEditCity(store.city);
     setEditState(store.state);
@@ -275,6 +283,9 @@ export default function AdminStoresPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: editName.trim(),
+          type: editType.trim(),
+          imageUrl: editImageUrl.trim(),
+          mapUrl: editMapUrl.trim(),
           address: editAddress.trim(),
           city: editCity.trim(),
           state: editState.trim(),
@@ -999,6 +1010,58 @@ export default function AdminStoresPage() {
                     type="text"
                     value={editHours}
                     onChange={(e) => setEditHours(e.target.value)}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 space-y-3">
+                <div className="font-bold text-slate-800">
+                  Public Storefront Display{" "}
+                  <span className="font-normal text-slate-400">(/walk-in page)</span>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Badge / Store Type
+                  </label>
+                  <input
+                    type="text"
+                    value={editType}
+                    onChange={(e) => setEditType(e.target.value)}
+                    placeholder="e.g. Robotics & Electronics"
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Banner Image URL
+                  </label>
+                  <div className="flex items-center gap-2.5">
+                    <input
+                      type="text"
+                      value={editImageUrl}
+                      onChange={(e) => setEditImageUrl(e.target.value)}
+                      placeholder="https://... or /images/..."
+                      className="flex-1 bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-slate-900"
+                    />
+                    {editImageUrl.trim() && (
+                      <img
+                        src={editImageUrl.trim()}
+                        alt="Store preview"
+                        className="w-16 h-10 rounded-lg object-cover border border-slate-200 shrink-0"
+                      />
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Google Maps / Location Link
+                  </label>
+                  <input
+                    type="url"
+                    value={editMapUrl}
+                    onChange={(e) => setEditMapUrl(e.target.value)}
+                    placeholder="https://maps.google.com/..."
                     className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-slate-900"
                   />
                 </div>

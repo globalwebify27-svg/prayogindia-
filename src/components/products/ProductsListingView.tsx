@@ -27,6 +27,7 @@ import { useCartStore, useWishlistStore } from "@/store";
 import { searchProductsFuzzy } from "@/lib/fuzzySearch";
 import { X } from "lucide-react";
 import { AddToCartIcon } from "@/components/icons/AddToCartIcon";
+import { PRODUCT_BTN_ADD_TO_CART } from "./productButtonStyles";
 import { useDebounce } from "@/hooks/useDebounce";
 import { getCachedProducts, fetchAndCacheLiveCatalog } from "@/lib/productCatalogCache";
 
@@ -353,9 +354,9 @@ function ProductsContent() {
       <div className="flex flex-col lg:flex-row gap-4 lg:gap-6 items-start w-full">
         {/* Left Filter Sidebar (Desktop) — Expandable / Collapsible with Smooth Easing & Zero Screen Shake */}
         <aside
-          className={`hidden lg:block shrink-0 sticky top-24 bg-white border border-slate-200/90 rounded-2xl shadow-2xs transition-[width,padding,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          className={`hidden lg:block shrink-0 sticky top-[156px] bg-white border border-slate-200/90 rounded-2xl shadow-xs transition-[width,padding,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
             isFilterOpen
-              ? "w-64 xl:w-72 2xl:w-80 p-5 max-h-[calc(100vh-7rem)] overflow-y-auto scrollbar-thin"
+              ? "w-64 xl:w-72 2xl:w-80 p-5 max-h-[calc(100vh-172px)] overflow-y-auto scrollbar-thin"
               : "w-12 py-5 px-1 overflow-hidden cursor-pointer hover:border-[#2563EB] hover:shadow-md group active:scale-[0.98]"
           }`}
           onClick={!isFilterOpen ? () => setIsFilterOpen(true) : undefined}
@@ -522,7 +523,7 @@ function ProductsContent() {
                           </button>
                           <button
                             onClick={() => storeAddToCart(product)}
-                            className="border border-[#2563EB] text-[#2563EB] hover:bg-[#2563EB] hover:text-white text-xs font-bold uppercase tracking-wider px-3.5 py-2 rounded-xl cursor-pointer transition-all duration-150 active:scale-95 flex items-center gap-1.5 shadow-2xs"
+                            className={`text-xs font-bold uppercase tracking-wider px-3.5 py-2 rounded-xl cursor-pointer transition-all duration-150 active:scale-95 flex items-center gap-1.5 ${PRODUCT_BTN_ADD_TO_CART}`}
                           >
                             <AddToCartIcon className="w-3.5 h-3.5" />
                             <span>ADD TO CART</span>

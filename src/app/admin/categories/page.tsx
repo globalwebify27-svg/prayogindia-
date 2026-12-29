@@ -20,6 +20,8 @@ import {
   Folder,
   Settings,
   Layers,
+  Upload,
+  Loader2,
 } from "lucide-react";
 import {
   CATEGORIES_HIERARCHY,
@@ -269,6 +271,45 @@ export default function AdminCategoriesPage() {
   const [newSeoTitle, setNewSeoTitle] = useState("");
   const [newSeoDesc, setNewSeoDesc] = useState("");
   const [newBannerUrl, setNewBannerUrl] = useState("");
+  const [uploadingCatImage, setUploadingCatImage] = useState(false);
+  const [uploadCatSavings, setUploadCatSavings] = useState<string | null>(null);
+  const [uploadCatError, setUploadCatError] = useState<string | null>(null);
+
+  const handleUploadCategoryImage = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingCatImage(true);
+    setUploadCatError(null);
+    setUploadCatSavings(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("folder", "categories");
+      fd.append("format", "webp");
+
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: fd,
+      });
+      const json = await res.json();
+      const uploaded = Array.isArray(json?.data) ? json.data[0] : null;
+      if (!res.ok || !json?.success || !uploaded?.url) {
+        setUploadCatError(json?.message || "Failed to upload image.");
+        return;
+      }
+      setNewBannerUrl(String(uploaded.url));
+      const kb = Math.max(1, Math.round((Number(uploaded.bytes) || 0) / 1024));
+      const savedPct = Number(uploaded.savingsPercentage) || 0;
+      setUploadCatSavings(
+        savedPct > 0
+          ? `Compressed to WebP (${kb} KB · ${savedPct}% smaller)`
+          : `Uploaded as WebP (${kb} KB)`,
+      );
+    } catch {
+      setUploadCatError("Network error uploading image.");
+    } finally {
+      setUploadingCatImage(false);
+    }
+  };
   const [newParentId, setNewParentId] = useState<string>("");
   const [newProductCount, setNewProductCount] = useState("0");
 
@@ -834,9 +875,73 @@ export default function AdminCategoriesPage() {
                 />
               </div>
 
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-semibold text-slate-700">
+                    Category Image (optional)
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#2563EB] text-[11px] font-semibold cursor-pointer transition-colors">
+                    {uploadingCatImage ? (
+                      <>
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        <span>Compressing...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-3 h-3" />
+                        <span>Upload PNG / JPG</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"
+                      disabled={uploadingCatImage}
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        void handleUploadCategoryImage(file);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  {newBannerUrl.trim() ? (
+                    <div className="w-12 h-12 rounded-xl border border-slate-200 bg-slate-50 overflow-hidden shrink-0">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={newBannerUrl.trim()}
+                        alt="Category preview"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  ) : null}
+                  <input
+                    type="text"
+                    value={newBannerUrl}
+                    onChange={(e) => {
+                      setNewBannerUrl(e.target.value);
+                      setUploadCatSavings(null);
+                    }}
+                    placeholder="Upload image or paste URL (shown on storefront)"
+                    className="flex-1 bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-slate-900 focus:bg-white focus:outline-none focus:border-slate-400"
+                  />
+                </div>
+                {uploadCatSavings && (
+                  <p className="text-[11px] font-medium text-emerald-600 mt-1">
+                    {uploadCatSavings}
+                  </p>
+                )}
+                {uploadCatError && (
+                  <p className="text-[11px] font-medium text-rose-600 mt-1">
+                    {uploadCatError}
+                  </p>
+                )}
+              </div>
+
               <details className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
                 <summary className="cursor-pointer font-semibold text-slate-600 select-none">
-                  Advanced SEO, Banner &amp; Count (optional)
+                  Advanced SEO &amp; Count (optional)
                 </summary>
                 <div className="mt-3 space-y-3">
                   <div>
@@ -849,18 +954,6 @@ export default function AdminCategoriesPage() {
                       onChange={(e) => setNewSeoTitle(e.target.value)}
                       placeholder="Category Name | Prayog India"
                       className="w-full bg-white border border-slate-200 p-2 rounded-lg text-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Banner URL
-                    </label>
-                    <input
-                      type="url"
-                      value={newBannerUrl}
-                      onChange={(e) => setNewBannerUrl(e.target.value)}
-                      placeholder="https://images.unsplash.com/..."
-                      className="w-full bg-white border border-slate-200 p-2 rounded-lg font-mono text-slate-900"
                     />
                   </div>
                   <div>

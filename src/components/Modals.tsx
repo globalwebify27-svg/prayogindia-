@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useSyncExternalStore } from "react";
+import React, { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -12,6 +12,11 @@ import {
   AlertCircle,
   Building2,
   Loader2,
+  Copy,
+  Check,
+  Mail,
+  FileText,
+  Clock,
 } from "lucide-react";
 import { useAuth } from "@/store";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
@@ -38,6 +43,96 @@ interface B2BModalProps {
   };
 }
 
+const B2B_DRAFT_STORAGE_KEY = "prayog_b2b_quote_draft";
+
+interface B2BDraft {
+  institutionType: string;
+  companyName: string;
+  customerName: string;
+  phone: string;
+  email: string;
+  notes: string;
+  products: QuotationProductItem[];
+  scrollTop?: number;
+}
+
+function readB2BDraft(): B2BDraft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(B2B_DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<B2BDraft>;
+    if (!parsed || typeof parsed !== "object") return null;
+    return {
+      institutionType:
+        typeof parsed.institutionType === "string"
+          ? parsed.institutionType
+          : "ATL School",
+      companyName:
+        typeof parsed.companyName === "string" ? parsed.companyName : "",
+      customerName:
+        typeof parsed.customerName === "string" ? parsed.customerName : "",
+      phone: typeof parsed.phone === "string" ? parsed.phone : "",
+      email: typeof parsed.email === "string" ? parsed.email : "",
+      notes: typeof parsed.notes === "string" ? parsed.notes : "",
+      products:
+        Array.isArray(parsed.products) && parsed.products.length > 0
+          ? parsed.products
+          : [{ id: "1", name: "", link: "", quantity: "1", targetPrice: "" }],
+      scrollTop:
+        typeof parsed.scrollTop === "number" ? parsed.scrollTop : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function hasAnyDraftContent(draft: {
+  companyName: string;
+  customerName: string;
+  phone: string;
+  email: string;
+  notes: string;
+  products: QuotationProductItem[];
+}): boolean {
+  if (
+    draft.companyName.trim() ||
+    draft.customerName.trim() ||
+    draft.phone.trim() ||
+    draft.email.trim() ||
+    draft.notes.trim()
+  ) {
+    return true;
+  }
+  return draft.products.some(
+    (p) =>
+      p.name.trim() ||
+      p.link.trim() ||
+      p.targetPrice.trim() ||
+      (p.quantity && p.quantity !== "1"),
+  );
+}
+
+function extractProductSlugFromUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = trimmed.startsWith("http")
+      ? new URL(trimmed)
+      : new URL(trimmed, "https://prayogindia.com");
+    const match = parsed.pathname.match(/\/products\/([^/?#]+)/i);
+    if (match && match[1]) {
+      return decodeURIComponent(match[1]).trim();
+    }
+  } catch {
+    const fallbackMatch = trimmed.match(/\/products\/([^/?#\s]+)/i);
+    if (fallbackMatch && fallbackMatch[1]) {
+      return decodeURIComponent(fallbackMatch[1]).trim();
+    }
+  }
+  return null;
+}
+
 export const B2BModal: React.FC<B2BModalProps> = ({
   isOpen,
   onClose,
@@ -48,6 +143,7 @@ export const B2BModal: React.FC<B2BModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [quoteNumber, setQuoteNumber] = useState("");
+  const [copiedRef, setCopiedRef] = useState(false);
 
   const [institutionType, setInstitutionType] = useState("ATL School");
   const [companyName, setCompanyName] = useState("");
@@ -60,6 +156,13 @@ export const B2BModal: React.FC<B2BModalProps> = ({
   const [products, setProducts] = useState<QuotationProductItem[]>([
     { id: "1", name: "", link: "", quantity: "1", targetPrice: "" },
   ]);
+  const [draftHydrated, setDraftHydrated] = useState(false);
+  const formScrollRef = useRef<HTMLDivElement | null>(null);
+  const savedScrollTopRef = useRef<number>(0);
+  const linkFetchTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const lastFetchedSlugRef = useRef<Record<string, string>>({});
+  const [fetchingLinkIds, setFetchingLinkIds] = useState<Record<string, boolean>>({});
+  const [autoFilledLinkIds, setAutoFilledLinkIds] = useState<Record<string, boolean>>({});
 
   interface B2BErrors {
     companyName?: string;
@@ -127,41 +230,138 @@ export const B2BModal: React.FC<B2BModalProps> = ({
     () => false
   );
 
-  // Sync user info and initial product when modal opens
+  const clearDraft = () => {
+    try {
+      window.localStorage.removeItem(B2B_DRAFT_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    savedScrollTopRef.current = 0;
+    setInstitutionType("ATL School");
+    setCompanyName(user?.companyName || "");
+    setCustomerName(user?.name || "");
+    setPhone(user?.phone ? user.phone.replace(/\D/g, "").slice(-10) : "");
+    setEmail(user?.email || "");
+    setNotes("");
+    setProducts([{ id: "1", name: "", link: "", quantity: "1", targetPrice: "" }]);
+    setFieldErrors({});
+    setTouched({});
+    setError("");
+    if (formScrollRef.current) {
+      formScrollRef.current.scrollTop = 0;
+    }
+  };
+
+  // Restore draft once on mount (survives page navigation & browser refresh)
+  useEffect(() => {
+    const draft = readB2BDraft();
+    if (draft) {
+      setInstitutionType(draft.institutionType);
+      setCompanyName(draft.companyName);
+      setCustomerName(draft.customerName);
+      setPhone(draft.phone);
+      setEmail(draft.email);
+      setNotes(draft.notes);
+      setProducts(draft.products);
+      savedScrollTopRef.current = draft.scrollTop || 0;
+    }
+    setDraftHydrated(true);
+  }, []);
+
+  // Persist draft automatically whenever the user edits any field
+  useEffect(() => {
+    if (!draftHydrated || submitted) return;
+    try {
+      const hasContent = hasAnyDraftContent({
+        companyName,
+        customerName,
+        phone,
+        email,
+        notes,
+        products,
+      });
+      if (!hasContent && institutionType === "ATL School") {
+        window.localStorage.removeItem(B2B_DRAFT_STORAGE_KEY);
+        return;
+      }
+      const payload: B2BDraft = {
+        institutionType,
+        companyName,
+        customerName,
+        phone,
+        email,
+        notes,
+        products,
+        scrollTop: savedScrollTopRef.current,
+      };
+      window.localStorage.setItem(
+        B2B_DRAFT_STORAGE_KEY,
+        JSON.stringify(payload),
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [
+    draftHydrated,
+    submitted,
+    institutionType,
+    companyName,
+    customerName,
+    phone,
+    email,
+    notes,
+    products,
+  ]);
+
+  // Restore scroll position whenever the modal opens
+  useEffect(() => {
+    if (!isOpen || submitted) return;
+    const frame = requestAnimationFrame(() => {
+      if (formScrollRef.current && savedScrollTopRef.current > 0) {
+        formScrollRef.current.scrollTop = savedScrollTopRef.current;
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen, submitted]);
+
+  // Sync user defaults & non-destructively merge initialProduct when modal opens
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   if (isOpen !== prevIsOpen) {
     setPrevIsOpen(isOpen);
     if (isOpen) {
-      setSubmitted(false);
       setError("");
       setFieldErrors({});
       setTouched({});
+      // Only prefill empty profile fields — never overwrite user's draft
       if (user) {
-        if (user.companyName) setCompanyName(user.companyName);
-        if (user.name) setCustomerName(user.name);
-        if (user.email) setEmail(user.email);
-        if (user.phone) setPhone(user.phone.replace(/\D/g, "").slice(-10));
+        if (!companyName && user.companyName) setCompanyName(user.companyName);
+        if (!customerName && user.name) setCustomerName(user.name);
+        if (!email && user.email) setEmail(user.email);
+        if (!phone && user.phone) setPhone(user.phone.replace(/\D/g, "").slice(-10));
       }
       if (initialProduct?.name) {
-        setProducts([
-          {
-            id: "1",
-            name: initialProduct.name,
+        setProducts((prev) => {
+          const alreadyExists = prev.some(
+            (p) =>
+              p.name.trim().toLowerCase() ===
+                initialProduct.name!.trim().toLowerCase() &&
+              (p.link.trim() === (initialProduct.link || "").trim()),
+          );
+          if (alreadyExists) return prev;
+          const isSingleEmpty =
+            prev.length === 1 &&
+            !prev[0].name.trim() &&
+            !prev[0].link.trim() &&
+            !prev[0].targetPrice.trim();
+          const newItem: QuotationProductItem = {
+            id: isSingleEmpty ? prev[0].id : `prod-${Date.now()}`,
+            name: initialProduct.name!,
             link: initialProduct.link || "",
             quantity: initialProduct.quantity || "1",
             targetPrice: initialProduct.targetPrice || "",
-          },
-        ]);
-      } else {
-        setProducts([
-          {
-            id: "1",
-            name: "",
-            link: "",
-            quantity: "1",
-            targetPrice: "",
-          },
-        ]);
+          };
+          return isSingleEmpty ? [newItem] : [...prev, newItem];
+        });
       }
     }
   }
@@ -187,6 +387,55 @@ export const B2BModal: React.FC<B2BModalProps> = ({
     setProducts((prev) => prev.filter((p) => p.id !== id));
   };
 
+  const lookupProductByUrl = async (id: string, rawUrl: string) => {
+    const slug = extractProductSlugFromUrl(rawUrl);
+    if (!slug) return;
+    if (lastFetchedSlugRef.current[id] === slug) return;
+
+    lastFetchedSlugRef.current[id] = slug;
+    setFetchingLinkIds((prev) => ({ ...prev, [id]: true }));
+    setAutoFilledLinkIds((prev) => ({ ...prev, [id]: false }));
+
+    try {
+      const res = await fetch(`/api/products/${encodeURIComponent(slug)}`);
+      if (!res.ok) {
+        lastFetchedSlugRef.current[id] = "";
+        return;
+      }
+      const json = await res.json();
+      const prodData = json?.success ? json?.data : null;
+      if (!prodData || !prodData.name) {
+        lastFetchedSlugRef.current[id] = "";
+        return;
+      }
+
+      setProducts((prev) =>
+        prev.map((p) => {
+          if (p.id !== id) return p;
+          return {
+            ...p,
+            name: String(prodData.name),
+            targetPrice:
+              typeof prodData.price === "number" && prodData.price > 0
+                ? String(prodData.price)
+                : p.targetPrice,
+          };
+        }),
+      );
+      setFieldErrors((prev) =>
+        prev.products ? { ...prev, products: undefined } : prev,
+      );
+      setAutoFilledLinkIds((prev) => ({ ...prev, [id]: true }));
+      setTimeout(() => {
+        setAutoFilledLinkIds((prev) => ({ ...prev, [id]: false }));
+      }, 2500);
+    } catch {
+      lastFetchedSlugRef.current[id] = "";
+    } finally {
+      setFetchingLinkIds((prev) => ({ ...prev, [id]: false }));
+    }
+  };
+
   const handleUpdateProduct = (
     id: string,
     field: keyof QuotationProductItem,
@@ -195,6 +444,20 @@ export const B2BModal: React.FC<B2BModalProps> = ({
     setProducts((prev) =>
       prev.map((p) => (p.id === id ? { ...p, [field]: value } : p)),
     );
+
+    if (field === "link") {
+      if (linkFetchTimersRef.current[id]) {
+        clearTimeout(linkFetchTimersRef.current[id]);
+      }
+      const slug = extractProductSlugFromUrl(value);
+      if (slug && lastFetchedSlugRef.current[id] !== slug) {
+        linkFetchTimersRef.current[id] = setTimeout(() => {
+          void lookupProductByUrl(id, value);
+        }, 350);
+      } else if (!value.trim()) {
+        delete lastFetchedSlugRef.current[id];
+      }
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -288,6 +551,12 @@ export const B2BModal: React.FC<B2BModalProps> = ({
 
       const data = await res.json();
       if (data.success) {
+        try {
+          window.localStorage.removeItem(B2B_DRAFT_STORAGE_KEY);
+        } catch {
+          // Ignore storage errors
+        }
+        savedScrollTopRef.current = 0;
         setQuoteNumber(data.data?.quoteNumber || "PRG-QT");
         setSubmitted(true);
       } else {
@@ -355,27 +624,153 @@ export const B2BModal: React.FC<B2BModalProps> = ({
             </div>
 
             {submitted ? (
-              <div className="p-6 sm:p-8 text-center space-y-4 my-auto">
-                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto text-2xl font-bold border border-emerald-100 shadow-2xs">
-                  <CheckCircle2 className="w-7 h-7" />
+              <div className="flex flex-col flex-1 min-h-0">
+                <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-7 space-y-5">
+                  {/* Top Confirmation Hero */}
+                  <div className="text-center space-y-2.5 pt-2">
+                    <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto ring-8 ring-emerald-50/50 border border-emerald-100">
+                      <CheckCircle2 className="w-7 h-7 stroke-[2]" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-bold text-slate-900 tracking-tight">
+                        Quotation Request Received
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto leading-relaxed">
+                        Thank you{customerName.trim() ? `, ${customerName.trim().split(" ")[0]}` : ""}. Our B2B desk has logged your requirement and will send a formal proposal shortly.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Quote Reference Card with Copy Action */}
+                  <div className="rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50/70 to-slate-50 p-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        Reference Number
+                      </span>
+                      <span className="block text-sm sm:text-base font-mono font-bold text-[#1D4ED8] tracking-tight mt-0.5 truncate">
+                        {quoteNumber}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(quoteNumber).catch(() => {});
+                        setCopiedRef(true);
+                        setTimeout(() => setCopiedRef(false), 2000);
+                      }}
+                      className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-blue-200 bg-white text-[#2563EB] hover:bg-blue-50 transition-colors cursor-pointer"
+                    >
+                      {copiedRef ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <span className="text-emerald-700">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Request Summary */}
+                  <div className="rounded-xl border border-slate-200/80 bg-white divide-y divide-slate-100 text-xs">
+                    <div className="px-4 py-2.5 bg-slate-50/70 rounded-t-xl flex items-center justify-between">
+                      <span className="font-semibold text-slate-700">Request Summary</span>
+                      <span className="text-[11px] font-medium text-slate-500">{institutionType}</span>
+                    </div>
+                    {companyName.trim() && (
+                      <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+                        <span className="text-slate-500">Organization</span>
+                        <span className="font-semibold text-slate-800 text-right truncate">
+                          {companyName.trim()}
+                        </span>
+                      </div>
+                    )}
+                    {email.trim() && (
+                      <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+                        <span className="text-slate-500">Proposal Email</span>
+                        <span className="font-medium text-slate-800 text-right truncate">
+                          {email.trim()}
+                        </span>
+                      </div>
+                    )}
+                    <div className="px-4 py-2.5 flex items-center justify-between gap-4">
+                      <span className="text-slate-500">Line Items</span>
+                      <span className="font-semibold text-slate-800">
+                        {products.filter((p) => p.name.trim() || p.link.trim()).length || products.length}{" "}
+                        {products.length === 1 ? "item" : "items"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* What Happens Next Timeline */}
+                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      What Happens Next
+                    </p>
+                    <div className="space-y-2.5">
+                      <div className="flex items-start gap-2.5">
+                        <div className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+                          <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold text-slate-800">Request logged</p>
+                          <p className="text-[11px] text-slate-500">
+                            Assigned to our institutional sales desk.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2.5">
+                        <div className="w-6 h-6 rounded-full bg-blue-100 text-[#2563EB] flex items-center justify-center shrink-0 mt-0.5">
+                          <Clock className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold text-slate-800">Pricing &amp; stock review</p>
+                          <p className="text-[11px] text-slate-500">
+                            Special bulk rates and lead times are prepared.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-start gap-2.5">
+                        <div className="w-6 h-6 rounded-full bg-slate-200/80 text-slate-600 flex items-center justify-center shrink-0 mt-0.5">
+                          <FileText className="w-3.5 h-3.5" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-semibold text-slate-800">Formal GST quotation</p>
+                          <p className="text-[11px] text-slate-500 flex items-center gap-1">
+                            <Mail className="w-3 h-3 shrink-0" />
+                            <span className="truncate">Sent to {email.trim() || "your email"}</span>
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <h3 className="text-lg sm:text-xl font-bold text-slate-900">
-                  Quotation Request Received
-                </h3>
-                <p className="text-xs font-mono font-bold text-[#2563EB] bg-blue-50 border border-blue-200/60 px-3.5 py-1.5 rounded-full inline-block">
-                  Quote Ref: {quoteNumber}
-                </p>
-                <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
-                  We’ve received your institutional requirement and our team will share a formal proposal with special B2B pricing shortly.
-                </p>
-                <div className="pt-2">
+
+                {/* Sticky Footer Actions */}
+                <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 bg-white shrink-0 flex items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => {
                       setSubmitted(false);
+                      setCopiedRef(false);
+                      clearDraft();
+                    }}
+                    className="flex-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold py-2.5 px-4 rounded-xl cursor-pointer transition-colors"
+                  >
+                    New Request
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubmitted(false);
+                      setCopiedRef(false);
+                      clearDraft();
                       onClose();
                     }}
-                    className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold px-8 py-2.5 rounded-xl cursor-pointer transition-all shadow-md shadow-blue-500/20 active:scale-95"
+                    className="flex-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-bold py-2.5 px-4 rounded-xl cursor-pointer transition-all shadow-sm shadow-blue-500/20 active:scale-[0.99]"
                   >
                     Done
                   </button>
@@ -383,7 +778,24 @@ export const B2BModal: React.FC<B2BModalProps> = ({
               </div>
             ) : (
               <form onSubmit={handleSubmit} noValidate className="flex flex-col flex-1 min-h-0">
-                <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3.5 text-xs">
+                <div
+                  ref={formScrollRef}
+                  onScroll={(e) => {
+                    const top = e.currentTarget.scrollTop;
+                    savedScrollTopRef.current = top;
+                    try {
+                      const raw = window.localStorage.getItem(B2B_DRAFT_STORAGE_KEY);
+                      if (raw) {
+                        const parsed = JSON.parse(raw) as B2BDraft;
+                        parsed.scrollTop = top;
+                        window.localStorage.setItem(B2B_DRAFT_STORAGE_KEY, JSON.stringify(parsed));
+                      }
+                    } catch {
+                      // Ignore storage errors
+                    }
+                  }}
+                  className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-3.5 text-xs"
+                >
                   {error && (
                     <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg font-medium flex items-center gap-2 animate-in fade-in">
                       <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
@@ -631,12 +1043,33 @@ export const B2BModal: React.FC<B2BModalProps> = ({
                                 <input
                                   type="url"
                                   value={prod.link}
+                                  placeholder="Paste product URL to auto-fill"
                                   onChange={(e) =>
                                     handleUpdateProduct(prod.id, "link", e.target.value)
                                   }
+                                  onPaste={(e) => {
+                                    const pasted = e.clipboardData.getData("text");
+                                    if (pasted && extractProductSlugFromUrl(pasted)) {
+                                      if (linkFetchTimersRef.current[prod.id]) {
+                                        clearTimeout(linkFetchTimersRef.current[prod.id]);
+                                      }
+                                      void lookupProductByUrl(prod.id, pasted);
+                                    }
+                                  }}
                                   className="w-full bg-transparent font-medium text-xs text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-none"
                                 />
+                                {fetchingLinkIds[prod.id] && (
+                                  <Loader2 className="w-3.5 h-3.5 text-[#2563EB] animate-spin shrink-0 ml-1" />
+                                )}
+                                {!fetchingLinkIds[prod.id] && autoFilledLinkIds[prod.id] && (
+                                  <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 ml-1" />
+                                )}
                               </div>
+                              {autoFilledLinkIds[prod.id] && (
+                                <p className="text-[10px] font-medium text-emerald-600 mt-0.5">
+                                  Auto-filled name &amp; price from store
+                                </p>
+                              )}
                             </div>
 
                             {/* Quantity */}
@@ -713,22 +1146,42 @@ export const B2BModal: React.FC<B2BModalProps> = ({
                 </div>
 
                 {/* Sticky Footer Actions */}
-                <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 flex items-center justify-end gap-2.5 bg-white shrink-0 sticky bottom-0 z-20 shadow-[0_-4px_12px_rgba(0,0,0,0.03)] pb-[max(0.875rem,env(safe-area-inset-bottom))]">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="px-4 py-2 font-bold text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-5 py-2 rounded-lg font-bold text-xs shadow-xs active:scale-95 disabled:opacity-50 flex items-center gap-2 cursor-pointer transition-all"
-                  >
-                    {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>Submit Request</span>
-                  </button>
+                <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 flex items-center justify-between gap-2.5 bg-white shrink-0 sticky bottom-0 z-20 shadow-[0_-4px_12px_rgba(0,0,0,0.03)] pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+                  <div className="min-w-0">
+                    {hasAnyDraftContent({
+                      companyName,
+                      customerName,
+                      phone,
+                      email,
+                      notes,
+                      products,
+                    }) && (
+                      <button
+                        type="button"
+                        onClick={clearDraft}
+                        className="text-[11px] font-medium text-slate-500 hover:text-rose-600 transition-colors cursor-pointer"
+                      >
+                        Clear draft
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="px-4 py-2 font-bold text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                    >
+                      Close
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-5 py-2 rounded-lg font-bold text-xs shadow-xs active:scale-95 disabled:opacity-50 flex items-center gap-2 cursor-pointer transition-all"
+                    >
+                      {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Submit Request</span>
+                    </button>
+                  </div>
                 </div>
               </form>
             )}

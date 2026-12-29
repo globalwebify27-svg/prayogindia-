@@ -13,8 +13,6 @@ import {
   RefreshCw,
   ShoppingBag,
   ExternalLink,
-  Mail,
-  MessageSquare,
   Pencil,
   Save,
   X,
@@ -28,6 +26,10 @@ import { PRODUCTS, Product } from "@/data/mockData";
 import { PrayogLogo } from "@/components/PrayogLogo";
 import { numberToIndianWords } from "@/lib/numberToWords";
 import { STORES, StoreId } from "@/data/storeConfig";
+import {
+  useQuotationStream,
+  type QuotationStreamEvent,
+} from "@/hooks/useQuotationStream";
 
 export type DocStage =
   | "DRAFT"
@@ -362,6 +364,128 @@ export default function QuotationsPage() {
   const [isEditingDoc, setIsEditingDoc] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
   const [moreActionsOpen, setMoreActionsOpen] = useState(false);
+  const [syncCursor, setSyncCursor] = useState(0);
+  const [remoteUpdatePending, setRemoteUpdatePending] = useState<{
+    type: "UPDATED" | "DELETED";
+    quoteNumber?: string | null;
+    quotation?: QuotationDoc | null;
+  } | null>(null);
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalogResults, setCatalogResults] = useState<
+    Array<{ id: string; name: string; sku: string; price: number }>
+  >([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [isEditingBank, setIsEditingBank] = useState(false);
+  const [bankDetails, setBankDetails] = useState({
+    beneficiary: "Prayog India Robotics Pvt. Ltd.",
+    accountNumber: "50200048192044",
+    ifsc: "HDFC0000412",
+    bankName: "",
+  });
+  const [bankDraft, setBankDraft] = useState(bankDetails);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("prayog_b2b_bank_details");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<typeof bankDetails>;
+      if (parsed && typeof parsed === "object") {
+        const loaded = {
+          beneficiary:
+            typeof parsed.beneficiary === "string" && parsed.beneficiary.trim()
+              ? parsed.beneficiary
+              : "Prayog India Robotics Pvt. Ltd.",
+          accountNumber:
+            typeof parsed.accountNumber === "string" && parsed.accountNumber.trim()
+              ? parsed.accountNumber
+              : "50200048192044",
+          ifsc:
+            typeof parsed.ifsc === "string" && parsed.ifsc.trim()
+              ? parsed.ifsc
+              : "HDFC0000412",
+          bankName: typeof parsed.bankName === "string" ? parsed.bankName : "",
+        };
+        setBankDetails(loaded);
+        setBankDraft(loaded);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const handleSaveBankDetails = () => {
+    const cleaned = {
+      beneficiary: bankDraft.beneficiary.trim() || "Prayog India Robotics Pvt. Ltd.",
+      accountNumber: bankDraft.accountNumber.trim() || "50200048192044",
+      ifsc: bankDraft.ifsc.trim().toUpperCase() || "HDFC0000412",
+      bankName: bankDraft.bankName.trim(),
+    };
+    setBankDetails(cleaned);
+    setBankDraft(cleaned);
+    setIsEditingBank(false);
+    try {
+      window.localStorage.setItem("prayog_b2b_bank_details", JSON.stringify(cleaned));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  useEffect(() => {
+    if (!catalogOpen) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      setCatalogLoading(true);
+      try {
+        const qs = new URLSearchParams({ lite: "1", limit: "15" });
+        if (catalogQuery.trim()) qs.set("q", catalogQuery.trim());
+        const res = await fetch(`/api/products?${qs.toString()}`);
+        const json = await res.json();
+        const rawItems = Array.isArray(json?.data?.items)
+          ? json.data.items
+          : Array.isArray(json?.data)
+            ? json.data
+            : [];
+        if (active && rawItems.length > 0) {
+          setCatalogResults(
+            rawItems.map((p: { id?: string; name?: string; sku?: string; price?: number }) => ({
+              id: String(p.id || ""),
+              name: String(p.name || ""),
+              sku: String(p.sku || "PRG-ITEM"),
+              price: Number(p.price || 0),
+            })),
+          );
+          return;
+        }
+      } catch {
+        // Fallback to local list
+      } finally {
+        if (active) setCatalogLoading(false);
+      }
+
+      if (!active) return;
+      const q = catalogQuery.trim().toLowerCase();
+      setCatalogResults(
+        PRODUCTS.filter(
+          (p) =>
+            !q ||
+            p.name.toLowerCase().includes(q) ||
+            (p.sku || "").toLowerCase().includes(q),
+        )
+          .slice(0, 15)
+          .map((p) => ({
+            id: p.id,
+            name: p.name,
+            sku: p.sku || "PRG-ITEM",
+            price: Number(p.price || 0),
+          })),
+      );
+    }, 200);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [catalogQuery, catalogOpen]);
   const [editForm, setEditForm] = useState({
     institutionType: "Corporate",
     storeId: "ranchi",
@@ -681,6 +805,11 @@ export default function QuotationsPage() {
       const data = await res.json();
       if (data.success && data.data?.items) {
         setQuotations(data.data.items);
+        if (typeof data.data.cursor === "number") {
+          setSyncCursor((prev) =>
+            data.data.cursor > prev ? data.data.cursor : prev,
+          );
+        }
       }
     } catch {
       // ignore
@@ -688,6 +817,83 @@ export default function QuotationsPage() {
       setLoading(false);
     }
   }, [storeFilter]);
+
+  const handleQuotationStreamEvent = React.useCallback(
+    (ev: QuotationStreamEvent<QuotationDoc>) => {
+      if (ev.type === "CREATED" && ev.quotation) {
+        const incoming = ev.quotation;
+        if (
+          storeFilter !== "all" &&
+          incoming.storeId !== storeFilter &&
+          incoming.store?.code !== storeFilter
+        ) {
+          return;
+        }
+        setQuotations((prev) => {
+          if (prev.some((q) => q.id === incoming.id)) {
+            return prev.map((q) => (q.id === incoming.id ? incoming : q));
+          }
+          return [incoming, ...prev];
+        });
+        return;
+      }
+
+      if (ev.type === "UPDATED" && ev.quotation) {
+        const incoming = ev.quotation;
+        setQuotations((prev) => {
+          const exists = prev.some((q) => q.id === incoming.id);
+          if (!exists) {
+            if (
+              storeFilter !== "all" &&
+              incoming.storeId !== storeFilter &&
+              incoming.store?.code !== storeFilter
+            ) {
+              return prev;
+            }
+            return [incoming, ...prev];
+          }
+          return prev.map((q) => (q.id === incoming.id ? incoming : q));
+        });
+
+        setSelectedDoc((curr) => {
+          if (!curr || curr.id !== incoming.id) return curr;
+          if (isEditingDoc) {
+            setRemoteUpdatePending({
+              type: "UPDATED",
+              quoteNumber: incoming.quoteNumber,
+              quotation: incoming,
+            });
+            return curr;
+          }
+          return incoming;
+        });
+        return;
+      }
+
+      if (ev.type === "DELETED") {
+        setQuotations((prev) => prev.filter((q) => q.id !== ev.quotationId));
+        setSelectedDoc((curr) => {
+          if (!curr || curr.id !== ev.quotationId) return curr;
+          if (isEditingDoc) {
+            setRemoteUpdatePending({
+              type: "DELETED",
+              quoteNumber: ev.quoteNumber,
+              quotation: null,
+            });
+            return curr;
+          }
+          return null;
+        });
+      }
+    },
+    [storeFilter, isEditingDoc],
+  );
+
+  const { status: streamStatus } = useQuotationStream<QuotationDoc>({
+    enabled: true,
+    initialCursor: syncCursor,
+    onEvent: handleQuotationStreamEvent,
+  });
 
   useEffect(() => {
     const rafId = requestAnimationFrame(() => {
@@ -1036,9 +1242,42 @@ export default function QuotationsPage() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            B2B Enquiries &amp; Quotations
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              B2B Enquiries &amp; Quotations
+            </h1>
+            <span
+              title={
+                streamStatus === "live"
+                  ? "Real-time sync active"
+                  : streamStatus === "connecting"
+                    ? "Connecting to live updates"
+                    : "Reconnecting to live updates"
+              }
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                streamStatus === "live"
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
+                  : streamStatus === "connecting"
+                    ? "bg-blue-50 text-blue-700 border-blue-200/80"
+                    : "bg-amber-50 text-amber-700 border-amber-200/80"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  streamStatus === "live"
+                    ? "bg-emerald-500 animate-pulse"
+                    : streamStatus === "connecting"
+                      ? "bg-blue-500 animate-pulse"
+                      : "bg-amber-500"
+                }`}
+              />
+              {streamStatus === "live"
+                ? "Live"
+                : streamStatus === "connecting"
+                  ? "Syncing"
+                  : "Reconnecting"}
+            </span>
+          </div>
           <p className="text-sm text-slate-500 mt-0.5">
             Manage institutional enquiries, quotes, and order conversions.
           </p>
@@ -1055,6 +1294,40 @@ export default function QuotationsPage() {
           <span>New Quotation</span>
         </button>
       </div>
+
+      {/* Non-blocking remote edit conflict banner */}
+      {remoteUpdatePending && (
+        <div className="print:hidden px-4 py-2.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs flex items-center justify-between gap-3">
+          <span>
+            {remoteUpdatePending.type === "DELETED"
+              ? `Quotation ${remoteUpdatePending.quoteNumber || ""} was deleted in another window.`
+              : `Quotation ${remoteUpdatePending.quoteNumber || ""} was updated in another window. Your unsaved edits are protected.`}
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            {remoteUpdatePending.type === "UPDATED" &&
+              remoteUpdatePending.quotation && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedDoc(remoteUpdatePending.quotation || null);
+                    setIsEditingDoc(false);
+                    setRemoteUpdatePending(null);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer"
+                >
+                  Load Latest
+                </button>
+              )}
+            <button
+              type="button"
+              onClick={() => setRemoteUpdatePending(null)}
+              className="px-2 py-1 rounded-lg hover:bg-amber-100 text-amber-800 font-medium cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 print:hidden">
@@ -1267,7 +1540,109 @@ export default function QuotationsPage() {
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Line Items
                 </h3>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+                  <div className="relative w-full sm:w-72">
+                    <div className="flex items-center gap-2 h-8 bg-slate-50 focus-within:bg-white border border-slate-200 focus-within:border-[#003E7E] rounded-lg px-2.5 transition-colors">
+                      <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <input
+                        type="text"
+                        value={catalogQuery}
+                        onFocus={() => setCatalogOpen(true)}
+                        onBlur={() => setTimeout(() => setCatalogOpen(false), 180)}
+                        onChange={(e) => {
+                          setCatalogQuery(e.target.value);
+                          setCatalogOpen(true);
+                        }}
+                        placeholder="Search product by name or SKU..."
+                        className="w-full bg-transparent text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none"
+                      />
+                      {catalogQuery && (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setCatalogQuery("");
+                          }}
+                          className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                          aria-label="Clear product search"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {catalogOpen && (
+                      <div className="absolute right-0 top-full mt-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-lg z-30 overflow-hidden">
+                        <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
+                          {catalogLoading ? (
+                            <div className="px-3 py-3 text-xs text-slate-400 text-center">
+                              Searching catalog...
+                            </div>
+                          ) : catalogResults.length === 0 ? (
+                            <div className="px-3 py-3 text-xs text-slate-400 text-center">
+                              No matching products found.
+                            </div>
+                          ) : (
+                            catalogResults.map((p) => (
+                              <button
+                                key={p.id}
+                                type="button"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  handleAddItem({
+                                    id: p.id,
+                                    name: p.name,
+                                    sku: p.sku,
+                                    price: p.price,
+                                  } as Product);
+                                  setCatalogQuery("");
+                                  setCatalogOpen(false);
+                                }}
+                                className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-slate-800 truncate">
+                                    {p.name}
+                                  </p>
+                                  <p className="text-[10.5px] font-mono text-slate-400">
+                                    {p.sku}
+                                  </p>
+                                </div>
+                                <span className="text-xs font-bold text-slate-900 tabular-nums shrink-0">
+                                  ₹{p.price.toLocaleString("en-IN")}
+                                </span>
+                              </button>
+                            ))
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setItems((prev) => [
+                              ...prev,
+                              {
+                                productName: catalogQuery.trim() || "Custom Item",
+                                productSku: "PRG-CUSTOM",
+                                unitPrice: 0,
+                                quantity: 1,
+                                discountPct: 0,
+                              },
+                            ]);
+                            setCatalogQuery("");
+                            setCatalogOpen(false);
+                          }}
+                          className="w-full px-3 py-2 text-left text-xs font-semibold text-[#003E7E] bg-slate-50/80 hover:bg-slate-100 border-t border-slate-100 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>
+                            Add custom item{catalogQuery.trim() ? `: "${catalogQuery.trim()}"` : ""}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
                   <select
                     onChange={(e) => {
                       const found = PRODUCTS.find((p) => p.id === e.target.value);
@@ -1275,10 +1650,10 @@ export default function QuotationsPage() {
                       e.target.value = "";
                     }}
                     defaultValue=""
-                    className="h-8 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-medium px-3 rounded-lg text-slate-700 focus:outline-none cursor-pointer max-w-xs"
+                    className="h-8 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-medium px-3 rounded-lg text-slate-700 focus:outline-none cursor-pointer sm:max-w-[220px]"
                   >
                     <option value="" disabled>
-                      + Add product from catalog...
+                      + Select from catalog...
                     </option>
                     {PRODUCTS.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -1303,7 +1678,16 @@ export default function QuotationsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {items.map((item, idx) => {
+                    {items.length === 0 ? (
+                      <tr className="bg-white">
+                        <td
+                          colSpan={7}
+                          className="py-6 px-3 text-center text-xs text-slate-400"
+                        >
+                          No line items added yet. Search and add a product above.
+                        </td>
+                      </tr>
+                    ) : items.map((item, idx) => {
                       const discounted =
                         item.unitPrice * (1 - item.discountPct / 100);
                       const lineTot = Math.round(discounted * item.quantity * 100) / 100;
@@ -1387,16 +1771,15 @@ export default function QuotationsPage() {
                             ₹{lineTot.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </td>
                           <td className="py-2 px-2 text-center">
-                            {items.length > 1 && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveItem(idx)}
-                                className="w-7 h-7 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer transition-colors"
-                                title="Remove item"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveItem(idx)}
+                              className="w-7 h-7 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer transition-colors"
+                              title="Remove item"
+                              aria-label="Remove item"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </td>
                         </tr>
                       );
@@ -1657,32 +2040,6 @@ export default function QuotationsPage() {
                         <History className="w-3.5 h-3.5 text-slate-400" />
                         <span>Document History ({selectedDoc.revisions?.length || 1})</span>
                       </button>
-
-                      {waUrl && (
-                        <a
-                          href={waUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onMouseDown={(e) => e.stopPropagation()}
-                          onClick={() => setMoreActionsOpen(false)}
-                          className="w-full px-3 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2"
-                        >
-                          <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Send via WhatsApp</span>
-                        </a>
-                      )}
-
-                      {mailUrl && (
-                        <a
-                          href={mailUrl}
-                          onMouseDown={(e) => e.stopPropagation()}
-                          onClick={() => setMoreActionsOpen(false)}
-                          className="w-full px-3 py-2 text-left text-slate-700 hover:bg-slate-50 flex items-center gap-2"
-                        >
-                          <Mail className="w-3.5 h-3.5 text-sky-600" />
-                          <span>Send via Email</span>
-                        </a>
-                      )}
 
                       {(canProforma || canInvoice) && (
                         <div className="my-1 border-t border-slate-100" />
@@ -3385,23 +3742,118 @@ export default function QuotationsPage() {
                     </div>
 
                     {docPhase === "PROFORMA" && (
-                      <div className="border border-slate-200 bg-slate-50/70 p-2.5 text-[11px] space-y-0.5">
-                        <div className="font-bold text-slate-900">
-                          Bank Transfer / NEFT / RTGS Details
+                      <div className="border border-slate-200 bg-slate-50/70 p-2.5 text-[11px] space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="font-bold text-slate-900">
+                            Bank Transfer / NEFT / RTGS Details
+                          </div>
+                          {!isEditingBank && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBankDraft(bankDetails);
+                                setIsEditingBank(true);
+                              }}
+                              className="print:hidden inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#003E7E] hover:underline cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
+                          )}
                         </div>
-                        <div>
-                          Beneficiary:{" "}
-                          <strong>Prayog India Robotics Pvt. Ltd.</strong>
-                        </div>
-                        <div className="font-mono">
-                          A/C: 50200048192044 • IFSC: HDFC0000412
-                        </div>
-                        <div className="text-slate-600">
-                          Remark: Quote{" "}
-                          <span className="font-mono font-semibold">
-                            {getProformaNumber(selectedDoc.quoteNumber, selectedDoc)}
-                          </span>
-                        </div>
+
+                        {isEditingBank ? (
+                          <div className="print:hidden space-y-1.5 pt-1">
+                            <input
+                              type="text"
+                              value={bankDraft.beneficiary}
+                              onChange={(e) =>
+                                setBankDraft((prev) => ({
+                                  ...prev,
+                                  beneficiary: e.target.value,
+                                }))
+                              }
+                              placeholder="Beneficiary Name"
+                              className="w-full h-7 px-2 bg-white border border-slate-200 rounded text-[11px] text-slate-900 focus:border-[#003E7E] focus:outline-none"
+                            />
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <input
+                                type="text"
+                                value={bankDraft.accountNumber}
+                                onChange={(e) =>
+                                  setBankDraft((prev) => ({
+                                    ...prev,
+                                    accountNumber: e.target.value,
+                                  }))
+                                }
+                                placeholder="Account Number"
+                                className="w-full h-7 px-2 bg-white border border-slate-200 rounded text-[11px] font-mono text-slate-900 focus:border-[#003E7E] focus:outline-none"
+                              />
+                              <input
+                                type="text"
+                                value={bankDraft.ifsc}
+                                onChange={(e) =>
+                                  setBankDraft((prev) => ({
+                                    ...prev,
+                                    ifsc: e.target.value.toUpperCase(),
+                                  }))
+                                }
+                                placeholder="IFSC Code"
+                                className="w-full h-7 px-2 bg-white border border-slate-200 rounded text-[11px] font-mono text-slate-900 focus:border-[#003E7E] focus:outline-none"
+                              />
+                            </div>
+                            <input
+                              type="text"
+                              value={bankDraft.bankName}
+                              onChange={(e) =>
+                                setBankDraft((prev) => ({
+                                  ...prev,
+                                  bankName: e.target.value,
+                                }))
+                              }
+                              placeholder="Bank & Branch Name (optional)"
+                              className="w-full h-7 px-2 bg-white border border-slate-200 rounded text-[11px] text-slate-900 focus:border-[#003E7E] focus:outline-none"
+                            />
+                            <div className="flex items-center justify-end gap-1.5 pt-0.5">
+                              <button
+                                type="button"
+                                onClick={() => setIsEditingBank(false)}
+                                className="px-2 py-1 rounded border border-slate-200 bg-white text-[10.5px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleSaveBankDetails}
+                                className="px-2.5 py-1 rounded bg-[#003E7E] text-white text-[10.5px] font-semibold hover:bg-[#002D5C] cursor-pointer"
+                              >
+                                Save
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div>
+                              Beneficiary:{" "}
+                              <strong>{bankDetails.beneficiary}</strong>
+                            </div>
+                            {bankDetails.bankName && (
+                              <div className="text-slate-600">
+                                Bank: {bankDetails.bankName}
+                              </div>
+                            )}
+                            <div className="font-mono">
+                              A/C: {bankDetails.accountNumber} • IFSC:{" "}
+                              {bankDetails.ifsc}
+                            </div>
+                            <div className="text-slate-600">
+                              Remark: Quote{" "}
+                              <span className="font-mono font-semibold">
+                                {getProformaNumber(selectedDoc.quoteNumber, selectedDoc)}
+                              </span>
+                            </div>
+                          </>
+                        )}
                       </div>
                     )}
 
@@ -3702,26 +4154,6 @@ export default function QuotationsPage() {
                           onClick={(e) => e.stopPropagation()}
                         >
                           <div className="inline-flex items-center gap-1">
-                            {doc.customerPhone && (
-                              <a
-                                href={`https://wa.me/${doc.customerPhone.replace(/\D/g, "")}?text=${encodeURIComponent(`Hello ${doc.customerName}, regarding your B2B quotation request #${doc.quoteNumber} from Prayog India.`)}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title="WhatsApp"
-                                className="w-7 h-7 rounded-md hover:bg-emerald-50 text-emerald-600 flex items-center justify-center transition-colors"
-                              >
-                                <MessageSquare className="w-3.5 h-3.5" />
-                              </a>
-                            )}
-                            {doc.customerEmail && (
-                              <a
-                                href={`mailto:${doc.customerEmail}?subject=${encodeURIComponent(`Prayog India B2B Quotation - ${doc.quoteNumber}`)}`}
-                                title="Email"
-                                className="w-7 h-7 rounded-md hover:bg-sky-50 text-sky-600 flex items-center justify-center transition-colors"
-                              >
-                                <Mail className="w-3.5 h-3.5" />
-                              </a>
-                            )}
                             <button
                               type="button"
                               onClick={() => openDoc(doc)}

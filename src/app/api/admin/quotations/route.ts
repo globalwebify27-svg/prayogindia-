@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { Prisma, QuotationStatus } from "@prisma/client";
 import { db, isDatabaseAvailable } from "@/lib/db";
+import {
+  getLatestQuotationEventId,
+  recordQuotationEvent,
+} from "@/lib/quotationEvents";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 import { getSecurityHeaders } from "@/lib/security";
@@ -202,6 +206,18 @@ export async function GET(request: Request) {
   ];
 
   const total = dbQuotations.length > 0 ? Math.max(dbTotal, mergedItems.length) : mergedItems.length;
+  let cursor = 0;
+  if (isDatabaseAvailable()) {
+    try {
+      cursor = await getLatestQuotationEventId(
+        "role" in staff && staff.role === "STORE_MANAGER" && "storeId" in staff && staff.storeId
+          ? [staff.storeId]
+          : null,
+      );
+    } catch {
+      cursor = 0;
+    }
+  }
 
   return NextResponse.json(
     {
@@ -212,6 +228,7 @@ export async function GET(request: Request) {
         page,
         limit,
         totalPages: Math.ceil(total / limit) || 1,
+        cursor,
       },
     },
     { headers },
@@ -345,53 +362,69 @@ export async function POST(request: Request) {
             : "SUPER_ADMIN"
         ) as Prisma.QuotationRevisionCreateWithoutQuotationInput["changedByRole"];
 
-        const quotation = await db.quotation.create({
-          data: {
-            quoteNumber,
-            storeId: finalStoreId,
-            institutionType,
-            companyName,
-            customerName,
-            customerEmail,
-            customerPhone,
-            gstin: gstin || null,
-            billingAddress: billingAddress || null,
-            shippingAddress: shippingAddress || null,
-            status: status as QuotationStatus,
-            validUntil: validUntilDate,
-            subtotal,
-            discountAmount: totalDiscount,
-            taxRate,
-            taxAmount,
-            shippingCharge: shipCost,
-            grandTotal,
-            notes: notes || "Official Prayog India Institutional Quotation.",
-            terms:
-              terms ||
-              "1. 100% Advance payment via NEFT/RTGS/UPI for dispatch.\n2. Delivery within 5-7 working days from PO confirmation.\n3. Covered under Prayog 1-Year OEM replacement warranty.",
-            createdByStaffId: staff.id,
-            items: {
-              create: quotationItemsData,
-            },
-            revisions: {
-              create: {
-                revisionNumber: 1,
-                snapshotJson: JSON.stringify({
-                  status,
-                  items: quotationItemsData,
-                  subtotal,
-                  grandTotal,
-                }),
-                changedByRole,
-                changeNotes: `Quotation created by ${staff.name}`,
+        const quotation = await db.$transaction(async (tx) => {
+          const created = await tx.quotation.create({
+            data: {
+              quoteNumber,
+              storeId: finalStoreId,
+              institutionType,
+              companyName,
+              customerName,
+              customerEmail,
+              customerPhone,
+              gstin: gstin || null,
+              billingAddress: billingAddress || null,
+              shippingAddress: shippingAddress || null,
+              status: status as QuotationStatus,
+              validUntil: validUntilDate,
+              subtotal,
+              discountAmount: totalDiscount,
+              taxRate,
+              taxAmount,
+              shippingCharge: shipCost,
+              grandTotal,
+              notes: notes || "Official Prayog India Institutional Quotation.",
+              terms:
+                terms ||
+                "1. 100% Advance payment via NEFT/RTGS/UPI for dispatch.\n2. Delivery within 5-7 working days from PO confirmation.\n3. Covered under Prayog 1-Year OEM replacement warranty.",
+              createdByStaffId: staff.id,
+              items: {
+                create: quotationItemsData,
+              },
+              revisions: {
+                create: {
+                  revisionNumber: 1,
+                  snapshotJson: JSON.stringify({
+                    status,
+                    items: quotationItemsData,
+                    subtotal,
+                    grandTotal,
+                  }),
+                  changedByRole,
+                  changeNotes: `Quotation created by ${staff.name}`,
+                },
               },
             },
-          },
-          include: {
-            store: true,
-            items: true,
-            revisions: true,
-          },
+            include: {
+              store: true,
+              items: true,
+              revisions: true,
+            },
+          });
+
+          await recordQuotationEvent(tx, {
+            quotationId: created.id,
+            quoteNumber: created.quoteNumber,
+            storeId: created.storeId,
+            type: "CREATED",
+            payload: {
+              status: created.status,
+              companyName: created.companyName,
+              grandTotal: created.grandTotal,
+            },
+          });
+
+          return created;
         });
 
         saveStoredQuotation(quotation as unknown as StoredQuotation);

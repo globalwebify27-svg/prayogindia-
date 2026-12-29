@@ -1,7 +1,35 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Headset, MessageCircle, Mail, ExternalLink } from "lucide-react";
+import { Headset, MessageCircle, Mail, ExternalLink, Trash2 } from "lucide-react";
+
+const STATUS_META: Record<string, { label: string; className: string }> = {
+  OPEN: {
+    label: "Open",
+    className: "bg-blue-50 text-blue-700 border-blue-200",
+  },
+  IN_PROGRESS: {
+    label: "In Progress",
+    className: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  },
+  WAITING_FOR_CUSTOMER: {
+    label: "Waiting",
+    className: "bg-amber-50 text-amber-700 border-amber-200",
+  },
+  RESOLVED: {
+    label: "Resolved",
+    className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  },
+  CLOSED: {
+    label: "Closed",
+    className: "bg-slate-100 text-slate-600 border-slate-200",
+  },
+};
+
+const STATUS_OPTIONS = Object.entries(STATUS_META).map(([value, meta]) => ({
+  value,
+  label: meta.label,
+}));
 
 interface AdminTicketMessage {
   id: string;
@@ -31,6 +59,9 @@ interface AdminSupportTicket {
 export default function AdminSupportPage() {
   const [tickets, setTickets] = useState<AdminSupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminSupportTicket | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const rafId = requestAnimationFrame(() => {
@@ -47,6 +78,47 @@ export default function AdminSupportPage() {
     });
     return () => cancelAnimationFrame(rafId);
   }, []);
+
+  const handleStatusChange = async (ticketId: string, nextStatus: string) => {
+    setUpdatingId(ticketId);
+    try {
+      const res = await fetch(`/api/admin/support/${encodeURIComponent(ticketId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setTickets((prev) =>
+          prev.map((t) => (t.id === ticketId ? { ...t, status: nextStatus } : t)),
+        );
+      }
+    } catch {
+      // ignore transient error
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(
+        `/api/admin/support/${encodeURIComponent(deleteTarget.id)}`,
+        { method: "DELETE" },
+      );
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setTickets((prev) => prev.filter((t) => t.id !== deleteTarget.id));
+        setDeleteTarget(null);
+      }
+    } catch {
+      // ignore transient error
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -103,6 +175,11 @@ export default function AdminSupportPage() {
               const mailtoUrl = tkt.user?.email
                 ? `mailto:${tkt.user.email}?subject=${emailSubject}&body=${emailBody}`
                 : "";
+              const statusMeta =
+                STATUS_META[tkt.status] || {
+                  label: tkt.status.replaceAll("_", " "),
+                  className: "bg-slate-100 text-slate-700 border-slate-200",
+                };
 
               return (
                 <div
@@ -114,8 +191,10 @@ export default function AdminSupportPage() {
                       <span className="font-bold text-xs text-slate-900">
                         #{ticketRef}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
-                        {tkt.status.replaceAll("_", " ")}
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${statusMeta.className}`}
+                      >
+                        {statusMeta.label}
                       </span>
                       {tkt.category && (
                         <span className="text-[11px] font-semibold text-[#005CA9]">
@@ -158,6 +237,19 @@ export default function AdminSupportPage() {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    <select
+                      aria-label="Update inquiry status"
+                      disabled={updatingId === tkt.id}
+                      value={tkt.status}
+                      onChange={(e) => void handleStatusChange(tkt.id, e.target.value)}
+                      className="h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:border-slate-300 focus:border-[#005CA9] focus:outline-none cursor-pointer disabled:opacity-50"
+                    >
+                      {STATUS_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
                     <a
                       href={waUrl}
                       target="_blank"
@@ -183,6 +275,15 @@ export default function AdminSupportPage() {
                         <span>No Email</span>
                       </span>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(tkt)}
+                      title="Delete inquiry"
+                      aria-label="Delete inquiry"
+                      className="h-9 w-9 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               );
@@ -190,6 +291,47 @@ export default function AdminSupportPage() {
           </div>
         )}
       </div>
+
+      {/* Confirm Delete Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            onClick={() => !deleting && setDeleteTarget(null)}
+            className="fixed inset-0 bg-slate-950/45 backdrop-blur-xs"
+          />
+          <div className="relative z-10 w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">
+              <Trash2 className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-slate-900">
+                Delete Support Inquiry?
+              </h3>
+              <p className="text-xs text-slate-500">
+                Permanently remove <strong>#{deleteTarget.ticketNumber || deleteTarget.id}</strong> ({deleteTarget.subject})?
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+                className="py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => void handleConfirmDelete()}
+                className="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {deleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

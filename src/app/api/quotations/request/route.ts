@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { db, isDatabaseAvailable } from "@/lib/db";
+import { recordQuotationEvent } from "@/lib/quotationEvents";
 import { AuthSessionUser } from "@/lib/authUtils";
 import { getSecurityHeaders } from "@/lib/security";
 import { verifySessionToken } from "@/lib/jwt";
@@ -226,7 +227,17 @@ export async function POST(request: Request) {
 
       // 2. Resolve items with current catalog pricing as baseline
       let computedSubtotal = 0;
-      const quotationItemCreates = [];
+      const quotationItemCreates: Array<{
+        productId: string | null;
+        variantId: string | null;
+        productName: string;
+        productSku: string;
+        quantity: number;
+        unitPrice: number;
+        discountPct: number;
+        taxRate: number;
+        total: number;
+      }> = [];
 
       for (const itm of items) {
         let prodName = itm.productName || "Custom B2B Hardware Component";
@@ -267,55 +278,71 @@ export async function POST(request: Request) {
       const taxAmount = Math.round(computedSubtotal * 0.18 * 100) / 100;
       const grandTotal = computedSubtotal + taxAmount;
 
-      const quotation = await db.quotation.create({
-        data: {
-          quoteNumber,
-          userId: user?.id || null,
-          storeId: store.id,
-          institutionType,
-          companyName: finalCompanyName,
-          customerName: finalCustomerName,
-          customerEmail: finalEmail,
-          customerPhone: finalPhone,
-          gstin: gstin || null,
-          billingAddress: billingAddress || null,
-          shippingAddress: shippingAddress || null,
-          status: "REQUESTED",
-          validUntil,
-          subtotal: computedSubtotal,
-          taxRate: 18,
-          taxAmount,
-          discountAmount: 0,
-          shippingCharge: 0,
-          grandTotal,
-          notes: notes
-            ? `${notes}${preferredDeliveryDate ? ` (Preferred delivery: ${preferredDeliveryDate})` : ""}`
-            : preferredDeliveryDate
-              ? `Preferred delivery: ${preferredDeliveryDate}`
-              : null,
-          terms:
-            "1. Quotation valid for 30 days from date of issue.\n2. Official GST invoice provided upon dispatch.\n3. Standard Prayog India OEM replacement warranty applies.",
-          items: {
-            create: quotationItemCreates,
-          },
-          revisions: {
-            create: {
-              revisionNumber: 1,
-              snapshotJson: JSON.stringify({
-                status: "REQUESTED",
-                companyName: finalCompanyName,
-                items: quotationItemCreates,
-                grandTotal,
-              }),
-              changedByRole: user ? "CUSTOMER" : "GUEST",
-              changeNotes: "Initial quote request submitted by customer",
+      const quotation = await db.$transaction(async (tx) => {
+        const created = await tx.quotation.create({
+          data: {
+            quoteNumber,
+            userId: user?.id || null,
+            storeId: store.id,
+            institutionType,
+            companyName: finalCompanyName,
+            customerName: finalCustomerName,
+            customerEmail: finalEmail,
+            customerPhone: finalPhone,
+            gstin: gstin || null,
+            billingAddress: billingAddress || null,
+            shippingAddress: shippingAddress || null,
+            status: "REQUESTED",
+            validUntil,
+            subtotal: computedSubtotal,
+            taxRate: 18,
+            taxAmount,
+            discountAmount: 0,
+            shippingCharge: 0,
+            grandTotal,
+            notes: notes
+              ? `${notes}${preferredDeliveryDate ? ` (Preferred delivery: ${preferredDeliveryDate})` : ""}`
+              : preferredDeliveryDate
+                ? `Preferred delivery: ${preferredDeliveryDate}`
+                : null,
+            terms:
+              "1. Quotation valid for 30 days from date of issue.\n2. Official GST invoice provided upon dispatch.\n3. Standard Prayog India OEM replacement warranty applies.",
+            items: {
+              create: quotationItemCreates,
+            },
+            revisions: {
+              create: {
+                revisionNumber: 1,
+                snapshotJson: JSON.stringify({
+                  status: "REQUESTED",
+                  companyName: finalCompanyName,
+                  items: quotationItemCreates,
+                  grandTotal,
+                }),
+                changedByRole: user ? "CUSTOMER" : "GUEST",
+                changeNotes: "Initial quote request submitted by customer",
+              },
             },
           },
-        },
-        include: {
-          items: true,
-          store: { select: { id: true, name: true, code: true } },
-        },
+          include: {
+            items: true,
+            store: { select: { id: true, name: true, code: true } },
+          },
+        });
+
+        await recordQuotationEvent(tx, {
+          quotationId: created.id,
+          quoteNumber: created.quoteNumber,
+          storeId: created.storeId,
+          type: "CREATED",
+          payload: {
+            status: created.status,
+            companyName: created.companyName,
+            grandTotal: created.grandTotal,
+          },
+        });
+
+        return created;
       });
 
       // 3. Automatically register or update B2B CRM Account in /admin/relationships

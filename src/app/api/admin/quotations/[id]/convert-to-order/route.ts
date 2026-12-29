@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, isDatabaseAvailable } from "@/lib/db";
+import { recordQuotationEvent } from "@/lib/quotationEvents";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 import { getSecurityHeaders } from "@/lib/security";
@@ -391,6 +392,19 @@ export async function POST(
                 changeNotes: `Quotation converted to Order ${orderNumber} by ${staff.name}`,
               },
             },
+          },
+        });
+
+        await recordQuotationEvent(tx, {
+          quotationId: updatedQuotation.id,
+          quoteNumber: updatedQuotation.quoteNumber,
+          storeId: updatedQuotation.storeId,
+          type: "UPDATED",
+          payload: {
+            status: updatedQuotation.status,
+            previousStatus: quotation.status,
+            orderNumber,
+            updatedByName: staff.name,
           },
         });
 

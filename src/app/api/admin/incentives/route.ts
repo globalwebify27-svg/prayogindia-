@@ -451,6 +451,104 @@ export async function POST(request: Request) {
     const body = await request.json();
     const action = String(body?.action || "").toUpperCase();
 
+    if (action === "SET_SALESMAN_RATE") {
+      if (staff.role !== "SUPER_ADMIN" && staff.role !== "REGIONAL_MANAGER") {
+        return NextResponse.json(
+          { success: false, message: "Only Super Admin can update commission rates." },
+          { status: 403, headers },
+        );
+      }
+
+      const staffUserId = String(body.staffUserId || "").trim();
+      const percentage = Number(body.percentage);
+      if (!staffUserId || !Number.isFinite(percentage) || percentage < 0 || percentage > 100) {
+        return NextResponse.json(
+          { success: false, message: "Enter a valid commission rate between 0% and 100%." },
+          { status: 400, headers },
+        );
+      }
+
+      const targetStaff = await db.staffUser.findUnique({
+        where: { id: staffUserId },
+        select: { id: true, name: true },
+      });
+      if (!targetStaff) {
+        return NextResponse.json(
+          { success: false, message: "Salesman not found." },
+          { status: 404, headers },
+        );
+      }
+
+      // Find existing direct salesman percentage rule so we update in place (no duplicate rules)
+      const existing = await db.incentiveRule.findFirst({
+        where: {
+          staffUserId,
+          ruleType: IncentiveRuleType.PERCENTAGE,
+        },
+        orderBy: { createdAt: "desc" },
+      });
+
+      const rule = existing
+        ? await db.incentiveRule.update({
+            where: { id: existing.id },
+            data: {
+              name: `${targetStaff.name} (${percentage}% of Net Profit)`,
+              percentage: round2(percentage),
+              isActive: true,
+              priority: 1,
+              effectiveFrom: new Date("2020-01-01T00:00:00.000Z"),
+              effectiveTo: null,
+            },
+          })
+        : await db.incentiveRule.create({
+            data: {
+              name: `${targetStaff.name} (${percentage}% of Net Profit)`,
+              ruleType: IncentiveRuleType.PERCENTAGE,
+              percentage: round2(percentage),
+              staffUserId,
+              priority: 1,
+              effectiveFrom: new Date("2020-01-01T00:00:00.000Z"),
+              effectiveTo: null,
+              isActive: true,
+              createdById: staff.id,
+            },
+          });
+
+      // Automatically recalculate this salesman's assigned orders so payouts update immediately
+      const linkedOrders = await db.order.findMany({
+        where: {
+          OR: [
+            { salesExecutiveId: staffUserId },
+            { executiveSplits: { some: { staffUserId } } },
+          ],
+          status: {
+            notIn: [
+              OrderStatus.CANCELLED,
+              OrderStatus.RETURNED,
+              OrderStatus.REFUNDED,
+              OrderStatus.PAYMENT_FAILED,
+            ],
+          },
+        },
+        select: { id: true },
+        take: 200,
+      });
+
+      for (const ord of linkedOrders) {
+        await syncOrderProfitAndIncentives(ord.id).catch(() => {});
+      }
+
+      return NextResponse.json(
+        {
+          success: true,
+          message: `Set ${targetStaff.name}'s rate to ${round2(percentage)}% of Net Profit.`,
+          data: rule,
+          recalculatedOrders: linkedOrders.length,
+        },
+        { headers },
+      );
+    }
+
     if (action === "CREATE_RULE") {
       if (staff.role !== "SUPER_ADMIN" && staff.role !== "REGIONAL_MANAGER") {
         return NextResponse.json(
@@ -666,6 +764,99 @@ export async function POST(request: Request) {
       });
 
       return NextResponse.json({ success: true, data: result }, { headers });
+    }
+
+    if (action === "RECORD_BULK_PAYOUT") {
+      const staffUserId = String(body.staffUserId || "").trim();
+      const totalAmount = round2(Number(body.amount || 0));
+      if (!staffUserId || totalAmount <= 0) {
+        return NextResponse.json(
+          { success: false, message: "Valid staffUserId and positive amount required." },
+          { status: 400, headers },
+        );
+      }
+
+      const result = await db.$transaction(async (tx) => {
+        const unpaid = await tx.executiveIncentive.findMany({
+          where: {
+            staffUserId,
+            status: {
+              in: [
+                IncentiveStatus.PENDING,
+                IncentiveStatus.APPROVED,
+                IncentiveStatus.PARTIALLY_PAID,
+              ],
+            },
+          },
+          orderBy: { createdAt: "asc" },
+        });
+
+        const totalRemaining = round2(
+          unpaid.reduce(
+            (sum, r) => sum + Math.max(0, r.incentiveAmount - r.paidAmount),
+            0,
+          ),
+        );
+        if (unpaid.length === 0 || totalRemaining <= 0) {
+          throw new Error("No pending incentive balance found for this salesman.");
+        }
+        if (totalAmount > totalRemaining + 0.01) {
+          throw new Error(
+            `Payout exceeds total pending balance (₹${totalRemaining.toFixed(2)}).`,
+          );
+        }
+
+        let remainingToAllocate = totalAmount;
+        let settledCount = 0;
+
+        for (const inc of unpaid) {
+          if (remainingToAllocate <= 0.005) break;
+          const incRemaining = round2(inc.incentiveAmount - inc.paidAmount);
+          if (incRemaining <= 0) continue;
+
+          const alloc = round2(Math.min(remainingToAllocate, incRemaining));
+          await tx.incentivePayout.create({
+            data: {
+              incentiveId: inc.id,
+              staffUserId: inc.staffUserId,
+              amount: alloc,
+              paymentMethod: String(body.paymentMethod || "BANK_TRANSFER"),
+              referenceNumber: body.referenceNumber ? String(body.referenceNumber) : null,
+              notes: body.notes ? String(body.notes) : "Bulk salesman payout",
+              paidById: staff.id,
+              paidAt: body.paidAt ? new Date(body.paidAt) : new Date(),
+            },
+          });
+
+          const newPaid = round2(inc.paidAmount + alloc);
+          const isFullyPaid = newPaid >= inc.incentiveAmount - 0.01;
+          await tx.executiveIncentive.update({
+            where: { id: inc.id },
+            data: {
+              paidAmount: isFullyPaid ? inc.incentiveAmount : newPaid,
+              status: isFullyPaid
+                ? IncentiveStatus.PAID
+                : IncentiveStatus.PARTIALLY_PAID,
+              approvedById: inc.approvedById || staff.id,
+              approvedAt: inc.approvedAt || new Date(),
+            },
+          });
+
+          remainingToAllocate = round2(remainingToAllocate - alloc);
+          settledCount += 1;
+        }
+
+        return { settledCount, totalPaid: totalAmount };
+      });
+
+      return NextResponse.json(
+        {
+          success: true,
+          message: `Paid ₹${result.totalPaid.toFixed(2)} across ${result.settledCount} order(s).`,
+          data: result,
+        },
+        { headers },
+      );
     }
 
     if (action === "RECALCULATE_ORDER") {

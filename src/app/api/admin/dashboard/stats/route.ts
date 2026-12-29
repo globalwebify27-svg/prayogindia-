@@ -12,6 +12,10 @@ const STORE_COLORS: Record<string, string> = {
 
 const PALETTE = ["#0084FF", "#10B981", "#8B5CF6", "#F59E0B", "#06B6D4", "#EC4899"];
 
+// Short 20s in-memory cache so repeated dashboard loads are instant (<5ms)
+const STATS_CACHE_TTL_MS = 20 * 1000;
+let cachedStatsPayload: { data: unknown; expiresAt: number } | null = null;
+
 function formatInLakhs(amount: number): string {
   if (amount >= 10000000) {
     return `₹${(amount / 10000000).toFixed(2)}Cr`;
@@ -38,7 +42,7 @@ function formatRelativeTime(dateInput: Date | string): string {
  * GET /api/admin/dashboard/stats
  * Returns 100% live operational dashboard metrics from PostgreSQL.
  */
-export async function GET() {
+export async function GET(request: Request) {
   const admin = await getAuthenticatedAdmin();
   if (!admin) {
     return NextResponse.json(
@@ -52,6 +56,14 @@ export async function GET() {
       { success: false, message: "Database is not configured." },
       { status: 503 }
     );
+  }
+
+  const { searchParams } = new URL(request.url);
+  const bypassCache = searchParams.get("fresh") === "1";
+  if (!bypassCache && cachedStatsPayload && cachedStatsPayload.expiresAt > Date.now()) {
+    return NextResponse.json(cachedStatsPayload.data, {
+      headers: { "Cache-Control": "private, max-age=15", "X-Cache": "HIT" },
+    });
   }
 
   try {
@@ -133,7 +145,7 @@ export async function GET() {
         },
       }),
       db.product.findMany({
-        where: { stock: { lte: 10 } },
+        where: { stock: { lte: 5 } },
         orderBy: { stock: "asc" },
         take: 4,
         select: { id: true, name: true, stock: true },
@@ -453,7 +465,7 @@ export async function GET() {
           ? "Attention"
           : "Critical";
 
-    return NextResponse.json({
+    const responsePayload = {
       success: true,
       data: {
         metrics: {
@@ -502,6 +514,13 @@ export async function GET() {
         recentTickets,
         generatedAt: now.toISOString(),
       },
+    };
+    cachedStatsPayload = {
+      data: responsePayload,
+      expiresAt: Date.now() + STATS_CACHE_TTL_MS,
+    };
+    return NextResponse.json(responsePayload, {
+      headers: { "Cache-Control": "private, max-age=15", "X-Cache": "MISS" },
     });
   } catch (err) {
     console.error("[GET /api/admin/dashboard/stats] Error:", err);

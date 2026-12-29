@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, isDatabaseAvailable } from "@/lib/db";
+import { recordQuotationEvent } from "@/lib/quotationEvents";
 import { getAuthenticatedCustomer } from "@/lib/authUtils";
 import { getSecurityHeaders } from "@/lib/security";
 
@@ -87,21 +88,37 @@ export async function POST(
 
       const nextRevNum = (quote.revisions[0]?.revisionNumber || 1) + 1;
 
-      const updated = await db.quotation.update({
-        where: { id },
-        data: {
-          status: newStatus,
-          customerFeedback: feedback || quote.customerFeedback,
-          revisions: {
-            create: {
-              revisionNumber: nextRevNum,
-              snapshotJson: JSON.stringify({ status: newStatus, feedback }),
-              changedByRole: "CUSTOMER",
-              changeNotes: changeNote,
+      const updated = await db.$transaction(async (tx) => {
+        const res = await tx.quotation.update({
+          where: { id },
+          data: {
+            status: newStatus,
+            customerFeedback: feedback || quote.customerFeedback,
+            revisions: {
+              create: {
+                revisionNumber: nextRevNum,
+                snapshotJson: JSON.stringify({ status: newStatus, feedback }),
+                changedByRole: "CUSTOMER",
+                changeNotes: changeNote,
+              },
             },
           },
-        },
-        include: { items: true, store: true },
+          include: { items: true, store: true },
+        });
+
+        await recordQuotationEvent(tx, {
+          quotationId: res.id,
+          quoteNumber: res.quoteNumber,
+          storeId: res.storeId,
+          type: "UPDATED",
+          payload: {
+            status: res.status,
+            previousStatus: quote.status,
+            changedByRole: "CUSTOMER",
+          },
+        });
+
+        return res;
       });
 
       return NextResponse.json(

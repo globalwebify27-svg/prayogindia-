@@ -19,7 +19,7 @@ export async function PATCH(request: Request, { params }: Props) {
   try {
     const { id } = await params;
     const body = await request.json();
-    const { quantity } = body;
+    const { quantity, variantId } = body;
 
     const newQty = parseInt(String(quantity), 10);
     if (isNaN(newQty) || newQty < 1) {
@@ -30,13 +30,24 @@ export async function PATCH(request: Request, { params }: Props) {
     }
 
     if (process.env.DATABASE_URL) {
-      const cartItem = await db.cartItem.findUnique({
-        where: { id },
+      const normalizedVariantId =
+        typeof variantId === "string" && variantId.trim()
+          ? variantId.trim()
+          : null;
+
+      const cartItem = await db.cartItem.findFirst({
+        where: {
+          OR: [
+            { id },
+            { productId: id, variantId: normalizedVariantId },
+          ],
+          cart: { userId: user.id },
+        },
         include: { cart: true, product: true, variant: true },
       });
 
       // Customer Isolation Security Check
-      if (!cartItem || cartItem.cart.userId !== user.id) {
+      if (!cartItem) {
         return NextResponse.json(
           { success: false, message: "Cart item not found or forbidden." },
           { status: 404 },
@@ -57,7 +68,7 @@ export async function PATCH(request: Request, { params }: Props) {
       }
 
       const updated = await db.cartItem.update({
-        where: { id },
+        where: { id: cartItem.id },
         data: { quantity: newQty },
       });
 
@@ -94,20 +105,31 @@ export async function DELETE(request: Request, { params }: Props) {
     const { id } = await params;
 
     if (process.env.DATABASE_URL) {
-      const cartItem = await db.cartItem.findUnique({
-        where: { id },
-        include: { cart: true },
+      const { searchParams } = new URL(request.url);
+      const variantId = searchParams.get("variantId") || undefined;
+
+      const cartItem = await db.cartItem.findFirst({
+        where: {
+          OR: [
+            { id },
+            {
+              productId: id,
+              ...(variantId ? { variantId } : { variantId: null }),
+            },
+          ],
+          cart: { userId: user.id },
+        },
       });
 
       // Customer Isolation Security Check
-      if (!cartItem || cartItem.cart.userId !== user.id) {
+      if (!cartItem) {
         return NextResponse.json(
           { success: false, message: "Cart item not found or forbidden." },
           { status: 404 },
         );
       }
 
-      await db.cartItem.delete({ where: { id } });
+      await db.cartItem.delete({ where: { id: cartItem.id } });
       return NextResponse.json({
         success: true,
         message: "Item removed from cart.",

@@ -245,6 +245,8 @@ export async function POST(request: Request) {
       contactPhone,
       contactEmail,
       operatingHours = "10:00 AM - 8:00 PM",
+      imageUrl,
+      mapUrl,
       managerName: flatManagerName,
       managerEmail: flatManagerEmail,
       managerPhone: flatManagerPhone,
@@ -371,6 +373,8 @@ export async function POST(request: Request) {
             contactPhone: String(contactPhone || "").trim(),
             contactEmail: String(contactEmail || "").trim(),
             operatingHours: String(operatingHours || "10:00 AM - 8:00 PM").trim(),
+            imageUrl: imageUrl ? String(imageUrl).trim() : null,
+            mapUrl: mapUrl ? String(mapUrl).trim() : null,
             status: initialStatus,
           },
         });

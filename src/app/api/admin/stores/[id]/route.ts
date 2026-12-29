@@ -169,6 +169,7 @@ export async function PATCH(
     const body = await request.json();
     const {
       name,
+      type,
       address,
       city,
       state,
@@ -176,6 +177,8 @@ export async function PATCH(
       contactPhone,
       contactEmail,
       operatingHours,
+      imageUrl,
+      mapUrl,
       status,
       existingManagerId,
       managerName,
@@ -230,6 +233,7 @@ export async function PATCH(
 
     const updateData: Record<string, unknown> = {};
     if (name !== undefined) updateData.name = String(name).trim();
+    if (type !== undefined) updateData.type = String(type).trim();
     if (address !== undefined) updateData.address = String(address).trim();
     if (city !== undefined) updateData.city = String(city).trim();
     if (state !== undefined) updateData.state = String(state).trim();
@@ -240,6 +244,10 @@ export async function PATCH(
       updateData.contactEmail = String(contactEmail).trim();
     if (operatingHours !== undefined)
       updateData.operatingHours = String(operatingHours).trim();
+    if (imageUrl !== undefined)
+      updateData.imageUrl = String(imageUrl || "").trim() || null;
+    if (mapUrl !== undefined)
+      updateData.mapUrl = String(mapUrl || "").trim() || null;
     if (status !== undefined) updateData.status = status;
 
     const updatedStore = await db.store.update({

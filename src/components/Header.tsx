@@ -179,7 +179,6 @@ export const Header: React.FC<HeaderProps> = ({
   const [quickLoginPassword, setQuickLoginPassword] = useState("");
   const [quickShowPassword, setQuickShowPassword] = useState(false);
   const [quickRememberMe, setQuickRememberMe] = useState(false);
-  const [captchaChecked, setCaptchaChecked] = useState(false);
   const [quickLoginLoading, setQuickLoginLoading] = useState(false);
   const [quickLoginError, setQuickLoginError] = useState<string | null>(null);
 
@@ -280,7 +279,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [popupCategories, setPopupCategories] = useState(POPUP_CATEGORIES);
   useEffect(() => {
     let active = true;
-    fetch("/api/categories")
+    fetch("/api/categories", { cache: "no-store" })
       .then((res) => res.json())
       .then((json) => {
         if (!active || !json?.success || !Array.isArray(json.data)) return;
@@ -522,7 +521,9 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <>
-      {/* Top Header Announcement Bar Slider (Scrolls off naturally without jitter) */}
+      {/* Sticky Navigation Wrapper: keeps Announcement Bar + Tier 1 + Tier 2 pinned at top */}
+      <div className="sticky top-0 z-40 w-full">
+      {/* Top Header Announcement Bar Slider */}
       <div className="bg-[#0A1128] text-white text-xs border-b border-slate-800 py-1.5 sm:py-2 px-3 sm:px-4 font-inter site-header">
         <div className="w-full px-1 sm:px-4 lg:px-6 xl:px-8 2xl:px-10 flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2 overflow-hidden w-full sm:w-auto justify-center sm:justify-start flex-1 min-w-0">
@@ -591,8 +592,6 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Sticky Navigation Wrapper: keeps BOTH Tier 1 (Main Navbar) & Tier 2 (Categories/Search) pinned */}
-      <div className="sticky top-0 z-40 w-full">
       {/* ======================================================== */}
       {/* TIER 1: Main Brand & Navigation Tier (White Bar) */}
       {/* ======================================================== */}
@@ -1118,12 +1117,24 @@ export const Header: React.FC<HeaderProps> = ({
 
                 {/* Account Dropdown Menu */}
                 {accountDropdownOpen && !(isAuthPage && !isLoggedIn) && (
-                  <div
-                    onMouseEnter={handleAccountMouseEnter}
-                    onMouseLeave={handleAccountMouseLeave}
-                    className="absolute right-0 top-full pt-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 text-xs text-slate-700"
-                  >
-                    <div className="w-[330px] sm:w-[350px] bg-white rounded-2xl shadow-2xl border border-slate-200/90 p-4 sm:p-5 text-slate-900">
+                  <>
+                    {/* Mobile Backdrop */}
+                    <div
+                      onClick={() => setAccountDropdownOpen(false)}
+                      className="fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-[1px] sm:hidden"
+                      aria-hidden="true"
+                    />
+                    <div
+                      onMouseEnter={handleAccountMouseEnter}
+                      onMouseLeave={handleAccountMouseLeave}
+                      className="fixed inset-x-4 top-20 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:pt-2.5 animate-in fade-in zoom-in-95 duration-150 text-xs text-slate-700"
+                    >
+                      <div className="relative mx-auto w-full max-w-[360px] sm:w-[320px] bg-white rounded-2xl shadow-xl shadow-slate-900/10 ring-1 ring-slate-900/5 p-5 text-slate-900">
+                        {/* Desktop Pointer Arrow */}
+                        <div
+                          className="hidden sm:block absolute -top-1.5 right-4 w-3 h-3 rotate-45 bg-white border-l border-t border-slate-200/70"
+                          aria-hidden="true"
+                        />
                       {isLoggedIn && user ? (
                         <div className="space-y-1">
                           <div className="px-2 py-2 flex items-center gap-3 border-b border-slate-100 pb-3 mb-2">
@@ -1244,132 +1255,139 @@ export const Header: React.FC<HeaderProps> = ({
                           </button>
                         </div>
                       ) : (
-                        /* ── Guest Quick Sign In Form (Matches Reference Screenshot) ── */
-                        <div className="space-y-4">
-                          {/* Header: Sign in on Left, Create an Account on Right */}
-                          <div className="flex items-baseline justify-between border-b border-slate-100 pb-3">
-                            <h3 className="text-xl font-bold text-slate-900 tracking-tight">
-                              Sign in
-                            </h3>
-                            <Link
-                              href="/register"
+                        /* ── Streamlined Guest Sign In Form ── */
+                        <div className="space-y-3.5">
+                          {/* Header */}
+                          <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100">
+                            <div>
+                              <h3 className="text-[17px] font-bold text-slate-900 tracking-tight leading-tight">
+                                Sign in
+                              </h3>
+                              <p className="text-[11px] text-slate-500 mt-0.5">
+                                Access your orders, wishlist &amp; saved cart
+                              </p>
+                            </div>
+                            <button
+                              type="button"
                               onClick={() => setAccountDropdownOpen(false)}
-                              className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline transition-colors"
+                              className="sm:hidden p-1 -mr-1 -mt-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                              aria-label="Close sign in dialog"
                             >
-                              Create an Account
-                            </Link>
+                              <X className="w-4 h-4" />
+                            </button>
                           </div>
 
                           {quickLoginError && (
-                            <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center gap-1.5 animate-in fade-in">
+                            <div className="p-2.5 rounded-lg bg-red-50 border border-red-200/80 text-red-700 text-[11px] font-medium flex items-center gap-1.5 animate-in fade-in">
                               <AlertCircle className="w-3.5 h-3.5 shrink-0 text-red-600" />
                               <span>{quickLoginError}</span>
                             </div>
                           )}
 
-                          <form onSubmit={handleQuickLogin} className="space-y-3.5">
-                            {/* Username or Email Address */}
-                            <div className="space-y-1.5 text-left">
-                              <label className="block text-xs font-medium text-slate-800">
-                                Username or email address <span className="text-red-500">*</span>
+                          <form onSubmit={handleQuickLogin} className="space-y-3">
+                            {/* Email or Phone */}
+                            <div className="space-y-1 text-left">
+                              <label className="block text-[11px] font-semibold text-slate-700">
+                                Email or Phone
                               </label>
                               <input
                                 type="text"
                                 required
+                                autoComplete="username"
                                 value={quickLoginEmail}
                                 onChange={(e) => setQuickLoginEmail(e.target.value)}
-                                placeholder="Enter your email or username"
-                                className="w-full bg-white text-slate-900 px-3.5 py-2.5 text-xs rounded-xl border border-slate-200 hover:border-slate-300 focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] transition-all font-medium placeholder:text-slate-400"
+                                placeholder="name@example.com or phone"
+                                className="w-full bg-slate-50/50 focus:bg-white text-slate-900 px-3 py-2 text-xs rounded-lg border border-slate-200 hover:border-slate-300 focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/15 transition-all placeholder:text-slate-400"
                               />
                             </div>
 
                             {/* Password with Eye Toggle */}
-                            <div className="space-y-1.5 text-left">
-                              <label className="block text-xs font-medium text-slate-800">
-                                Password <span className="text-red-500">*</span>
-                              </label>
+                            <div className="space-y-1 text-left">
+                              <div className="flex items-center justify-between">
+                                <label className="block text-[11px] font-semibold text-slate-700">
+                                  Password
+                                </label>
+                                <Link
+                                  href="/forgot-password"
+                                  onClick={() => setAccountDropdownOpen(false)}
+                                  className="text-[11px] font-medium text-[#2563EB] hover:text-[#1D4ED8] hover:underline transition-colors"
+                                >
+                                  Forgot password?
+                                </Link>
+                              </div>
                               <div className="relative">
                                 <input
                                   type={quickShowPassword ? "text" : "password"}
                                   required
+                                  autoComplete="current-password"
                                   value={quickLoginPassword}
                                   onChange={(e) => setQuickLoginPassword(e.target.value)}
                                   placeholder="Enter your password"
-                                  className="w-full bg-white text-slate-900 pl-3.5 pr-10 py-2.5 text-xs rounded-xl border border-slate-200 hover:border-slate-300 focus:outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] transition-all font-medium placeholder:text-slate-400"
+                                  className="w-full bg-slate-50/50 focus:bg-white text-slate-900 pl-3 pr-9 py-2 text-xs rounded-lg border border-slate-200 hover:border-slate-300 focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/15 transition-all placeholder:text-slate-400"
                                 />
                                 <button
                                   type="button"
                                   onClick={() => setQuickShowPassword(!quickShowPassword)}
-                                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+                                  className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
                                   aria-label="Toggle password visibility"
                                 >
                                   {quickShowPassword ? (
-                                    <EyeOff className="w-4 h-4" />
+                                    <EyeOff className="w-3.5 h-3.5" />
                                   ) : (
-                                    <Eye className="w-4 h-4" />
+                                    <Eye className="w-3.5 h-3.5" />
                                   )}
                                 </button>
                               </div>
                             </div>
 
-                            {/* reCAPTCHA Box (Matches Reference Screenshot) */}
-                            <div className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-slate-700 text-xs">
-                              <label className="flex items-center gap-2.5 cursor-pointer select-none font-medium">
-                                <input
-                                  type="checkbox"
-                                  checked={captchaChecked}
-                                  onChange={(e) => setCaptchaChecked(e.target.checked)}
-                                  className="w-4 h-4 rounded border-slate-300 text-[#0A1128] focus:ring-0 cursor-pointer"
-                                />
-                                <span className="text-xs">I&apos;m not a robot</span>
-                              </label>
-                              <div className="flex flex-col items-center leading-none text-[8px] text-slate-400 select-none">
-                                <svg className="w-5 h-5 text-blue-500 mb-0.5" viewBox="0 0 24 24" fill="currentColor">
-                                  <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 14.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm0-4a1 1 0 0 1-2 0V7a1 1 0 0 1 2 0z"/>
-                                </svg>
-                                <span>reCAPTCHA</span>
-                              </div>
-                            </div>
+                            {/* Remember me */}
+                            <label className="inline-flex items-center gap-2 cursor-pointer select-none text-[11px] text-slate-600 pt-0.5">
+                              <input
+                                type="checkbox"
+                                checked={quickRememberMe}
+                                onChange={(e) => setQuickRememberMe(e.target.checked)}
+                                className="w-3.5 h-3.5 rounded border-slate-300 text-[#2563EB] accent-[#2563EB] focus:ring-0 cursor-pointer"
+                              />
+                              <span>Keep me signed in</span>
+                            </label>
 
-                            {/* LOG IN Button (Styled in Brand Primary Blue #2563EB) */}
+                            {/* Primary Sign in Button */}
                             <button
                               type="submit"
                               disabled={quickLoginLoading}
-                              className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] active:scale-[0.98] text-white py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-all shadow-md shadow-blue-500/20 flex items-center justify-center cursor-pointer disabled:opacity-50"
+                              className="w-full bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] active:scale-[0.99] text-white py-2.5 rounded-lg font-semibold text-xs transition-all shadow-sm shadow-blue-600/20 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
                             >
-                              {quickLoginLoading ? "Signing In..." : "LOG IN"}
+                              {quickLoginLoading ? (
+                                <>
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  <span>Signing in...</span>
+                                </>
+                              ) : (
+                                <span>Sign in</span>
+                              )}
                             </button>
-
-                            {/* Remember me + Lost your password? */}
-                            <div className="flex items-center justify-between pt-0.5 text-xs text-slate-600">
-                              <label className="flex items-center gap-2 cursor-pointer select-none">
-                                <input
-                                  type="checkbox"
-                                  checked={quickRememberMe}
-                                  onChange={(e) => setQuickRememberMe(e.target.checked)}
-                                  className="w-3.5 h-3.5 rounded border-slate-300 text-[#0A1128] focus:ring-0 cursor-pointer"
-                                />
-                                <span>Remember me</span>
-                              </label>
-
-                              <Link
-                                href="/forgot-password"
-                                onClick={() => setAccountDropdownOpen(false)}
-                                className="font-medium text-[#2563EB] hover:text-[#1D4ED8] hover:underline transition-colors"
-                              >
-                                Lost your password?
-                              </Link>
-                            </div>
                           </form>
 
-                          {/* Secondary Links: Track Order & B2B / Institutional Sales */}
-                          <div className="border-t border-slate-100 pt-2 space-y-1 text-left">
+                          {/* Create Account Prompt */}
+                          <p className="text-center text-[11px] text-slate-500">
+                            New to Prayog India?{" "}
+                            <Link
+                              href="/register"
+                              onClick={() => setAccountDropdownOpen(false)}
+                              className="font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline transition-colors"
+                            >
+                              Create account
+                            </Link>
+                          </p>
+
+                          {/* Compact Quick Links Row */}
+                          <div className="grid grid-cols-2 gap-1.5 border-t border-slate-100 pt-2.5">
                             <Link
                               href="/track-order"
                               onClick={() => setAccountDropdownOpen(false)}
-                              className="w-full px-3 py-2.5 hover:bg-slate-50 hover:text-[#2563EB] rounded-xl transition-colors flex items-center gap-2.5 font-medium text-slate-700"
+                              className="px-2.5 py-2 hover:bg-slate-50 hover:text-[#2563EB] rounded-lg border border-slate-100 transition-colors flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-600"
                             >
-                              <Truck className="w-4 h-4 text-slate-500" />
+                              <Truck className="w-3.5 h-3.5 text-slate-400" />
                               <span>Track Order</span>
                             </Link>
 
@@ -1383,16 +1401,17 @@ export const Header: React.FC<HeaderProps> = ({
                                   router.push("/services");
                                 }
                               }}
-                              className="w-full text-left px-3 py-2.5 hover:bg-slate-50 hover:text-[#2563EB] rounded-xl transition-colors flex items-center gap-2.5 font-medium text-slate-700 cursor-pointer"
+                              className="px-2.5 py-2 hover:bg-slate-50 hover:text-[#2563EB] rounded-lg border border-slate-100 transition-colors flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer"
                             >
-                              <Building2 className="w-4 h-4 text-slate-500" />
-                              <span>B2B / Institutional Sales</span>
+                              <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                              <span>B2B Sales</span>
                             </button>
                           </div>
                         </div>
                       )}
+                      </div>
                     </div>
-                  </div>
+                  </>
                 )}
               </div>
             </div>

@@ -17,7 +17,32 @@ import {
   MessageSquare,
   User,
   Trash2,
+  Copy,
+  Check,
+  ExternalLink,
 } from "lucide-react";
+
+function renderTextWithLinks(text: string): React.ReactNode {
+  const urlRegex = /(https?:\/\/[^\s]+)/g;
+  const parts = text.split(urlRegex);
+  return parts.map((part, idx) => {
+    if (/^https?:\/\//.test(part)) {
+      return (
+        <a
+          key={idx}
+          href={part}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-[#005CA9] hover:text-[#003E7E] font-medium underline underline-offset-2 break-all"
+        >
+          <span>{part}</span>
+          <ExternalLink className="w-3 h-3 shrink-0" />
+        </a>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
 
 const SERVICE_TYPES = [
   {
@@ -101,6 +126,13 @@ export default function AdminServicesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedService, setSelectedService] = useState("all");
   const [selectedEnquiry, setSelectedEnquiry] = useState<AdminServiceEnquiry | null>(null);
+  const [copiedField, setCopiedField] = useState<"phone" | "email" | null>(null);
+
+  const handleCopyValue = (field: "phone" | "email", value: string) => {
+    navigator.clipboard?.writeText(value).catch(() => {});
+    setCopiedField(field);
+    setTimeout(() => setCopiedField(null), 1800);
+  };
   const [localStatuses, setLocalStatuses] = useState<Record<string, string>>(
     {},
   );
@@ -108,11 +140,7 @@ export default function AdminServicesPage() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (selectedService !== "all") params.set("service", selectedService);
-      if (searchQuery) params.set("search", searchQuery);
-
-      const res = await fetch(`/api/admin/services?${params}`);
+      const res = await fetch("/api/admin/services");
       const data = await res.json();
       if (data.success) {
         const rows = (data.data || []) as AdminServiceEnquiry[];
@@ -130,30 +158,13 @@ export default function AdminServicesPage() {
     }
   };
 
+  // Load all enquiries once on mount — tab switching filters instantaneously with zero flicker/shake
   useEffect(() => {
-    const rafId = requestAnimationFrame(async () => {
-      setLoading(true);
-      try {
-        const params = selectedService !== "all" ? `?service=${selectedService}` : "";
-        const res = await fetch(`/api/admin/services${params}`);
-        const data = await res.json();
-        if (data.success) {
-          const rows = (data.data || []) as AdminServiceEnquiry[];
-          setEnquiries(rows);
-          const initialStatuses: Record<string, string> = {};
-          rows.forEach((e) => {
-            initialStatuses[e.id] = e.status || "NEW";
-          });
-          setLocalStatuses((prev) => ({ ...initialStatuses, ...prev }));
-        }
-      } catch {
-        setEnquiries([]);
-      } finally {
-        setLoading(false);
-      }
+    const rafId = requestAnimationFrame(() => {
+      void fetchData();
     });
     return () => cancelAnimationFrame(rafId);
-  }, [selectedService]);
+  }, []);
 
   const normalizeSlug = (slug?: string) =>
     (slug || "").toLowerCase().replace(/[-_]/g, "");
@@ -310,9 +321,9 @@ export default function AdminServicesPage() {
             <button
               key={svc.slug}
               onClick={() => setSelectedService(svc.slug)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs border ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer border whitespace-nowrap ${
                 selectedService === svc.slug
-                  ? "bg-[#0B132B] text-white border-[#0B132B] shadow-md"
+                  ? "bg-[#0B132B] text-white border-[#0B132B]"
                   : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
               }`}
             >
@@ -534,24 +545,38 @@ export default function AdminServicesPage() {
             })
           : "—";
 
+        const currentStatusMeta =
+          STATUS_OPTIONS.find((s) => s.value === currentStatus) || STATUS_OPTIONS[0];
+        const reqText =
+          selectedEnquiry.notes ||
+          selectedEnquiry.message ||
+          "No additional requirements provided.";
+
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div
               onClick={() => setSelectedEnquiry(null)}
               className="fixed inset-0 bg-slate-950/45 backdrop-blur-xs animate-in fade-in"
             />
-            <div className="relative max-w-xl w-full bg-white rounded-2xl shadow-2xl border border-slate-200/80 z-10 overflow-hidden animate-in zoom-in-95 max-h-[90vh] flex flex-col">
-              {/* Clean Light Header */}
+            <div className="relative max-w-xl w-full bg-white rounded-2xl shadow-2xl border border-slate-200/80 ring-1 ring-slate-900/5 z-10 overflow-hidden animate-in zoom-in-95 max-h-[90vh] flex flex-col">
+              {/* Clean Header */}
               <div className="px-6 py-5 border-b border-slate-100 flex items-start justify-between gap-4 bg-white">
                 <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="w-11 h-11 rounded-full bg-[#0A0A5C] text-white font-semibold text-sm flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#003E7E] to-[#0A0A5C] text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-xs">
                     {initials}
                   </div>
                   <div className="min-w-0">
-                    <span className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-                      Lab Setup Enquiry
-                    </span>
-                    <h2 className="text-lg font-semibold text-slate-900 tracking-tight truncate mt-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider">
+                        Lab Setup Enquiry
+                      </span>
+                      <span
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${currentStatusMeta.color}`}
+                      >
+                        {currentStatusMeta.label}
+                      </span>
+                    </div>
+                    <h2 className="text-lg font-bold text-slate-900 tracking-tight truncate mt-0.5">
                       {selectedEnquiry.name}
                     </h2>
                     <p className="text-xs text-slate-500 mt-0.5">
@@ -571,44 +596,70 @@ export default function AdminServicesPage() {
 
               {/* Body */}
               <div className="p-6 space-y-5 overflow-y-auto">
-                {/* Clean Contact & Service Grid */}
+                {/* Clean Contact Grid with Copy Actions */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 rounded-xl border border-slate-200/80 bg-slate-50/50">
-                  <div className="p-3.5 space-y-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
-                      Phone
-                    </span>
-                    <a
-                      href={`tel:${selectedEnquiry.phone}`}
-                      className="inline-flex items-center gap-2 text-sm font-medium text-slate-900 hover:text-[#005CA9] transition-colors"
+                  <div className="p-3.5 space-y-1 flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                        Phone
+                      </span>
+                      <a
+                        href={`tel:${selectedEnquiry.phone}`}
+                        className="inline-flex items-center gap-2 text-sm font-medium text-slate-900 hover:text-[#005CA9] transition-colors"
+                      >
+                        <Phone className="w-3.5 h-3.5 text-slate-400 stroke-[1.75]" />
+                        <span>{selectedEnquiry.phone}</span>
+                      </a>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyValue("phone", selectedEnquiry.phone || "")}
+                      title="Copy phone number"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white border border-transparent hover:border-slate-200 transition-colors cursor-pointer shrink-0"
                     >
-                      <Phone className="w-3.5 h-3.5 text-slate-400 stroke-[1.75]" />
-                      <span>{selectedEnquiry.phone}</span>
-                    </a>
+                      {copiedField === "phone" ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
                   </div>
-                  <div className="p-3.5 space-y-1 min-w-0">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
-                      Email
-                    </span>
-                    <a
-                      href={`mailto:${selectedEnquiry.email}`}
-                      className="inline-flex items-center gap-2 text-sm font-medium text-slate-900 hover:text-[#005CA9] transition-colors max-w-full"
+                  <div className="p-3.5 space-y-1 min-w-0 flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                        Email
+                      </span>
+                      <a
+                        href={`mailto:${selectedEnquiry.email}`}
+                        className="inline-flex items-center gap-2 text-sm font-medium text-slate-900 hover:text-[#005CA9] transition-colors max-w-full"
+                      >
+                        <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0 stroke-[1.75]" />
+                        <span className="truncate">{selectedEnquiry.email}</span>
+                      </a>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyValue("email", selectedEnquiry.email || "")}
+                      title="Copy email address"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white border border-transparent hover:border-slate-200 transition-colors cursor-pointer shrink-0"
                     >
-                      <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0 stroke-[1.75]" />
-                      <span className="truncate">{selectedEnquiry.email}</span>
-                    </a>
+                      {copiedField === "email" ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
                   </div>
                 </div>
 
-                {/* Requirements / Notes */}
+                {/* Requirements / Notes (with clickable links) */}
                 <div className="space-y-2">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                     <MessageSquare className="w-3.5 h-3.5 text-slate-400 stroke-[1.75]" />
                     <span>Customer Requirements</span>
                   </span>
                   <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-4 text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">
-                    {selectedEnquiry.notes ||
-                      selectedEnquiry.message ||
-                      "No additional requirements provided."}
+                    {renderTextWithLinks(reqText)}
                   </div>
                 </div>
 
@@ -655,10 +706,10 @@ export default function AdminServicesPage() {
                           onClick={() =>
                             handleUpdateStatus(selectedEnquiry.id, s.value)
                           }
-                          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
                             active
-                              ? "bg-white text-slate-900 shadow-xs"
-                              : "text-slate-500 hover:text-slate-800"
+                              ? `${s.color} shadow-xs`
+                              : "border-transparent text-slate-500 hover:text-slate-800"
                           }`}
                         >
                           {s.label}

@@ -4,7 +4,7 @@ import { CATEGORIES } from "@/data/mockData";
 import { buildCanonicalCategoryTree } from "@/lib/categoryResolver";
 
 const PUBLIC_CACHE_HEADERS = {
-  "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
+  "Cache-Control": "no-store, max-age=0",
 };
 
 // GET /api/categories - Public Customer Categories API (Top-Level Parent Categories + Subcategories)

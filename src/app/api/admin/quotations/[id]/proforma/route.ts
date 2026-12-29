@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, isDatabaseAvailable } from "@/lib/db";
+import { recordQuotationEvent } from "@/lib/quotationEvents";
 import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 import { getSecurityHeaders } from "@/lib/security";
@@ -166,6 +167,19 @@ export async function POST(
               },
             });
           }
+
+          await recordQuotationEvent(tx, {
+            quotationId: quotation.id,
+            quoteNumber: quotation.quoteNumber,
+            storeId: quotation.storeId,
+            type: "UPDATED",
+            payload: {
+              status: quotation.status === "CONVERTED" ? "CONVERTED" : "ACCEPTED",
+              previousStatus: quotation.status,
+              proformaNumber: proforma.proformaNumber,
+              updatedByName: staff.name,
+            },
+          });
 
           return proforma;
         });

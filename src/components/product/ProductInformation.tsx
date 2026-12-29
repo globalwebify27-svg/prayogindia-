@@ -753,7 +753,7 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
           {/* 3-Column Symmetrical Modes Grid (Always balanced on Mobile & Desktop) */}
           <div className="grid grid-cols-3 gap-1.5 text-center">
             {/* 1. Air Freight */}
-            <div className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-[11px] transition-all ${!isAirAllowed
+            <div className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl border text-[11px] transition-all ${!isAirAllowed
               ? "bg-amber-50/50 border-amber-200/70 text-amber-900 opacity-75"
               : pincodeStatus === "valid" && estimatedDates
                 ? "bg-blue-50/60 border-blue-200 text-blue-900"
@@ -764,18 +764,18 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
                 <span className="truncate">By Air</span>
               </div>
               {pincodeStatus === "valid" && estimatedDates ? (
-                <span className="text-[10px] font-black text-blue-700 mt-0.5 truncate w-full">
-                  {isAirAllowed ? `${estimatedDates.air} • ₹${product.airFreightCharge ?? 149}` : "Restricted"}
+                <span className="text-[10px] font-bold text-blue-700 mt-0.5 truncate w-full">
+                  {isAirAllowed ? estimatedDates.air : "Restricted"}
                 </span>
-              ) : (
-                <span className={`text-[9.5px] font-bold mt-0.5 ${isAirAllowed ? "text-slate-500" : "text-amber-700"}`}>
-                  {isAirAllowed ? `₹${product.airFreightCharge ?? 149}` : "Restricted"}
+              ) : !isAirAllowed ? (
+                <span className="text-[9.5px] font-bold mt-0.5 text-amber-700">
+                  Restricted
                 </span>
-              )}
+              ) : null}
             </div>
 
             {/* 2. Road Freight */}
-            <div className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-[11px] transition-all ${!isSurfaceAllowed
+            <div className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl border text-[11px] transition-all ${!isSurfaceAllowed
               ? "bg-slate-100/70 border-slate-200 text-slate-500 opacity-75"
               : pincodeStatus === "valid" && estimatedDates
                 ? "bg-emerald-50/60 border-emerald-200 text-emerald-900"
@@ -786,18 +786,18 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
                 <span className="truncate">By Road</span>
               </div>
               {pincodeStatus === "valid" && estimatedDates ? (
-                <span className="text-[10px] font-black text-emerald-700 mt-0.5 truncate w-full">
-                  {isSurfaceAllowed ? `${estimatedDates.surface} • ₹${product.surfaceFreightCharge ?? 99}` : "N/A"}
+                <span className="text-[10px] font-bold text-emerald-700 mt-0.5 truncate w-full">
+                  {isSurfaceAllowed ? estimatedDates.surface : "N/A"}
                 </span>
-              ) : (
+              ) : !isSurfaceAllowed ? (
                 <span className="text-[9.5px] font-bold text-slate-500 mt-0.5">
-                  {isSurfaceAllowed ? `₹${product.surfaceFreightCharge ?? 99}` : "Unavailable"}
+                  Unavailable
                 </span>
-              )}
+              ) : null}
             </div>
 
             {/* 3. Local Store Pickup */}
-            <div className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl border text-[11px] transition-all ${!isLocalPickupAllowed
+            <div className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl border text-[11px] transition-all ${!isLocalPickupAllowed
               ? "bg-slate-100/70 border-slate-200 text-slate-500 opacity-75"
               : pincodeStatus === "valid" && estimatedDates
                 ? "bg-purple-50/60 border-purple-200 text-purple-900"
@@ -808,20 +808,14 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
                 <span className="truncate">Pickup</span>
               </div>
               {pincodeStatus === "valid" && estimatedDates ? (
-                <span className="text-[10px] font-black text-purple-700 mt-0.5 truncate w-full">
-                  {isLocalPickupAllowed
-                    ? `Ready in 2h • ${(product.pickupCharge ?? 0) === 0 ? "FREE" : `₹${product.pickupCharge}`}`
-                    : "N/A"}
+                <span className="text-[10px] font-bold text-purple-700 mt-0.5 truncate w-full">
+                  {isLocalPickupAllowed ? "Ready in 2h" : "N/A"}
                 </span>
-              ) : (
+              ) : !isLocalPickupAllowed ? (
                 <span className="text-[9.5px] font-bold text-slate-500 mt-0.5">
-                  {isLocalPickupAllowed
-                    ? (product.pickupCharge ?? 0) === 0
-                      ? "FREE"
-                      : `₹${product.pickupCharge}`
-                    : "Unavailable"}
+                  Unavailable
                 </span>
-              )}
+              ) : null}
             </div>
           </div>
 

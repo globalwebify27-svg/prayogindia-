@@ -43,6 +43,8 @@ model Store {
   contactPhone         String
   contactEmail         String
   operatingHours       String      @default("10:00 AM - 8:00 PM")
+  imageUrl             String?
+  mapUrl               String?
   status               String      @default("Operational") // Operational | Coming Soon | Maintenance
   totalStockUnits      Int         @default(0)
   monthlyWalkInRevenue Float       @default(0)
@@ -1310,6 +1312,26 @@ model QuotationItem {
 
   @@index([quotationId])
   @@index([productId])
+}
+
+enum QuotationEventType {
+  CREATED
+  UPDATED
+  DELETED
+}
+
+model QuotationEvent {
+  id          Int                @id @default(autoincrement())
+  quotationId String
+  quoteNumber String?
+  storeId     String?
+  type        QuotationEventType
+  payload     Json?
+  createdAt   DateTime           @default(now())
+
+  @@index([quotationId])
+  @@index([storeId, id])
+  @@index([createdAt])
 }
 
 model QuotationRevision {

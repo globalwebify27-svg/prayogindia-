@@ -5,6 +5,9 @@ import { classifyOrderChannel } from "@/lib/orderChannel";
 
 type SalesMode = "all" | "website" | "mobile_app" | "walk_in" | "store_pickup";
 
+const TOP_PRODUCTS_CACHE_TTL_MS = 20 * 1000;
+const topProductsCache = new Map<string, { data: unknown; expiresAt: number }>();
+
 function getRangeStart(range: string): Date | null {
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -49,6 +52,14 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const range = searchParams.get("range") || "all";
     const mode = (searchParams.get("mode") || "all") as SalesMode;
+    const bypassCache = searchParams.get("fresh") === "1";
+    const cacheKey = `${range}:${mode}`;
+    const cached = topProductsCache.get(cacheKey);
+    if (!bypassCache && cached && cached.expiresAt > Date.now()) {
+      return NextResponse.json(cached.data, {
+        headers: { "Cache-Control": "private, max-age=15", "X-Cache": "HIT" },
+      });
+    }
     const rangeStart = getRangeStart(range);
 
     const items = await db.orderItem.findMany({
@@ -234,7 +245,7 @@ export async function GET(request: Request) {
     const totalUnitsSold = products.reduce((s, p) => s + p.unitsSold, 0);
     const totalRevenue = products.reduce((s, p) => s + p.revenue, 0);
 
-    return NextResponse.json({
+    const responsePayload = {
       success: true,
       data: {
         products,
@@ -262,6 +273,17 @@ export async function GET(request: Request) {
           },
         },
       },
+    };
+    if (topProductsCache.size >= 40) {
+      const oldestKey = topProductsCache.keys().next().value;
+      if (oldestKey !== undefined) topProductsCache.delete(oldestKey);
+    }
+    topProductsCache.set(cacheKey, {
+      data: responsePayload,
+      expiresAt: Date.now() + TOP_PRODUCTS_CACHE_TTL_MS,
+    });
+    return NextResponse.json(responsePayload, {
+      headers: { "Cache-Control": "private, max-age=15", "X-Cache": "MISS" },
     });
   } catch (err) {
     console.error("[GET /api/admin/top-products] Error:", err);

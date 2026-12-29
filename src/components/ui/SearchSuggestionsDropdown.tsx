@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Loader2, ArrowRight, CheckCircle2, AlertCircle } from "lucide-react";
+import { Loader2, ArrowRight, ChevronRight, Search } from "lucide-react";
 import { SearchSuggestionItem } from "@/hooks/useSearchSuggestions";
 
 interface SearchSuggestionsDropdownProps {
@@ -18,6 +18,27 @@ interface SearchSuggestionsDropdownProps {
 
 const QUICK_DISCOVERY = ["Arduino", "Raspberry Pi", "ESP32", "Drone Motor", "Flight Controller", "LiDAR"];
 
+function highlightMatch(text: string, query: string): React.ReactNode {
+  const clean = query.trim();
+  if (!clean) return text;
+  const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const regex = new RegExp(`(${escaped})`, "ig");
+  const parts = text.split(regex);
+  if (parts.length <= 1) return text;
+  return parts.map((part, i) =>
+    part.toLowerCase() === clean.toLowerCase() ? (
+      <mark
+        key={i}
+        className="bg-blue-50 text-[#1D4ED8] font-bold rounded px-0.5"
+      >
+        {part}
+      </mark>
+    ) : (
+      <React.Fragment key={i}>{part}</React.Fragment>
+    ),
+  );
+}
+
 export const SearchSuggestionsDropdown: React.FC<SearchSuggestionsDropdownProps> = ({
   isOpen,
   query,
@@ -33,48 +54,46 @@ export const SearchSuggestionsDropdown: React.FC<SearchSuggestionsDropdownProps>
 
   return (
     <div
-      className={`absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border border-slate-200/90 p-3 z-50 animate-in fade-in slide-in-from-top-2 duration-150 backdrop-blur-md overflow-hidden ${className}`}
+      className={`absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl shadow-slate-900/10 border border-slate-200/80 ring-1 ring-slate-900/5 z-50 animate-in fade-in slide-in-from-top-1 duration-150 overflow-hidden ${className}`}
       role="listbox"
       aria-label="Search suggestions"
     >
       {/* Header bar */}
-      <div className="text-[11px] font-black uppercase text-slate-400 tracking-wider px-2 py-1 flex items-center justify-between border-b border-slate-100 pb-2">
-        <div className="flex items-center gap-1.5 text-slate-600">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Product Suggestions</span>
-        </div>
-        <div className="flex items-center gap-2">
-          {isLoading ? (
-            <span className="flex items-center gap-1 text-[10px] text-blue-600 font-bold lowercase">
-              <Loader2 className="w-3 h-3 animate-spin" />
-              searching...
-            </span>
-          ) : (
-            <span className="text-[10px] font-bold text-slate-400">
-              {suggestions.length} {suggestions.length === 1 ? "match" : "matches"}
-            </span>
-          )}
-        </div>
+      <div className="px-4 py-2.5 flex items-center justify-between border-b border-slate-100 bg-slate-50/60">
+        <span className="text-[11px] font-semibold text-slate-500">
+          Products
+        </span>
+        {isLoading ? (
+          <span className="flex items-center gap-1.5 text-[11px] text-[#2563EB] font-medium">
+            <Loader2 className="w-3 h-3 animate-spin" />
+            Searching...
+          </span>
+        ) : (
+          <span className="text-[11px] font-medium text-slate-400">
+            {suggestions.length} {suggestions.length === 1 ? "result" : "results"}
+          </span>
+        )}
       </div>
 
       {/* Body List */}
-      <div className="space-y-1 mt-2 max-h-[380px] overflow-y-auto divide-y divide-slate-50 overscroll-contain">
+      <div className="max-h-[380px] overflow-y-auto divide-y divide-slate-100 overscroll-contain">
         {isLoading && suggestions.length === 0 ? (
-          <div className="py-6 px-4 flex flex-col items-center justify-center text-center">
-            <Loader2 className="w-6 h-6 animate-spin text-blue-600 mb-2" />
-            <p className="text-xs font-semibold text-slate-600">Searching components & kits...</p>
-            <p className="text-[11px] text-slate-400">Optimized with minimal database load</p>
+          <div className="py-7 px-4 flex flex-col items-center justify-center text-center">
+            <Loader2 className="w-5 h-5 animate-spin text-[#2563EB] mb-2" />
+            <p className="text-xs font-medium text-slate-600">
+              Searching products...
+            </p>
           </div>
         ) : suggestions.length === 0 ? (
-          <div className="py-6 px-3 text-center">
-            <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-2 text-slate-400">
-              <AlertCircle className="w-5 h-5" />
+          <div className="py-7 px-4 text-center">
+            <div className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-2.5 text-slate-400">
+              <Search className="w-4 h-4" />
             </div>
-            <p className="text-xs font-bold text-slate-800">
-              No products found for &ldquo;<span className="text-blue-600">{query}</span>&rdquo;
+            <p className="text-xs font-semibold text-slate-800">
+              No results for &ldquo;<span className="text-[#2563EB]">{query}</span>&rdquo;
             </p>
             <p className="text-[11px] text-slate-400 mt-1">
-              Try checking for typos or explore popular hardware categories:
+              Check spelling or try a popular search:
             </p>
             {onSelectKeyword && (
               <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3">
@@ -83,7 +102,7 @@ export const SearchSuggestionsDropdown: React.FC<SearchSuggestionsDropdownProps>
                     key={kw}
                     type="button"
                     onClick={() => onSelectKeyword(kw)}
-                    className="px-2.5 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 rounded-lg transition-colors cursor-pointer"
+                    className="px-2.5 py-1 text-[11px] font-medium bg-slate-100 hover:bg-blue-50 hover:text-[#2563EB] text-slate-700 rounded-full transition-colors cursor-pointer"
                   >
                     {kw}
                   </button>
@@ -94,25 +113,30 @@ export const SearchSuggestionsDropdown: React.FC<SearchSuggestionsDropdownProps>
         ) : (
           suggestions.map((product, idx) => {
             const isSelected = selectedIndex === idx;
+            const discountPct =
+              product.mrp && product.mrp > product.price
+                ? Math.round(((product.mrp - product.price) / product.mrp) * 100)
+                : 0;
+
             return (
               <div
                 key={product.id}
                 role="option"
                 aria-selected={isSelected}
                 onClick={() => onSelectProduct(product)}
-                className={`p-2.5 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition-all ${
+                className={`group px-4 py-3 flex items-center gap-3.5 cursor-pointer transition-colors ${
                   isSelected
-                    ? "bg-blue-50 text-blue-900 border border-blue-200"
-                    : "hover:bg-slate-50 text-slate-800"
+                    ? "bg-blue-50/70"
+                    : "hover:bg-slate-50/90"
                 }`}
               >
                 {/* Product Thumbnail */}
-                <div className="w-11 h-11 rounded-lg bg-slate-100 border border-slate-200 shrink-0 overflow-hidden relative flex items-center justify-center">
+                <div className="w-12 h-12 rounded-xl bg-white border border-slate-200/80 shrink-0 overflow-hidden flex items-center justify-center shadow-2xs">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={product.image}
                     alt={product.name}
-                    className="w-full h-full object-contain p-0.5"
+                    className="w-full h-full object-contain p-1"
                     onError={(e) => {
                       (e.currentTarget as HTMLImageElement).src = "/placeholder-product.png";
                     }}
@@ -121,38 +145,50 @@ export const SearchSuggestionsDropdown: React.FC<SearchSuggestionsDropdownProps>
 
                 {/* Details */}
                 <div className="flex-1 min-w-0">
-                  <h4 className="text-xs font-bold text-slate-900 truncate leading-snug">
-                    {product.name}
+                  <h4 className="text-[13px] font-semibold text-slate-900 truncate leading-snug group-hover:text-[#2563EB] transition-colors">
+                    {highlightMatch(product.name, query)}
                   </h4>
-                  <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                    <span className="text-[10px] font-semibold text-blue-600 bg-blue-50/80 px-1.5 py-0.5 rounded">
+                  <div className="flex items-center gap-1.5 mt-1 text-[11px] text-slate-500 flex-wrap">
+                    <span className="truncate max-w-[160px] font-medium text-slate-600">
                       {product.category}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-mono">
+                    <span className="text-slate-300">·</span>
+                    <span className="font-mono text-[10.5px] text-slate-400">
                       {product.sku}
                     </span>
+                    <span className="text-slate-300">·</span>
                     {product.inStock ? (
-                      <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-0.5">
-                        <CheckCircle2 className="w-2.5 h-2.5" /> In Stock
+                      <span className="inline-flex items-center gap-1 text-emerald-600 font-medium">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        In stock
                       </span>
                     ) : (
-                      <span className="text-[10px] text-amber-600 font-bold">
-                        Pre-Order
+                      <span className="inline-flex items-center gap-1 text-amber-600 font-medium">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                        Pre-order
                       </span>
                     )}
                   </div>
                 </div>
 
-                {/* Price */}
-                <div className="text-right shrink-0">
-                  <span className="text-xs font-extrabold text-slate-900 block">
-                    ₹{product.price.toLocaleString("en-IN")}
-                  </span>
-                  {product.mrp && product.mrp > product.price && (
-                    <span className="text-[10px] text-slate-400 line-through block">
-                      ₹{product.mrp.toLocaleString("en-IN")}
+                {/* Price + Hover Arrow */}
+                <div className="flex items-center gap-3 shrink-0">
+                  <div className="text-right tabular-nums">
+                    <span className="text-[13px] font-bold text-slate-900 block leading-tight">
+                      ₹{product.price.toLocaleString("en-IN")}
                     </span>
-                  )}
+                    {discountPct > 0 && product.mrp && (
+                      <div className="flex items-center justify-end gap-1.5 mt-0.5">
+                        <span className="text-[10.5px] text-slate-400 line-through">
+                          ₹{product.mrp.toLocaleString("en-IN")}
+                        </span>
+                        <span className="text-[10px] font-semibold text-emerald-600">
+                          {discountPct}% off
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#2563EB] group-hover:translate-x-0.5 transition-all" />
                 </div>
               </div>
             );
@@ -162,14 +198,21 @@ export const SearchSuggestionsDropdown: React.FC<SearchSuggestionsDropdownProps>
 
       {/* Footer link to view full search results */}
       {suggestions.length > 0 && (
-        <div className="pt-2.5 mt-1 border-t border-slate-100 flex items-center justify-between px-2">
-          <span className="text-[10px] text-slate-400">
-            Press <kbd className="px-1 py-0.5 bg-slate-100 border border-slate-200 rounded text-[9px] font-mono">Enter</kbd> to search all
-          </span>
+        <div className="px-4 py-2.5 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-2">
+          <div className="hidden sm:flex items-center gap-3 text-[10.5px] text-slate-400">
+            <span className="inline-flex items-center gap-1">
+              <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[9.5px] font-mono text-slate-500 shadow-2xs">↑↓</kbd>
+              navigate
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[9.5px] font-mono text-slate-500 shadow-2xs">Enter</kbd>
+              search all
+            </span>
+          </div>
           <button
             type="button"
             onClick={onViewAll}
-            className="text-xs font-bold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 cursor-pointer transition-colors"
+            className="text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] flex items-center gap-1 cursor-pointer transition-colors ml-auto"
           >
             <span>View all results</span>
             <ArrowRight className="w-3.5 h-3.5" />

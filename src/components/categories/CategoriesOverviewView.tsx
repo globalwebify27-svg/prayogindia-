@@ -1,16 +1,25 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { CategoriesHeader } from "@/components/categories/CategoriesHeader";
 import { CategoryCard } from "@/components/categories/CategoryCard";
 import { CategoryCollections } from "@/components/categories/CategoryCollections";
 import { PopularCategories } from "@/components/categories/PopularCategories";
-import { CATEGORIES_DATA } from "@/data/categories";
+import { CATEGORIES_DATA, CategoryData, matchCategory } from "@/data/categories";
 import { ArrowRight } from "lucide-react";
 
 type FilterTag = "all" | "robotics" | "electronics" | "dev-boards" | "iot" | "stem";
 type SortOption = "popular" | "name" | "count";
+
+interface ApiCategoryNode {
+  id: string;
+  name: string;
+  slug: string;
+  image?: string | null;
+  description?: string | null;
+  subcategories?: Array<{ id?: string; name: string; slug: string }>;
+}
 
 const FILTER_TAGS: { key: FilterTag; label: string }[] = [
   { key: "all", label: "All" },
@@ -25,10 +34,66 @@ export const CategoriesOverviewView: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTag, setActiveTag] = useState<FilterTag>("all");
   const [sortBy] = useState<SortOption>("popular");
+  const [liveCategories, setLiveCategories] = useState<CategoryData[]>(CATEGORIES_DATA);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/categories", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.success || !Array.isArray(json.data) || json.data.length === 0) {
+          return;
+        }
+        const defaultImg =
+          "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80";
+        const merged: CategoryData[] = (json.data as ApiCategoryNode[]).map((node) => {
+          const base = CATEGORIES_DATA.find((c) => matchCategory(c, node.slug));
+          const liveSubs = (node.subcategories || []).map((s) => {
+            const matchedSub = base?.subcategories.find((bs) => bs.slug === s.slug);
+            return {
+              id: s.id || s.slug,
+              name: s.name,
+              slug: s.slug,
+              description: matchedSub?.description || "",
+              image: matchedSub?.image || defaultImg,
+              productCount: matchedSub?.productCount || 0,
+            };
+          });
+          if (base) {
+            return {
+              ...base,
+              name: base.name,
+              image: node.image || base.image,
+              subcategories: liveSubs.length > 0 ? liveSubs : base.subcategories,
+            };
+          }
+          return {
+            id: node.id || node.slug,
+            name: node.name,
+            shortName: node.name,
+            slug: node.slug,
+            slugAlias: [node.slug],
+            shortDescription: node.description || `Explore ${node.name} products`,
+            fullDescription: node.description || `Browse all ${node.name} items at Prayog India.`,
+            image: node.image || defaultImg,
+            productCount: 0,
+            featured: false,
+            color: "#2563EB",
+            bgColor: "bg-blue-50",
+            subcategories: liveSubs,
+          };
+        });
+        setLiveCategories(merged);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Client-Side Category Filtering and Sorting
   const filteredCategories = useMemo(() => {
-    let list = [...CATEGORIES_DATA];
+    let list = [...liveCategories];
 
     // Filter by quick tag
     if (activeTag !== "all") {
@@ -81,7 +146,7 @@ export const CategoriesOverviewView: React.FC = () => {
     }
 
     return list;
-  }, [searchQuery, activeTag, sortBy]);
+  }, [searchQuery, activeTag, sortBy, liveCategories]);
 
   return (
     <div className="w-full px-3 sm:px-6 lg:px-8 xl:px-10 2xl:px-12 py-3.5 sm:py-5 space-y-4 sm:space-y-6 animate-in fade-in duration-300">

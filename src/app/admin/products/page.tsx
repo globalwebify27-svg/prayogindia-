@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import Image from "next/image";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { QuickCreateCategoryModal } from "@/components/admin/QuickCreateCategoryModal";
 import {
   Package,
   Plus,
@@ -607,16 +609,35 @@ export default function AdminProductsPage() {
 
   // Canonical Parent Categories + Subcategories (live DB synced with Website & App)
   const [dbCategoryRows, setDbCategoryRows] = useState<DbCategoryRecord[]>([]);
-  useEffect(() => {
-    fetch("/api/admin/categories")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (json?.success && Array.isArray(json.data)) {
-          setDbCategoryRows(json.data);
-        }
-      })
-      .catch(() => {});
+  const refreshDbCategories = React.useCallback(async () => {
+    try {
+      const r = await fetch("/api/admin/categories");
+      if (!r.ok) return;
+      const json = await r.json();
+      if (json?.success && Array.isArray(json.data)) {
+        setDbCategoryRows(json.data);
+      }
+    } catch {
+      // ignore transient error
+    }
   }, []);
+
+  useEffect(() => {
+    void refreshDbCategories();
+  }, [refreshDbCategories]);
+
+  const [quickCatModal, setQuickCatModal] = useState<{
+    mode: "category" | "subcategory";
+    initialName: string;
+  } | null>(null);
+
+  const handleCreateCategory = (name: string) => {
+    setQuickCatModal({ mode: "category", initialName: name.trim() });
+  };
+
+  const handleCreateSubcategory = (name: string) => {
+    setQuickCatModal({ mode: "subcategory", initialName: name.trim() });
+  };
 
   const canonicalCategoryTree: CategoryTreeItem[] = React.useMemo(
     () => buildCanonicalCategoryTree(dbCategoryRows),
@@ -2365,10 +2386,10 @@ export default function AdminProductsPage() {
                         <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                           Category <span className="text-rose-500">*</span>
                         </label>
-                        <select
+                        <SearchableSelect
                           value={newCategory}
-                          onChange={(e) => {
-                            const selectedCat = e.target.value;
+                          options={canonicalCategoryTree.map((cat) => cat.name)}
+                          onChange={(selectedCat) => {
                             setNewCategory(selectedCat);
                             const matchedParent = canonicalCategoryTree.find(
                               (c) => c.name === selectedCat,
@@ -2379,35 +2400,32 @@ export default function AdminProductsPage() {
                               setNewSubcategory("General");
                             }
                           }}
-                          className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-blue-500 focus:ring-3 focus:ring-blue-500/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 transition-all shadow-2xs cursor-pointer"
-                        >
-                          {canonicalCategoryTree.map((cat) => (
-                            <option key={cat.id} value={cat.name}>
-                              {cat.name}
-                            </option>
-                          ))}
-                        </select>
+                          onCreate={handleCreateCategory}
+                          createLabel={(name) => `Create category "${name}"`}
+                          placeholder="Select category"
+                          searchPlaceholder="Search or type new category..."
+                          emptyText="No match — click below to create it"
+                        />
                       </div>
 
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                           Subcategory
                         </label>
-                        <select
+                        <SearchableSelect
                           value={
                             availableSubcategories.includes(newSubcategory)
                               ? newSubcategory
                               : availableSubcategories[0] || "General"
                           }
-                          onChange={(e) => setNewSubcategory(e.target.value)}
-                          className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-blue-500 focus:ring-3 focus:ring-blue-500/10 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 transition-all shadow-2xs cursor-pointer"
-                        >
-                          {availableSubcategories.map((subName) => (
-                            <option key={subName} value={subName}>
-                              {subName}
-                            </option>
-                          ))}
-                        </select>
+                          options={availableSubcategories}
+                          onChange={(val) => setNewSubcategory(val)}
+                          onCreate={handleCreateSubcategory}
+                          createLabel={(name) => `Create subcategory "${name}"`}
+                          placeholder="Select subcategory"
+                          searchPlaceholder="Search or type new subcategory..."
+                          emptyText="No match — click below to create it"
+                        />
                       </div>
                     </div>
 
@@ -4515,6 +4533,30 @@ export default function AdminProductsPage() {
           </div>
         </div>
       )}
+
+      <QuickCreateCategoryModal
+        isOpen={quickCatModal !== null}
+        mode={quickCatModal?.mode || "category"}
+        initialName={quickCatModal?.initialName || ""}
+        parentCategory={(() => {
+          const parentNode = canonicalCategoryTree.find(
+            (c) => c.name === newCategory,
+          );
+          return parentNode
+            ? { id: parentNode.id, name: parentNode.name, slug: parentNode.slug }
+            : { name: newCategory, slug: newCategory.toLowerCase().replace(/\s+/g, "-") };
+        })()}
+        onClose={() => setQuickCatModal(null)}
+        onCreated={async ({ name, mode }) => {
+          await refreshDbCategories();
+          if (mode === "category") {
+            setNewCategory(name);
+            setNewSubcategory("General");
+          } else {
+            setNewSubcategory(name);
+          }
+        }}
+      />
     </div>
   );
 }

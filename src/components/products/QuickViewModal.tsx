@@ -26,6 +26,11 @@ import {
   MapPin,
 } from "lucide-react";
 import { AddToCartIcon } from "@/components/icons/AddToCartIcon";
+import {
+  PRODUCT_BTN_ADD_TO_CART,
+  PRODUCT_BTN_ADDED,
+  PRODUCT_BTN_BUY_NOW,
+} from "./productButtonStyles";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { Product, PRODUCTS, getStoreProductStock } from "@/data/mockData";
 import { STORES, StoreId } from "@/data/storeConfig";
@@ -837,10 +842,7 @@ const QuickViewModalContent: React.FC<{
                   <button
                     id={`quickview-add-cart-${fullProduct.id}`}
                     onClick={handleAddToCart}
-                    className={`flex-1 min-w-[130px] h-[46px] flex items-center justify-center gap-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-150 active:scale-95 cursor-pointer shadow-sm ${addedFeedback
-                        ? "bg-emerald-600 text-white"
-                        : "bg-[#FFC20E] hover:bg-[#E5AC0D] text-slate-950 shadow-amber-500/15"
-                      }`}
+                    className={`flex-1 min-w-[130px] h-[46px] flex items-center justify-center gap-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all duration-150 active:scale-95 cursor-pointer ${addedFeedback ? PRODUCT_BTN_ADDED : PRODUCT_BTN_ADD_TO_CART}`}
                   >
                     {addedFeedback ? (
                       <>
@@ -859,7 +861,7 @@ const QuickViewModalContent: React.FC<{
                   <button
                     id={`quickview-buy-now-${fullProduct.id}`}
                     onClick={handleBuyNow}
-                    className="flex-1 min-w-[120px] h-[46px] flex items-center justify-center gap-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-md shadow-blue-500/20 transition-all active:scale-95 cursor-pointer"
+                    className={`flex-1 min-w-[120px] h-[46px] flex items-center justify-center gap-1.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all active:scale-95 cursor-pointer ${PRODUCT_BTN_BUY_NOW}`}
                   >
                     <span>BUY NOW</span>
                   </button>
