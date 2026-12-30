@@ -8,7 +8,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CategoryBreadcrumb } from "@/components/categories/CategoryBreadcrumb";
 import { ProductGallery } from "@/components/product/ProductGallery";
+import { DeliveryEstimatorCard } from "@/components/product/DeliveryEstimatorCard";
 import { ProductInformation } from "@/components/product/ProductInformation";
+import { QuantityInput } from "@/components/ui/QuantityInput";
 
 const ProductTabsSection = dynamic(
   () =>
@@ -426,7 +428,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const isInStock = selectedVariant ? selectedVariant.inStock : product.inStock;
 
   return (
-    <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12 py-2 sm:py-3 space-y-4 sm:space-y-5 pb-36 sm:pb-8">
+    <div className="w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-3 sm:py-4 space-y-4 sm:space-y-5 pb-36 sm:pb-10">
       {/* ── Breadcrumb ── */}
       <CategoryBreadcrumb
         items={[
@@ -449,8 +451,8 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
 
       {/* ── 2-Column Top Section: Gallery + Info ── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
-        {/* Left — Gallery (Ensures thumbnails are always fully visible) */}
-        <div className="lg:col-span-5 flex flex-col">
+        {/* Left — Bordered Gallery Card + Check Estimated Delivery Card */}
+        <div className="lg:col-span-5 flex flex-col gap-3.5">
           <ProductGallery
             images={galleryImages}
             productName={product.name}
@@ -459,6 +461,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
             isWishlisted={isProductWishlisted}
             onToggleWishlist={() => handleToggleWishlist(product)}
           />
+          <DeliveryEstimatorCard product={product} />
         </div>
 
         {/* Right — Product Information */}
@@ -755,9 +758,17 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     <Minus className="w-4 h-4 stroke-[3]" />
                   </button>
 
-                  <span className="font-mono font-black text-base text-white tracking-tight px-3 select-none">
-                    {currentQuantityInCart}
-                  </span>
+                  <QuantityInput
+                    value={currentQuantityInCart}
+                    max={getProductStock(product, selectedVariant)}
+                    onChangeQuantity={(newQty) => {
+                      const delta = newQty - currentQuantityInCart;
+                      if (delta !== 0) {
+                        updateQuantity(product.id, delta, selectedVariant?.id);
+                      }
+                    }}
+                    className="w-12 h-8 font-mono font-black text-base text-white tracking-tight bg-transparent hover:bg-white/10 focus:bg-white/15 focus:ring-1 focus:ring-white/40 rounded-lg mx-0.5"
+                  />
 
                   <button
                     type="button"
@@ -935,9 +946,17 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                     >
                       <Minus className="w-3.5 h-3.5 stroke-[3]" />
                     </button>
-                    <span className="px-3 font-mono font-black text-sm text-white select-none">
-                      {currentQuantityInCart}
-                    </span>
+                    <QuantityInput
+                      value={currentQuantityInCart}
+                      max={getProductStock(product, selectedVariant)}
+                      onChangeQuantity={(newQty) => {
+                        const delta = newQty - currentQuantityInCart;
+                        if (delta !== 0) {
+                          updateQuantity(product.id, delta, selectedVariant?.id);
+                        }
+                      }}
+                      className="w-10 h-7 font-mono font-black text-sm text-white bg-transparent hover:bg-white/10 focus:bg-white/15 focus:ring-1 focus:ring-white/40 rounded-lg mx-0.5"
+                    />
                     <button
                       type="button"
                       onClick={(e) => {

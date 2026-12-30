@@ -414,18 +414,21 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
   };
 
   return (
-    <div className="space-y-3 sm:space-y-4 text-slate-900">
+    <div className="space-y-3 sm:space-y-3.5 text-slate-900 lg:pt-1">
       {/* ── Product Title ── */}
-      <div className="pt-0.5">
-        <h1 className="text-[17px] sm:text-2xl font-semibold text-slate-800 tracking-normal leading-snug">
+      <div>
+        <h1 className="text-[17px] sm:text-2xl font-semibold text-slate-900 tracking-tight leading-snug">
           {product.name}
         </h1>
       </div>
 
-      {/* ── SKU & Rating Row (Clean, matching reference design) ── */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+      {/* ── SKU & Rating Row (Clean, aligned baseline) ── */}
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
         <span className="font-mono text-slate-500 font-medium">
-          SKU : <strong className="text-slate-800 font-bold">{currentSku}</strong>
+          SKU:{" "}
+          <strong className="text-slate-800 font-bold">
+            {String(currentSku || "").replace(/^SKU\s*:\s*/i, "")}
+          </strong>
         </span>
         <span className="text-slate-300">•</span>
         <div className="flex items-center gap-1.5">
@@ -700,215 +703,51 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
         </div>
       </div>
 
-      {/* ── 8. Delivery Information (Optimized for Mobile & Desktop) ── */}
-      <div className="pt-1.5">
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-3 sm:p-3.5 space-y-2.5 shadow-2xs">
-          {/* Main Delivery Headline */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-blue-50/80 border border-blue-200/60 flex items-center justify-center shrink-0 text-[#0B0F6B]">
-                <DeliveryTruckSVG className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                {pincodeStatus === "valid" && estimatedDates ? (
-                  <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <span className="text-xs font-bold text-slate-500">Delivery by</span>
-                    <span className="text-sm font-black text-slate-950">
-                      {isAirAllowed ? estimatedDates.air : estimatedDates.surface}
-                    </span>
-                    {estimatedDates.locationName && (
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                        {estimatedDates.locationName}
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <h4 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight">
-                    Check Delivery
-                  </h4>
-                )}
-              </div>
-            </div>
-
-            <span className="text-[10px] font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 shrink-0">
-              {isAirAllowed ? "Express" : "Road Cargo"}
-            </span>
-          </div>
-
-          {/* 3-Column Symmetrical Modes Grid (Always balanced on Mobile & Desktop) */}
-          <div className="grid grid-cols-3 gap-1.5 text-center">
-            {/* 1. Air Freight */}
-            <div className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl border text-[11px] transition-all ${!isAirAllowed
-              ? "bg-amber-50/50 border-amber-200/70 text-amber-900 opacity-75"
-              : pincodeStatus === "valid" && estimatedDates
-                ? "bg-blue-50/60 border-blue-200 text-blue-900"
-                : "bg-slate-50 border-slate-200 text-slate-800"
-              }`}>
-              <div className="flex items-center justify-center gap-1 font-bold text-slate-800">
-                <AirPlaneSVG className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                <span className="truncate">By Air</span>
-              </div>
-              {pincodeStatus === "valid" && estimatedDates ? (
-                <span className="text-[10px] font-bold text-blue-700 mt-0.5 truncate w-full">
-                  {isAirAllowed ? estimatedDates.air : "Restricted"}
-                </span>
-              ) : !isAirAllowed ? (
-                <span className="text-[9.5px] font-bold mt-0.5 text-amber-700">
-                  Restricted
-                </span>
-              ) : null}
-            </div>
-
-            {/* 2. Road Freight */}
-            <div className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl border text-[11px] transition-all ${!isSurfaceAllowed
-              ? "bg-slate-100/70 border-slate-200 text-slate-500 opacity-75"
-              : pincodeStatus === "valid" && estimatedDates
-                ? "bg-emerald-50/60 border-emerald-200 text-emerald-900"
-                : "bg-slate-50 border-slate-200 text-slate-800"
-              }`}>
-              <div className="flex items-center justify-center gap-1 font-bold text-slate-800">
-                <RoadFreightSVG className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span className="truncate">By Road</span>
-              </div>
-              {pincodeStatus === "valid" && estimatedDates ? (
-                <span className="text-[10px] font-bold text-emerald-700 mt-0.5 truncate w-full">
-                  {isSurfaceAllowed ? estimatedDates.surface : "N/A"}
-                </span>
-              ) : !isSurfaceAllowed ? (
-                <span className="text-[9.5px] font-bold text-slate-500 mt-0.5">
-                  Unavailable
-                </span>
-              ) : null}
-            </div>
-
-            {/* 3. Local Store Pickup */}
-            <div className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl border text-[11px] transition-all ${!isLocalPickupAllowed
-              ? "bg-slate-100/70 border-slate-200 text-slate-500 opacity-75"
-              : pincodeStatus === "valid" && estimatedDates
-                ? "bg-purple-50/60 border-purple-200 text-purple-900"
-                : "bg-slate-50 border-slate-200 text-slate-800"
-              }`}>
-              <div className="flex items-center justify-center gap-1 font-bold text-slate-800">
-                <StorePickupSVG className="w-3.5 h-3.5 text-purple-600 shrink-0" />
-                <span className="truncate">Pickup</span>
-              </div>
-              {pincodeStatus === "valid" && estimatedDates ? (
-                <span className="text-[10px] font-bold text-purple-700 mt-0.5 truncate w-full">
-                  {isLocalPickupAllowed ? "Ready in 2h" : "N/A"}
-                </span>
-              ) : !isLocalPickupAllowed ? (
-                <span className="text-[9.5px] font-bold text-slate-500 mt-0.5">
-                  Unavailable
-                </span>
-              ) : null}
-            </div>
-          </div>
-
-          {/* Admin-Configured Handling & Safety Flags */}
-          {(product.isBatteryProduct ||
-            product.isHazardousItem ||
-            product.isFragileItem ||
-            product.isDangerousGoods) && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                {product.isBatteryProduct && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                    <BatteryCharging className="w-3 h-3" /> Battery Product
-                  </span>
-                )}
-                {product.isFragileItem && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200">
-                    <AlertCircle className="w-3 h-3" /> Fragile Handling
-                  </span>
-                )}
-                {(product.isHazardousItem || product.isDangerousGoods) && (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200">
-                    <AlertTriangle className="w-3 h-3" /> Special Cargo Handling
-                  </span>
-                )}
-              </div>
-            )}
-
-          {/* Integrated Pincode Checker Form (Mobile Optimized) */}
-          <form
-            onSubmit={handleCheckPincode}
-            className="flex items-center gap-2 pt-0.5"
-          >
-            <div className="flex-1 relative flex items-center">
-              <input
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={6}
-                value={pincode}
-                onChange={(e) => {
-                  const val = e.target.value.replace(/\D/g, "");
-                  setPincode(val);
-                  if (pincodeStatus !== "idle") {
-                    setPincodeStatus("idle");
-                    setEstimatedDates(null);
-                  }
-                }}
-                placeholder="Enter 6-digit PIN code"
-                className="w-full h-10 px-3.5 rounded-xl bg-slate-50/80 border border-slate-200 text-xs sm:text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#0B0F6B] focus:ring-1 focus:ring-blue-100 transition-all shadow-2xs"
-              />
-            </div>
-            <button
-              type="submit"
-              className="h-10 px-5 rounded-xl bg-[#0B0F6B] hover:bg-[#080D58] active:bg-[#05093D] text-white text-xs sm:text-sm font-black transition-all cursor-pointer shadow-xs active:scale-95 shrink-0"
-            >
-              Check
-            </button>
-          </form>
-
-          {/* Pincode Feedback */}
-          {pincodeStatus === "valid" && (
-            <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 pt-0.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Delivery available for PIN {pincode}</span>
-            </div>
-          )}
-
-          {pincodeStatus === "invalid" && (
-            <div className="flex items-center gap-1.5 text-xs font-bold text-rose-600 pt-0.5">
-              <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
-              <span>Please enter a valid 6-digit Indian PIN code</span>
-            </div>
-          )}
-        </div>
-      </div>
-
       {/* ── 9. Trust Badges Row ── */}
-      <div className="pt-3 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-slate-600 font-medium">
-        <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50/80">
+      <div className="pt-3.5 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] sm:text-xs text-slate-700 font-medium">
+        <div className="flex items-center justify-center sm:justify-start gap-2 px-2.5 py-2.5 rounded-xl bg-slate-50/80 border border-slate-200/60 whitespace-nowrap">
           <ShieldCheck className="w-4 h-4 text-[#005CA9] shrink-0" />
           <span>100% Genuine</span>
         </div>
-        <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50/80">
+        <div className="flex items-center justify-center sm:justify-start gap-2 px-2.5 py-2.5 rounded-xl bg-slate-50/80 border border-slate-200/60 whitespace-nowrap">
           <FileText className="w-4 h-4 text-[#005CA9] shrink-0" />
           <span>GST Tax Invoice</span>
         </div>
-        <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50/80">
+        <div className="flex items-center justify-center sm:justify-start gap-2 px-2.5 py-2.5 rounded-xl bg-slate-50/80 border border-slate-200/60 whitespace-nowrap">
           <Package className="w-4 h-4 text-[#005CA9] shrink-0" />
           <span>Fast Dispatch</span>
         </div>
-        <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50/80">
+        <div className="flex items-center justify-center sm:justify-start gap-2 px-2.5 py-2.5 rounded-xl bg-slate-50/80 border border-slate-200/60 whitespace-nowrap">
           <Headphones className="w-4 h-4 text-[#005CA9] shrink-0" />
           <span>Tech Support</span>
         </div>
       </div>
 
-      {/* ── 10. Technical Help WhatsApp Link ── */}
-      <div className="pt-1 flex items-center justify-between">
-        <a
-          href={getWhatsAppInquiryUrl()}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-[#005CA9] transition-colors"
-        >
-          <WhatsAppIcon className="w-4 h-4 text-[#25D366]" />
-          <span>Have technical doubts? Chat with our hardware engineer</span>
-        </a>
-      </div>
+      {/* ── 10. Technical Help WhatsApp Support Card ── */}
+      <a
+        href={getWhatsAppInquiryUrl()}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="group flex items-center justify-between gap-3 p-3 sm:p-3.5 rounded-2xl bg-emerald-50/70 hover:bg-emerald-50 border border-emerald-200/80 hover:border-emerald-300 transition-all shadow-2xs"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-white border border-emerald-200/80 flex items-center justify-center shrink-0 shadow-2xs">
+            <WhatsAppIcon className="w-5 h-5 text-[#25D366]" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-[13px] font-semibold text-slate-900 leading-snug">
+              Have technical doubts?
+            </p>
+            <p className="text-[11px] text-slate-600 leading-snug truncate">
+              Chat directly with our hardware engineer on WhatsApp
+            </p>
+          </div>
+        </div>
+        <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#25D366] group-hover:bg-[#1EBE5B] text-white text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors shadow-2xs">
+          <span>Chat Now</span>
+          <span aria-hidden="true">→</span>
+        </span>
+      </a>
 
       {/* ── Modal: Found a Better Price? Price Match Guarantee ── */}
       {isPriceMatchOpen && (

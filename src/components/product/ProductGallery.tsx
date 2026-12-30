@@ -333,8 +333,8 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
   }, [currentIndex, totalSlides, videoSlideIndex]);
 
   return (
-    <div className="flex flex-col w-full space-y-3">
-      {/* ── Main Media Canvas (Full bleed edge-to-edge on mobile, rounded card on tablet/desktop) ── */}
+    <div className="flex flex-col w-full rounded-none sm:rounded-2xl bg-white sm:border sm:border-slate-200/90 sm:p-4 sm:pb-5 gap-3">
+      {/* ── Main Media Canvas ── */}
       <div
         ref={containerRef}
         onTouchStart={handleTouchStart}
@@ -347,7 +347,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
         onMouseLeave={handleContainerMouseLeave}
         onWheel={handleWheel}
         onDragStart={(e) => e.preventDefault()}
-        className={`relative w-[calc(100%+2rem)] sm:w-full -mx-4 sm:mx-0 aspect-[4/3] rounded-none sm:rounded-2xl overflow-hidden bg-slate-100 border-b border-slate-200/60 sm:border-b-0 group flex items-center justify-center shrink-0 select-none touch-pan-y ${
+        className={`relative w-[calc(100%+2rem)] sm:w-full -mx-4 sm:mx-0 aspect-[4/3] sm:max-h-[380px] rounded-none sm:rounded-xl overflow-hidden bg-white border-b border-slate-200/60 sm:border-b-0 group flex items-center justify-center shrink-0 select-none touch-pan-y ${
           currentIndex < galleryImages.length ? "sm:cursor-crosshair" : ""
         }`}
         style={{
@@ -450,7 +450,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
                   priority={idx === 0}
                   draggable={false}
                   sizes="(max-width: 768px) 100vw, 850px"
-                  className="w-full h-full object-cover pointer-events-none select-none"
+                  className="w-full h-full object-contain p-3 sm:p-5 pointer-events-none select-none"
                   onLoad={(e) => {
                     const imgEl = e.currentTarget;
                     if (imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
@@ -592,9 +592,9 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
           const cw = magnifierState.width;
           const ch = magnifierState.height;
           const nat = naturalSizes[currentIndex];
-          // Match exact object-cover geometry so zoomed pixels align 1:1 with cursor without aspect distortion
+          // Match exact object-contain geometry so zoomed pixels align 1:1 with cursor without aspect distortion
           const scale =
-            nat && nat.w > 0 && nat.h > 0 ? Math.max(cw / nat.w, ch / nat.h) : 1;
+            nat && nat.w > 0 && nat.h > 0 ? Math.min(cw / nat.w, ch / nat.h) : 1;
           const rw = nat && nat.w > 0 ? nat.w * scale : cw;
           const rh = nat && nat.h > 0 ? nat.h * scale : ch;
           const ox = (cw - rw) / 2;
@@ -661,26 +661,28 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
         )}
       </div>
 
-      {/* ── Thumbnail Strip ── */}
+      {/* ── Centered Thumbnail Strip (Inside the gallery card) ── */}
       {totalSlides > 1 && (
-        <div className="flex items-center gap-2.5 overflow-x-auto scrollbar-none pt-1 pb-1 px-0.5 shrink-0">
+        <div className="flex items-center justify-center flex-wrap gap-2.5 pt-0.5 px-2 sm:px-0 shrink-0">
           {galleryImages.map((img, idx) => (
             <button
               key={idx}
               type="button"
               onClick={() => goToSlide(idx)}
-              className={`relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-xl overflow-hidden transition-all bg-white cursor-pointer ${
+              className={`relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-xl overflow-hidden transition-all bg-white cursor-pointer p-1.5 ${
                 currentIndex === idx
-                  ? "border-2 border-[#2563EB] shadow-xs ring-2 ring-blue-500/20"
-                  : "border border-slate-200/80 hover:border-slate-300 opacity-75 hover:opacity-100"
+                  ? "border-2 border-[#2563EB] shadow-xs ring-2 ring-blue-500/15"
+                  : "border border-slate-200/90 hover:border-slate-300 opacity-85 hover:opacity-100"
               }`}
             >
-              <Image
-                src={img}
-                alt={`Thumbnail ${idx + 1}`}
-                fill
-                className="object-cover"
-              />
+              <div className="relative w-full h-full">
+                <Image
+                  src={img}
+                  alt={`Thumbnail ${idx + 1}`}
+                  fill
+                  className="object-contain"
+                />
+              </div>
             </button>
           ))}
 

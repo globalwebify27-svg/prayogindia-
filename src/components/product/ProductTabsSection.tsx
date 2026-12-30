@@ -215,26 +215,9 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16, ease: "easeOut" }}
           >
-        {/* 1. DESCRIPTION TAB (With Package Includes: as shown in Image 5) */}
+        {/* 1. DESCRIPTION TAB */}
         {activeTab === "description" && (
           <div className="max-w-4xl bg-white border border-slate-200/80 rounded-2xl divide-y divide-slate-100">
-            {/* Package Includes Section */}
-            <div className="p-5 sm:p-6 space-y-3 bg-slate-50/40 rounded-t-2xl">
-              <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                Package Includes
-              </h3>
-              <ul className="space-y-2 text-sm text-slate-700 font-medium">
-                {packageIncludesList.map((item, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5">
-                    <span className="text-slate-900 font-bold leading-5">
-                      •
-                    </span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
             {/* Product Overview Text */}
             <div className="p-5 sm:p-6 space-y-2.5">
               <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
@@ -284,6 +267,23 @@ export const ProductTabsSection: React.FC<ProductTabsSectionProps> = ({
                 </div>
               </div>
             )}
+
+            {/* Package Includes Section */}
+            <div className="p-5 sm:p-6 space-y-3 bg-slate-50/40 rounded-b-2xl">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                Package Includes
+              </h3>
+              <ul className="space-y-2 text-sm text-slate-700 font-medium">
+                {packageIncludesList.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5">
+                    <span className="text-slate-900 font-bold leading-5">
+                      •
+                    </span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         )}
 

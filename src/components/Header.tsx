@@ -524,8 +524,8 @@ export const Header: React.FC<HeaderProps> = ({
       {/* Sticky Navigation Wrapper: keeps Announcement Bar + Tier 1 + Tier 2 pinned at top */}
       <div className="sticky top-0 z-40 w-full">
       {/* Top Header Announcement Bar Slider */}
-      <div className="bg-[#0A1128] text-white text-xs border-b border-slate-800 py-1.5 sm:py-2 px-3 sm:px-4 font-inter site-header">
-        <div className="w-full px-1 sm:px-4 lg:px-6 xl:px-8 2xl:px-10 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div className="bg-[#0A1128] text-white text-xs border-b border-slate-800 py-1.5 sm:py-2 font-inter site-header">
+        <div className="w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2 overflow-hidden w-full sm:w-auto justify-center sm:justify-start flex-1 min-w-0">
             {liveAnnouncements.length > 0 &&
               (() => {
@@ -598,7 +598,7 @@ export const Header: React.FC<HeaderProps> = ({
       <div
         className="w-full bg-white border-b border-slate-200/90 relative z-50 font-inter site-header"
       >
-        <div className="w-full px-3.5 sm:px-6 lg:px-8 xl:px-10 2xl:px-12 py-1.5 sm:py-2">
+        <div className="w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-1.5 sm:py-2">
           {/* Mobile Top Header: [ Circular Hamburger ☰ ] [ Centered Logo ] [ Circular Cart with Badge 🛒 ] */}
           <div className="flex sm:hidden items-center justify-between">
             {/* Left: Circular Hamburger Menu Button */}
@@ -1512,7 +1512,7 @@ export const Header: React.FC<HeaderProps> = ({
       {/* SECTION 2: Desktop Bottom Tier (Sky Blue Banner with Category Tab, Search & Cart) */}
       {/* ======================================================== */}
       <div className="hidden lg:block relative z-30 w-full">
-        <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-12 py-1.5 flex items-center justify-between gap-4">
+        <div className="w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-1.5 flex items-center justify-between gap-4">
           {/* 1. Left: BROWSE CATEGORIES Tab Button */}
           <div
             ref={categoryMenuRef}
