@@ -268,7 +268,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ? product.shortDescription.map((s) => s.trim()).filter(Boolean).slice(0, 3)
     : [];
   const pricePrefix = product
-    ? `₹${product.price.toLocaleString("en-IN")} · ${product.inStock ? "In Stock" : "Restocking Soon"} — `
+    ? `₹${product.price.toLocaleString("en-IN")} · ${product.inStock ? "In Stock" : "Out of Stock"} — `
     : "";
   const ogDescription =
     product?.metaDescription ||

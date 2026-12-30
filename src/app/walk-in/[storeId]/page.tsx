@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import Image from "next/image";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   Plus,
   Minus,
@@ -111,6 +111,7 @@ import {
 
 export default function StoreKioskPage() {
   const params = useParams();
+  const router = useRouter();
   const rawStoreId = String(params?.storeId || "ranchi");
   const storeId = rawStoreId.toLowerCase() as StoreId;
   const [dbStoreMeta, setDbStoreMeta] = useState<{
@@ -1477,52 +1478,54 @@ export default function StoreKioskPage() {
           </div>
         </main>
 
-        {/* ── Persistent Floating Bottom Cart Bar (Shows Only When Items In Cart in Browse View) ── */}
+        {/* ── Persistent Floating Bottom Cart Bar (Always visible inside real viewport with safe-area padding) ── */}
         {view === "browse" && cartCount > 0 && (
           <aside
             aria-label="Kiosk Floating Cart"
-            className="absolute bottom-3 inset-x-2.5 sm:bottom-4 sm:inset-x-6 z-40 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.12)] px-3 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4 transition-all animate-in fade-in slide-in-from-bottom-4 duration-300 ease-out"
+            className="shrink-0 sticky bottom-0 inset-x-0 z-40 px-2.5 sm:px-6 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-[max(1rem,env(safe-area-inset-bottom))] bg-gradient-to-t from-slate-100 via-slate-100/95 to-transparent pointer-events-none"
           >
-            {/* Left: Cart Icon + My Cart & Item Count */}
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-              <div className="relative">
-                <ShoppingCart className="w-5 h-5 sm:w-6 sm:h-6 text-[#0A2558] stroke-[2]" />
-                <span className="absolute -top-2 -right-2 bg-[#EF4444] text-white text-[9.5px] sm:text-[10px] font-black w-4 h-4 sm:w-4.5 sm:h-4.5 rounded-full flex items-center justify-center shadow-xs ring-2 ring-white">
-                  {cartCount}
+            <div className="pointer-events-auto bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl shadow-[0_12px_36px_rgba(0,0,0,0.12)] px-3 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-2 sm:gap-4 transition-all animate-in fade-in slide-in-from-bottom-4 duration-300 ease-out">
+              {/* Left: Cart Icon + My Cart & Item Count */}
+              <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                <div className="relative">
+                  <ShoppingCart className="w-5 h-5 sm:w-6 sm:h-6 text-[#0A2558] stroke-[2]" />
+                  <span className="absolute -top-2 -right-2 bg-[#EF4444] text-white text-[9.5px] sm:text-[10px] font-black w-4 h-4 sm:w-4.5 sm:h-4.5 rounded-full flex items-center justify-center shadow-xs ring-2 ring-white">
+                    {cartCount}
+                  </span>
+                </div>
+                <div className="flex flex-col text-left">
+                  <span className="hidden sm:inline font-extrabold text-slate-900 text-sm sm:text-base leading-tight">
+                    My Cart
+                  </span>
+                  <span className="text-[11px] sm:text-xs text-slate-500 sm:text-slate-400 font-semibold sm:font-medium leading-tight whitespace-nowrap">
+                    {cartCount} {cartCount === 1 ? "Item" : "Items"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Divider */}
+              <div className="h-7 sm:h-8 w-px bg-slate-200 shrink-0 mx-0.5 sm:mx-3" />
+
+              {/* Center: Total Amount */}
+              <div className="flex flex-col text-left mr-auto min-w-0">
+                <span className="text-[10px] sm:text-xs text-slate-400 font-medium leading-tight whitespace-nowrap">
+                  <span className="sm:hidden">Total</span>
+                  <span className="hidden sm:inline">Total Amount</span>
+                </span>
+                <span className="font-black text-sm sm:text-lg text-[#0070F3] leading-tight mt-0.5 tabular-nums whitespace-nowrap">
+                  ₹{grandTotal.toLocaleString("en-IN")}
                 </span>
               </div>
-              <div className="flex flex-col text-left">
-                <span className="hidden sm:inline font-extrabold text-slate-900 text-sm sm:text-base leading-tight">
-                  My Cart
-                </span>
-                <span className="text-[11px] sm:text-xs text-slate-500 sm:text-slate-400 font-semibold sm:font-medium leading-tight whitespace-nowrap">
-                  {cartCount} {cartCount === 1 ? "Item" : "Items"}
-                </span>
-              </div>
+
+              {/* Right: View Cart Button */}
+              <button
+                onClick={() => setView("cart")}
+                className="bg-[#0070F3] hover:bg-blue-600 active:scale-95 text-white font-bold text-xs sm:text-sm px-3.5 sm:px-7 py-2 sm:py-3 rounded-xl shadow-xs flex items-center gap-1.5 sm:gap-2 transition cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <span>View Cart</span>
+                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5]" />
+              </button>
             </div>
-
-            {/* Divider */}
-            <div className="h-7 sm:h-8 w-px bg-slate-200 shrink-0 mx-0.5 sm:mx-3" />
-
-            {/* Center: Total Amount */}
-            <div className="flex flex-col text-left mr-auto min-w-0">
-              <span className="text-[10px] sm:text-xs text-slate-400 font-medium leading-tight whitespace-nowrap">
-                <span className="sm:hidden">Total</span>
-                <span className="hidden sm:inline">Total Amount</span>
-              </span>
-              <span className="font-black text-sm sm:text-lg text-[#0070F3] leading-tight mt-0.5 tabular-nums whitespace-nowrap">
-                ₹{grandTotal.toLocaleString("en-IN")}
-              </span>
-            </div>
-
-            {/* Right: View Cart Button */}
-            <button
-              onClick={() => setView("cart")}
-              className="bg-[#0070F3] hover:bg-blue-600 active:scale-95 text-white font-bold text-xs sm:text-sm px-3.5 sm:px-7 py-2 sm:py-3 rounded-xl shadow-xs flex items-center gap-1.5 sm:gap-2 transition cursor-pointer shrink-0 whitespace-nowrap"
-            >
-              <span>View Cart</span>
-              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5]" />
-            </button>
           </aside>
         )}
       </div>
@@ -2377,7 +2380,7 @@ export default function StoreKioskPage() {
   // ── 2. KIOSK UNLOCKED: Customer Shopping Screen ──
   return (
     <div
-      className="fixed inset-0 h-screen h-[100dvh] max-h-screen w-screen overflow-hidden bg-slate-100 flex flex-col select-none"
+      className="fixed inset-0 h-[100dvh] max-h-[100dvh] w-full overflow-hidden bg-slate-100 flex flex-col select-none"
       style={{ "--accent": store.accentColor } as React.CSSProperties}
     >
       <KioskHeader
@@ -2391,7 +2394,7 @@ export default function StoreKioskPage() {
         onLock={handleLockKiosk}
         onOpenMobileMenu={() => setMobileMenuOpen(true)}
         staffName={staffUser?.name}
-        onOpenProfile={() => setShowProfileDrawer(true)}
+        onOpenProfile={() => router.push(`/walk-in/${store.id}/profile`)}
       />
 
       <SalesmanProfileDrawer

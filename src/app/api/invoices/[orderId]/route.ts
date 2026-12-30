@@ -320,6 +320,8 @@ export async function GET(
       !invoiceData.shippingAddress.toLowerCase().includes("walk-in counter")
         ? invoiceData.shippingAddress
         : "";
+    const rawPhone = String(storeMeta.phone || "8709789641").trim();
+    const displayPhone = rawPhone.startsWith("+") ? rawPhone : `+91 ${rawPhone}`;
     const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -340,6 +342,12 @@ export async function GET(
     .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 12px; font-size: 12px; }
     .totals-row { display: flex; justify-content: space-between; padding: 3px 0; }
     .totals-row.grand { font-size: 14px; font-weight: 900; padding-top: 6px; color: #020617; }
+    .footer-grid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 24px; margin-top: 28px; padding-top: 14px; border-top: 1px solid #cbd5e1; font-size: 10.5px; align-items: end; }
+    .terms-list { margin: 4px 0 0; padding-left: 14px; color: #475569; line-height: 1.5; }
+    .terms-list li { margin-bottom: 2px; }
+    .sig-box { text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+    .sig-badge { display: inline-flex; align-items: center; gap: 4px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 9px; font-weight: 700; padding: 2px 7px; border-radius: 999px; margin-top: 4px; letter-spacing: 0.02em; }
+    .inv-footnote { margin-top: 14px; padding-top: 8px; border-top: 1px dashed #e2e8f0; text-align: center; font-size: 9.5px; color: #64748b; }
     @media print { .no-print { display: none !important; } body { margin: 0; padding: 10px; max-width: 100%; } }
   </style>
 </head>
@@ -354,7 +362,7 @@ export async function GET(
       <img src="${logoSrc}" alt="Prayog India - The World of Robotics" />
     </div>
     <div style="font-size: 11px; color: #334155; max-width: 440px; text-transform: uppercase;">${storeMeta.address || "Prayog India Mechatronics Pvt Ltd, Ranchi, Jharkhand"}</div>
-    <div style="font-size: 11px; color: #1e293b; font-family: monospace; font-weight: 600;">+91 ${storeMeta.phone || "8709789641"}</div>
+    <div style="font-size: 11px; color: #1e293b; font-family: monospace; font-weight: 600;">${displayPhone}</div>
     <div style="font-size: 11px; color: #0f172a; font-family: monospace; font-weight: 700;">GSTIN: 20ALEPH2363L1ZE</div>
   </div>
 
@@ -431,6 +439,32 @@ export async function GET(
       <div class="totals-row" style="padding-top: 4px;"><span>Received Amount</span><span style="font-family: monospace;">₹${invoiceData.totalAmount.toLocaleString("en-IN")}</span></div>
       <div class="totals-row"><span>Txn Mode :</span><span style="font-family: monospace; text-transform: uppercase;">${(invoiceData.paymentMethod || "Online")}</span></div>
     </div>
+  </div>
+
+  <div class="footer-grid">
+    <div>
+      <div style="font-weight: 700; color: #0f172a; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em;">Terms &amp; Conditions</div>
+      <ol class="terms-list">
+        <li>Goods once sold will not be taken back or exchanged except for verified manufacturing defects reported within 7 days of delivery.</li>
+        <li>Warranty (where applicable) is governed by the respective manufacturer&rsquo;s terms. Physical damage, burnt components, or improper voltage usage are excluded.</li>
+        <li>All disputes are subject to Ranchi (Jharkhand) jurisdiction only.</li>
+        <li>Please inspect items upon delivery and retain this invoice for warranty claims.</li>
+      </ol>
+    </div>
+    <div class="sig-box">
+      <div style="font-size: 10.5px; font-weight: 700; color: #0f172a; margin-bottom: 4px;">For Prayog India Mechatronics Pvt. Ltd.</div>
+      <svg width="150" height="44" viewBox="0 0 180 54" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Authorized Digital Signature" style="display: block;">
+        <path d="M12 39 C18 16, 26 9, 30 14 C33 18, 22 36, 31 37 C38 38, 44 20, 50 22 C54 23, 47 36, 55 35 C62 34, 67 22, 72 24 C75 26, 70 36, 77 35 C83 34, 88 21, 95 25 C100 28, 92 38, 99 37 C106 36, 114 14, 121 18 C126 21, 113 38, 124 36 C132 34, 138 25, 146 27 C152 29, 156 26, 168 23" stroke="#0F172A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M22 45 Q90 39 162 43" stroke="#0084FF" stroke-width="1.3" stroke-linecap="round" opacity="0.65"/>
+      </svg>
+      <span class="sig-badge">&#10003; Digitally Signed &bull; Verified</span>
+      <div style="font-size: 10.5px; font-weight: 700; color: #1e293b; margin-top: 5px; border-top: 1px solid #94a3b8; padding-top: 3px; width: 170px;">Authorized Signatory</div>
+      <div style="font-size: 9px; color: #64748b; font-family: monospace; margin-top: 2px;">${formattedInvDate}</div>
+    </div>
+  </div>
+
+  <div class="inv-footnote">
+    This is a computer-generated tax invoice with an authorized digital signature. Thank you for shopping with Prayog India!
   </div>
   <script>
     if (window.location.search.includes('print=true')) {

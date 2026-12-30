@@ -750,6 +750,69 @@ export const ProfessionalBillModal: React.FC<ProfessionalBillModalProps> = ({
                   )}
                 </div>
               </div>
+
+              {/* Terms & Conditions + Digital Signature Footer */}
+              <div className="mt-6 pt-4 border-t border-slate-300 grid grid-cols-1 sm:grid-cols-[1.45fr_1fr] gap-6 items-end text-[10.5px]">
+                <div>
+                  <div className="font-bold text-slate-900 uppercase tracking-wide text-[11px] mb-1">
+                    Terms &amp; Conditions
+                  </div>
+                  <ol className="list-decimal pl-4 space-y-0.5 text-slate-600 leading-relaxed">
+                    <li>
+                      Goods once sold will not be taken back or exchanged except for verified manufacturing defects reported within 7 days of delivery.
+                    </li>
+                    <li>
+                      Warranty (where applicable) is governed by the respective manufacturer&rsquo;s terms. Physical damage, burnt components, or improper voltage usage are excluded.
+                    </li>
+                    <li>
+                      All disputes are subject to Ranchi (Jharkhand) jurisdiction only.
+                    </li>
+                    <li>
+                      Please inspect items upon delivery and retain this invoice for warranty claims.
+                    </li>
+                  </ol>
+                </div>
+
+                <div className="flex flex-col items-end text-right">
+                  <div className="text-[10.5px] font-bold text-slate-900 mb-1">
+                    For Prayog India Mechatronics Pvt. Ltd.
+                  </div>
+                  <svg
+                    width="150"
+                    height="44"
+                    viewBox="0 0 180 54"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                    aria-label="Authorized Digital Signature"
+                    className="block"
+                  >
+                    <path
+                      d="M12 39 C18 16, 26 9, 30 14 C33 18, 22 36, 31 37 C38 38, 44 20, 50 22 C54 23, 47 36, 55 35 C62 34, 67 22, 72 24 C75 26, 70 36, 77 35 C83 34, 88 21, 95 25 C100 28, 92 38, 99 37 C106 36, 114 14, 121 18 C126 21, 113 38, 124 36 C132 34, 138 25, 146 27 C152 29, 156 26, 168 23"
+                      stroke="#0F172A"
+                      strokeWidth="2.1"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M22 45 Q90 39 162 43"
+                      stroke="#0084FF"
+                      strokeWidth="1.3"
+                      strokeLinecap="round"
+                      opacity="0.65"
+                    />
+                  </svg>
+                  <span className="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-800 text-[9px] font-bold px-2 py-0.5 rounded-full mt-1">
+                    ✓ Digitally Signed • Verified
+                  </span>
+                  <div className="text-[10.5px] font-bold text-slate-800 mt-1.5 border-t border-slate-400 pt-1 w-[170px]">
+                    Authorized Signatory
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 pt-2 border-t border-dashed border-slate-200 text-center text-[9.5px] text-slate-500">
+                This is a computer-generated tax invoice with an authorized digital signature. Thank you for shopping with Prayog India!
+              </div>
             </div>
           )}
 

@@ -40,6 +40,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const status = searchParams.get("status") || "all";
   const storeFilter = searchParams.get("storeId") || "all";
+  const scope = searchParams.get("scope") || "";
   const search = (searchParams.get("search") || "").toLowerCase().trim();
   const page = parseInt(searchParams.get("page") || "1", 10);
   const limit = parseInt(searchParams.get("limit") || "50", 10);
@@ -48,6 +49,7 @@ export async function GET(request: Request) {
   type QuotationWithRelations = Prisma.QuotationGetPayload<{
     include: {
       store: { select: { id: true; name: true; code: true; city: true } };
+      salesExecutive: { select: { id: true; name: true; username: true; role: true } };
       items: true;
       order: {
         select: {
@@ -90,12 +92,47 @@ export async function GET(request: Request) {
     try {
       const where: Prisma.QuotationWhereInput = {};
 
-      // Role-based store isolation (for staff users)
-      if ("role" in staff && staff.role === "STORE_MANAGER" && "storeId" in staff && staff.storeId) {
+      // Role-based store & salesman isolation
+      const staffRole = "role" in staff ? String(staff.role || "") : "";
+      if (
+        staffRole === "STORE_MANAGER" &&
+        "storeId" in staff &&
+        staff.storeId
+      ) {
         where.storeId = staff.storeId;
+        if (scope === "store") {
+          const branchStaff = await db.staffUser.findMany({
+            where: { storeId: staff.storeId },
+            select: { id: true },
+          });
+          const branchStaffIds = branchStaff.map((s) => s.id);
+          where.AND = [
+            ...(Array.isArray(where.AND) ? where.AND : []),
+            {
+              OR: [
+                { createdByStaffId: { in: branchStaffIds } },
+                { salesExecutiveId: { in: branchStaffIds } },
+              ],
+            },
+          ];
+        }
       } else if (
-        "role" in staff &&
-        staff.role === "REGIONAL_MANAGER" &&
+        ["SALES_EXECUTIVE", "KIOSK_USER", "POS_CASHIER"].includes(staffRole)
+      ) {
+        if ("storeId" in staff && staff.storeId) {
+          where.storeId = staff.storeId;
+        }
+        where.AND = [
+          ...(Array.isArray(where.AND) ? where.AND : []),
+          {
+            OR: [
+              { createdByStaffId: staff.id },
+              { salesExecutiveId: staff.id },
+            ],
+          },
+        ];
+      } else if (
+        staffRole === "REGIONAL_MANAGER" &&
         "allowedStoreCodes" in staff &&
         Array.isArray(staff.allowedStoreCodes) &&
         staff.allowedStoreCodes.length
@@ -129,6 +166,7 @@ export async function GET(request: Request) {
           where,
           include: {
             store: { select: { id: true, name: true, code: true, city: true } },
+            salesExecutive: { select: { id: true, name: true, username: true, role: true } },
             items: true,
             order: {
               select: {
@@ -176,8 +214,30 @@ export async function GET(request: Request) {
     }
   }
 
-  // Get stored/cached quotations (always includes user-submitted requests)
+  // Get stored/cached quotations (strictly role-scoped just like DB query)
+  const effectiveRole = "role" in staff ? String(staff.role || "") : "";
+  const isFieldStaffRole = ["SALES_EXECUTIVE", "KIOSK_USER", "POS_CASHIER"].includes(
+    effectiveRole,
+  );
   let storedList = getStoredQuotations();
+
+  if (isFieldStaffRole) {
+    storedList = storedList.filter(
+      (q) =>
+        (q as StoredQuotation & { createdByStaffId?: string; salesExecutiveId?: string })
+          .createdByStaffId === staff.id ||
+        (q as StoredQuotation & { createdByStaffId?: string; salesExecutiveId?: string })
+          .salesExecutiveId === staff.id,
+    );
+  } else if (
+    effectiveRole === "STORE_MANAGER" &&
+    "storeId" in staff &&
+    staff.storeId
+  ) {
+    storedList = storedList.filter(
+      (q) => q.storeId === staff.storeId || q.store?.id === staff.storeId,
+    );
+  }
 
   if (status !== "all") {
     storedList = storedList.filter((q) => q.status === status);
@@ -268,12 +328,11 @@ export async function POST(request: Request) {
       items = [],
     } = body;
 
-    if (!companyName || !customerName || !customerEmail || !customerPhone) {
+    if (!companyName || !customerEmail || !customerPhone) {
       return NextResponse.json(
         {
           success: false,
-          message:
-            "Company name, customer name, email, and phone are required.",
+          message: "Company name, email, and phone are required.",
         },
         { status: 400, headers },
       );
@@ -289,11 +348,18 @@ export async function POST(request: Request) {
       );
     }
 
-    // Determine store
+    // Determine store & initial status by role
+    const postStaffRole = "role" in staff ? String(staff.role || "") : "";
+    const isFieldStaff = ["SALES_EXECUTIVE", "KIOSK_USER", "POS_CASHIER"].includes(postStaffRole);
     let finalStoreId = reqStoreId || "str-ranchi-01";
-    if ("role" in staff && staff.role === "STORE_MANAGER" && "storeId" in staff && staff.storeId) {
+    if (
+      (postStaffRole === "STORE_MANAGER" || isFieldStaff) &&
+      "storeId" in staff &&
+      staff.storeId
+    ) {
       finalStoreId = staff.storeId;
     }
+    const effectiveStatus = (isFieldStaff ? "REQUESTED" : status) as QuotationStatus;
 
     const quoteNumber = await generateQuoteNumber();
     const validUntilDate = reqValidUntil
@@ -349,7 +415,11 @@ export async function POST(request: Request) {
 
     if (isDatabaseAvailable()) {
       try {
-        if (!reqStoreId) {
+        if (
+          !reqStoreId &&
+          !isFieldStaff &&
+          postStaffRole !== "STORE_MANAGER"
+        ) {
           const defaultStore = await db.store.findFirst({
             where: { OR: [{ isCentralHub: true }, { code: "RANCHI" }] },
           });
@@ -369,13 +439,13 @@ export async function POST(request: Request) {
               storeId: finalStoreId,
               institutionType,
               companyName,
-              customerName,
+              customerName: (customerName || "").trim(),
               customerEmail,
               customerPhone,
               gstin: gstin || null,
               billingAddress: billingAddress || null,
               shippingAddress: shippingAddress || null,
-              status: status as QuotationStatus,
+              status: effectiveStatus,
               validUntil: validUntilDate,
               subtotal,
               discountAmount: totalDiscount,
@@ -388,6 +458,7 @@ export async function POST(request: Request) {
                 terms ||
                 "1. 100% Advance payment via NEFT/RTGS/UPI for dispatch.\n2. Delivery within 5-7 working days from PO confirmation.\n3. Covered under Prayog 1-Year OEM replacement warranty.",
               createdByStaffId: staff.id,
+              salesExecutiveId: "username" in staff ? staff.id : null,
               items: {
                 create: quotationItemsData,
               },

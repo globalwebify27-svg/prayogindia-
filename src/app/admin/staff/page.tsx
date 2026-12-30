@@ -520,9 +520,13 @@ export default function AdminStaffManagementPage() {
             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Total Staff
             </p>
-            <p className="text-xl font-bold text-slate-900 mt-0.5">
-              {totalStaffCount}
-            </p>
+            {loading && staffList.length === 0 ? (
+              <div className="h-6 w-10 bg-slate-200/80 rounded animate-pulse mt-1" />
+            ) : (
+              <p className="text-xl font-bold text-slate-900 mt-0.5">
+                {totalStaffCount}
+              </p>
+            )}
           </div>
         </div>
 
@@ -534,9 +538,13 @@ export default function AdminStaffManagementPage() {
             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Store Managers
             </p>
-            <p className="text-xl font-bold text-slate-900 mt-0.5">
-              {storeManagersCount}
-            </p>
+            {loading && staffList.length === 0 ? (
+              <div className="h-6 w-10 bg-slate-200/80 rounded animate-pulse mt-1" />
+            ) : (
+              <p className="text-xl font-bold text-slate-900 mt-0.5">
+                {storeManagersCount}
+              </p>
+            )}
           </div>
         </div>
 
@@ -548,9 +556,13 @@ export default function AdminStaffManagementPage() {
             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Kiosks &amp; Tablets
             </p>
-            <p className="text-xl font-bold text-slate-900 mt-0.5">
-              {kioskUsersCount}
-            </p>
+            {loading && staffList.length === 0 ? (
+              <div className="h-6 w-10 bg-slate-200/80 rounded animate-pulse mt-1" />
+            ) : (
+              <p className="text-xl font-bold text-slate-900 mt-0.5">
+                {kioskUsersCount}
+              </p>
+            )}
           </div>
         </div>
 
@@ -562,12 +574,16 @@ export default function AdminStaffManagementPage() {
             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
               Active Status
             </p>
-            <p className="text-xl font-bold text-slate-900 mt-0.5 flex items-baseline gap-1">
-              <span>{activeCount}</span>
-              <span className="text-xs font-medium text-slate-400">
-                / {totalStaffCount} active
-              </span>
-            </p>
+            {loading && staffList.length === 0 ? (
+              <div className="h-6 w-16 bg-slate-200/80 rounded animate-pulse mt-1" />
+            ) : (
+              <p className="text-xl font-bold text-slate-900 mt-0.5 flex items-baseline gap-1">
+                <span>{activeCount}</span>
+                <span className="text-xs font-medium text-slate-400">
+                  / {totalStaffCount} active
+                </span>
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -659,6 +675,45 @@ export default function AdminStaffManagementPage() {
 
       {/* 4. CONTENT VIEW: STORE-WISE (DEFAULT) OR FLAT */}
       {viewMode === "STORE_WISE" ? (
+        loading && staffList.length === 0 ? (
+          <div className="space-y-6 animate-pulse">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <div
+                key={i}
+                className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs"
+              >
+                <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-200/80 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-slate-200/70" />
+                    <div className="space-y-2">
+                      <div className="h-4 w-56 bg-slate-200/80 rounded" />
+                      <div className="h-3 w-72 bg-slate-100 rounded" />
+                    </div>
+                  </div>
+                  <div className="h-8 w-28 bg-slate-200/70 rounded-lg" />
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {Array.from({ length: 3 }).map((__, r) => (
+                    <div
+                      key={r}
+                      className="px-5 py-3.5 flex items-center justify-between gap-4"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-slate-100" />
+                        <div className="space-y-1.5">
+                          <div className="h-3.5 w-32 bg-slate-200/70 rounded" />
+                          <div className="h-2.5 w-40 bg-slate-100 rounded" />
+                        </div>
+                      </div>
+                      <div className="h-6 w-24 bg-slate-100 rounded-full" />
+                      <div className="h-6 w-16 bg-emerald-50 rounded-full" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
         <div className="space-y-6">
           {/* Loop over Stores */}
           {storesToDisplay.map((store) => {
@@ -1083,6 +1138,7 @@ export default function AdminStaffManagementPage() {
             </div>
           )}
         </div>
+        )
       ) : (
         /* FLAT TABLE VIEW (Fallback) */
         <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-2xs w-full">

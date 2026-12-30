@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   X,
   User,
@@ -14,10 +15,38 @@ import {
   Clock,
   ShieldCheck,
   BadgePercent,
+  ExternalLink,
 } from "lucide-react";
 import { type BillOrder } from "@/components/invoice/ProfessionalBillModal";
 import { type StaffSessionUser } from "@/lib/staffAuth";
 import type { DiscountApprovalItemSnapshot } from "@/lib/discountGuard";
+import { B2BQueryForm } from "@/components/b2b/B2BQueryForm";
+
+interface SalesmanQuotationRow {
+  id: string;
+  quoteNumber: string;
+  companyName: string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  institutionType: string;
+  status: string;
+  grandTotal: number;
+  notes?: string | null;
+  adminNotes?: string | null;
+  createdAt: string;
+  items: Array<{
+    productName: string;
+    productSku: string;
+    quantity: number;
+    unitPrice: number;
+    discountPct: number;
+    total: number;
+  }>;
+  proformaInvoices?: Array<{ proformaNumber: string; status: string }>;
+  invoices?: Array<{ invoiceNumber: string; status: string }>;
+  order?: { orderNumber: string; status: string } | null;
+}
 
 interface ApprovalRequestRow {
   id: string;
@@ -87,7 +116,10 @@ export const SalesmanProfileDrawer: React.FC<SalesmanProfileDrawerProps> = ({
 }) => {
   const [orders, setOrders] = useState<SalesOrderRow[]>([]);
   const [approvals, setApprovals] = useState<ApprovalRequestRow[]>([]);
-  const [activeTab, setActiveTab] = useState<"sales" | "approvals">("sales");
+  const [quotations, setQuotations] = useState<SalesmanQuotationRow[]>([]);
+  const [showNewB2B, setShowNewB2B] = useState(false);
+  const [expandedQuoteId, setExpandedQuoteId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"sales" | "approvals" | "b2b">("sales");
   const [salesScope, setSalesScope] = useState<"today" | "all">("today");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -108,13 +140,16 @@ export const SalesmanProfileDrawer: React.FC<SalesmanProfileDrawerProps> = ({
           salesmanId: staffId,
           limit: "50",
         });
-        const [ordersRes, approvalsRes] = await Promise.all([
+        const [ordersRes, approvalsRes, quotesRes] = await Promise.all([
           fetch(`/api/store/orders?${params.toString()}`, {
             cache: "no-store",
           }),
           fetch("/api/staff/discount-approvals", { cache: "no-store" }).catch(
             () => null,
           ),
+          fetch("/api/admin/quotations?status=all&limit=50", {
+            cache: "no-store",
+          }).catch(() => null),
         ]);
         const data = await ordersRes.json();
         if (!active) return;
@@ -133,6 +168,12 @@ export const SalesmanProfileDrawer: React.FC<SalesmanProfileDrawerProps> = ({
           const appJson = await approvalsRes.json();
           if (active && appJson?.success && Array.isArray(appJson.data)) {
             setApprovals(appJson.data);
+          }
+        }
+        if (quotesRes && quotesRes.ok) {
+          const qJson = await quotesRes.json();
+          if (active && qJson?.success && Array.isArray(qJson.data?.items)) {
+            setQuotations(qJson.data.items);
           }
         }
       } catch {
@@ -288,6 +329,26 @@ export const SalesmanProfileDrawer: React.FC<SalesmanProfileDrawerProps> = ({
                 </span>
               )}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("b2b");
+                setShowNewB2B(false);
+              }}
+              className={`inline-flex items-center gap-1.5 py-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                activeTab === "b2b"
+                  ? "border-[#2563EB] text-[#2563EB]"
+                  : "border-transparent text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>B2B Quotes</span>
+              {quotations.length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700">
+                  {quotations.length}
+                </span>
+              )}
+            </button>
           </div>
 
           <button
@@ -339,7 +400,164 @@ export const SalesmanProfileDrawer: React.FC<SalesmanProfileDrawerProps> = ({
 
         {/* Drawer Body */}
         <div className="flex-1 overflow-y-auto p-4 bg-slate-50/60 space-y-2.5">
-          {activeTab === "approvals" ? (
+          {activeTab === "b2b" ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-slate-500">
+                  {quotations.length} B2B {quotations.length === 1 ? "query" : "queries"}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Link
+                    href={`/walk-in/${storeId}/b2b`}
+                    onClick={onClose}
+                    className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
+                  >
+                    <span>Full Page</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewB2B((v) => !v)}
+                    className="h-8 px-3 rounded-lg bg-[#003E7E] hover:bg-[#002E5E] text-white text-[11px] font-semibold cursor-pointer transition-colors"
+                  >
+                    {showNewB2B ? "Cancel" : "+ New"}
+                  </button>
+                </div>
+              </div>
+
+              {showNewB2B ? (
+                <div className="bg-white border border-slate-200 rounded-xl p-3">
+                  <B2BQueryForm
+                    compact
+                    storeId={storeId}
+                    onCancel={() => setShowNewB2B(false)}
+                    onSuccess={() => {
+                      setShowNewB2B(false);
+                      setRefreshTick((t) => t + 1);
+                    }}
+                  />
+                </div>
+              ) : quotations.length === 0 ? (
+                <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-2">
+                  <FileText className="w-8 h-8 text-slate-300 mx-auto" />
+                  <p className="text-xs font-bold text-slate-700">
+                    No B2B queries yet
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Tap &ldquo;+ New B2B Query&rdquo; to submit an institutional enquiry. Your Store Manager &amp; Super Admin see it immediately.
+                  </p>
+                </div>
+              ) : (
+                quotations.map((q) => {
+                  const isExpanded = expandedQuoteId === q.id;
+                  const badgeCls =
+                    q.status === "CONVERTED" || q.status === "ACCEPTED" || q.status === "APPROVED"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : q.status === "REJECTED" || q.status === "CANCELLED"
+                        ? "bg-rose-50 text-rose-700 border-rose-200"
+                        : q.status === "SENT" || q.status === "REVISED"
+                          ? "bg-blue-50 text-blue-700 border-blue-200"
+                          : "bg-amber-50 text-amber-800 border-amber-200";
+                  const statusLabel =
+                    q.status === "REQUESTED"
+                      ? "New Enquiry"
+                      : q.status.charAt(0) + q.status.slice(1).toLowerCase();
+                  return (
+                    <div
+                      key={q.id}
+                      className="bg-white rounded-xl border border-slate-200/90 overflow-hidden shadow-2xs text-xs"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedQuoteId(isExpanded ? null : q.id)
+                        }
+                        className="w-full p-3 text-left space-y-1 hover:bg-slate-50/70 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono font-bold text-slate-900">
+                            {q.quoteNumber}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badgeCls}`}
+                          >
+                            {statusLabel}
+                          </span>
+                        </div>
+                        <div className="font-semibold text-slate-800 truncate">
+                          {q.companyName}
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span>
+                            {q.items?.length || 0} {q.items?.length === 1 ? "item" : "items"} •{" "}
+                            {new Date(q.createdAt).toLocaleDateString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                            })}
+                          </span>
+                          <span className="font-bold text-slate-900 tabular-nums">
+                            ₹{Number(q.grandTotal || 0).toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      </button>
+
+                      {isExpanded && (
+                        <div className="border-t border-slate-100 bg-slate-50/60 p-3 space-y-2 text-[11px]">
+                          <div className="text-slate-600">
+                            {q.customerName && <div>Attn: {q.customerName}</div>}
+                            <div className="font-mono">{q.customerPhone}</div>
+                            <div>{q.customerEmail}</div>
+                          </div>
+                          <div className="bg-white border border-slate-200/80 rounded-lg divide-y divide-slate-100">
+                            {q.items?.map((it, i) => (
+                              <div
+                                key={i}
+                                className="px-2.5 py-1.5 flex items-center justify-between gap-2"
+                              >
+                                <span className="truncate text-slate-800 font-medium">
+                                  {it.productName} ×{it.quantity}
+                                </span>
+                                <span className="font-mono font-semibold text-slate-900 shrink-0">
+                                  ₹{Number(it.total || 0).toLocaleString("en-IN")}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                          {q.proformaInvoices?.[0] && (
+                            <div className="text-slate-700">
+                              PI: <strong className="font-mono">{q.proformaInvoices[0].proformaNumber}</strong> ({q.proformaInvoices[0].status})
+                            </div>
+                          )}
+                          {q.invoices?.[0] && (
+                            <div className="text-slate-700">
+                              Invoice: <strong className="font-mono">{q.invoices[0].invoiceNumber}</strong> ({q.invoices[0].status})
+                            </div>
+                          )}
+                          {q.order && (
+                            <div className="text-emerald-700 font-semibold">
+                              Order #{q.order.orderNumber} ({q.order.status})
+                            </div>
+                          )}
+                          {q.notes && (
+                            <div className="text-slate-600">
+                              <span className="font-semibold text-slate-700">Notes:</span>{" "}
+                              {q.notes.replace(/\n?<!--ITEM_DESCS:[\s\S]*?-->/g, "").trim()}
+                            </div>
+                          )}
+                          {q.adminNotes && (
+                            <div className="bg-blue-50 border border-blue-200/80 rounded-lg px-2.5 py-1.5 text-blue-900">
+                              <span className="font-semibold">Admin Note:</span>{" "}
+                              {q.adminNotes}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          ) : activeTab === "approvals" ? (
             approvals.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-1.5">
                 <BadgePercent className="w-8 h-8 text-slate-300 mx-auto" />

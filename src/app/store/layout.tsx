@@ -23,6 +23,7 @@ import {
   CreditCard,
   Award,
   BadgePercent,
+  FileText,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
@@ -121,6 +122,11 @@ export default function StoreManagerLayout({
           label: "Discount Approvals",
           href: "/store/approvals",
           icon: BadgePercent,
+        },
+        {
+          label: "B2B Queries",
+          href: "/store/quotations",
+          icon: FileText,
         },
       ],
     },

@@ -487,12 +487,9 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
 
       {/* ── 5. Availability Status (Real Stock States with Low-Stock Bar) ── */}
       {!currentStock || availableStock <= 0 ? (
-        <div className="flex flex-wrap items-center gap-2 text-sm sm:text-base font-bold">
+        <div className="flex items-center gap-1.5 text-sm sm:text-base font-bold">
           <span className="text-[#0A1128]">Availability:</span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs sm:text-[13px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-            <span>Restocking Soon</span>
-          </span>
+          <span className="text-red-600">Out of Stock</span>
         </div>
       ) : availableStock <= 10 ? (
         <div className="space-y-1.5 pt-0.5 w-full max-w-[440px]">

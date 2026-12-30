@@ -52,6 +52,7 @@ export interface QuotationItem {
   productId?: string;
   productName: string;
   productSku: string;
+  description?: string;
   productLink?: string;
   unitPrice: number;
   quantity: number;
@@ -114,6 +115,12 @@ export interface TaxInvoiceRecord {
 export interface QuotationDoc {
   id: string;
   quoteNumber: string;
+  salesExecutive?: {
+    id: string;
+    name: string;
+    username: string;
+    role: string;
+  } | null;
   storeId?: string;
   store?: { id: string; name: string; code: string; city: string };
   institutionType: string;
@@ -291,11 +298,11 @@ function buildSharePayload(doc: QuotationDoc, phase: DocumentPhase) {
     `*Total Amount: ₹${(doc.grandTotal || 0).toLocaleString("en-IN")}*`,
     ...(phase === "PROFORMA"
       ? [
-          ``,
-          `*Bank Transfer / NEFT / RTGS Details:*`,
-          `Beneficiary: Prayog India Robotics Pvt. Ltd.`,
-          `A/C: 50200048192044 | IFSC: HDFC0000412`,
-        ]
+        ``,
+        `*Bank Transfer / NEFT / RTGS Details:*`,
+        `Beneficiary: Prayog India Robotics Pvt. Ltd.`,
+        `A/C: 50200048192044 | IFSC: HDFC0000412`,
+      ]
       : []),
     ``,
     `Regards,`,
@@ -316,6 +323,66 @@ function buildSharePayload(doc: QuotationDoc, phase: DocumentPhase) {
       ? `mailto:${doc.customerEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
       : null,
   };
+}
+
+const ITEM_DESCS_MARKER_RE = /\n?<!--ITEM_DESCS:([\s\S]*?)-->/g;
+
+function stripItemDescsMeta(docNotes?: string | null): string {
+  if (!docNotes) return "";
+  return docNotes.replace(ITEM_DESCS_MARKER_RE, "").trim();
+}
+
+function parseItemDescsMeta(docNotes?: string | null): Record<string, string> {
+  if (!docNotes) return {};
+  const m = docNotes.match(/<!--ITEM_DESCS:([\s\S]*?)-->/);
+  if (!m || !m[1]) return {};
+  try {
+    const parsed = JSON.parse(m[1]);
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function encodeItemDescsMeta(
+  cleanNotes: string,
+  itemsList: QuotationItem[],
+  include: boolean,
+): string {
+  const base = stripItemDescsMeta(cleanNotes);
+  if (!include) return base;
+  const map: Record<string, string> = {};
+  for (const it of itemsList) {
+    const d = (it.description || "").trim();
+    if (!d) continue;
+    const key = (it.productSku && it.productSku !== "PRG-CUSTOM"
+      ? it.productSku
+      : it.productName
+    )
+      .trim()
+      .toLowerCase();
+    if (key) map[key] = d;
+  }
+  if (Object.keys(map).length === 0) return base;
+  const tag = `<!--ITEM_DESCS:${JSON.stringify(map)}-->`;
+  return base ? `${base}\n${tag}` : tag;
+}
+
+function getItemDescription(
+  item: QuotationItem,
+  docNotes?: string | null,
+): string {
+  if (item.description && item.description.trim()) {
+    return item.description.trim();
+  }
+  const map = parseItemDescsMeta(docNotes);
+  const skuKey = (item.productSku || "").trim().toLowerCase();
+  const nameKey = (item.productName || "").trim().toLowerCase();
+  return (
+    (skuKey && skuKey !== "prg-custom" ? map[skuKey] : "") ||
+    (nameKey ? map[nameKey] : "") ||
+    ""
+  );
 }
 
 function getItemProductLink(
@@ -566,15 +633,15 @@ export default function QuotationsPage() {
         setSelectedDoc((prev) =>
           prev
             ? {
-                ...prev,
-                status: prev.status === "CONVERTED" ? "CONVERTED" : "ACCEPTED",
-                shippingCharge: pi.shippingCharge ?? prev.shippingCharge,
-                grandTotal: pi.grandTotal ?? prev.grandTotal,
-                terms: pi.terms ?? prev.terms,
-                proformaInvoices: data.alreadyExists
-                  ? prev.proformaInvoices
-                  : [pi, ...(prev.proformaInvoices || [])],
-              }
+              ...prev,
+              status: prev.status === "CONVERTED" ? "CONVERTED" : "ACCEPTED",
+              shippingCharge: pi.shippingCharge ?? prev.shippingCharge,
+              grandTotal: pi.grandTotal ?? prev.grandTotal,
+              terms: pi.terms ?? prev.terms,
+              proformaInvoices: data.alreadyExists
+                ? prev.proformaInvoices
+                : [pi, ...(prev.proformaInvoices || [])],
+            }
             : prev,
         );
         setShowProformaModal(false);
@@ -610,11 +677,11 @@ export default function QuotationsPage() {
         setSelectedDoc((prev) =>
           prev
             ? {
-                ...prev,
-                proformaInvoices: (prev.proformaInvoices || []).map((p) =>
-                  p.id === updatedPi.id ? updatedPi : p,
-                ),
-              }
+              ...prev,
+              proformaInvoices: (prev.proformaInvoices || []).map((p) =>
+                p.id === updatedPi.id ? updatedPi : p,
+              ),
+            }
             : prev,
         );
         fetchQuotations();
@@ -646,11 +713,11 @@ export default function QuotationsPage() {
         setSelectedDoc((prev) =>
           prev
             ? {
-                ...prev,
-                invoices: (prev.invoices || []).map((inv) =>
-                  inv.id === updatedInv.id ? updatedInv : inv,
-                ),
-              }
+              ...prev,
+              invoices: (prev.invoices || []).map((inv) =>
+                inv.id === updatedInv.id ? updatedInv : inv,
+              ),
+            }
             : prev,
         );
         fetchQuotations();
@@ -786,16 +853,7 @@ export default function QuotationsPage() {
     "1. 100% Advance payment against Proforma Invoice.\n2. Delivery within 3-5 days via Surface / Air Express.\n3. Standard 1-Year OEM warranty with dedicated engineer support.",
   );
   const [gstRate, setGstRate] = useState(18);
-  const [items, setItems] = useState<QuotationItem[]>([
-    {
-      productId: PRODUCTS[0]?.id,
-      productName: PRODUCTS[0]?.name || "Component 1",
-      productSku: PRODUCTS[0]?.sku || "PRG-001",
-      unitPrice: PRODUCTS[0]?.price || 1000,
-      quantity: 5,
-      discountPct: 5,
-    },
-  ]);
+  const [items, setItems] = useState<QuotationItem[]>([]);
 
   const fetchQuotations = React.useCallback(async () => {
     setLoading(true);
@@ -927,24 +985,130 @@ export default function QuotationsPage() {
           );
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       active = false;
     };
   }, []);
 
-  const handleAddItem = (product: Product) => {
+  const [duplicateInfo, setDuplicateInfo] = useState<{
+    index: number;
+    productName: string;
+    sku: string;
+  } | null>(null);
+  const [editDuplicateInfo, setEditDuplicateInfo] = useState<{
+    index: number;
+    productName: string;
+  } | null>(null);
+  const [highlightedRowIdx, setHighlightedRowIdx] = useState<number | null>(null);
+  const [editHighlightedRowIdx, setEditHighlightedRowIdx] = useState<number | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    tone: "danger" | "primary";
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const focusDuplicateRow = (mode: "create" | "edit", index: number) => {
+    if (mode === "create") {
+      setHighlightedRowIdx(index);
+      setTimeout(() => setHighlightedRowIdx((cur) => (cur === index ? null : cur)), 3000);
+    } else {
+      setEditHighlightedRowIdx(index);
+      setTimeout(() => setEditHighlightedRowIdx((cur) => (cur === index ? null : cur)), 3000);
+    }
+    requestAnimationFrame(() => {
+      const elId =
+        mode === "create" ? `quote-item-row-${index}` : `edit-quote-item-row-${index}`;
+      const row = document.getElementById(elId);
+      if (row) {
+        row.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    });
+  };
+  // Once-per-quotation permission: null = not asked yet, true = include, false = names only
+  const [includeDescriptions, setIncludeDescriptions] = useState<boolean | null>(null);
+  const [descPermissionProduct, setDescPermissionProduct] = useState<Product | null>(null);
+
+  const resolveProductDescription = (product: { id?: string; sku?: string; name?: string; description?: string; shortDescription?: string[] }) => {
+    if (product.description && product.description.trim()) {
+      return product.description.trim();
+    }
+    if (Array.isArray(product.shortDescription) && product.shortDescription.length > 0) {
+      return product.shortDescription.map((s) => s.trim()).filter(Boolean).join(" • ");
+    }
+    const matched = PRODUCTS.find(
+      (p) =>
+        (product.id && p.id === product.id) ||
+        (product.sku && p.sku && p.sku.toLowerCase() === product.sku.toLowerCase()) ||
+        (product.name && p.name.toLowerCase() === product.name.toLowerCase()),
+    );
+    if (!matched) return "";
+    if (matched.description && matched.description.trim()) return matched.description.trim();
+    return "";
+  };
+
+  const commitAddItem = (product: Product, withDescription: boolean) => {
+    const desc = withDescription ? resolveProductDescription(product) : "";
+    setDuplicateInfo(null);
     setItems((prev) => [
       ...prev,
       {
         productId: product.id,
         productName: product.name,
         productSku: product.sku,
+        description: desc,
         unitPrice: product.price,
         quantity: 1,
         discountPct: 0,
       },
     ]);
+  };
+
+  const findProductIndexInList = (
+    list: QuotationItem[],
+    product: { id?: string; sku?: string; name?: string },
+  ) => {
+    const skuNorm = (product.sku || "").trim().toLowerCase();
+    const nameNorm = (product.name || "").trim().toLowerCase();
+    return list.findIndex((item) => {
+      if (product.id && item.productId && item.productId === product.id) return true;
+      if (
+        skuNorm &&
+        skuNorm !== "prg-custom" &&
+        (item.productSku || "").trim().toLowerCase() === skuNorm
+      ) {
+        return true;
+      }
+      if (nameNorm && (item.productName || "").trim().toLowerCase() === nameNorm) return true;
+      return false;
+    });
+  };
+
+  const isProductAlreadyAdded = (product: { id?: string; sku?: string; name?: string }) =>
+    findProductIndexInList(items, product);
+
+  const handleAddItem = (product: Product) => {
+    const existingIdx = isProductAlreadyAdded(product);
+    if (existingIdx !== -1) {
+      setDuplicateInfo({
+        index: existingIdx,
+        productName: product.name,
+        sku: product.sku || "",
+      });
+      focusDuplicateRow("create", existingIdx);
+      return;
+    }
+
+    // Ask once per quotation before adding the first product
+    if (includeDescriptions === null) {
+      setDescPermissionProduct(product);
+      return;
+    }
+
+    commitAddItem(product, includeDescriptions);
   };
 
   const handleRemoveItem = (index: number) => {
@@ -982,7 +1146,7 @@ export default function QuotationsPage() {
           validUntil: new Date(Date.now() + validDays * 86400000).toISOString(),
           taxRate: gstRate,
           shippingCharge: shippingFee,
-          notes,
+          notes: encodeItemDescsMeta(notes, items, includeDescriptions === true),
           terms,
           status: "DRAFT",
           items,
@@ -1034,94 +1198,103 @@ export default function QuotationsPage() {
     }
   };
 
-  const handleConvertToOrder = async (id: string) => {
-    if (
-      !confirm(
-        "Are you sure you want to convert this quotation into an active customer order?",
-      )
-    ) {
-      return;
-    }
-    setConvertingLoading(true);
-    try {
-      const res = await fetch(`/api/admin/quotations/${id}/convert-to-order`, {
-        method: "POST",
-      });
-      const data = await res.json();
-      if (data.success) {
-        alert(`Success! Order #${data.data?.order?.orderNumber} created.`);
-        fetchQuotations();
-        if (selectedDoc?.id === id) {
-          const createdInv = data.data?.invoice as TaxInvoiceRecord | undefined;
-          setSelectedDoc({
-            ...selectedDoc,
-            status: "CONVERTED",
-            invoices: createdInv
-              ? [createdInv, ...(selectedDoc.invoices || [])]
-              : selectedDoc.invoices,
-            order: data.data?.order
-              ? {
-                  ...data.data.order,
-                  invoice: data.data?.invoice || null,
-                }
-              : selectedDoc.order,
+  const handleConvertToOrder = (id: string) => {
+    setConfirmDialog({
+      title: "Convert to customer order?",
+      message:
+        "This quotation will be converted into an active customer order and a tax invoice will be generated.",
+      confirmLabel: "Convert to Order",
+      tone: "primary",
+      onConfirm: async () => {
+        setConvertingLoading(true);
+        try {
+          const res = await fetch(`/api/admin/quotations/${id}/convert-to-order`, {
+            method: "POST",
           });
-          setDocPhase("INVOICE");
+          const data = await res.json();
+          if (data.success) {
+            fetchQuotations();
+            if (selectedDoc?.id === id) {
+              const createdInv = data.data?.invoice as TaxInvoiceRecord | undefined;
+              setSelectedDoc({
+                ...selectedDoc,
+                status: "CONVERTED",
+                invoices: createdInv
+                  ? [createdInv, ...(selectedDoc.invoices || [])]
+                  : selectedDoc.invoices,
+                order: data.data?.order
+                  ? {
+                    ...data.data.order,
+                    invoice: data.data?.invoice || null,
+                  }
+                  : selectedDoc.order,
+              });
+              setDocPhase("INVOICE");
+            }
+          } else {
+            alert(data.message || "Failed to convert to order");
+          }
+        } catch {
+          alert("Network error converting to order");
+        } finally {
+          setConvertingLoading(false);
         }
-      } else {
-        alert(data.message || "Failed to convert to order");
-      }
-    } catch {
-      alert("Network error converting to order");
-    } finally {
-      setConvertingLoading(false);
-    }
+      },
+    });
   };
 
-  const handleDeleteQuotation = async (id: string, quoteNumber: string) => {
-    if (!confirm(`Are you sure you want to delete quotation #${quoteNumber}?`)) {
-      return;
-    }
-    try {
-      const res = await fetch(`/api/admin/quotations/${id}`, {
-        method: "DELETE",
-      });
-      const data = await res.json();
-      if (data.success) {
-        if (selectedDoc?.id === id) {
-          setSelectedDoc(null);
+  const handleDeleteQuotation = (id: string, quoteNumber: string) => {
+    setConfirmDialog({
+      title: `Delete #${quoteNumber}?`,
+      message:
+        "This quotation and its revisions will be permanently removed. This action cannot be undone.",
+      confirmLabel: "Delete",
+      tone: "danger",
+      onConfirm: async () => {
+        try {
+          const res = await fetch(`/api/admin/quotations/${id}`, {
+            method: "DELETE",
+          });
+          const data = await res.json();
+          if (data.success) {
+            if (selectedDoc?.id === id) {
+              setSelectedDoc(null);
+            }
+            fetchQuotations();
+          } else {
+            alert(data.message || "Failed to delete quotation");
+          }
+        } catch {
+          alert("Error deleting quotation");
         }
-        fetchQuotations();
-      } else {
-        alert(data.message || "Failed to delete quotation");
-      }
-    } catch {
-      alert("Error deleting quotation");
-    }
+      },
+    });
   };
 
-  const handleDeleteAllQuotations = async () => {
-    if (
-      !confirm(
-        "Are you sure you want to permanently delete ALL B2B quotations? This action cannot be undone.",
-      )
-    ) {
-      return;
-    }
-    try {
-      const res = await fetch("/api/admin/quotations", {
-        method: "DELETE",
-      });
-      const data = await res.json();
-      if (data.success) {
-        setSelectedDoc(null);
-        fetchQuotations();
-      } else {
-        alert(data.message || "Failed to clear quotations");
-      }
-    } catch {
-      alert("Error clearing quotations");
-    }
+  const handleDeleteAllQuotations = () => {
+    setConfirmDialog({
+      title: "Delete all B2B quotations?",
+      message:
+        "All quotations will be permanently deleted from the database. This action cannot be undone.",
+      confirmLabel: "Delete All",
+      tone: "danger",
+      onConfirm: async () => {
+        try {
+          const res = await fetch("/api/admin/quotations", {
+            method: "DELETE",
+          });
+          const data = await res.json();
+          if (data.success) {
+            setSelectedDoc(null);
+            fetchQuotations();
+          } else {
+            alert(data.message || "Failed to clear quotations");
+          }
+        } catch {
+          alert("Error clearing quotations");
+        }
+      },
+    });
   };
 
   const formSubtotal = items.reduce((sum, item) => {
@@ -1215,23 +1388,65 @@ export default function QuotationsPage() {
       <style>{`
         @page {
           size: A4 portrait;
-          margin: 0;
+          margin: 12mm;
         }
         @media print {
+          html, body {
+            height: auto !important;
+            overflow: visible !important;
+            background: #ffffff !important;
+          }
           body * { visibility: hidden !important; }
           #quotation-print-sheet, #quotation-print-sheet * { visibility: visible !important; }
           #quotation-print-sheet {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 210mm !important;
-            min-height: 297mm !important;
+            position: static !important;
+            display: block !important;
+            width: 100% !important;
             max-width: none !important;
             margin: 0 !important;
-            padding: 12mm !important;
+            padding: 0 !important;
             border: none !important;
             box-shadow: none !important;
             border-radius: 0 !important;
+            overflow: visible !important;
+          }
+          #quotation-print-sheet .a4-sheet {
+            display: block !important;
+            width: 100% !important;
+            min-height: 0 !important;
+            height: auto !important;
+            max-width: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
+            overflow: visible !important;
+            page-break-after: always !important;
+            break-after: page !important;
+          }
+          #quotation-print-sheet .a4-sheet:last-child {
+            page-break-after: auto !important;
+            break-after: auto !important;
+          }
+          #quotation-print-sheet .overflow-x-auto {
+            overflow: visible !important;
+          }
+          #quotation-print-sheet table {
+            width: 100% !important;
+            border-collapse: collapse !important;
+            page-break-inside: auto !important;
+          }
+          #quotation-print-sheet thead {
+            display: table-header-group !important;
+          }
+          #quotation-print-sheet tfoot {
+            display: table-footer-group !important;
+          }
+          #quotation-print-sheet tr,
+          #quotation-print-sheet .print-avoid-break {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
           }
           * {
             -webkit-print-color-adjust: exact !important;
@@ -1254,22 +1469,20 @@ export default function QuotationsPage() {
                     ? "Connecting to live updates"
                     : "Reconnecting to live updates"
               }
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                streamStatus === "live"
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${streamStatus === "live"
                   ? "bg-emerald-50 text-emerald-700 border-emerald-200/80"
                   : streamStatus === "connecting"
                     ? "bg-blue-50 text-blue-700 border-blue-200/80"
                     : "bg-amber-50 text-amber-700 border-amber-200/80"
-              }`}
+                }`}
             >
               <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  streamStatus === "live"
+                className={`w-1.5 h-1.5 rounded-full ${streamStatus === "live"
                     ? "bg-emerald-500 animate-pulse"
                     : streamStatus === "connecting"
                       ? "bg-blue-500 animate-pulse"
                       : "bg-amber-500"
-                }`}
+                  }`}
               />
               {streamStatus === "live"
                 ? "Live"
@@ -1337,11 +1550,10 @@ export default function QuotationsPage() {
             type="button"
             aria-pressed={card.isActive}
             onClick={() => handleKpiSelect(card.id)}
-            className={`px-4 py-3 rounded-xl border transition-all cursor-pointer text-left w-full ${
-              card.isActive
+            className={`px-4 py-3 rounded-xl border transition-all cursor-pointer text-left w-full ${card.isActive
                 ? "bg-slate-50 border-slate-300 shadow-2xs"
                 : "bg-white border-slate-200/80 hover:border-slate-300"
-            }`}
+              }`}
           >
             <span className="text-[11px] font-medium text-slate-500 block">
               {card.label}
@@ -1449,10 +1661,10 @@ export default function QuotationsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="space-y-1.5">
                   <label className="block text-xs font-medium text-slate-700">
-                    Contact Name <span className="text-rose-500">*</span>
+                    Contact Name{" "}
+                    <span className="text-slate-400 font-normal">(Optional)</span>
                   </label>
                   <input
-                    required
                     type="text"
                     value={custName}
                     onChange={(e) => setCustName(e.target.value)}
@@ -1536,131 +1748,42 @@ export default function QuotationsPage() {
 
             {/* Section 2: Line Items */}
             <div className="space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   Line Items
                 </h3>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
-                  <div className="relative w-full sm:w-72">
-                    <div className="flex items-center gap-2 h-8 bg-slate-50 focus-within:bg-white border border-slate-200 focus-within:border-[#003E7E] rounded-lg px-2.5 transition-colors">
-                      <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <input
-                        type="text"
-                        value={catalogQuery}
-                        onFocus={() => setCatalogOpen(true)}
-                        onBlur={() => setTimeout(() => setCatalogOpen(false), 180)}
-                        onChange={(e) => {
-                          setCatalogQuery(e.target.value);
-                          setCatalogOpen(true);
-                        }}
-                        placeholder="Search product by name or SKU..."
-                        className="w-full bg-transparent text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none"
-                      />
-                      {catalogQuery && (
-                        <button
-                          type="button"
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            setCatalogQuery("");
-                          }}
-                          className="text-slate-400 hover:text-slate-600 cursor-pointer"
-                          aria-label="Clear product search"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-
-                    {catalogOpen && (
-                      <div className="absolute right-0 top-full mt-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-lg z-30 overflow-hidden">
-                        <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
-                          {catalogLoading ? (
-                            <div className="px-3 py-3 text-xs text-slate-400 text-center">
-                              Searching catalog...
-                            </div>
-                          ) : catalogResults.length === 0 ? (
-                            <div className="px-3 py-3 text-xs text-slate-400 text-center">
-                              No matching products found.
-                            </div>
-                          ) : (
-                            catalogResults.map((p) => (
-                              <button
-                                key={p.id}
-                                type="button"
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                  handleAddItem({
-                                    id: p.id,
-                                    name: p.name,
-                                    sku: p.sku,
-                                    price: p.price,
-                                  } as Product);
-                                  setCatalogQuery("");
-                                  setCatalogOpen(false);
-                                }}
-                                className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 cursor-pointer transition-colors"
-                              >
-                                <div className="min-w-0">
-                                  <p className="text-xs font-semibold text-slate-800 truncate">
-                                    {p.name}
-                                  </p>
-                                  <p className="text-[10.5px] font-mono text-slate-400">
-                                    {p.sku}
-                                  </p>
-                                </div>
-                                <span className="text-xs font-bold text-slate-900 tabular-nums shrink-0">
-                                  ₹{p.price.toLocaleString("en-IN")}
-                                </span>
-                              </button>
-                            ))
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            setItems((prev) => [
-                              ...prev,
-                              {
-                                productName: catalogQuery.trim() || "Custom Item",
-                                productSku: "PRG-CUSTOM",
-                                unitPrice: 0,
-                                quantity: 1,
-                                discountPct: 0,
-                              },
-                            ]);
-                            setCatalogQuery("");
-                            setCatalogOpen(false);
-                          }}
-                          className="w-full px-3 py-2 text-left text-xs font-semibold text-[#003E7E] bg-slate-50/80 hover:bg-slate-100 border-t border-slate-100 flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>
-                            Add custom item{catalogQuery.trim() ? `: "${catalogQuery.trim()}"` : ""}
-                          </span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  <select
-                    onChange={(e) => {
-                      const found = PRODUCTS.find((p) => p.id === e.target.value);
-                      if (found) handleAddItem(found);
-                      e.target.value = "";
-                    }}
-                    defaultValue=""
-                    className="h-8 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-medium px-3 rounded-lg text-slate-700 focus:outline-none cursor-pointer sm:max-w-[220px]"
-                  >
-                    <option value="" disabled>
-                      + Select from catalog...
-                    </option>
-                    {PRODUCTS.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} (₹{p.price})
-                      </option>
-                    ))}
-                  </select>
+                <div className="flex items-center gap-4">
+                  <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={includeDescriptions === true}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setIncludeDescriptions(checked);
+                        if (checked) {
+                          setItems((prev) =>
+                            prev.map((it) =>
+                              it.description
+                                ? it
+                                : {
+                                  ...it,
+                                  description: resolveProductDescription({
+                                    id: it.productId,
+                                    sku: it.productSku,
+                                    name: it.productName,
+                                  }),
+                                },
+                            ),
+                          );
+                        }
+                      }}
+                      className="w-3.5 h-3.5 rounded border-slate-300 text-[#003E7E] focus:ring-[#003E7E] cursor-pointer"
+                    />
+                    <span>Include descriptions</span>
+                  </label>
+                  <span className="text-[11px] font-medium text-slate-400 tabular-nums">
+                    {items.length} {items.length === 1 ? "item" : "items"}
+                  </span>
                 </div>
               </div>
 
@@ -1684,7 +1807,7 @@ export default function QuotationsPage() {
                           colSpan={7}
                           className="py-6 px-3 text-center text-xs text-slate-400"
                         >
-                          No line items added yet. Search and add a product above.
+                          No line items added yet. Search and add a product below.
                         </td>
                       </tr>
                     ) : items.map((item, idx) => {
@@ -1692,8 +1815,15 @@ export default function QuotationsPage() {
                         item.unitPrice * (1 - item.discountPct / 100);
                       const lineTot = Math.round(discounted * item.quantity * 100) / 100;
                       return (
-                        <tr key={idx} className="bg-white">
-                          <td className="py-2 px-3">
+                        <tr
+                          id={`quote-item-row-${idx}`}
+                          key={idx}
+                          className={`transition-colors duration-300 ${highlightedRowIdx === idx
+                              ? "bg-amber-50/90 ring-2 ring-inset ring-amber-400/70"
+                              : "bg-white"
+                            }`}
+                        >
+                          <td className="py-2 px-3 align-top">
                             <input
                               type="text"
                               value={item.productName}
@@ -1706,6 +1836,21 @@ export default function QuotationsPage() {
                               }
                               className="w-full h-8 bg-slate-50/70 focus:bg-white border border-slate-200 focus:border-[#003E7E] px-2.5 rounded-lg text-xs font-medium text-slate-900 focus:outline-none"
                             />
+                            {includeDescriptions && (
+                              <textarea
+                                rows={2}
+                                value={item.description || ""}
+                                onChange={(e) =>
+                                  handleUpdateItem(
+                                    idx,
+                                    "description",
+                                    e.target.value,
+                                  )
+                                }
+                                placeholder="Optional product description..."
+                                className="w-full mt-1.5 bg-white border border-slate-200/80 focus:border-[#003E7E] px-2.5 py-1.5 rounded-md text-[11px] leading-relaxed text-slate-600 placeholder:text-slate-400 focus:outline-none resize-y"
+                              />
+                            )}
                           </td>
                           <td className="py-2 px-3">
                             <input
@@ -1786,6 +1931,265 @@ export default function QuotationsPage() {
                     })}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Once-per-quotation description permission modal */}
+              {descPermissionProduct && (
+                <div
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[1px] p-4"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="desc-perm-title"
+                >
+                  <div className="w-full max-w-sm bg-white rounded-xl border border-slate-200 shadow-xl p-5 space-y-4">
+                    <div className="space-y-1.5">
+                      <h4
+                        id="desc-perm-title"
+                        className="text-sm font-semibold text-slate-900"
+                      >
+                        Include product descriptions?
+                      </h4>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        Show product descriptions under each line item in this quotation? This applies to all products you add here, and you can toggle it anytime.
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = descPermissionProduct;
+                          setIncludeDescriptions(false);
+                          setDescPermissionProduct(null);
+                          if (target) commitAddItem(target, false);
+                        }}
+                        className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer transition-colors"
+                      >
+                        Names only
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = descPermissionProduct;
+                          setIncludeDescriptions(true);
+                          setDescPermissionProduct(null);
+                          if (target) commitAddItem(target, true);
+                        }}
+                        className="h-8 px-3.5 rounded-lg bg-[#003E7E] hover:bg-[#002E5E] text-xs font-medium text-white cursor-pointer transition-colors"
+                      >
+                        Include descriptions
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Duplicate Product Notice */}
+              {duplicateInfo && items[duplicateInfo.index] && (() => {
+                const existingItem = items[duplicateInfo.index];
+                const currentQty = existingItem.quantity || 1;
+                return (
+                  <div
+                    role="alert"
+                    className="flex items-center justify-between gap-4 px-3.5 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700"
+                  >
+                    <p className="min-w-0 truncate">
+                      <span className="font-medium text-slate-900">
+                        {duplicateInfo.productName}
+                      </span>{" "}
+                      is already on line {duplicateInfo.index + 1} (qty {currentQty}).
+                    </p>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => focusDuplicateRow("create", duplicateInfo.index)}
+                        className="font-medium text-slate-600 hover:text-slate-900 hover:underline cursor-pointer whitespace-nowrap"
+                      >
+                        Show line {duplicateInfo.index + 1}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleUpdateItem(duplicateInfo.index, "quantity", currentQty + 1);
+                          focusDuplicateRow("create", duplicateInfo.index);
+                          setDuplicateInfo(null);
+                        }}
+                        className="font-semibold text-[#003E7E] hover:text-[#002B57] hover:underline cursor-pointer whitespace-nowrap"
+                      >
+                        Increase qty to {currentQty + 1}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDuplicateInfo(null)}
+                        className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                        aria-label="Dismiss"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Add Item Toolbar — Bottom of Line Items */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-slate-50/70 border border-dashed border-slate-300/90 rounded-xl p-2.5 sm:px-3">
+                <div className="relative flex-1 max-w-full sm:max-w-md">
+                  <div className="flex items-center gap-2 h-9 bg-white border border-slate-200 focus-within:border-[#003E7E] focus-within:ring-2 focus-within:ring-blue-500/10 rounded-lg px-3 transition-all shadow-2xs">
+                    <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <input
+                      type="text"
+                      value={catalogQuery}
+                      onFocus={() => setCatalogOpen(true)}
+                      onBlur={() => setTimeout(() => setCatalogOpen(false), 180)}
+                      onChange={(e) => {
+                        setCatalogQuery(e.target.value);
+                        setCatalogOpen(true);
+                      }}
+                      placeholder="Search product by name or SKU to add..."
+                      className="w-full bg-transparent text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none"
+                    />
+                    {catalogQuery && (
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setCatalogQuery("");
+                        }}
+                        className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                        aria-label="Clear product search"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {catalogOpen && (
+                    <div className="absolute left-0 bottom-full mb-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-lg z-30 overflow-hidden">
+                      <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
+                        {catalogLoading ? (
+                          <div className="px-3 py-3 text-xs text-slate-400 text-center">
+                            Searching catalog...
+                          </div>
+                        ) : catalogResults.length === 0 ? (
+                          <div className="px-3 py-3 text-xs text-slate-400 text-center">
+                            No matching products found.
+                          </div>
+                        ) : (
+                          catalogResults.map((p) => {
+                            const alreadyInList = isProductAlreadyAdded(p) !== -1;
+                            return (
+                              <button
+                                key={p.id}
+                                type="button"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  handleAddItem({
+                                    id: p.id,
+                                    name: p.name,
+                                    sku: p.sku,
+                                    price: p.price,
+                                  } as Product);
+                                  setCatalogQuery("");
+                                  setCatalogOpen(false);
+                                }}
+                                className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${alreadyInList ? "bg-amber-50/40 hover:bg-amber-50/70" : "hover:bg-slate-50"
+                                  }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="text-xs font-semibold text-slate-800 truncate">
+                                      {p.name}
+                                    </p>
+                                    {alreadyInList && (
+                                      <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">
+                                        Added
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-[10.5px] font-mono text-slate-400">
+                                    {p.sku}
+                                  </p>
+                                </div>
+                                <span className="text-xs font-bold text-slate-900 tabular-nums shrink-0">
+                                  ₹{p.price.toLocaleString("en-IN")}
+                                </span>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setItems((prev) => [
+                            ...prev,
+                            {
+                              productName: catalogQuery.trim() || "Custom Item",
+                              productSku: "PRG-CUSTOM",
+                              unitPrice: 0,
+                              quantity: 1,
+                              discountPct: 0,
+                            },
+                          ]);
+                          setCatalogQuery("");
+                          setCatalogOpen(false);
+                        }}
+                        className="w-full px-3 py-2 text-left text-xs font-semibold text-[#003E7E] bg-slate-50/80 hover:bg-slate-100 border-t border-slate-100 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>
+                          Add custom item{catalogQuery.trim() ? `: "${catalogQuery.trim()}"` : ""}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                  <select
+                    onChange={(e) => {
+                      const found = PRODUCTS.find((p) => p.id === e.target.value);
+                      if (found) handleAddItem(found);
+                      e.target.value = "";
+                    }}
+                    defaultValue=""
+                    className="h-9 flex-1 sm:flex-none bg-white hover:bg-slate-50 border border-slate-200 text-xs font-medium px-3 rounded-lg text-slate-700 focus:outline-none focus:border-[#003E7E] cursor-pointer sm:w-[210px] shadow-2xs"
+                  >
+                    <option value="" disabled>
+                      + Select from catalog...
+                    </option>
+                    {PRODUCTS.map((p) => {
+                      const alreadyInList = isProductAlreadyAdded(p) !== -1;
+                      return (
+                        <option key={p.id} value={p.id}>
+                          {alreadyInList ? `✓ ${p.name} (Already added)` : `${p.name} (₹${p.price})`}
+                        </option>
+                      );
+                    })}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setItems((prev) => [
+                        ...prev,
+                        {
+                          productName: catalogQuery.trim() || "Custom Item",
+                          productSku: "PRG-CUSTOM",
+                          description: "",
+                          unitPrice: 0,
+                          quantity: 1,
+                          discountPct: 0,
+                        },
+                      ])
+                    }
+                    className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-[#003E7E] inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-2xs transition-colors shrink-0"
+                    title="Add a custom product not in inventory"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Custom Item</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1902,26 +2306,24 @@ export default function QuotationsPage() {
                 {selectedDoc.quoteNumber}
               </span>
               <span
-                className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md ${
-                  selectedDoc.status === "ACCEPTED" || selectedDoc.status === "CONVERTED"
+                className={`inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md ${selectedDoc.status === "ACCEPTED" || selectedDoc.status === "CONVERTED"
                     ? "bg-emerald-50 text-emerald-700"
                     : selectedDoc.status === "SENT"
                       ? "bg-sky-50 text-sky-700"
                       : selectedDoc.status === "REQUESTED" || selectedDoc.status === "NEGOTIATION"
                         ? "bg-amber-50 text-amber-700"
                         : "bg-slate-100 text-slate-700"
-                }`}
+                  }`}
               >
                 <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    selectedDoc.status === "ACCEPTED" || selectedDoc.status === "CONVERTED"
+                  className={`w-1.5 h-1.5 rounded-full ${selectedDoc.status === "ACCEPTED" || selectedDoc.status === "CONVERTED"
                       ? "bg-emerald-500"
                       : selectedDoc.status === "SENT"
                         ? "bg-sky-500"
                         : selectedDoc.status === "REQUESTED" || selectedDoc.status === "NEGOTIATION"
                           ? "bg-amber-500"
                           : "bg-slate-400"
-                  }`}
+                    }`}
                 />
                 {selectedDoc.status === "REQUESTED"
                   ? "New Enquiry"
@@ -1985,8 +2387,8 @@ export default function QuotationsPage() {
                   <span>Generate Proforma</span>
                 </button>
               ) : !["CONVERTED", "REJECTED", "CANCELLED", "EXPIRED"].includes(
-                  selectedDoc.status,
-                ) ? (
+                selectedDoc.status,
+              ) ? (
                 <button
                   type="button"
                   onClick={() => handleConvertToOrder(selectedDoc.id)}
@@ -2124,11 +2526,10 @@ export default function QuotationsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
                   {/* 1. Original Quotation */}
                   <div
-                    className={`p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${
-                      docPhase === "QUOTE"
+                    className={`p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${docPhase === "QUOTE"
                         ? "border-[#003E7E] bg-[#003E7E]/5 ring-1 ring-[#003E7E]/20"
                         : "border-slate-200 bg-white"
-                    }`}
+                      }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-1">
@@ -2196,11 +2597,11 @@ export default function QuotationsPage() {
                       <p className="text-[11px] text-slate-500 truncate">
                         {latestRev?.createdAt
                           ? new Date(latestRev.createdAt).toLocaleDateString(
-                              "en-IN",
-                            )
+                            "en-IN",
+                          )
                           : new Date(selectedDoc.updatedAt || selectedDoc.createdAt).toLocaleDateString(
-                              "en-IN",
-                            )}{" "}
+                            "en-IN",
+                          )}{" "}
                         •{" "}
                         <span className="font-mono font-semibold text-slate-800">
                           ₹
@@ -2227,13 +2628,12 @@ export default function QuotationsPage() {
 
                   {/* 3. Proforma Invoice */}
                   <div
-                    className={`p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${
-                      docPhase === "PROFORMA"
+                    className={`p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${docPhase === "PROFORMA"
                         ? "border-[#003E7E] bg-[#003E7E]/5 ring-1 ring-[#003E7E]/20"
                         : activePi
                           ? "border-slate-200 bg-white"
                           : "border-dashed border-slate-200 bg-slate-50/60"
-                    }`}
+                      }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-1">
@@ -2317,13 +2717,12 @@ export default function QuotationsPage() {
 
                   {/* 4. Tax Invoice */}
                   <div
-                    className={`p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${
-                      docPhase === "INVOICE"
+                    className={`p-3 rounded-xl border transition-all flex flex-col justify-between gap-2 ${docPhase === "INVOICE"
                         ? "border-[#003E7E] bg-[#003E7E]/5 ring-1 ring-[#003E7E]/20"
                         : activeInv
                           ? "border-slate-200 bg-white"
                           : "border-dashed border-slate-200 bg-slate-50/60"
-                    }`}
+                      }`}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-1">
@@ -2680,22 +3079,20 @@ export default function QuotationsPage() {
                             return (
                               <div key={rev.id} className="relative">
                                 <span
-                                  className={`absolute -left-4 top-4 w-3.5 h-3.5 rounded-full border-2 ${
-                                    isSelected
+                                  className={`absolute -left-4 top-4 w-3.5 h-3.5 rounded-full border-2 ${isSelected
                                       ? "bg-[#003E7E] border-white ring-2 ring-[#003E7E]/30"
                                       : rev.isApproved
                                         ? "bg-emerald-500 border-white"
                                         : "bg-slate-300 border-white"
-                                  }`}
+                                    }`}
                                 />
                                 <button
                                   type="button"
                                   onClick={() => setCompareRevA(rev.id)}
-                                  className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
-                                    isSelected
+                                  className={`w-full text-left p-3.5 rounded-xl border transition-all cursor-pointer space-y-1.5 ${isSelected
                                       ? "bg-white border-[#003E7E] ring-1 ring-[#003E7E]/20 shadow-xs"
                                       : "bg-white/80 border-slate-200 hover:border-slate-300 hover:bg-white"
-                                  }`}
+                                    }`}
                                 >
                                   <div className="flex items-center justify-between gap-2">
                                     <div className="flex flex-wrap items-center gap-1.5">
@@ -2732,11 +3129,10 @@ export default function QuotationsPage() {
                                     <div className="flex items-center gap-2">
                                       {delta !== null && Math.abs(delta) > 0.01 && (
                                         <span
-                                          className={`font-mono font-bold text-[10px] px-1.5 py-0.5 rounded ${
-                                            delta > 0
+                                          className={`font-mono font-bold text-[10px] px-1.5 py-0.5 rounded ${delta > 0
                                               ? "bg-amber-50 text-amber-700"
                                               : "bg-emerald-50 text-emerald-700"
-                                          }`}
+                                            }`}
                                         >
                                           {delta > 0 ? "+" : ""}
                                           {fmtCurrency(delta)}
@@ -2833,8 +3229,8 @@ export default function QuotationsPage() {
                                       -
                                       {fmtCurrency(
                                         rev?.discountAmount ??
-                                          snap.discountAmount ??
-                                          0,
+                                        snap.discountAmount ??
+                                        0,
                                       )}
                                     </span>
                                   </div>
@@ -2882,7 +3278,7 @@ export default function QuotationsPage() {
                                 Revision #{selectedRev?.revisionNumber || 1} —{" "}
                                 {String(
                                   selectedSnap.companyName ||
-                                    selectedDoc.companyName,
+                                  selectedDoc.companyName,
                                 )}
                               </h4>
                               <p className="text-[11px] text-slate-500">
@@ -2895,7 +3291,7 @@ export default function QuotationsPage() {
                                 • Attn:{" "}
                                 {String(
                                   selectedSnap.customerName ||
-                                    selectedDoc.customerName,
+                                  selectedDoc.customerName,
                                 )}
                               </p>
                             </div>
@@ -2906,8 +3302,8 @@ export default function QuotationsPage() {
                               <span className="font-mono text-base font-black text-[#003E7E]">
                                 {fmtCurrency(
                                   selectedRev?.grandTotal ??
-                                    selectedSnap.grandTotal ??
-                                    selectedDoc.grandTotal,
+                                  selectedSnap.grandTotal ??
+                                  selectedDoc.grandTotal,
                                 )}
                               </span>
                             </div>
@@ -2934,10 +3330,17 @@ export default function QuotationsPage() {
                                   const lineTotal =
                                     it.total ??
                                     qty *
-                                      (it.unitPrice || 0) *
-                                      (1 - (it.discountPct || 0) / 100);
+                                    (it.unitPrice || 0) *
+                                    (1 - (it.discountPct || 0) / 100);
                                   return (
-                                    <tr key={idx}>
+                                    <tr
+                                      id={`edit-quote-item-row-${idx}`}
+                                      key={idx}
+                                      className={`transition-colors duration-300 ${editHighlightedRowIdx === idx
+                                          ? "bg-amber-50/90 ring-2 ring-inset ring-amber-400/70"
+                                          : "bg-white"
+                                        }`}
+                                    >
                                       <td className="py-2 px-3 font-medium text-slate-900">
                                         {it.productName}
                                       </td>
@@ -2967,8 +3370,8 @@ export default function QuotationsPage() {
                                 <span className="font-mono font-semibold text-slate-900">
                                   {fmtCurrency(
                                     selectedRev?.subtotal ??
-                                      selectedSnap.subtotal ??
-                                      selectedDoc.subtotal,
+                                    selectedSnap.subtotal ??
+                                    selectedDoc.subtotal,
                                   )}
                                 </span>
                               </div>
@@ -2978,8 +3381,8 @@ export default function QuotationsPage() {
                                   -
                                   {fmtCurrency(
                                     selectedRev?.discountAmount ??
-                                      selectedSnap.discountAmount ??
-                                      selectedDoc.discountAmount,
+                                    selectedSnap.discountAmount ??
+                                    selectedDoc.discountAmount,
                                   )}
                                 </span>
                               </div>
@@ -2988,8 +3391,8 @@ export default function QuotationsPage() {
                                 <span className="font-mono font-semibold text-slate-900">
                                   {fmtCurrency(
                                     selectedRev?.taxAmount ??
-                                      selectedSnap.taxAmount ??
-                                      selectedDoc.taxAmount,
+                                    selectedSnap.taxAmount ??
+                                    selectedDoc.taxAmount,
                                   )}
                                 </span>
                               </div>
@@ -2998,8 +3401,8 @@ export default function QuotationsPage() {
                                 <span className="font-mono text-[#003E7E]">
                                   {fmtCurrency(
                                     selectedRev?.grandTotal ??
-                                      selectedSnap.grandTotal ??
-                                      selectedDoc.grandTotal,
+                                    selectedSnap.grandTotal ??
+                                    selectedDoc.grandTotal,
                                   )}
                                 </span>
                               </div>
@@ -3067,10 +3470,10 @@ export default function QuotationsPage() {
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    Contact Person *
+                    Contact Person{" "}
+                    <span className="text-slate-400 font-normal">(Optional)</span>
                   </label>
                   <input
-                    required
                     type="text"
                     value={editForm.customerName}
                     onChange={(e) =>
@@ -3168,56 +3571,9 @@ export default function QuotationsPage() {
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
                     Products, Unit Rates &amp; Discounts
                   </h3>
-                  <div className="flex items-center gap-2">
-                    <select
-                      onChange={(e) => {
-                        const prod = PRODUCTS.find(
-                          (p: Product) => p.id === e.target.value,
-                        );
-                        if (prod) {
-                          setEditItems((prev) => [
-                            ...prev,
-                            {
-                              productId: prod.id,
-                              productName: prod.name,
-                              productSku: prod.sku,
-                              unitPrice: prod.price,
-                              quantity: 1,
-                              discountPct: 0,
-                            },
-                          ]);
-                          e.target.value = "";
-                        }
-                      }}
-                      className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#003E7E]"
-                      defaultValue=""
-                    >
-                      <option value="">+ Add Catalog Product...</option>
-                      {PRODUCTS.map((p: Product) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} (₹{p.price})
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setEditItems((prev) => [
-                          ...prev,
-                          {
-                            productName: "Custom Hardware / Kit",
-                            productSku: "PRG-CUSTOM",
-                            unitPrice: 0,
-                            quantity: 1,
-                            discountPct: 0,
-                          },
-                        ])
-                      }
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
-                    >
-                      + Custom Item
-                    </button>
-                  </div>
+                  <span className="text-[11px] font-medium text-slate-400 tabular-nums">
+                    {editItems.length} {editItems.length === 1 ? "item" : "items"}
+                  </span>
                 </div>
 
                 <div className="border border-slate-200 rounded-xl overflow-x-auto">
@@ -3244,7 +3600,14 @@ export default function QuotationsPage() {
                         const lineTotal =
                           qty * rate * (1 - disc / 100);
                         return (
-                          <tr key={idx}>
+                          <tr
+                            id={`edit-quote-item-row-${idx}`}
+                            key={idx}
+                            className={`transition-colors duration-300 ${editHighlightedRowIdx === idx
+                                ? "bg-amber-50/90 ring-2 ring-inset ring-amber-400/70"
+                                : "bg-white"
+                              }`}
+                          >
                             <td className="p-2">
                               <input
                                 type="text"
@@ -3361,6 +3724,127 @@ export default function QuotationsPage() {
                       })}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Duplicate Product Notice (Edit Form) */}
+                {editDuplicateInfo && editItems[editDuplicateInfo.index] && (() => {
+                  const existingItem = editItems[editDuplicateInfo.index];
+                  const currentQty = existingItem.quantity || 1;
+                  return (
+                    <div
+                      role="alert"
+                      className="flex items-center justify-between gap-4 px-3.5 py-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700"
+                    >
+                      <p className="min-w-0 truncate">
+                        <span className="font-medium text-slate-900">
+                          {editDuplicateInfo.productName}
+                        </span>{" "}
+                        is already on line {editDuplicateInfo.index + 1} (qty {currentQty}).
+                      </p>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => focusDuplicateRow("edit", editDuplicateInfo.index)}
+                          className="font-medium text-slate-600 hover:text-slate-900 hover:underline cursor-pointer whitespace-nowrap"
+                        >
+                          Show line {editDuplicateInfo.index + 1}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const targetIdx = editDuplicateInfo.index;
+                            setEditItems((prev) =>
+                              prev.map((it, i) =>
+                                i === targetIdx
+                                  ? { ...it, quantity: currentQty + 1 }
+                                  : it,
+                              ),
+                            );
+                            focusDuplicateRow("edit", targetIdx);
+                            setEditDuplicateInfo(null);
+                          }}
+                          className="font-semibold text-[#003E7E] hover:text-[#002B57] hover:underline cursor-pointer whitespace-nowrap"
+                        >
+                          Increase qty to {currentQty + 1}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditDuplicateInfo(null)}
+                          className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                          aria-label="Dismiss"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Add Product Toolbar — Bottom of Edit Line Items */}
+                <div className="flex flex-wrap items-center justify-end gap-2 bg-slate-50/70 border border-dashed border-slate-300/90 rounded-xl p-2.5 sm:px-3">
+                  <select
+                    onChange={(e) => {
+                      const prod = PRODUCTS.find(
+                        (p: Product) => p.id === e.target.value,
+                      );
+                      if (prod) {
+                        const existingIdx = findProductIndexInList(editItems, prod);
+                        if (existingIdx !== -1) {
+                          setEditDuplicateInfo({
+                            index: existingIdx,
+                            productName: prod.name,
+                          });
+                          focusDuplicateRow("edit", existingIdx);
+                        } else {
+                          setEditDuplicateInfo(null);
+                          setEditItems((prev) => [
+                            ...prev,
+                            {
+                              productId: prod.id,
+                              productName: prod.name,
+                              productSku: prod.sku,
+                              unitPrice: prod.price,
+                              quantity: 1,
+                              discountPct: 0,
+                            },
+                          ]);
+                        }
+                        e.target.value = "";
+                      }
+                    }}
+                    className="h-9 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg px-3 text-xs font-medium text-[#003E7E] focus:outline-none focus:border-[#003E7E] cursor-pointer shadow-2xs"
+                    defaultValue=""
+                  >
+                    <option value="">+ Add Catalog Product...</option>
+                    {PRODUCTS.map((p: Product) => {
+                      const alreadyInList = findProductIndexInList(editItems, p) !== -1;
+                      return (
+                        <option key={p.id} value={p.id}>
+                          {alreadyInList
+                            ? `✓ ${p.name} (Already added)`
+                            : `${p.name} (₹${p.price})`}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditItems((prev) => [
+                        ...prev,
+                        {
+                          productName: "Custom Hardware / Kit",
+                          productSku: "PRG-CUSTOM",
+                          unitPrice: 0,
+                          quantity: 1,
+                          discountPct: 0,
+                        },
+                      ])
+                    }
+                    className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer shadow-2xs transition-colors"
+                  >
+                    + Custom Item
+                  </button>
                 </div>
               </div>
 
@@ -3516,455 +4000,480 @@ export default function QuotationsPage() {
             const addressLine =
               selectedDoc.shippingAddress || selectedDoc.billingAddress || "";
 
+            // ── Paginate line items cleanly into discrete A4 sheets ──
+            const allItems = selectedDoc.items || [];
+            const estimateRowHeight = (it: QuotationItem) => {
+              const titleText = `${it.productSku ? `[${it.productSku}] ` : ""}${it.productName || ""}`;
+              const titleLines = Math.max(1, Math.ceil(titleText.length / 44));
+              const descText = getItemDescription(it, selectedDoc.notes);
+              const descLines = descText ? Math.ceil(descText.length / 54) : 0;
+              return 18 + titleLines * 17 + (descLines > 0 ? 4 + descLines * 14.5 : 0);
+            };
+
+            const FIRST_PAGE_TABLE_MAX = 560;
+            const NEXT_PAGE_TABLE_MAX = 790;
+            const FOOTER_RESERVE = docPhase === "PROFORMA" ? 280 : 225;
+
+            const pages: Array<{ items: Array<{ item: QuotationItem; globalIdx: number }>; hasFooter: boolean }> = [];
+            let cursor = 0;
+            let pageIndex = 0;
+
+            while (cursor < allItems.length || pages.length === 0) {
+              const isFirst = pageIndex === 0;
+              const pageBudget = isFirst ? FIRST_PAGE_TABLE_MAX : NEXT_PAGE_TABLE_MAX;
+              const chunk: Array<{ item: QuotationItem; globalIdx: number }> = [];
+              let usedHeight = 0;
+
+              while (cursor < allItems.length) {
+                const nextH = estimateRowHeight(allItems[cursor]);
+                if (chunk.length > 0 && usedHeight + nextH > pageBudget) {
+                  break;
+                }
+                chunk.push({ item: allItems[cursor], globalIdx: cursor });
+                usedHeight += nextH;
+                cursor++;
+              }
+
+              const isLastItemsChunk = cursor >= allItems.length;
+              const footerFitsHere = isLastItemsChunk && usedHeight + FOOTER_RESERVE <= pageBudget + 120;
+
+              pages.push({ items: chunk, hasFooter: footerFitsHere });
+
+              if (isLastItemsChunk && !footerFitsHere) {
+                pages.push({ items: [], hasFooter: true });
+              }
+              pageIndex++;
+              if (pageIndex > 50) break;
+            }
+
+            const totalPages = pages.length;
+
             return (
-              <div
-                id="quotation-print-sheet"
-                className="w-full max-w-[210mm] min-h-[297mm] mx-auto bg-white border border-slate-200 shadow-sm p-8 sm:p-[14mm] flex flex-col text-[12px] text-slate-800 leading-[1.45] print:w-[210mm] print:min-h-[297mm] print:max-w-none print:border-0 print:shadow-none print:p-[12mm] print:m-0"
-              >
-                {/* Header */}
-                <div className="border-b border-slate-200 pb-3">
-                  <div className="mb-1">
-                    <PrayogLogo size="md" />
-                  </div>
-                  <div className="text-[11px] text-slate-700 max-w-[460px] uppercase">
-                    {storeMeta.address ||
-                      "PLOT 42, TECH INNOVATION CORRIDOR, MAIN ROAD, RANCHI, JH - 834001"}
-                  </div>
-                  <div className="text-[11px] text-slate-800 font-mono font-semibold">
-                    {storeMeta.phone?.trim().startsWith("+")
-                      ? storeMeta.phone.trim()
-                      : `+91 ${storeMeta.phone || "8709789641"}`}
-                  </div>
-                  <div className="text-[11px] text-slate-900 font-mono font-bold">
-                    GSTIN: 20ALEPH2363L1ZE
-                  </div>
-                </div>
+              <div id="quotation-print-sheet" className="space-y-6 print:space-y-0">
+                {pages.map((pageData, pIdx) => {
+                  const isFirstPage = pIdx === 0;
+                  const isLastPage = pIdx === totalPages - 1;
+                  return (
+                    <div
+                      key={pIdx}
+                      className="a4-sheet w-full max-w-[210mm] min-h-[297mm] mx-auto bg-white border border-slate-200 shadow-sm p-8 sm:p-[14mm] flex flex-col text-[12px] text-slate-800 leading-[1.45]"
+                    >
+                      {isFirstPage ? (
+                        <>
+                          {/* Header */}
+                          <div className="border-b border-slate-200 pb-3">
+                            <div className="mb-1">
+                              <PrayogLogo size="md" />
+                            </div>
+                            <div className="text-[11px] text-slate-700 max-w-[460px] uppercase">
+                              {storeMeta.address ||
+                                "PLOT 42, TECH INNOVATION CORRIDOR, MAIN ROAD, RANCHI, JH - 834001"}
+                            </div>
+                            <div className="text-[11px] text-slate-800 font-mono font-semibold">
+                              {storeMeta.phone?.trim().startsWith("+")
+                                ? storeMeta.phone.trim()
+                                : `+91 ${storeMeta.phone || "8709789641"}`}
+                            </div>
+                            <div className="text-[11px] text-slate-900 font-mono font-bold">
+                              GSTIN: 20ALEPH2363L1ZE
+                            </div>
+                          </div>
 
-                {/* Centered Document Title */}
-                <div className="text-center text-[#0084FF] text-[17px] font-bold my-2.5">
-                  {docTitle}
-                </div>
+                          {/* Centered Document Title */}
+                          <div className="text-center text-[#0084FF] text-[17px] font-bold my-2.5">
+                            {docTitle}
+                          </div>
 
-                {/* Meta Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-3 text-[12px]">
-                  <div>
-                    <div className="font-bold text-slate-900">Bill To</div>
-                    <div className="font-bold text-[14px] text-slate-900">
-                      {selectedDoc.companyName}
-                    </div>
-                    <div className="font-semibold text-slate-800">
-                      Attn: {selectedDoc.customerName}
-                    </div>
-                    {selectedDoc.customerPhone && (
-                      <div className="font-mono">
-                        {selectedDoc.customerPhone}
-                      </div>
-                    )}
-                    {selectedDoc.customerEmail && (
-                      <div className="text-slate-600">
-                        {selectedDoc.customerEmail}
-                      </div>
-                    )}
-                    {selectedDoc.gstin && (
-                      <div className="font-mono">
-                        GSTIN: {selectedDoc.gstin}
-                      </div>
-                    )}
-                    {addressLine && (
-                      <div className="text-slate-600 text-[11px] mt-0.5">
-                        {addressLine}
-                      </div>
-                    )}
-                  </div>
+                          {/* Meta Grid */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-3 text-[12px]">
+                            <div>
+                              <div className="font-bold text-slate-900">Bill To</div>
+                              <div className="font-bold text-[14px] text-slate-900">
+                                {selectedDoc.companyName}
+                              </div>
+                              {selectedDoc.customerName && (
+                                <div className="font-semibold text-slate-800">
+                                  Attn: {selectedDoc.customerName}
+                                </div>
+                              )}
+                              {selectedDoc.customerPhone && (
+                                <div className="font-mono">
+                                  {selectedDoc.customerPhone}
+                                </div>
+                              )}
+                              {selectedDoc.customerEmail && (
+                                <div className="text-slate-600">
+                                  {selectedDoc.customerEmail}
+                                </div>
+                              )}
+                              {selectedDoc.gstin && (
+                                <div className="font-mono">
+                                  GSTIN: {selectedDoc.gstin}
+                                </div>
+                              )}
+                              {addressLine && (
+                                <div className="text-slate-600 text-[11px] mt-0.5">
+                                  {addressLine}
+                                </div>
+                              )}
+                            </div>
 
-                  <div className="sm:text-right space-y-0.5">
-                    <div>
-                      <strong>{docNumberLabel} :</strong>{" "}
-                      <span className="font-mono font-semibold">
-                        {docNumberValue}
-                      </span>
-                    </div>
-                    {docPhase !== "QUOTE" && (
-                      <div>
-                        <strong>Ref Quote :</strong>{" "}
-                        <span className="font-mono">
-                          {selectedDoc.quoteNumber}
-                        </span>
-                      </div>
-                    )}
-                    {docPhase === "INVOICE" &&
-                      selectedDoc.order?.orderNumber && (
-                        <div>
-                          <strong>Order No :</strong>{" "}
-                          <span className="font-mono font-semibold">
-                            {selectedDoc.order.orderNumber}
+                            <div className="sm:text-right space-y-0.5">
+                              <div>
+                                <strong>{docNumberLabel} :</strong>{" "}
+                                <span className="font-mono font-semibold">
+                                  {docNumberValue}
+                                </span>
+                              </div>
+                              {docPhase !== "QUOTE" && (
+                                <div>
+                                  <strong>Ref Quote :</strong>{" "}
+                                  <span className="font-mono">
+                                    {selectedDoc.quoteNumber}
+                                  </span>
+                                </div>
+                              )}
+                              {docPhase === "INVOICE" &&
+                                selectedDoc.order?.orderNumber && (
+                                  <div>
+                                    <strong>Order No :</strong>{" "}
+                                    <span className="font-mono font-semibold">
+                                      {selectedDoc.order.orderNumber}
+                                    </span>
+                                  </div>
+                                )}
+                              <div>
+                                <strong>Created On :</strong>{" "}
+                                <span className="font-mono">{formattedDocDate}</span>
+                              </div>
+                              {docPhase !== "INVOICE" && (
+                                <div>
+                                  <strong>Valid Until :</strong>{" "}
+                                  <span className="font-mono">{formattedValidUntil}</span>
+                                </div>
+                              )}
+                              <div>
+                                <strong>Store :</strong>{" "}
+                                {storeMeta.name || "Ranchi Central Hub"} (
+                                {storeCodeLower.toUpperCase()})
+                              </div>
+                              <div>
+                                <strong>Channel :</strong> B2B Institutional
+                              </div>
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        /* Compact Continuation Header for Page 2+ */
+                        <div className="flex items-center justify-between border-b border-slate-200 pb-2.5 mb-3 text-[11px]">
+                          <div className="flex items-center gap-2.5">
+                            <span className="font-bold text-[#0084FF]">{docTitle}</span>
+                            <span className="text-slate-300">|</span>
+                            <span className="font-mono font-semibold text-slate-700">
+                              {docNumberValue}
+                            </span>
+                            <span className="text-slate-400">•</span>
+                            <span className="text-slate-600 font-medium">
+                              {selectedDoc.companyName}
+                            </span>
+                          </div>
+                          <span className="font-mono text-slate-500">
+                            Page {pIdx + 1} of {totalPages}
                           </span>
                         </div>
                       )}
-                    <div>
-                      <strong>Created On :</strong>{" "}
-                      <span className="font-mono">{formattedDocDate}</span>
-                    </div>
-                    {docPhase !== "INVOICE" && (
-                      <div>
-                        <strong>Valid Until :</strong>{" "}
-                        <span className="font-mono">{formattedValidUntil}</span>
-                      </div>
-                    )}
-                    <div>
-                      <strong>Store :</strong>{" "}
-                      {storeMeta.name || "Ranchi Central Hub"} (
-                      {storeCodeLower.toUpperCase()})
-                    </div>
-                    <div>
-                      <strong>Channel :</strong> B2B Institutional
-                    </div>
-                  </div>
-                </div>
 
-                {/* Items Table */}
-                <div className="overflow-x-auto my-3">
-                  <table className="w-full border-collapse border border-slate-400">
-                    <thead>
-                      <tr className="bg-[#0084FF] text-white text-[11px] font-bold">
-                        <th className="py-1.5 px-2.5 text-center w-9 border-r border-white/25">
-                          #
-                        </th>
-                        <th className="py-1.5 px-2.5 text-left border-r border-white/25">
-                          ITEM NAMES
-                        </th>
-                        <th className="py-1.5 px-2.5 text-center w-20 border-r border-white/25">
-                          QTY
-                        </th>
-                        <th className="py-1.5 px-2.5 text-right w-22 border-r border-white/25">
-                          RATE
-                        </th>
-                        <th className="py-1.5 px-2.5 text-right w-24 border-r border-white/25">
-                          DISC
-                        </th>
-                        <th className="py-1.5 px-2.5 text-right w-24">TOTAL</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {selectedDoc.items?.map((item, idx) => {
-                        const qty = item.quantity || 1;
-                        const lineRaw = item.unitPrice * qty;
-                        const lineTotal = item.total || lineRaw;
-                        const lineDiscAmt = Math.max(0, lineRaw - lineTotal);
-                        const link = getItemProductLink(
-                          item,
-                          selectedDoc.notes,
-                        );
-                        return (
-                          <tr key={idx}>
-                            <td className="py-2 px-2.5 text-center font-mono border-b border-r border-slate-300 align-top">
-                              {idx + 1}
-                            </td>
-                            <td className="py-2 px-2.5 border-b border-r border-slate-300 align-top">
-                              <div>
-                                {item.productSku
-                                  ? `[${item.productSku}] `
-                                  : ""}
-                                {item.productName}
-                              </div>
-                              {link && (
-                                <a
-                                  href={link}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-[10px] text-[#0084FF] hover:underline mt-0.5 print:hidden"
-                                >
-                                  <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                                  <span className="max-w-[240px] truncate">
-                                    {link}
-                                  </span>
-                                </a>
+                      {/* Items Table (only render when page has items) */}
+                      {pageData.items.length > 0 && (
+                        <div className="overflow-x-auto my-3">
+                          <table className="w-full border-collapse border border-slate-400">
+                            <thead>
+                              <tr className="bg-[#0084FF] text-white text-[11px] font-bold">
+                                <th className="py-1.5 px-2.5 text-center w-9 border-r border-white/25">
+                                  #
+                                </th>
+                                <th className="py-1.5 px-2.5 text-left border-r border-white/25">
+                                  ITEM NAMES
+                                </th>
+                                <th className="py-1.5 px-2.5 text-center w-20 border-r border-white/25">
+                                  QTY
+                                </th>
+                                <th className="py-1.5 px-2.5 text-right w-22 border-r border-white/25">
+                                  RATE
+                                </th>
+                                <th className="py-1.5 px-2.5 text-right w-24 border-r border-white/25">
+                                  DISC
+                                </th>
+                                <th className="py-1.5 px-2.5 text-right w-24">TOTAL</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {pageData.items.map(({ item, globalIdx }) => {
+                                const qty = item.quantity || 1;
+                                const lineRaw = item.unitPrice * qty;
+                                const lineTotal = item.total || lineRaw;
+                                const lineDiscAmt = Math.max(0, lineRaw - lineTotal);
+                                const link = getItemProductLink(
+                                  item,
+                                  selectedDoc.notes,
+                                );
+                                return (
+                                  <tr key={globalIdx} className="bg-white">
+                                    <td className="py-2 px-2.5 text-center font-mono border-b border-r border-slate-300 align-top">
+                                      {globalIdx + 1}
+                                    </td>
+                                    <td className="py-2 px-2.5 border-b border-r border-slate-300 align-top">
+                                      <div>
+                                        {item.productSku
+                                          ? `[${item.productSku}] `
+                                          : ""}
+                                        {item.productName}
+                                      </div>
+                                      {(() => {
+                                        const itemDesc = getItemDescription(item, selectedDoc.notes);
+                                        return itemDesc ? (
+                                          <div className="text-[10.5px] text-slate-500 mt-0.5 leading-snug">
+                                            {itemDesc}
+                                          </div>
+                                        ) : null;
+                                      })()}
+                                      {link && (
+                                        <a
+                                          href={link}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 text-[10px] text-[#0084FF] hover:underline mt-0.5 print:hidden"
+                                        >
+                                          <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                          <span className="max-w-[240px] truncate">
+                                            {link}
+                                          </span>
+                                        </a>
+                                      )}
+                                    </td>
+                                    <td className="py-2 px-2.5 text-center font-mono border-b border-r border-slate-300 align-top">
+                                      {qty} NOS
+                                    </td>
+                                    <td className="py-2 px-2.5 text-right font-mono border-b border-r border-slate-300 align-top">
+                                      {item.unitPrice?.toLocaleString("en-IN")}
+                                    </td>
+                                    <td className="py-2 px-2.5 text-right font-mono border-b border-r border-slate-300 align-top">
+                                      <div>
+                                        {lineDiscAmt > 0
+                                          ? lineDiscAmt.toFixed(2)
+                                          : "0.00"}
+                                      </div>
+                                      {(item.discountPct || 0) > 0 && (
+                                        <div className="text-[10px] text-slate-500">
+                                          ({item.discountPct}%)
+                                        </div>
+                                      )}
+                                    </td>
+                                    <td className="py-2 px-2.5 text-right font-mono border-b border-slate-300 align-top">
+                                      {lineTotal.toLocaleString("en-IN")}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                              {isLastPage && (
+                                <tr className="font-bold border-t border-slate-400">
+                                  <td className="py-2 px-2.5 border-r border-slate-300" />
+                                  <td className="py-2 px-2.5 border-r border-slate-300">
+                                    Total
+                                  </td>
+                                  <td className="py-2 px-2.5 text-center font-mono border-r border-slate-300">
+                                    {totalQty}
+                                  </td>
+                                  <td className="py-2 px-2.5 border-r border-slate-300" />
+                                  <td className="py-2 px-2.5 text-right font-mono border-r border-slate-300">
+                                    ₹{discountAmt.toLocaleString("en-IN")}
+                                  </td>
+                                  <td className="py-2 px-2.5 text-right font-mono">
+                                    ₹{itemsSubtotal.toLocaleString("en-IN")}
+                                  </td>
+                                </tr>
                               )}
-                            </td>
-                            <td className="py-2 px-2.5 text-center font-mono border-b border-r border-slate-300 align-top">
-                              {qty} NOS
-                            </td>
-                            <td className="py-2 px-2.5 text-right font-mono border-b border-r border-slate-300 align-top">
-                              {item.unitPrice?.toLocaleString("en-IN")}
-                            </td>
-                            <td className="py-2 px-2.5 text-right font-mono border-b border-r border-slate-300 align-top">
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+
+                      {/* Continued Notice on non-final pages */}
+                      {!isLastPage && (
+                        <div className="mt-auto pt-4 border-t border-slate-200 flex items-center justify-between text-[10.5px] text-slate-500">
+                          <span className="font-medium">
+                            {docNumberValue} • Continued on next page...
+                          </span>
+                          <span className="font-mono font-semibold text-slate-600">
+                            Page {pIdx + 1} of {totalPages}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Bottom Grid + Signature Footer (Final Page Only) */}
+                      {isLastPage && (
+                        <>
+                          {/* Bottom Grid */}
+                          <div className="print-avoid-break grid grid-cols-1 sm:grid-cols-2 gap-6 mt-3 text-[12px]">
+                            <div className="space-y-3">
                               <div>
-                                {lineDiscAmt > 0
-                                  ? lineDiscAmt.toFixed(2)
-                                  : "0.00"}
+                                <div className="font-bold text-slate-900">
+                                  {docPhase === "QUOTE"
+                                    ? "Quotation Amount In Words"
+                                    : docPhase === "PROFORMA"
+                                      ? "Proforma Amount In Words"
+                                      : "Invoice Amount In Words"}
+                                </div>
+                                <div className="text-slate-800 capitalize mt-0.5">
+                                  {amountWords}
+                                </div>
                               </div>
-                              {(item.discountPct || 0) > 0 && (
-                                <div className="text-[10px] text-slate-500">
-                                  ({item.discountPct}%)
+
+                              {docPhase === "PROFORMA" && (
+                                <div className="border border-slate-200 bg-slate-50/70 p-2.5 text-[11px] space-y-1">
+                                  <div className="font-bold text-slate-900">
+                                    Bank Transfer / NEFT / RTGS Details
+                                  </div>
+                                  <div>
+                                    Beneficiary:{" "}
+                                    <strong>{bankDetails.beneficiary}</strong>
+                                  </div>
+                                  {bankDetails.bankName && (
+                                    <div className="text-slate-600">
+                                      Bank: {bankDetails.bankName}
+                                    </div>
+                                  )}
+                                  <div className="font-mono">
+                                    A/C: {bankDetails.accountNumber} • IFSC:{" "}
+                                    {bankDetails.ifsc}
+                                  </div>
+                                  <div className="text-slate-600">
+                                    Remark: Quote{" "}
+                                    <span className="font-mono font-semibold">
+                                      {getProformaNumber(selectedDoc.quoteNumber, selectedDoc)}
+                                    </span>
+                                  </div>
                                 </div>
                               )}
-                            </td>
-                            <td className="py-2 px-2.5 text-right font-mono border-b border-slate-300 align-top">
-                              {lineTotal.toLocaleString("en-IN")}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      <tr className="font-bold border-t border-slate-400">
-                        <td className="py-2 px-2.5 border-r border-slate-300" />
-                        <td className="py-2 px-2.5 border-r border-slate-300">
-                          Total
-                        </td>
-                        <td className="py-2 px-2.5 text-center font-mono border-r border-slate-300">
-                          {totalQty}
-                        </td>
-                        <td className="py-2 px-2.5 border-r border-slate-300" />
-                        <td className="py-2 px-2.5 text-right font-mono border-r border-slate-300">
-                          ₹{discountAmt.toLocaleString("en-IN")}
-                        </td>
-                        <td className="py-2 px-2.5 text-right font-mono">
-                          ₹{itemsSubtotal.toLocaleString("en-IN")}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
 
-                {/* Bottom Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-3 text-[12px]">
-                  <div className="space-y-3">
-                    <div>
-                      <div className="font-bold text-slate-900">
-                        {docPhase === "QUOTE"
-                          ? "Quotation Amount In Words"
-                          : docPhase === "PROFORMA"
-                            ? "Proforma Amount In Words"
-                            : "Invoice Amount In Words"}
-                      </div>
-                      <div className="text-slate-800 capitalize mt-0.5">
-                        {amountWords}
-                      </div>
-                    </div>
-
-                    {docPhase === "PROFORMA" && (
-                      <div className="border border-slate-200 bg-slate-50/70 p-2.5 text-[11px] space-y-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="font-bold text-slate-900">
-                            Bank Transfer / NEFT / RTGS Details
-                          </div>
-                          {!isEditingBank && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setBankDraft(bankDetails);
-                                setIsEditingBank(true);
-                              }}
-                              className="print:hidden inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#003E7E] hover:underline cursor-pointer"
-                            >
-                              <Pencil className="w-3 h-3" />
-                              <span>Edit</span>
-                            </button>
-                          )}
-                        </div>
-
-                        {isEditingBank ? (
-                          <div className="print:hidden space-y-1.5 pt-1">
-                            <input
-                              type="text"
-                              value={bankDraft.beneficiary}
-                              onChange={(e) =>
-                                setBankDraft((prev) => ({
-                                  ...prev,
-                                  beneficiary: e.target.value,
-                                }))
-                              }
-                              placeholder="Beneficiary Name"
-                              className="w-full h-7 px-2 bg-white border border-slate-200 rounded text-[11px] text-slate-900 focus:border-[#003E7E] focus:outline-none"
-                            />
-                            <div className="grid grid-cols-2 gap-1.5">
-                              <input
-                                type="text"
-                                value={bankDraft.accountNumber}
-                                onChange={(e) =>
-                                  setBankDraft((prev) => ({
-                                    ...prev,
-                                    accountNumber: e.target.value,
-                                  }))
-                                }
-                                placeholder="Account Number"
-                                className="w-full h-7 px-2 bg-white border border-slate-200 rounded text-[11px] font-mono text-slate-900 focus:border-[#003E7E] focus:outline-none"
-                              />
-                              <input
-                                type="text"
-                                value={bankDraft.ifsc}
-                                onChange={(e) =>
-                                  setBankDraft((prev) => ({
-                                    ...prev,
-                                    ifsc: e.target.value.toUpperCase(),
-                                  }))
-                                }
-                                placeholder="IFSC Code"
-                                className="w-full h-7 px-2 bg-white border border-slate-200 rounded text-[11px] font-mono text-slate-900 focus:border-[#003E7E] focus:outline-none"
-                              />
+                              {selectedDoc.terms && (
+                                <div className="text-[11px] text-slate-600">
+                                  <div className="font-bold text-slate-900 mb-0.5">
+                                    Terms &amp; Conditions
+                                  </div>
+                                  <div className="whitespace-pre-line leading-relaxed">
+                                    {selectedDoc.terms}
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                            <input
-                              type="text"
-                              value={bankDraft.bankName}
-                              onChange={(e) =>
-                                setBankDraft((prev) => ({
-                                  ...prev,
-                                  bankName: e.target.value,
-                                }))
-                              }
-                              placeholder="Bank & Branch Name (optional)"
-                              className="w-full h-7 px-2 bg-white border border-slate-200 rounded text-[11px] text-slate-900 focus:border-[#003E7E] focus:outline-none"
-                            />
-                            <div className="flex items-center justify-end gap-1.5 pt-0.5">
-                              <button
-                                type="button"
-                                onClick={() => setIsEditingBank(false)}
-                                className="px-2 py-1 rounded border border-slate-200 bg-white text-[10.5px] font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="button"
-                                onClick={handleSaveBankDetails}
-                                className="px-2.5 py-1 rounded bg-[#003E7E] text-white text-[10.5px] font-semibold hover:bg-[#002D5C] cursor-pointer"
-                              >
-                                Save
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <>
+
                             <div>
-                              Beneficiary:{" "}
-                              <strong>{bankDetails.beneficiary}</strong>
-                            </div>
-                            {bankDetails.bankName && (
-                              <div className="text-slate-600">
-                                Bank: {bankDetails.bankName}
+                              <div className="flex justify-between py-0.5">
+                                <span>
+                                  Sub Total{" "}
+                                  <span className="text-[10px] text-slate-500">
+                                    without Tax
+                                  </span>
+                                </span>
+                                <span className="font-mono">
+                                  ₹{selectedDoc.subtotal?.toLocaleString("en-IN")}
+                                </span>
                               </div>
-                            )}
-                            <div className="font-mono">
-                              A/C: {bankDetails.accountNumber} • IFSC:{" "}
-                              {bankDetails.ifsc}
+                              <div className="flex justify-between py-0.5">
+                                <span>Cash Discount</span>
+                                <span className="font-mono">
+                                  ₹{discountAmt.toLocaleString("en-IN")}
+                                  {discountPct > 0 ? ` (${discountPct}%)` : ""}
+                                </span>
+                              </div>
+                              <div className="flex justify-between py-0.5 text-[11px] text-slate-600">
+                                <span>GST ({selectedDoc.taxRate || 18}%)</span>
+                                <span className="font-mono">
+                                  ₹{selectedDoc.taxAmount?.toLocaleString("en-IN")}
+                                </span>
+                              </div>
+                              {docPhase === "INVOICE" && (
+                                <div className="flex justify-between py-0.5 text-[10px] text-slate-500">
+                                  <span>
+                                    CGST {(selectedDoc.taxRate || 18) / 2}% + SGST{" "}
+                                    {(selectedDoc.taxRate || 18) / 2}%
+                                  </span>
+                                  <span className="font-mono">
+                                    ₹
+                                    {Math.round(
+                                      (selectedDoc.taxAmount || 0) / 2,
+                                    ).toLocaleString("en-IN")}{" "}
+                                    + ₹
+                                    {Math.round(
+                                      (selectedDoc.taxAmount || 0) / 2,
+                                    ).toLocaleString("en-IN")}
+                                  </span>
+                                </div>
+                              )}
+                              {selectedDoc.shippingCharge > 0 && (
+                                <div className="flex justify-between py-0.5">
+                                  <span>Shipping &amp; Delivery</span>
+                                  <span className="font-mono">
+                                    ₹
+                                    {selectedDoc.shippingCharge?.toLocaleString("en-IN")}
+                                  </span>
+                                </div>
+                              )}
+                              <div className="flex justify-between pt-1.5 text-[14px] font-black text-slate-950">
+                                <span>TOTAL AMOUNT</span>
+                                <span className="font-mono">
+                                  ₹{selectedDoc.grandTotal?.toLocaleString("en-IN")}
+                                </span>
+                              </div>
+                              {docPhase === "INVOICE" && (
+                                <div className="mt-6 text-right text-[11px]">
+                                  <div className="font-bold text-slate-900">
+                                    For Prayog India
+                                  </div>
+                                  <div className="text-slate-600 mt-4">
+                                    Authorized Signatory
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                            <div className="text-slate-600">
-                              Remark: Quote{" "}
-                              <span className="font-mono font-semibold">
-                                {getProformaNumber(selectedDoc.quoteNumber, selectedDoc)}
-                              </span>
+                          </div>
+
+                          {/* A4 Bottom Footer */}
+                          <div className="print-avoid-break mt-auto pt-6 border-t border-slate-200 flex items-end justify-between text-[10.5px] text-slate-500">
+                            <div>
+                              <div className="font-semibold text-slate-700">
+                                Prayog India — {storeMeta.name || "Ranchi Central Hub"}
+                              </div>
+                              <div>
+                                This is a computer-generated{" "}
+                                {docPhase === "QUOTE"
+                                  ? "quotation"
+                                  : docPhase === "PROFORMA"
+                                    ? "proforma invoice"
+                                    : "tax invoice"}
+                                .
+                              </div>
                             </div>
-                          </>
-                        )}
-                      </div>
-                    )}
-
-                    {selectedDoc.terms && (
-                      <div className="text-[11px] text-slate-600">
-                        <div className="font-bold text-slate-900 mb-0.5">
-                          Terms &amp; Conditions
-                        </div>
-                        <div className="whitespace-pre-line leading-relaxed">
-                          {selectedDoc.terms}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between py-0.5">
-                      <span>
-                        Sub Total{" "}
-                        <span className="text-[10px] text-slate-500">
-                          without Tax
-                        </span>
-                      </span>
-                      <span className="font-mono">
-                        ₹{selectedDoc.subtotal?.toLocaleString("en-IN")}
-                      </span>
+                            <div className="text-right">
+                              <div className="font-bold text-slate-800">
+                                For Prayog India
+                              </div>
+                              <div className="mt-6 text-slate-500">
+                                Authorized Signatory
+                              </div>
+                              {totalPages > 1 && (
+                                <div className="mt-1 text-[9.5px] font-mono text-slate-400">
+                                  Page {pIdx + 1} of {totalPages}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </>
+                      )}
                     </div>
-                    <div className="flex justify-between py-0.5">
-                      <span>Cash Discount</span>
-                      <span className="font-mono">
-                        ₹{discountAmt.toLocaleString("en-IN")}
-                        {discountPct > 0 ? ` (${discountPct}%)` : ""}
-                      </span>
-                    </div>
-                    <div className="flex justify-between py-0.5 text-[11px] text-slate-600">
-                      <span>GST ({selectedDoc.taxRate || 18}%)</span>
-                      <span className="font-mono">
-                        ₹{selectedDoc.taxAmount?.toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                    {docPhase === "INVOICE" && (
-                      <div className="flex justify-between py-0.5 text-[10px] text-slate-500">
-                        <span>
-                          CGST {(selectedDoc.taxRate || 18) / 2}% + SGST{" "}
-                          {(selectedDoc.taxRate || 18) / 2}%
-                        </span>
-                        <span className="font-mono">
-                          ₹
-                          {Math.round(
-                            (selectedDoc.taxAmount || 0) / 2,
-                          ).toLocaleString("en-IN")}{" "}
-                          + ₹
-                          {Math.round(
-                            (selectedDoc.taxAmount || 0) / 2,
-                          ).toLocaleString("en-IN")}
-                        </span>
-                      </div>
-                    )}
-                    {selectedDoc.shippingCharge > 0 && (
-                      <div className="flex justify-between py-0.5">
-                        <span>Shipping &amp; Delivery</span>
-                        <span className="font-mono">
-                          ₹
-                          {selectedDoc.shippingCharge?.toLocaleString("en-IN")}
-                        </span>
-                      </div>
-                    )}
-                    <div className="flex justify-between pt-1.5 text-[14px] font-black text-slate-950">
-                      <span>TOTAL AMOUNT</span>
-                      <span className="font-mono">
-                        ₹{selectedDoc.grandTotal?.toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                    {docPhase === "INVOICE" && (
-                      <div className="mt-6 text-right text-[11px]">
-                        <div className="font-bold text-slate-900">
-                          For Prayog India
-                        </div>
-                        <div className="text-slate-600 mt-4">
-                          Authorized Signatory
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* A4 Bottom Footer */}
-                <div className="mt-auto pt-6 border-t border-slate-200 flex items-end justify-between text-[10.5px] text-slate-500">
-                  <div>
-                    <div className="font-semibold text-slate-700">
-                      Prayog India — {storeMeta.name || "Ranchi Central Hub"}
-                    </div>
-                    <div>
-                      This is a computer-generated{" "}
-                      {docPhase === "QUOTE"
-                        ? "quotation"
-                        : docPhase === "PROFORMA"
-                          ? "proforma invoice"
-                          : "tax invoice"}
-                      .
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-bold text-slate-800">
-                      For Prayog India
-                    </div>
-                    <div className="mt-6 text-slate-500">
-                      Authorized Signatory
-                    </div>
-                  </div>
-                </div>
+                  );
+                })}
               </div>
             );
           })()}
@@ -3988,9 +4497,8 @@ export default function QuotationsPage() {
                     key={tab.id}
                     type="button"
                     onClick={() => setStatusFilter(tab.id)}
-                    className={`relative py-3 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors flex items-center gap-1.5 ${
-                      active ? "text-slate-900" : "text-slate-500 hover:text-slate-800"
-                    }`}
+                    className={`relative py-3 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors flex items-center gap-1.5 ${active ? "text-slate-900" : "text-slate-500 hover:text-slate-800"
+                      }`}
                   >
                     <span>{tab.label}</span>
                     <span className="text-[10.5px] text-slate-400 tabular-nums">
@@ -4103,8 +4611,8 @@ export default function QuotationsPage() {
                       doc.status === "REQUESTED"
                         ? "New Enquiry"
                         : doc.status
-                            .toLowerCase()
-                            .replace(/\b\w/g, (c) => c.toUpperCase());
+                          .toLowerCase()
+                          .replace(/\b\w/g, (c) => c.toUpperCase());
 
                     return (
                       <tr
@@ -4127,6 +4635,11 @@ export default function QuotationsPage() {
                           </div>
                           <div className="text-[11px] text-slate-500 truncate mt-0.5">
                             {doc.customerName} · {doc.customerPhone}
+                            {doc.salesExecutive?.name && (
+                              <span className="ml-1.5 text-blue-700 font-medium">
+                                · By {doc.salesExecutive.name}
+                              </span>
+                            )}
                           </div>
                         </td>
 
@@ -4178,6 +4691,65 @@ export default function QuotationsPage() {
                 </tbody>
               </table>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* In-App Confirmation Modal */}
+      {confirmDialog && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[1px] p-4 print:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-dialog-title"
+          onClick={() => {
+            if (!confirmBusy) setConfirmDialog(null);
+          }}
+        >
+          <div
+            className="w-full max-w-sm bg-white rounded-xl border border-slate-200 shadow-xl p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-1.5">
+              <h3
+                id="confirm-dialog-title"
+                className="text-sm font-semibold text-slate-900"
+              >
+                {confirmDialog.title}
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {confirmDialog.message}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => setConfirmDialog(null)}
+                className="h-8 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 disabled:opacity-50 cursor-pointer transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={async () => {
+                  setConfirmBusy(true);
+                  try {
+                    await confirmDialog.onConfirm();
+                  } finally {
+                    setConfirmBusy(false);
+                    setConfirmDialog(null);
+                  }
+                }}
+                className={`h-8 px-3.5 rounded-lg text-xs font-medium text-white disabled:opacity-60 cursor-pointer transition-colors ${confirmDialog.tone === "danger"
+                    ? "bg-rose-600 hover:bg-rose-700"
+                    : "bg-[#003E7E] hover:bg-[#002E5E]"
+                  }`}
+              >
+                {confirmBusy ? "Please wait..." : confirmDialog.confirmLabel}
+              </button>
+            </div>
           </div>
         </div>
       )}

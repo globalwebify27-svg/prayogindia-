@@ -33,7 +33,6 @@ import {
   TrendingUp,
   TrendingDown,
   Download,
-  MoreVertical,
   Box,
   IndianRupee,
   Users,
@@ -156,6 +155,145 @@ export default function AdminProductsPage() {
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState<"All" | "Active" | "Drafts" | "Archived">("All");
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
+
+  // Inline & Bulk Stock Editing
+  const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({});
+  const [savingBulkStock, setSavingBulkStock] = useState(false);
+  const [stockFeedback, setStockFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
+  const dirtyStockEntries = useMemo(() => {
+    return Object.entries(stockDrafts)
+      .map(([productId, rawValue]) => {
+        const product = products.find((item) => item.id === productId);
+        if (!product) return null;
+        const trimmed = rawValue.trim();
+        if (trimmed === "") return null;
+        const parsed = Number.parseInt(trimmed, 10);
+        if (!Number.isFinite(parsed) || parsed < 0) return null;
+        const currentStock = product.stock ?? 0;
+        if (parsed === currentStock) return null;
+        return {
+          product,
+          nextStock: parsed,
+          previousStock: currentStock,
+        };
+      })
+      .filter(
+        (
+          entry,
+        ): entry is {
+          product: ProductItemRow;
+          nextStock: number;
+          previousStock: number;
+        } => entry !== null,
+      );
+  }, [stockDrafts, products]);
+
+  const handleStockDraftChange = (productId: string, rawValue: string) => {
+    const cleaned = rawValue.replace(/[^0-9]/g, "");
+    if (stockFeedback) setStockFeedback(null);
+    setStockDrafts((prev) => {
+      const product = products.find((item) => item.id === productId);
+      const currentStock = product?.stock ?? 0;
+      if (cleaned !== "" && Number.parseInt(cleaned, 10) === currentStock) {
+        if (!(productId in prev)) return prev;
+        const next = { ...prev };
+        delete next[productId];
+        return next;
+      }
+      return { ...prev, [productId]: cleaned };
+    });
+  };
+
+  const handleRevertStockRow = (productId: string) => {
+    setStockDrafts((prev) => {
+      if (!(productId in prev)) return prev;
+      const next = { ...prev };
+      delete next[productId];
+      return next;
+    });
+  };
+
+  const handleDiscardStockDrafts = () => {
+    setStockDrafts({});
+    setStockFeedback(null);
+  };
+
+  const handleSaveBulkStock = async () => {
+    if (dirtyStockEntries.length === 0 || savingBulkStock) return;
+    setSavingBulkStock(true);
+    setStockFeedback(null);
+
+    const results = await Promise.all(
+      dirtyStockEntries.map(async ({ product, nextStock }) => {
+        try {
+          const targetId = product.id || product.slug || product.sku;
+          const res = await fetch(`/api/admin/products/${targetId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              stock: nextStock,
+              inStock: nextStock > 0,
+            }),
+          });
+          if (!res.ok) {
+            return { id: product.id, ok: false as const, nextStock };
+          }
+          return { id: product.id, ok: true as const, nextStock };
+        } catch {
+          return { id: product.id, ok: false as const, nextStock };
+        }
+      }),
+    );
+
+    const succeededMap = new Map<string, number>();
+    const failedIds: string[] = [];
+    for (const r of results) {
+      if (r.ok) {
+        succeededMap.set(r.id, r.nextStock);
+      } else {
+        failedIds.push(r.id);
+      }
+    }
+
+    if (succeededMap.size > 0) {
+      setProducts((prev) =>
+        prev.map((item) => {
+          const updatedStock = succeededMap.get(item.id);
+          if (updatedStock === undefined) return item;
+          return {
+            ...item,
+            stock: updatedStock,
+            inStock: updatedStock > 0,
+          };
+        }),
+      );
+      setStockDrafts((prev) => {
+        const next = { ...prev };
+        for (const id of succeededMap.keys()) {
+          delete next[id];
+        }
+        return next;
+      });
+    }
+
+    if (failedIds.length > 0) {
+      setStockFeedback({
+        type: "error",
+        message: `Saved ${succeededMap.size} product${succeededMap.size === 1 ? "" : "s"}. Failed to update ${failedIds.length} product${failedIds.length === 1 ? "" : "s"}. Please retry.`,
+      });
+    } else {
+      setStockFeedback({
+        type: "success",
+        message: `Updated stock for ${succeededMap.size} product${succeededMap.size === 1 ? "" : "s"}.`,
+      });
+    }
+
+    setSavingBulkStock(false);
+  };
 
   // Selection handlers
   const toggleSelectProduct = (id: string) => {
@@ -1678,13 +1816,6 @@ export default function AdminProductsPage() {
                 TOTAL PRODUCTS
               </span>
             </div>
-            <button
-              type="button"
-              className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition-colors cursor-pointer"
-              aria-label="Options"
-            >
-              <MoreVertical className="w-4 h-4" />
-            </button>
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2.5">
             {products.length > 50 ? products.length.toLocaleString() : "1,248"}
@@ -1709,13 +1840,6 @@ export default function AdminProductsPage() {
                 TOTAL REVENUE
               </span>
             </div>
-            <button
-              type="button"
-              className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition-colors cursor-pointer"
-              aria-label="Options"
-            >
-              <MoreVertical className="w-4 h-4" />
-            </button>
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2.5">
             ₹84,320
@@ -1740,13 +1864,6 @@ export default function AdminProductsPage() {
                 TOTAL ORDERS
               </span>
             </div>
-            <button
-              type="button"
-              className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition-colors cursor-pointer"
-              aria-label="Options"
-            >
-              <MoreVertical className="w-4 h-4" />
-            </button>
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2.5">
             142
@@ -1771,13 +1888,6 @@ export default function AdminProductsPage() {
                 CUSTOMERS
               </span>
             </div>
-            <button
-              type="button"
-              className="text-slate-400 hover:text-slate-600 p-1 rounded-lg transition-colors cursor-pointer"
-              aria-label="Options"
-            >
-              <MoreVertical className="w-4 h-4" />
-            </button>
           </div>
           <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2.5">
             3,240
@@ -1945,7 +2055,7 @@ export default function AdminProductsPage() {
                     statusBadge = (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#FEF5E7] text-[#FA8C16] border border-[#FFE7BA]">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#FA8C16]" />
-                        out Stock
+                        Out of Stock
                       </span>
                     );
                   } else if (isInactive) {
@@ -2024,8 +2134,63 @@ export default function AdminProductsPage() {
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4 font-semibold text-slate-700 text-xs">
-                        {(p.stock ?? 25).toLocaleString()}
+                      <td className="py-3.5 px-4">
+                        {(() => {
+                          const currentStock = p.stock ?? 0;
+                          const draftValue = stockDrafts[p.id];
+                          const isEditingStock = draftValue !== undefined;
+                          const parsedDraft =
+                            isEditingStock && draftValue.trim() !== ""
+                              ? Number.parseInt(draftValue, 10)
+                              : currentStock;
+                          const isDirty =
+                            isEditingStock &&
+                            draftValue.trim() !== "" &&
+                            Number.isFinite(parsedDraft) &&
+                            parsedDraft !== currentStock;
+                          return (
+                            <div className="flex flex-col items-start gap-0.5">
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                aria-label={`Stock for ${p.name}`}
+                                value={isEditingStock ? draftValue : String(currentStock)}
+                                onChange={(e) =>
+                                  handleStockDraftChange(p.id, e.target.value)
+                                }
+                                onBlur={() => {
+                                  if (
+                                    stockDrafts[p.id] !== undefined &&
+                                    stockDrafts[p.id].trim() === ""
+                                  ) {
+                                    handleRevertStockRow(p.id);
+                                  }
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" && dirtyStockEntries.length > 0) {
+                                    e.preventDefault();
+                                    handleSaveBulkStock();
+                                  } else if (e.key === "Escape") {
+                                    e.preventDefault();
+                                    handleRevertStockRow(p.id);
+                                    e.currentTarget.blur();
+                                  }
+                                }}
+                                disabled={savingBulkStock}
+                                className={`w-20 px-2.5 py-1 text-xs font-semibold tabular-nums rounded-lg border transition-colors focus:outline-none focus:ring-2 ${
+                                  isDirty
+                                    ? "bg-amber-50/70 border-amber-400 text-amber-900 focus:ring-amber-200 focus:border-amber-500"
+                                    : "bg-white border-slate-200 text-slate-700 hover:border-slate-300 focus:ring-blue-100 focus:border-[#2563EB]"
+                                } disabled:opacity-60`}
+                              />
+                              {isDirty && (
+                                <span className="text-[10px] font-medium text-amber-700 pl-0.5 tabular-nums">
+                                  was {currentStock.toLocaleString()}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       <td className="py-3.5 px-4">{statusBadge}</td>
@@ -2189,6 +2354,75 @@ export default function AdminProductsPage() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Sticky Bulk Stock Save Bar */}
+      {(dirtyStockEntries.length > 0 || stockFeedback) && (
+        <div className="sticky bottom-4 z-30 flex justify-center pointer-events-none px-4">
+          <div
+            className={`pointer-events-auto flex flex-wrap items-center gap-3 px-4 py-2.5 rounded-xl border shadow-lg transition-all ${
+              stockFeedback && dirtyStockEntries.length === 0
+                ? stockFeedback.type === "success"
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                  : "bg-red-50 border-red-200 text-red-800"
+                : "bg-slate-900 border-slate-800 text-white"
+            }`}
+          >
+            {dirtyStockEntries.length > 0 ? (
+              <>
+                <span className="text-xs font-medium">
+                  <span className="font-semibold tabular-nums">
+                    {dirtyStockEntries.length}
+                  </span>{" "}
+                  product{dirtyStockEntries.length === 1 ? "" : "s"} with unsaved
+                  stock changes
+                </span>
+                <div className="flex items-center gap-2 ml-1">
+                  <button
+                    type="button"
+                    onClick={handleDiscardStockDrafts}
+                    disabled={savingBulkStock}
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    Discard
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveBulkStock}
+                    disabled={savingBulkStock}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[#2563EB] hover:bg-blue-500 text-white transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {savingBulkStock && (
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    )}
+                    Save Stock ({dirtyStockEntries.length})
+                  </button>
+                </div>
+              </>
+            ) : (
+              stockFeedback && (
+                <>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium">
+                    {stockFeedback.type === "success" ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                    )}
+                    {stockFeedback.message}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setStockFeedback(null)}
+                    aria-label="Dismiss stock message"
+                    className="p-1 rounded-md hover:bg-black/5 transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              )
+            )}
+          </div>
         </div>
       )}
 

@@ -183,10 +183,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     >
       {/* ── Top: Product Image with Smooth Hover Swap & Floating Action Icons ── */}
       <div className="relative aspect-[1/0.88] sm:aspect-square w-full flex items-center justify-center overflow-hidden bg-white border-b border-slate-100">
-        {/* Discount Badge in Top-Left (if discount > 5%) */}
-        {discountPercent > 5 && (
+        {/* Discount Badge in Top-Left (if in stock & discount > 5%) */}
+        {isInStock && discountPercent > 5 && (
           <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-20 bg-[#FF3B30] text-white text-[9px] sm:text-[10px] font-extrabold px-1 sm:px-1.5 py-0.5 rounded-sm sm:rounded-lg shadow-xs pointer-events-none">
             {discountPercent}%
+          </div>
+        )}
+
+        {/* Out of Stock Badge in Top-Left */}
+        {!isInStock && (
+          <div className="absolute top-2 left-2 z-20 bg-[#F07171] text-white text-[10px] sm:text-[11px] font-bold px-2.5 sm:px-3 py-1 rounded-full shadow-xs whitespace-nowrap pointer-events-none">
+            Out of Stock
           </div>
         )}
 
@@ -304,7 +311,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               alt={product.name}
               fill
               sizes="(max-width: 640px) 180px, 280px"
-              className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+              className={cn(
+                "object-cover group-hover:scale-105 transition-transform duration-500 ease-out",
+                !isInStock && "opacity-70 grayscale-[25%]"
+              )}
             />
           </div>
 
@@ -319,7 +329,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 alt={`${product.name} alternate view`}
                 fill
                 sizes="(max-width: 640px) 180px, 280px"
-                className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                className={cn(
+                "object-cover group-hover:scale-105 transition-transform duration-500 ease-out",
+                !isInStock && "opacity-70 grayscale-[25%]"
+              )}
               />
             </div>
           )}
@@ -356,11 +369,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
           {/* Deal Tag / Stock Advisory Slot */}
           <div className="min-h-[18px] flex items-center pt-0.5">
-            {discountPercent > 10 ? (
+            {!isInStock ? (
+              <span className="bg-rose-50 text-rose-700 border border-rose-200/80 text-[8.5px] sm:text-[9.5px] font-bold px-1.5 py-0.5 rounded-sm tracking-tight uppercase inline-flex items-center gap-1 leading-tight">
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                Out of Stock
+              </span>
+            ) : discountPercent > 10 ? (
               <span className="bg-[#CC0C39] text-white text-[8px] sm:text-[9.5px] font-black px-1.5 py-0.2 sm:py-0.5 rounded-xs tracking-tight uppercase inline-block leading-tight">
                 Limited time deal
               </span>
-            ) : isInStock && availableStock <= 5 ? (
+            ) : availableStock <= 5 ? (
               <span className="text-[9px] sm:text-[10px] font-bold text-rose-600 tracking-tight block">
                 Only {availableStock} left in stock
               </span>

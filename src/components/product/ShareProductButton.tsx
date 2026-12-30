@@ -67,7 +67,7 @@ export function openProductWhatsAppShare({
     `*${product.name}*`,
     `SKU: ${effectiveSku}`,
     priceLine,
-    product.inStock ? "Availability: In Stock" : "Availability: Restocking Soon",
+    product.inStock ? "Availability: In Stock" : "Availability: Out of Stock",
   ];
 
   if (summaryLines.length > 0) {
