@@ -104,13 +104,130 @@ export default function AdminOrdersPage() {
   // Printable Thermal Shipping Label Preview Modal State
   const [selectedOrderForLabel, setSelectedOrderForLabel] = useState<AdminOrderRecord | null>(null);
 
+  // Manual AWB / Courier Editor State (inside Order Detail Modal)
+  const [isEditingAwb, setIsEditingAwb] = useState(false);
+  const [awbDraft, setAwbDraft] = useState("");
+  const [courierDraft, setCourierDraft] = useState("Delhivery Surface");
+  const [trackingUrlDraft, setTrackingUrlDraft] = useState("");
+  const [savingAwb, setSavingAwb] = useState(false);
+  const [awbFeedback, setAwbFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
+  useEffect(() => {
+    setIsEditingAwb(false);
+    setAwbFeedback(null);
+  }, [selectedOrderForShipping?.id]);
+
+  const openAwbEditor = (ord: AdminOrderRecord) => {
+    const existingAwb =
+      ord.shipment?.trackingNumber ||
+      ord.trackingNumber ||
+      ord.awbNumber ||
+      "";
+    const isPlaceholder =
+      !existingAwb ||
+      existingAwb.toUpperCase() === "PENDING AWB" ||
+      existingAwb === "Counter Handover" ||
+      existingAwb === "LOCAL-FLEET-RCH";
+    setAwbDraft(isPlaceholder ? "" : existingAwb);
+    setCourierDraft(
+      ord.shipment?.courierName ||
+        ord.courierProvider ||
+        (ord.freightMode === "Air Freight" ? "Bluedart Air" : "Delhivery Surface"),
+    );
+    setTrackingUrlDraft(
+      ((ord.shipment as { trackingUrl?: string | null } | undefined)?.trackingUrl) || "",
+    );
+    setAwbFeedback(null);
+    setIsEditingAwb(true);
+  };
+
+  const handleSaveManualAwb = async (
+    ord: AdminOrderRecord,
+    openLabelAfterSave = false,
+  ) => {
+    const cleanAwb = awbDraft.trim();
+    const cleanCourier = courierDraft.trim() || "Delhivery Surface";
+    const cleanUrl = trackingUrlDraft.trim();
+
+    if (!cleanAwb) {
+      setAwbFeedback({
+        type: "error",
+        message: "Please enter a valid AWB / tracking number.",
+      });
+      return;
+    }
+
+    setSavingAwb(true);
+    setAwbFeedback(null);
+    try {
+      const targetId = ord.id || ord.orderNumber;
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(String(targetId))}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          trackingNumber: cleanAwb,
+          courierName: cleanCourier,
+          trackingUrl: cleanUrl || null,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || json?.success === false) {
+        setAwbFeedback({
+          type: "error",
+          message: json?.message || "Failed to save AWB. Please try again.",
+        });
+        setSavingAwb(false);
+        return;
+      }
+
+      const nextShipment = json?.data?.shipment || {
+        ...(ord.shipment || {}),
+        courierName: cleanCourier,
+        trackingNumber: cleanAwb,
+      };
+
+      const updatedOrder: AdminOrderRecord = {
+        ...ord,
+        awbNumber: cleanAwb,
+        trackingNumber: cleanAwb,
+        courierProvider: cleanCourier,
+        shipment: nextShipment,
+      };
+
+      setOrders((prev) =>
+        prev.map((item) => (item.id === ord.id ? updatedOrder : item)),
+      );
+      setSelectedOrderForShipping(updatedOrder);
+      setIsEditingAwb(false);
+      setAwbFeedback({
+        type: "success",
+        message: `AWB saved (${cleanAwb}).`,
+      });
+
+      if (openLabelAfterSave) {
+        setSelectedOrderForLabel(updatedOrder);
+      }
+    } catch {
+      setAwbFeedback({
+        type: "error",
+        message: "Network error while saving AWB.",
+      });
+    } finally {
+      setSavingAwb(false);
+    }
+  };
+
   const handlePrintShippingLabel = (ord: AdminOrderRecord) => {
     if (!ord) return;
-    const ordAwb =
+    const ordAwb = String(
       ord.awbNumber ||
-      ord.trackingNumber ||
-      ord.shipment?.trackingNumber ||
-      `DEL-${String(ord.orderNumber || "8585").replace(/\D/g, "").slice(-8) || "88221199"}IN`;
+        ord.trackingNumber ||
+        ord.shipment?.trackingNumber ||
+        `DEL-${String(ord.orderNumber || "8585").replace(/\D/g, "").slice(-8) || "88221199"}IN`,
+    ).toUpperCase();
     const customerName = ord.user?.name || ord.customerName || "Customer";
     const rawPhone = String(ord.user?.phone || ord.customerPhone || "");
     const customerPhoneDigits = rawPhone.replace(/\D/g, "");
@@ -122,18 +239,66 @@ export default function AdminOrdersPage() {
       formatCustomerAddress(ord.shippingAddress) ||
       ord.shippingAddress ||
       "In-Store Counter Pickup";
+    const pinMatch = cleanAddress.match(/\b([1-9][0-9]{5})\b/);
+    const destinationPin = pinMatch ? pinMatch[1] : "";
     const payMethodLower = (ord.paymentMethod || "").toLowerCase();
     const isCod = payMethodLower.includes("cod");
     const totalAmount = Number(ord.totalAmount || 0);
-    const weight = ord.weightGm ? `${ord.weightGm}g` : "750g";
+    const weightGm = Number(ord.weightGm || 500);
+    const weightDisplay = weightGm >= 1000 ? `${(weightGm / 1000).toFixed(2)} kg` : `${weightGm} g`;
     const courier =
       ord.courierProvider ||
       (ord.freightMode === "Air Freight" ? "Bluedart Air" : "Delhivery Surface");
-    const orderDate = ord.date || "Recent Order";
+    const modeLabel =
+      courier.toLowerCase().includes("air") || ord.freightMode === "Air Freight"
+        ? "AIR EXPRESS"
+        : "SURFACE";
+    const orderDate = ord.date || new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    const orderItems = Array.isArray(ord.items) ? ord.items : [];
+    const totalQty = orderItems.reduce((sum, it) => sum + Number(it.quantity || 1), 0) || 1;
+    const esc = (s: unknown) =>
+      String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    // Generate crisp deterministic vector barcode from AWB string
+    let cursorX = 6;
+    const barsSvg: string[] = [];
+    const barcodeSource = `*${ordAwb}*`;
+    for (let i = 0; i < barcodeSource.length * 4 && cursorX < 284; i++) {
+      const ch = barcodeSource.charCodeAt(Math.floor(i / 4) % barcodeSource.length) || 65;
+      const w = ((ch >> (i % 4)) & 1) === 1 ? 3 : 1.5;
+      const gap = ((ch + i * 3) % 3) === 0 ? 2.5 : 1.5;
+      barsSvg.push(`<rect x="${cursorX.toFixed(1)}" y="0" width="${w}" height="46" fill="#000"/>`);
+      cursorX += w + gap;
+    }
+
+    const itemRowsHtml =
+      orderItems.length > 0
+        ? orderItems
+            .slice(0, 6)
+            .map((it) => {
+              const name = esc(it.productName || it.name || "Item");
+              const sku = it.productSku || it.sku ? ` <span class="sku">[${esc(it.productSku || it.sku)}]</span>` : "";
+              const qty = Number(it.quantity || 1);
+              const price = Number(it.price || 0) * qty;
+              return `<tr>
+                <td class="item-name">${name}${sku}</td>
+                <td class="c">${qty}</td>
+                <td class="r">${price > 0 ? `₹${price.toLocaleString("en-IN")}` : "—"}</td>
+              </tr>`;
+            })
+            .join("") +
+          (orderItems.length > 6
+            ? `<tr><td colspan="3" class="more-items">+ ${orderItems.length - 6} more item(s)</td></tr>`
+            : "")
+        : `<tr><td class="item-name">Order Items (${totalQty})</td><td class="c">${totalQty}</td><td class="r">₹${totalAmount.toLocaleString("en-IN")}</td></tr>`;
 
     if (typeof window === "undefined") return;
 
-    const printWindow = window.open("", "_blank", "width=600,height=800");
+    const printWindow = window.open("", "_blank", "width=620,height=840");
     if (!printWindow) {
       window.print();
       return;
@@ -143,7 +308,8 @@ export default function AdminOrdersPage() {
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Shipping Label - #${ord.orderNumber}</title>
+          <meta charset="utf-8" />
+          <title>Shipping Label - #${esc(ord.orderNumber)}</title>
           <style>
             @page {
               size: 4in 6in;
@@ -153,195 +319,201 @@ export default function AdminOrdersPage() {
               box-sizing: border-box;
               margin: 0;
               padding: 0;
-              font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
             }
             body {
               width: 4in;
               height: 6in;
-              padding: 12px;
+              padding: 8px;
               background: #fff;
               color: #000;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
             }
-            .label-box {
+            .label {
               border: 2px solid #000;
               height: 100%;
               display: flex;
               flex-direction: column;
               justify-content: space-between;
-              padding: 10px;
             }
+            .row-border { border-bottom: 1.5px solid #000; }
             .header {
               display: flex;
               justify-content: space-between;
               align-items: center;
+              padding: 8px 10px;
               border-bottom: 2px solid #000;
-              padding-bottom: 6px;
             }
-            .brand {
-              font-size: 15px;
-              font-weight: 900;
-              letter-spacing: 0.5px;
+            .brand { font-size: 14px; font-weight: 900; letter-spacing: 0.4px; line-height: 1.1; }
+            .brand-sub { font-size: 7.5px; font-weight: 700; letter-spacing: 0.6px; color: #333; margin-top: 1px; }
+            .carrier-box { text-align: right; }
+            .carrier-name { font-size: 11px; font-weight: 900; text-transform: uppercase; line-height: 1.1; }
+            .carrier-mode { display: inline-block; margin-top: 2px; font-size: 7.5px; font-weight: 800; letter-spacing: 0.8px; border: 1px solid #000; padding: 1px 4px; }
+            .routing-strip {
+              display: grid;
+              grid-template-columns: 1.25fr 1fr;
+              border-bottom: 2px solid #000;
             }
-            .carrier {
-              font-size: 11px;
-              font-weight: 800;
+            .pay-cell {
+              padding: 6px 10px;
+              border-right: 1.5px solid #000;
+              display: flex;
+              flex-direction: column;
+              justify-content: center;
+              background: ${isCod ? "#fff" : "#000"};
+              color: ${isCod ? "#000" : "#fff"};
+            }
+            .pay-label { font-size: 12px; font-weight: 900; letter-spacing: 0.6px; line-height: 1.1; }
+            .pay-sub { font-size: 9px; font-weight: 700; margin-top: 1px; opacity: 0.95; }
+            .meta-cell {
+              padding: 5px 10px;
+              display: flex;
+              flex-direction: column;
+              justify-content: center;
               text-align: right;
+              font-size: 9px;
+              line-height: 1.3;
             }
-            .barcode-section {
+            .pin-code { font-size: 15px; font-weight: 900; font-family: monospace; letter-spacing: 1px; line-height: 1.05; }
+            .barcode-block {
+              padding: 8px 10px 7px;
               text-align: center;
-              padding: 8px 0;
               border-bottom: 2px solid #000;
             }
-            .barcode-svg {
-              width: 78%;
-              height: 42px;
-            }
-            .awb-text {
-              font-family: monospace;
-              font-size: 12px;
-              font-weight: 800;
-              letter-spacing: 1.5px;
-              margin-top: 3px;
-            }
-            .address-section {
-              border-bottom: 2px solid #000;
-              padding: 8px 0;
-              font-size: 11px;
+            .barcode-block svg { width: 92%; height: 46px; display: block; margin: 0 auto; }
+            .awb-text { font-family: monospace; font-size: 12px; font-weight: 900; letter-spacing: 1.6px; margin-top: 4px; }
+            .address-block {
+              padding: 8px 10px;
+              border-bottom: 1.5px solid #000;
+              font-size: 10.5px;
               line-height: 1.35;
             }
-            .section-title {
-              font-size: 9px;
-              font-weight: 900;
-              text-transform: uppercase;
-              letter-spacing: 0.5px;
-              margin-bottom: 2px;
-            }
-            .name {
-              font-size: 13px;
-              font-weight: 800;
-            }
-            .details-grid {
+            .sec-label { font-size: 7.5px; font-weight: 900; letter-spacing: 0.8px; text-transform: uppercase; color: #333; margin-bottom: 2px; }
+            .cust-name { font-size: 13px; font-weight: 900; text-transform: uppercase; line-height: 1.15; margin-bottom: 2px; }
+            .cust-phone { font-family: monospace; font-size: 10.5px; font-weight: 800; margin-top: 3px; }
+            .info-grid {
               display: grid;
-              grid-template-columns: 1fr 1fr;
-              border-bottom: 2px solid #000;
-              padding: 6px 0;
-              font-size: 10px;
+              grid-template-columns: repeat(3, 1fr);
+              border-bottom: 1.5px solid #000;
+              font-size: 9px;
             }
-            .payment-box {
-              border: 2px solid #000;
-              padding: 6px;
-              text-align: center;
-              margin-top: 6px;
-              background: #f8f8f8;
-            }
-            .payment-type {
-              font-size: 13px;
-              font-weight: 900;
-            }
-            .collect-amount {
-              font-size: 15px;
-              font-weight: 900;
-              margin-top: 2px;
-            }
-            .return-address {
-              font-size: 8.5px;
-              color: #444;
+            .info-cell { padding: 5px 8px; border-right: 1px solid #000; }
+            .info-cell:last-child { border-right: none; }
+            .info-k { font-size: 7px; font-weight: 800; text-transform: uppercase; color: #444; letter-spacing: 0.4px; }
+            .info-v { font-size: 9.5px; font-weight: 800; font-family: monospace; margin-top: 1px; }
+            .items-block { padding: 6px 10px; flex: 1; }
+            table { width: 100%; border-collapse: collapse; font-size: 8.5px; }
+            th { text-align: left; font-size: 7.5px; font-weight: 900; text-transform: uppercase; border-bottom: 1.5px solid #000; padding: 2px 0 3px; letter-spacing: 0.4px; }
+            td { padding: 3px 0; border-bottom: 1px dashed #bbb; vertical-align: top; }
+            td.c, th.c { text-align: center; width: 32px; }
+            td.r, th.r { text-align: right; width: 58px; font-family: monospace; font-weight: 700; }
+            .item-name { font-weight: 700; padding-right: 6px; line-height: 1.25; }
+            .sku { font-family: monospace; font-weight: 600; color: #444; font-size: 7.5px; }
+            .more-items { font-style: italic; color: #555; border-bottom: none; padding-top: 3px; }
+            .seller-block {
+              border-top: 2px solid #000;
+              padding: 6px 10px;
+              font-size: 8px;
               line-height: 1.3;
-              margin-top: 6px;
-              border-top: 1px dashed #666;
-              padding-top: 4px;
+              background: #fafafa;
+            }
+            .footer-bar {
+              border-top: 1.5px solid #000;
+              padding: 4px 10px;
+              display: flex;
+              justify-content: space-between;
+              font-size: 7.5px;
+              font-weight: 800;
+              letter-spacing: 0.5px;
+              text-transform: uppercase;
             }
           </style>
         </head>
         <body>
-          <div class="label-box">
+          <div class="label">
             <div>
               <div class="header">
                 <div>
                   <div class="brand">PRAYOG INDIA</div>
-                  <div style="font-size: 8px; font-weight: 600;">HARDWARE & ROBOTICS DISPATCH HUB</div>
+                  <div class="brand-sub">MECHATRONICS PVT. LTD.</div>
                 </div>
-                <div class="carrier">
-                  <div>${courier.toUpperCase()}</div>
-                  <div style="font-size: 8.5px; font-weight: 700;">STANDARD DISPATCH</div>
-                </div>
-              </div>
-
-              <div class="barcode-section">
-                <svg class="barcode-svg" viewBox="0 0 200 40">
-                  <rect x="5" y="0" width="3" height="40" fill="#000"/>
-                  <rect x="11" y="0" width="2" height="40" fill="#000"/>
-                  <rect x="16" y="0" width="4" height="40" fill="#000"/>
-                  <rect x="23" y="0" width="1" height="40" fill="#000"/>
-                  <rect x="27" y="0" width="5" height="40" fill="#000"/>
-                  <rect x="35" y="0" width="2" height="40" fill="#000"/>
-                  <rect x="40" y="0" width="4" height="40" fill="#000"/>
-                  <rect x="47" y="0" width="2" height="40" fill="#000"/>
-                  <rect x="52" y="0" width="5" height="40" fill="#000"/>
-                  <rect x="60" y="0" width="3" height="40" fill="#000"/>
-                  <rect x="66" y="0" width="2" height="40" fill="#000"/>
-                  <rect x="71" y="0" width="4" height="40" fill="#000"/>
-                  <rect x="78" y="0" width="1" height="40" fill="#000"/>
-                  <rect x="82" y="0" width="5" height="40" fill="#000"/>
-                  <rect x="90" y="0" width="2" height="40" fill="#000"/>
-                  <rect x="95" y="0" width="4" height="40" fill="#000"/>
-                  <rect x="102" y="0" width="3" height="40" fill="#000"/>
-                  <rect x="108" y="0" width="2" height="40" fill="#000"/>
-                  <rect x="113" y="0" width="5" height="40" fill="#000"/>
-                  <rect x="121" y="0" width="2" height="40" fill="#000"/>
-                  <rect x="126" y="0" width="4" height="40" fill="#000"/>
-                  <rect x="133" y="0" width="1" height="40" fill="#000"/>
-                  <rect x="137" y="0" width="5" height="40" fill="#000"/>
-                  <rect x="145" y="0" width="2" height="40" fill="#000"/>
-                  <rect x="150" y="0" width="4" height="40" fill="#000"/>
-                  <rect x="157" y="0" width="3" height="40" fill="#000"/>
-                  <rect x="163" y="0" width="2" height="40" fill="#000"/>
-                  <rect x="168" y="0" width="5" height="40" fill="#000"/>
-                  <rect x="176" y="0" width="2" height="40" fill="#000"/>
-                  <rect x="181" y="0" width="4" height="40" fill="#000"/>
-                  <rect x="188" y="0" width="2" height="40" fill="#000"/>
-                  <rect x="193" y="0" width="3" height="40" fill="#000"/>
-                </svg>
-                <div class="awb-text">AWB: ${ordAwb}</div>
-              </div>
-
-              <div class="address-section">
-                <div class="section-title">DELIVER TO (RECIPIENT):</div>
-                <div class="name">${customerName.toUpperCase()}</div>
-                <div>${cleanAddress}</div>
-                <div style="font-weight: 700; margin-top: 3px;">TEL: ${customerPhone}</div>
-              </div>
-
-              <div class="details-grid">
-                <div>
-                  <div><strong>Order #:</strong> ${ord.orderNumber}</div>
-                  <div><strong>Date:</strong> ${orderDate}</div>
-                </div>
-                <div style="text-align: right;">
-                  <div><strong>Weight:</strong> ${weight}</div>
-                  <div><strong>Items:</strong> ${Array.isArray(ord.items) ? ord.items.length : 1} Pcs</div>
+                <div class="carrier-box">
+                  <div class="carrier-name">${esc(courier)}</div>
+                  <span class="carrier-mode">${esc(modeLabel)}</span>
                 </div>
               </div>
 
-              <div class="payment-box">
-                <div class="payment-type">
-                  ${isCod ? "CASH ON DELIVERY (COD)" : "PREPAID - DO NOT COLLECT CASH"}
+              <div class="routing-strip">
+                <div class="pay-cell">
+                  <div class="pay-label">${isCod ? "COD" : "PREPAID"}</div>
+                  <div class="pay-sub">${isCod ? `COLLECT ₹${totalAmount.toLocaleString("en-IN")}` : "DO NOT COLLECT CASH"}</div>
                 </div>
-                <div class="collect-amount">
-                  ${isCod ? `COLLECT: ₹${totalAmount.toLocaleString("en-IN")}` : `VALUE: ₹${totalAmount.toLocaleString("en-IN")}`}
+                <div class="meta-cell">
+                  ${destinationPin ? `<div class="pin-code">${esc(destinationPin)}</div>` : ""}
+                  <div><strong>WT:</strong> ${esc(weightDisplay)} &nbsp;|&nbsp; <strong>QTY:</strong> ${totalQty}</div>
+                </div>
+              </div>
+
+              <div class="barcode-block">
+                <svg viewBox="0 0 290 46" preserveAspectRatio="none">${barsSvg.join("")}</svg>
+                <div class="awb-text">${esc(ordAwb)}</div>
+              </div>
+
+              <div class="address-block">
+                <div class="sec-label">Deliver To</div>
+                <div class="cust-name">${esc(customerName)}</div>
+                <div>${esc(cleanAddress)}</div>
+                <div class="cust-phone">PH: ${esc(customerPhone)}</div>
+              </div>
+
+              <div class="info-grid">
+                <div class="info-cell">
+                  <div class="info-k">Order ID</div>
+                  <div class="info-v">#${esc(ord.orderNumber)}</div>
+                </div>
+                <div class="info-cell">
+                  <div class="info-k">Order Date</div>
+                  <div class="info-v">${esc(orderDate)}</div>
+                </div>
+                <div class="info-cell">
+                  <div class="info-k">Declared Value</div>
+                  <div class="info-v">₹${totalAmount.toLocaleString("en-IN")}</div>
                 </div>
               </div>
             </div>
 
-            <div class="return-address">
-              <strong>RETURN TO IF UNDELIVERED:</strong><br/>
-              Prayog India Logistics Desk, Main Road, Ranchi, Jharkhand - 834001<br/>
-              GSTIN: 20AAGCP1234F1Z8 | Contact: +91 87097 89641
+            <div class="items-block">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Item / SKU</th>
+                    <th class="c">Qty</th>
+                    <th class="r">Amt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${itemRowsHtml}
+                </tbody>
+              </table>
+            </div>
+
+            <div>
+              <div class="seller-block">
+                <div class="sec-label" style="margin-bottom:1px;">Ship From / Return If Undelivered</div>
+                <strong>Prayog India Mechatronics Pvt. Ltd.</strong><br/>
+                Plot 42, Tech Innovation Corridor, Main Road, Ranchi, JH - 834001<br/>
+                Ph: +91 98765 43210 &nbsp;|&nbsp; GSTIN: 20ALEPH2363L1ZE
+              </div>
+              <div class="footer-bar">
+                <span>Handle With Care • Electronics</span>
+                <span>4×6 Thermal Label</span>
+              </div>
             </div>
           </div>
           <script>
             window.onload = function() {
-              window.print();
+              setTimeout(function() { window.print(); }, 150);
             };
           </script>
         </body>
@@ -1810,6 +1982,20 @@ export default function AdminOrdersPage() {
                     <span className="text-[11px] font-mono text-slate-600 font-semibold">
                       AWB: <strong className="text-slate-900">{ordAwb}</strong>
                     </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        isEditingAwb ? setIsEditingAwb(false) : openAwbEditor(ord)
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold border border-slate-300 bg-white text-slate-700 hover:text-slate-900 hover:border-slate-400 transition-colors cursor-pointer"
+                    >
+                      <Edit className="w-3 h-3" />
+                      <span>
+                        {!ordAwb || ordAwb.toUpperCase() === "PENDING AWB"
+                          ? "Add AWB"
+                          : "Edit AWB"}
+                      </span>
+                    </button>
                     <span className="text-slate-300 hidden sm:inline">•</span>
                     <span className="text-[11px] text-slate-500 font-medium">
                       {ord.freightMode === "Air Freight" ? "Express Air" : "Surface Cargo"} ({ord.weightGm || "750"}g)
@@ -1830,6 +2016,123 @@ export default function AdminOrdersPage() {
                     </button>
                   </div>
                 </div>
+
+                {/* Inline Manual AWB Entry Bar */}
+                {isEditingAwb && (
+                  <div className="bg-slate-50/70 border-b border-slate-200/80 px-3.5 sm:px-5 py-3 space-y-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                          AWB / Tracking Number *
+                        </label>
+                        <input
+                          type="text"
+                          value={awbDraft}
+                          onChange={(e) => {
+                            setAwbDraft(e.target.value);
+                            if (awbFeedback) setAwbFeedback(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleSaveManualAwb(ord, false);
+                            } else if (e.key === "Escape") {
+                              setIsEditingAwb(false);
+                            }
+                          }}
+                          placeholder="e.g. DEL1234567890"
+                          className="w-full px-2.5 py-1.5 text-xs font-mono font-semibold bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-[#2563EB]"
+                          autoFocus
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                          Courier Provider
+                        </label>
+                        <input
+                          type="text"
+                          list="prayog-courier-options"
+                          value={courierDraft}
+                          onChange={(e) => setCourierDraft(e.target.value)}
+                          placeholder="Delhivery Surface"
+                          className="w-full px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-[#2563EB]"
+                        />
+                        <datalist id="prayog-courier-options">
+                          <option value="Delhivery Surface" />
+                          <option value="Delhivery Air" />
+                          <option value="Bluedart Air" />
+                          <option value="DTDC" />
+                          <option value="India Post" />
+                          <option value="Ecom Express" />
+                          <option value="XpressBees" />
+                          <option value="Shadowfax" />
+                          <option value="Shiprocket" />
+                        </datalist>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                          Tracking URL (Optional)
+                        </label>
+                        <input
+                          type="url"
+                          value={trackingUrlDraft}
+                          onChange={(e) => setTrackingUrlDraft(e.target.value)}
+                          placeholder="https://www.delhivery.com/track/..."
+                          className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-[#2563EB]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-[11px] font-medium">
+                        {awbFeedback?.type === "error" && (
+                          <span className="text-red-600">{awbFeedback.message}</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 ml-auto">
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingAwb(false)}
+                          disabled={savingAwb}
+                          className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveManualAwb(ord, false)}
+                          disabled={savingAwb}
+                          className="px-3 py-1.5 text-xs font-semibold bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {savingAwb ? "Saving..." : "Save AWB"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveManualAwb(ord, true)}
+                          disabled={savingAwb}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-black text-white rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <Printer className="w-3.5 h-3.5 text-[#00AEEF]" />
+                          <span>{savingAwb ? "Saving..." : "Save & Print Label"}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {!isEditingAwb && awbFeedback?.type === "success" && (
+                  <div className="bg-emerald-50 border-b border-emerald-200/80 px-3.5 sm:px-5 py-1.5 flex items-center justify-between text-[11px] font-medium text-emerald-800">
+                    <span>{awbFeedback.message}</span>
+                    <button
+                      type="button"
+                      onClick={() => setAwbFeedback(null)}
+                      className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                      aria-label="Dismiss AWB confirmation"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
 
                 {/* 4 Connected Segments inside the Single Div */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
@@ -2587,11 +2890,12 @@ export default function AdminOrdersPage() {
       {/* 6. Printable Shipping Label Preview Modal */}
       {selectedOrderForLabel && (() => {
         const ord = selectedOrderForLabel;
-        const ordAwb =
+        const ordAwb = String(
           ord.awbNumber ||
-          ord.trackingNumber ||
-          ord.shipment?.trackingNumber ||
-          `DEL-${String(ord.orderNumber || "8585").replace(/\D/g, "").slice(-8) || "88221199"}IN`;
+            ord.trackingNumber ||
+            ord.shipment?.trackingNumber ||
+            `DEL-${String(ord.orderNumber || "8585").replace(/\D/g, "").slice(-8) || "88221199"}IN`,
+        ).toUpperCase();
         const customerName = ord.user?.name || ord.customerName || "Customer";
         const rawPhone = String(ord.user?.phone || ord.customerPhone || "");
         const customerPhoneDigits = rawPhone.replace(/\D/g, "");
@@ -2603,13 +2907,25 @@ export default function AdminOrdersPage() {
           formatCustomerAddress(ord.shippingAddress) ||
           ord.shippingAddress ||
           "In-Store Counter Pickup";
+        const pinMatch = cleanAddress.match(/\b([1-9][0-9]{5})\b/);
+        const destinationPin = pinMatch ? pinMatch[1] : "";
         const payMethodLower = (ord.paymentMethod || "").toLowerCase();
         const isCod = payMethodLower.includes("cod");
         const totalAmount = Number(ord.totalAmount || 0);
-        const weight = ord.weightGm ? `${ord.weightGm}g` : "750g";
+        const weightGm = Number(ord.weightGm || 500);
+        const weightDisplay =
+          weightGm >= 1000 ? `${(weightGm / 1000).toFixed(2)} kg` : `${weightGm} g`;
         const courier =
           ord.courierProvider ||
           (ord.freightMode === "Air Freight" ? "Bluedart Air" : "Delhivery Surface");
+        const modeLabel =
+          courier.toLowerCase().includes("air") || ord.freightMode === "Air Freight"
+            ? "AIR EXPRESS"
+            : "SURFACE";
+        const orderDate = ord.date || "Today";
+        const orderItems = Array.isArray(ord.items) ? ord.items : [];
+        const totalQty =
+          orderItems.reduce((sum, it) => sum + Number(it.quantity || 1), 0) || 1;
 
         const shiprocketLabelUrl = (
           ord.shipment as { labelUrl?: string } | undefined
@@ -2618,53 +2934,266 @@ export default function AdminOrdersPage() {
           typeof shiprocketLabelUrl === "string" &&
           /^https?:\/\//i.test(shiprocketLabelUrl);
 
+        // Build deterministic barcode bars matching the printed label
+        let bx = 6;
+        const previewBars: { x: number; w: number }[] = [];
+        const bSrc = `*${ordAwb}*`;
+        for (let i = 0; i < bSrc.length * 4 && bx < 284; i++) {
+          const ch = bSrc.charCodeAt(Math.floor(i / 4) % bSrc.length) || 65;
+          const w = ((ch >> (i % 4)) & 1) === 1 ? 3 : 1.5;
+          const gap = ((ch + i * 3) % 3) === 0 ? 2.5 : 1.5;
+          previewBars.push({ x: bx, w });
+          bx += w + gap;
+        }
+
         return (
           <div className="fixed inset-0 z-70 overflow-hidden flex items-center justify-center p-4">
             <div
               onClick={() => setSelectedOrderForLabel(null)}
               className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
             />
-            <div className="relative max-w-sm w-full bg-white rounded-2xl p-5 shadow-2xl z-10 space-y-3 text-xs">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900">
-                  Shiprocket Shipping Label
-                </h3>
+            <div className="relative max-w-[440px] w-full bg-white rounded-2xl shadow-2xl z-10 overflow-hidden text-xs max-h-[92vh] flex flex-col">
+              {/* Modal Header */}
+              <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between shrink-0">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Shipping Label Preview
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    4×6 in thermal dispatch label • #{ord.orderNumber}
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setSelectedOrderForLabel(null)}
-                  className="p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors"
                   aria-label="Close"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-slate-600 leading-relaxed">
-                Shipping labels are generated directly by <strong>Shiprocket</strong> (not locally).
-              </p>
-              {hasRealLabelUrl ? (
-                <a
-                  href={shiprocketLabelUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
-                >
-                  <Printer className="w-4 h-4" />
-                  <span>Open Shiprocket Label PDF</span>
-                </a>
-              ) : (
-                <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-3 text-[11px]">
-                  No Shiprocket label PDF is attached to order{" "}
-                  <strong className="font-mono">{ord.orderNumber}</strong> yet.
-                  Generate/assign the shipment in Shiprocket and sync to download the official label here.
+
+              {/* Label Preview Mat */}
+              <div className="p-4 sm:p-5 bg-slate-100/90 overflow-y-auto flex-1">
+                <div className="bg-white border-2 border-black text-black shadow-md mx-auto">
+                  {/* Carrier Header */}
+                  <div className="flex items-center justify-between px-3 py-2.5 border-b-2 border-black">
+                    <div>
+                      <div className="text-[14px] font-black tracking-wide leading-tight">
+                        PRAYOG INDIA
+                      </div>
+                      <div className="text-[8px] font-bold tracking-wider text-neutral-600 uppercase">
+                        Mechatronics Pvt. Ltd.
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[11px] font-black uppercase leading-tight">
+                        {courier}
+                      </div>
+                      <span className="inline-block mt-0.5 px-1.5 py-[1px] border border-black text-[7.5px] font-extrabold tracking-widest">
+                        {modeLabel}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Payment & Routing Strip */}
+                  <div className="grid grid-cols-[1.25fr_1fr] border-b-2 border-black">
+                    <div
+                      className={`px-3 py-2 border-r border-black ${
+                        isCod ? "bg-white text-black" : "bg-black text-white"
+                      }`}
+                    >
+                      <div className="text-[12px] font-black tracking-wider leading-tight">
+                        {isCod ? "COD" : "PREPAID"}
+                      </div>
+                      <div className="text-[9px] font-bold mt-0.5 opacity-95">
+                        {isCod
+                          ? `COLLECT ₹${totalAmount.toLocaleString("en-IN")}`
+                          : "DO NOT COLLECT CASH"}
+                      </div>
+                    </div>
+                    <div className="px-3 py-1.5 text-right flex flex-col justify-center">
+                      {destinationPin && (
+                        <div className="font-mono text-[15px] font-black tracking-widest leading-none mb-0.5">
+                          {destinationPin}
+                        </div>
+                      )}
+                      <div className="text-[9px] font-semibold">
+                        <span className="font-extrabold">WT:</span> {weightDisplay}{" "}
+                        <span className="text-neutral-400">|</span>{" "}
+                        <span className="font-extrabold">QTY:</span> {totalQty}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Barcode & AWB */}
+                  <div className="px-3 py-2.5 text-center border-b-2 border-black">
+                    <svg
+                      viewBox="0 0 290 46"
+                      className="w-[92%] h-11 mx-auto block"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      {previewBars.map((bar, idx) => (
+                        <rect
+                          key={idx}
+                          x={bar.x}
+                          y={0}
+                          width={bar.w}
+                          height={46}
+                          fill="#000"
+                        />
+                      ))}
+                    </svg>
+                    <div className="font-mono text-[12px] font-black tracking-[0.16em] mt-1">
+                      {ordAwb}
+                    </div>
+                  </div>
+
+                  {/* Deliver To */}
+                  <div className="px-3 py-2.5 border-b border-black space-y-0.5 text-[10.5px] leading-snug">
+                    <div className="text-[7.5px] font-black uppercase tracking-widest text-neutral-600">
+                      Deliver To
+                    </div>
+                    <div className="text-[13px] font-black uppercase leading-tight">
+                      {customerName}
+                    </div>
+                    <div className="text-neutral-800">{cleanAddress}</div>
+                    <div className="font-mono font-extrabold pt-0.5">
+                      PH: {customerPhone}
+                    </div>
+                  </div>
+
+                  {/* 3-Column Order Metadata */}
+                  <div className="grid grid-cols-3 border-b border-black text-[9px]">
+                    <div className="px-2.5 py-1.5 border-r border-black">
+                      <div className="text-[7px] font-extrabold uppercase text-neutral-500">
+                        Order ID
+                      </div>
+                      <div className="font-mono font-extrabold truncate">
+                        #{ord.orderNumber}
+                      </div>
+                    </div>
+                    <div className="px-2.5 py-1.5 border-r border-black">
+                      <div className="text-[7px] font-extrabold uppercase text-neutral-500">
+                        Date
+                      </div>
+                      <div className="font-mono font-extrabold truncate">
+                        {orderDate}
+                      </div>
+                    </div>
+                    <div className="px-2.5 py-1.5">
+                      <div className="text-[7px] font-extrabold uppercase text-neutral-500">
+                        Value
+                      </div>
+                      <div className="font-mono font-extrabold">
+                        ₹{totalAmount.toLocaleString("en-IN")}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Itemized Contents */}
+                  <div className="px-3 py-2">
+                    <table className="w-full text-[8.5px] border-collapse">
+                      <thead>
+                        <tr className="border-b border-black text-[7.5px] font-black uppercase tracking-wider">
+                          <th className="text-left pb-1">Item / SKU</th>
+                          <th className="text-center pb-1 w-8">Qty</th>
+                          <th className="text-right pb-1 w-14">Amt</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-dashed divide-neutral-300">
+                        {orderItems.length > 0 ? (
+                          orderItems.slice(0, 4).map((it, idx) => {
+                            const qty = Number(it.quantity || 1);
+                            const amt = Number(it.price || 0) * qty;
+                            const sku = it.productSku || it.sku;
+                            return (
+                              <tr key={idx}>
+                                <td className="py-1 pr-2 font-bold leading-tight">
+                                  {it.productName || it.name || "Item"}
+                                  {sku && (
+                                    <span className="font-mono font-semibold text-neutral-500 text-[7.5px] ml-1">
+                                      [{sku}]
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-1 text-center font-mono">{qty}</td>
+                                <td className="py-1 text-right font-mono font-bold">
+                                  {amt > 0 ? `₹${amt.toLocaleString("en-IN")}` : "—"}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        ) : (
+                          <tr>
+                            <td className="py-1 font-bold">Order Items</td>
+                            <td className="py-1 text-center font-mono">{totalQty}</td>
+                            <td className="py-1 text-right font-mono font-bold">
+                              ₹{totalAmount.toLocaleString("en-IN")}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                    {orderItems.length > 4 && (
+                      <div className="text-[8px] italic text-neutral-500 pt-1">
+                        + {orderItems.length - 4} more item(s) on printed label
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Seller / Return Address */}
+                  <div className="border-t-2 border-black bg-neutral-50 px-3 py-2 text-[8px] leading-snug">
+                    <div className="text-[7px] font-black uppercase tracking-widest text-neutral-600 mb-0.5">
+                      Ship From / Return If Undelivered
+                    </div>
+                    <div className="font-bold">Prayog India Mechatronics Pvt. Ltd.</div>
+                    <div>Plot 42, Tech Innovation Corridor, Main Road, Ranchi, JH - 834001</div>
+                    <div className="font-mono text-[7.5px] text-neutral-700 mt-0.5">
+                      Ph: +91 98765 43210 | GSTIN: 20ALEPH2363L1ZE
+                    </div>
+                  </div>
+
+                  {/* Footer Strip */}
+                  <div className="border-t border-black px-3 py-1 flex items-center justify-between text-[7.5px] font-extrabold uppercase tracking-wider">
+                    <span>Handle With Care • Electronics</span>
+                    <span>4×6 Thermal</span>
+                  </div>
                 </div>
-              )}
-              <button
-                type="button"
-                onClick={() => setSelectedOrderForLabel(null)}
-                className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold cursor-pointer"
-              >
-                Close
-              </button>
+              </div>
+
+              {/* Action Footer */}
+              <div className="px-5 py-3.5 border-t border-slate-200 bg-white space-y-2 shrink-0">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handlePrintShippingLabel(ord)}
+                    className="flex-1 py-2.5 bg-slate-900 hover:bg-black text-white rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Printer className="w-4 h-4 text-[#00AEEF]" />
+                    <span>Print 4×6 Shipping Label</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrderForLabel(null)}
+                    className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold text-xs cursor-pointer transition-colors"
+                  >
+                    Close
+                  </button>
+                </div>
+                {hasRealLabelUrl && (
+                  <a
+                    href={shiprocketLabelUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Open Shiprocket Label PDF</span>
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         );

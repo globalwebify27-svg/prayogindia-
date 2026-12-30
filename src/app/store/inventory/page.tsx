@@ -391,7 +391,7 @@ export default function StoreInventoryPage() {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             onClick={() => setAdjustmentItem(item)}
-                            className="px-2.5 py-1 text-[10px] font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                            className="px-2.5 py-1 text-[10px] font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                             title="Report physical count discrepancy or damage"
                           >
                             Adj Request
@@ -400,10 +400,10 @@ export default function StoreInventoryPage() {
                           {(isLow || isOutOfStock) && (
                             <Link
                               href="/store/transfers"
-                              className="px-2.5 py-1 text-[10px] font-bold text-[#2563EB] hover:bg-blue-50 border border-blue-200 rounded-lg transition-colors"
-                              title="Request restock transfer"
+                              className="px-2.5 py-1 text-[10px] font-bold text-[#2563EB] hover:bg-blue-50 border border-blue-200 rounded-lg transition-colors whitespace-nowrap"
+                              title="Adjust stock / request transfer"
                             >
-                              Restock →
+                              Adjust Stock
                             </Link>
                           )}
                         </div>

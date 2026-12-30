@@ -57,32 +57,45 @@ export async function PATCH(
         updateData.status = normalizedStatus as OrderStatus;
       }
 
-      const updatedOrder = await db.order.update({
-        where: { id: existingOrder.id },
-        data: updateData,
-      });
+      const updatedOrder =
+        Object.keys(updateData).length > 0
+          ? await db.order.update({
+              where: { id: existingOrder.id },
+              data: updateData,
+            })
+          : existingOrder;
 
       // Sync OrderProfitDetail & generate/reverse ExecutiveIncentives
-      await syncOrderProfitAndIncentives(updatedOrder.id).catch((err) => {
-        console.warn("Order profit/incentive sync skipped:", err);
-      });
+      if (Object.keys(updateData).length > 0) {
+        await syncOrderProfitAndIncentives(updatedOrder.id).catch((err) => {
+          console.warn("Order profit/incentive sync skipped:", err);
+        });
+      }
 
-      // Upsert Shipment Info if Courier Details Provided
-      if (courierName && trackingNumber) {
-        await db.shipment.upsert({
+      // Upsert Shipment Info if Tracking / AWB Number Provided
+      const trimmedTracking =
+        typeof trackingNumber === "string" ? trackingNumber.trim() : "";
+      const trimmedCourier =
+        typeof courierName === "string" ? courierName.trim() : "";
+      const trimmedTrackingUrl =
+        typeof trackingUrl === "string" ? trackingUrl.trim() : "";
+
+      let updatedShipment: Awaited<ReturnType<typeof db.shipment.upsert>> | null = null;
+      if (trimmedTracking) {
+        const resolvedCourier = trimmedCourier || "Delhivery Surface";
+        updatedShipment = await db.shipment.upsert({
           where: { orderId: existingOrder.id },
           create: {
             orderId: existingOrder.id,
-            courierName,
-            trackingNumber,
-            trackingUrl: trackingUrl || null,
+            courierName: resolvedCourier,
+            trackingNumber: trimmedTracking,
+            trackingUrl: trimmedTrackingUrl || null,
             status: "In Transit",
           },
           update: {
-            courierName,
-            trackingNumber,
-            trackingUrl: trackingUrl || null,
-            status: "In Transit",
+            courierName: resolvedCourier,
+            trackingNumber: trimmedTracking,
+            trackingUrl: trimmedTrackingUrl || null,
           },
         });
       }
@@ -159,7 +172,10 @@ export async function PATCH(
       return NextResponse.json({
         success: true,
         message: "Order updated successfully.",
-        data: updatedOrder,
+        data: {
+          ...updatedOrder,
+          ...(updatedShipment ? { shipment: updatedShipment } : {}),
+        },
       });
     }
 
