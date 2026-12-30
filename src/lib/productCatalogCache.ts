@@ -203,6 +203,9 @@ export async function fetchAndCacheLiveCatalog(
             images: allImages,
             badge: item.badge,
             description: item.description || "",
+            shortDescription: Array.isArray(rawSpecs._shortDescription)
+              ? rawSpecs._shortDescription.map((v) => String(v).trim()).filter(Boolean)
+              : [],
             features: Array.isArray(item.features) ? item.features : [],
             applications: Array.isArray(item.applications) ? item.applications : [],
             whatsIncluded: Array.isArray(rawSpecs._whatsIncluded)

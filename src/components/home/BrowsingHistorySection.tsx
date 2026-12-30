@@ -4,7 +4,8 @@ import React, { useRef, useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Star, Check } from "lucide-react";
+import { ChevronLeft, ChevronRight, Check } from "lucide-react";
+import { StarRating } from "@/components/ui/StarRating";
 import { getOptimizedImageUrl } from "@/lib/cloudinaryUrl";
 import { Product } from "@/data/mockData";
 import { useCartStore, useWishlistStore } from "@/store";
@@ -298,20 +299,9 @@ export const BrowsingHistorySection: React.FC<BrowsingHistorySectionProps> = ({
                       </h3>
                     </Link>
 
-                    {/* Rating row: 4/5 amber stars + review count */}
+                    {/* Rating row: crisp vector stars + review count */}
                     <div className="rating">
-                      <div className="flex items-center text-amber-500 gap-0.5">
-                        {[...Array(5)].map((_, i) => (
-                          <Star
-                            key={i}
-                            className={`w-3 h-3 ${
-                              i < Math.floor(prod.rating || 4)
-                                ? "fill-amber-400 text-amber-400"
-                                : "fill-slate-200 text-slate-200"
-                            }`}
-                          />
-                        ))}
-                      </div>
+                      <StarRating rating={Number(prod.rating || 4)} size={12} />
                       <span className="reviews-count">
                         {prod.reviews || 45}
                       </span>

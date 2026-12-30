@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Star,
   ShieldCheck,
   Headphones,
   ShoppingCart,
@@ -15,7 +14,6 @@ import {
   AlertCircle,
   FileText,
   Package,
-  Share2,
   Check,
   X,
   BatteryCharging,
@@ -27,6 +25,9 @@ import { Product, ProductVariant, getProductStock } from "@/data/mockData";
 import { useUIStore, useCartStore } from "@/store";
 import { triggerFlyToCart } from "@/utils/flyToCart";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
+import { StarRating } from "@/components/ui/StarRating";
+import { ShareProductButton } from "@/components/product/ShareProductButton";
+import { QuantityInput } from "@/components/ui/QuantityInput";
 
 // High-Quality Multi-Tone Delivery Truck Vector SVG
 const DeliveryTruckSVG = ({ className = "w-5 h-5" }: { className?: string }) => (
@@ -131,28 +132,11 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
   const currentQuantityInCart = currentCartItem?.quantity || 0;
   const effectiveQuantity = currentQuantityInCart > 0 ? currentQuantityInCart : currentQuantity;
 
-  const [copied, setCopied] = useState(false);
   const [addedAnimation, setAddedAnimation] = useState(false);
   const [isPriceMatchOpen, setIsPriceMatchOpen] = useState(false);
   const [priceMatchUrl, setPriceMatchUrl] = useState("");
   const [priceMatchPrice, setPriceMatchPrice] = useState("");
   const [priceMatchSuccess, setPriceMatchSuccess] = useState(false);
-
-  const handleShare = () => {
-    if (typeof navigator !== "undefined" && navigator.share) {
-      navigator
-        .share({
-          title: product.name,
-          text: product.description,
-          url: window.location.href,
-        })
-        .catch(() => { });
-    } else if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
 
   const currentPrice = selectedVariant ? selectedVariant.price : product.price;
   const currentMrp = selectedVariant ? selectedVariant.mrp : product.mrp;
@@ -431,24 +415,11 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
 
   return (
     <div className="space-y-3 sm:space-y-4 text-slate-900">
-      {/* ── Product Title & Share Action ── */}
-      <div className="flex items-start justify-between gap-3 pt-0.5">
+      {/* ── Product Title ── */}
+      <div className="pt-0.5">
         <h1 className="text-[17px] sm:text-2xl font-semibold text-slate-800 tracking-normal leading-snug">
           {product.name}
         </h1>
-        <button
-          type="button"
-          onClick={handleShare}
-          className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-600 flex items-center justify-center shrink-0 transition-colors cursor-pointer mt-0.5"
-          title="Share Product"
-          aria-label="Share Product"
-        >
-          {copied ? (
-            <Check className="w-3.5 h-3.5 text-emerald-600 stroke-[2.5]" />
-          ) : (
-            <Share2 className="w-3.5 h-3.5 text-slate-500" />
-          )}
-        </button>
       </div>
 
       {/* ── SKU & Rating Row (Clean, matching reference design) ── */}
@@ -457,24 +428,15 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
           SKU : <strong className="text-slate-800 font-bold">{currentSku}</strong>
         </span>
         <span className="text-slate-300">•</span>
-        <div className="flex items-center gap-1">
-          <div className="flex items-center gap-0.5">
-            {[1, 2, 3, 4, 5].map((star) => (
-              <Star
-                key={star}
-                className="w-3.5 h-3.5 fill-amber-400 text-amber-400"
-              />
-            ))}
-          </div>
-          <span className="font-bold text-slate-800 ml-1">
+        <div className="flex items-center gap-1.5">
+          <StarRating rating={Number(product.rating || 4.9)} size={14} />
+          <span className="font-bold text-slate-800">
             {Number(product.rating || 4.9).toFixed(1)}
           </span>
           <span className="text-slate-400">
             ({product.reviews || 19} reviews)
           </span>
         </div>
-        <span className="text-slate-300">•</span>
-        <span className="text-slate-500 font-medium">No questions asked</span>
         {keySpecs.length > 0 && (
           <>
             <span className="text-slate-300">•</span>
@@ -511,36 +473,6 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
                 </span>
               )}
             </div>
-          </div>
-
-          {/* Right: Quantity Capsule Selector (Beside Price - mapped in lockstep with cart and bottom bar) */}
-          <div className="flex items-center border border-slate-200 rounded-full h-10 sm:h-11 bg-white shadow-2xs overflow-hidden shrink-0">
-            <button
-              type="button"
-              onClick={handleDecreaseQuantity}
-              disabled={effectiveQuantity <= 1}
-              className="w-9 sm:w-10 h-full flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-50 disabled:opacity-30 font-bold text-lg cursor-pointer transition-colors"
-              aria-label="Decrease quantity"
-            >
-              −
-            </button>
-            <span className="w-8 sm:w-10 text-center text-sm sm:text-base font-bold text-slate-900 select-none">
-              {effectiveQuantity}
-            </span>
-            <button
-              type="button"
-              onClick={(e) => handleIncreaseQuantity(e)}
-              disabled={effectiveQuantity >= availableStock}
-              className="w-9 sm:w-10 h-full flex items-center justify-center text-[#0B0F6B] hover:bg-slate-50 disabled:opacity-30 font-bold text-lg cursor-pointer transition-colors"
-              aria-label="Increase quantity"
-              title={
-                effectiveQuantity >= availableStock
-                  ? `Available stock limit (${availableStock}) reached`
-                  : "Increase quantity"
-              }
-            >
-              +
-            </button>
           </div>
         </div>
 
@@ -582,6 +514,38 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
           <span className="text-[#0A1128]">Availability:</span>
           <span className="text-[#2E7D32]">In Stock</span>
         </div>
+      )}
+
+      {/* ── 5b. Short Description (Numbered Key Highlights from Super Admin) ── */}
+      {product.shortDescription && product.shortDescription.length > 0 && (
+        <ol className="space-y-1.5 pt-1 text-[13.5px] sm:text-sm text-slate-700 leading-relaxed">
+          {product.shortDescription
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .map((line, idx) => {
+              const colonIdx = line.indexOf(":");
+              const hasLabel = colonIdx > 0 && colonIdx <= 40;
+              return (
+                <li key={`${idx}-${line.slice(0, 12)}`} className="flex items-baseline gap-2">
+                  <span className="text-slate-500 font-medium tabular-nums shrink-0">
+                    {idx + 1}.
+                  </span>
+                  <span>
+                    {hasLabel ? (
+                      <>
+                        <span className="font-semibold text-[#0A1128]">
+                          {line.slice(0, colonIdx + 1)}
+                        </span>
+                        {line.slice(colonIdx + 1)}
+                      </>
+                    ) : (
+                      line
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+        </ol>
       )}
 
       {/* ── 6. Variant Selector (if applicable) ── */}
@@ -627,9 +591,18 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
                 >
                   <Minus className="w-4 h-4 stroke-[3]" />
                 </button>
-                <span className="font-mono font-black text-base text-white px-3 select-none">
-                  {currentQuantityInCart}
-                </span>
+                <QuantityInput
+                  value={currentQuantityInCart}
+                  max={getProductStock(product, selectedVariant)}
+                  onChangeQuantity={(newQty) => {
+                    const delta = newQty - currentQuantityInCart;
+                    if (delta !== 0) {
+                      storeUpdateCartQty(product.id, delta, selectedVariant?.id);
+                      updateQuantity(newQty);
+                    }
+                  }}
+                  className="w-12 h-8 font-mono font-black text-base text-white bg-transparent hover:bg-white/10 focus:bg-white/15 focus:ring-1 focus:ring-white/40 rounded-lg mx-0.5"
+                />
                 <button
                   type="button"
                   onClick={(e) => {
@@ -698,20 +671,32 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
             </button>
           )}
 
-          {/* Wishlist Button (Desktop) */}
-          <button
-            type="button"
-            onClick={() => onToggleWishlist(product)}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-red-600 transition-colors cursor-pointer ml-1.5"
-          >
-            <Heart
-              className={`w-4 h-4 ${isWishlisted ? "fill-red-500 text-red-500" : "text-slate-400"
-                }`}
+          {/* Secondary Actions: Wishlist & Share */}
+          <div className="flex items-center gap-3.5 ml-1.5">
+            <button
+              type="button"
+              onClick={() => onToggleWishlist(product)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-red-600 transition-colors cursor-pointer select-none"
+            >
+              <Heart
+                className={`w-4 h-4 ${isWishlisted ? "fill-red-500 text-red-500" : "text-slate-400"
+                  }`}
+              />
+              <span className="uppercase tracking-wider">
+                {isWishlisted ? "Saved" : "Add to Wishlist"}
+              </span>
+            </button>
+
+            <span className="h-4 w-px bg-slate-200 shrink-0" aria-hidden="true" />
+
+            <ShareProductButton
+              product={product}
+              price={currentPrice}
+              mrp={currentMrp}
+              sku={currentSku}
+              discountPercentage={discountPercentage}
             />
-            <span className="uppercase tracking-wider">
-              {isWishlisted ? "Saved" : "Add to Wishlist"}
-            </span>
-          </button>
+          </div>
         </div>
       </div>
 

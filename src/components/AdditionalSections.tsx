@@ -5,7 +5,6 @@ import Image from "next/image";
 import { LEARNING_HUB } from "@/data/mockData";
 import {
   ArrowRight,
-  Star,
   GraduationCap,
   CheckCircle2,
   Truck,
@@ -17,6 +16,7 @@ import {
   ChevronRight,
   X,
 } from "lucide-react";
+import { StarRating } from "@/components/ui/StarRating";
 
 interface AdditionalSectionsProps {
   onOpenB2BModal: () => void;
@@ -742,11 +742,7 @@ export const TestimonialsSection: React.FC = () => {
                   {/* Rating, Verified Pill & Circle Profile Image */}
                   <div className="flex items-center justify-between">
                     <div className="space-y-1">
-                      <div className="flex text-amber-400 gap-0.5">
-                        {[...Array(t.rating)].map((_, i) => (
-                          <Star key={i} className="w-4 h-4 fill-current" />
-                        ))}
-                      </div>
+                      <StarRating rating={Number(t.rating || 5)} size={15} />
                       <div className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100">
                         <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                         <span>Verified Lab Setup</span>

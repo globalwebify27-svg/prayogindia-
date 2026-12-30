@@ -178,6 +178,11 @@ const getProduct = cache(async function getProduct(rawSlug: string): Promise<Pro
             dbProduct.description ||
             mockFallbackEnriched?.description ||
             "High-precision engineering component engineered for robotics and electronics prototyping.",
+          shortDescription: Array.isArray(rawSpecs._shortDescription)
+            ? (rawSpecs._shortDescription as unknown[])
+                .map((v) => String(v).trim())
+                .filter(Boolean)
+            : [],
           features:
             dbProduct.features && dbProduct.features.length > 0
               ? dbProduct.features
@@ -242,16 +247,38 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     product?.description ||
     "Buy genuine robotics, STEM kits, and hardware components with fast express shipping from Prayog India.";
 
-  const siteBase = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "";
-  const canonicalUrl =
-    product?.canonicalUrl ||
-    (siteBase ? `${siteBase}/products/${product?.slug || slug}` : `/products/${product?.slug || slug}`);
+  const siteBase = (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    (process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : "https://prayogindia-six.vercel.app")
+  ).replace(/\/$/, "");
 
-  const ogImageUrl = product?.ogImage || product?.image;
+  const canonicalUrl =
+    product?.canonicalUrl || `${siteBase}/products/${product?.slug || slug}`;
+
+  const rawOgImage = product?.ogImage || product?.image || "";
+  const ogImageUrl = rawOgImage
+    ? rawOgImage.startsWith("http")
+      ? rawOgImage
+      : `${siteBase}${rawOgImage.startsWith("/") ? "" : "/"}${rawOgImage}`
+    : "";
+
+  const shortHighlights = Array.isArray(product?.shortDescription)
+    ? product.shortDescription.map((s) => s.trim()).filter(Boolean).slice(0, 3)
+    : [];
+  const pricePrefix = product
+    ? `₹${product.price.toLocaleString("en-IN")} · ${product.inStock ? "In Stock" : "Restocking Soon"} — `
+    : "";
+  const ogDescription =
+    product?.metaDescription ||
+    (shortHighlights.length > 0
+      ? `${pricePrefix}${shortHighlights.join(" | ")}`
+      : `${pricePrefix}${description}`);
 
   return {
     title,
-    description,
+    description: ogDescription,
     keywords: product?.metaKeywords || [
       product?.name,
       product?.brand,
@@ -269,16 +296,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     },
     openGraph: {
       title,
-      description,
+      description: ogDescription,
       url: canonicalUrl,
       siteName: "Prayog India",
       type: "website",
-      images: ogImageUrl ? [{ url: ogImageUrl, alt: title }] : [],
+      images: ogImageUrl
+        ? [{ url: ogImageUrl, width: 1200, height: 630, alt: title }]
+        : [],
     },
     twitter: {
       card: "summary_large_image",
       title,
-      description,
+      description: ogDescription,
       images: ogImageUrl ? [ogImageUrl] : [],
     },
   };

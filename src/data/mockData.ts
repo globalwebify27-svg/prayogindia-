@@ -61,6 +61,7 @@ export interface Product {
   media360?: string[];
   badge?: string;
   description: string;
+  shortDescription?: string[];
   features?: string[];
   applications?: string[];
   whatsIncluded?: string[];

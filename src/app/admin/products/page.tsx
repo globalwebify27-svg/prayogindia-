@@ -102,6 +102,7 @@ interface ProductItemRow {
   image?: string;
   images?: Array<string | { imageUrl: string }>;
   videoUrl?: string;
+  shortDescription?: string[];
   features?: string[];
   applications?: string[];
   whatsIncluded?: string[];
@@ -710,6 +711,8 @@ export default function AdminProductsPage() {
   const docFileInputRef = useRef<HTMLInputElement>(null);
 
   // Form Fields - Rich Details (Shown on Frontend)
+  const [shortDescriptionList, setShortDescriptionList] = useState<string[]>([]);
+  const [shortDescInput, setShortDescInput] = useState("");
   const [featuresList, setFeaturesList] = useState<string[]>([
     "High-speed 32-bit core microcontroller",
     "Onboard USB-C interface & voltage regulators",
@@ -1008,6 +1011,19 @@ export default function AdminProductsPage() {
     setDocumentsList((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // Add Short Description line(s)
+  const handleAddShortDesc = (raw?: string) => {
+    const source = raw !== undefined ? raw : shortDescInput;
+    const lines = source
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^\s*(?:\d+[.)]|[-•*])\s*/, "").trim())
+      .filter(Boolean);
+    if (lines.length > 0) {
+      setShortDescriptionList((prev) => [...prev, ...lines]);
+      setShortDescInput("");
+    }
+  };
+
   // Add Feature
   const handleAddFeature = () => {
     if (featureInput.trim()) {
@@ -1067,6 +1083,8 @@ export default function AdminProductsPage() {
     setDocTitleInput("");
     setDocUrlInput("");
     setDocTypeInput("PDF");
+    setShortDescriptionList([]);
+    setShortDescInput("");
     setFeaturesList([
       "High-speed 32-bit core microcontroller",
       "Onboard USB-C interface & voltage regulators",
@@ -1205,6 +1223,12 @@ export default function AdminProductsPage() {
     setDocUrlInput("");
 
     // Features, applications, included
+    setShortDescriptionList(
+      Array.isArray(p.shortDescription)
+        ? p.shortDescription.map((s) => String(s).trim()).filter(Boolean)
+        : [],
+    );
+    setShortDescInput("");
     setFeaturesList(p.features && p.features.length > 0 ? [...p.features] : []);
     setApplicationsList(
       p.applications && p.applications.length > 0 ? [...p.applications] : [],
@@ -1431,6 +1455,9 @@ export default function AdminProductsPage() {
       stock: parsedStock,
       inStock: parsedStock > 0,
       description: newDescription.trim(),
+      shortDescription: shortDescriptionList
+        .map((line) => line.trim())
+        .filter(Boolean),
       images: imageUrls,
       videoUrl: finalVideoUrl,
       features: featuresList,
@@ -2611,6 +2638,144 @@ export default function AdminProductsPage() {
                         placeholder="Comprehensive hardware description, primary use-cases, and unique selling points..."
                         className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-blue-500 focus:ring-3 focus:ring-blue-500/10 rounded-xl p-3.5 text-sm text-slate-900 placeholder:text-slate-400 leading-relaxed transition-all shadow-2xs"
                       />
+                    </div>
+
+                    {/* Short Description (Numbered Key Highlights shown under Availability) */}
+                    <div className="bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4.5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-800">
+                            Short Description{" "}
+                            <span className="font-normal text-slate-400">
+                              (Optional)
+                            </span>
+                          </label>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Displayed as a numbered list right under Availability on the product page. Paste multiple lines to add them all at once.
+                          </p>
+                        </div>
+                        {shortDescriptionList.length > 0 && (
+                          <span className="text-[11px] font-medium text-blue-700 bg-blue-50 border border-blue-200/70 px-2 py-0.5 rounded-full">
+                            {shortDescriptionList.length}{" "}
+                            {shortDescriptionList.length === 1 ? "line" : "lines"}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={shortDescInput}
+                          onChange={(e) => setShortDescInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddShortDesc();
+                            }
+                          }}
+                          onPaste={(e) => {
+                            const pasted = e.clipboardData.getData("text");
+                            if (pasted && pasted.includes("\n")) {
+                              e.preventDefault();
+                              handleAddShortDesc(pasted);
+                            }
+                          }}
+                          placeholder="e.g. Printing Technology: Fused Deposition Modeling"
+                          className="flex-1 bg-white border border-slate-200 hover:border-slate-300 focus:border-blue-500 focus:ring-3 focus:ring-blue-500/10 px-3 py-2 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 transition-all shadow-2xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleAddShortDesc()}
+                          className="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl font-medium text-xs transition-colors cursor-pointer shrink-0"
+                        >
+                          Add Line
+                        </button>
+                      </div>
+
+                      {shortDescriptionList.length > 0 ? (
+                        <ol className="space-y-1.5 pt-1">
+                          {shortDescriptionList.map((line, idx) => {
+                            const colonIdx = line.indexOf(":");
+                            const hasLabel = colonIdx > 0 && colonIdx <= 40;
+                            return (
+                              <li
+                                key={`${idx}-${line.slice(0, 12)}`}
+                                className="flex items-center gap-2.5 bg-white border border-slate-200/90 rounded-xl px-3 py-2 text-xs text-slate-700 shadow-2xs"
+                              >
+                                <span className="text-[11px] font-semibold text-slate-400 tabular-nums w-4 shrink-0">
+                                  {idx + 1}.
+                                </span>
+                                <span className="flex-1 min-w-0 leading-relaxed">
+                                  {hasLabel ? (
+                                    <>
+                                      <strong className="font-semibold text-slate-900">
+                                        {line.slice(0, colonIdx + 1)}
+                                      </strong>
+                                      {line.slice(colonIdx + 1)}
+                                    </>
+                                  ) : (
+                                    line
+                                  )}
+                                </span>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    disabled={idx === 0}
+                                    onClick={() => {
+                                      setShortDescriptionList((prev) => {
+                                        const next = [...prev];
+                                        [next[idx - 1], next[idx]] = [
+                                          next[idx],
+                                          next[idx - 1],
+                                        ];
+                                        return next;
+                                      });
+                                    }}
+                                    title="Move up"
+                                    className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-25 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                  >
+                                    ↑
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={idx === shortDescriptionList.length - 1}
+                                    onClick={() => {
+                                      setShortDescriptionList((prev) => {
+                                        const next = [...prev];
+                                        [next[idx], next[idx + 1]] = [
+                                          next[idx + 1],
+                                          next[idx],
+                                        ];
+                                        return next;
+                                      });
+                                    }}
+                                    title="Move down"
+                                    className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-25 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                  >
+                                    ↓
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setShortDescriptionList((prev) =>
+                                        prev.filter((_, i) => i !== idx),
+                                      )
+                                    }
+                                    title="Remove line"
+                                    className="p-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                                  >
+                                    &times;
+                                  </button>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      ) : (
+                        <p className="text-[11px] text-slate-400 italic">
+                          No highlights added yet. Use &ldquo;Label: Value&rdquo; format for best readability (e.g. Build Volume: 330 &times; 320 &times; 325 mm&sup3;).
+                        </p>
+                      )}
                     </div>
 
                     {modalMode === "edit" && editingProduct && (

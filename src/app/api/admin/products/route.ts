@@ -118,6 +118,9 @@ export async function GET(request: Request) {
           subcategory: resolvedCat.subcategory,
           videoUrl: rawSpecs._videoUrl || "",
           gstPercent: p.gstRate ?? 18,
+          shortDescription: Array.isArray(rawSpecs._shortDescription)
+            ? rawSpecs._shortDescription.map((v: unknown) => String(v)).filter(Boolean)
+            : [],
           whatsIncluded: Array.isArray(rawSpecs._whatsIncluded)
             ? rawSpecs._whatsIncluded
             : [],
@@ -238,6 +241,7 @@ export async function POST(request: Request) {
       stock,
       sku,
       description,
+      shortDescription = [],
       brand = "Prayog India",
       images = [],
       videoUrl = "",
@@ -345,6 +349,9 @@ export async function POST(request: Request) {
       ...(typeof specs === "object" && specs !== null ? specs : {}),
       _seo: finalSeo,
       _shipping: finalShipping,
+      _shortDescription: Array.isArray(shortDescription)
+        ? shortDescription.map((v: unknown) => String(v).trim()).filter(Boolean)
+        : [],
       _whatsIncluded: Array.isArray(whatsIncluded) ? whatsIncluded : [],
       _documents: Array.isArray(documents) ? documents : [],
       _subcategory: typeof subcategory === "string" ? subcategory.trim() : "",
@@ -378,6 +385,9 @@ export async function POST(request: Request) {
       images: images.length > 0 ? images : (primaryImage ? [primaryImage] : []),
       videoUrl: videoUrl || undefined,
       description,
+      shortDescription: Array.isArray(shortDescription)
+        ? shortDescription.map((v: unknown) => String(v).trim()).filter(Boolean)
+        : [],
       features: Array.isArray(features) ? features : [],
       applications: Array.isArray(applications) ? applications : [],
       whatsIncluded: Array.isArray(whatsIncluded) ? whatsIncluded : [],

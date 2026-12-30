@@ -5,13 +5,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { getOptimizedImageUrl } from "@/lib/cloudinaryUrl";
 import {
-  Star,
   Heart,
   Check,
   Maximize2,
   Plus,
   Minus,
 } from "lucide-react";
+import { StarRating } from "@/components/ui/StarRating";
 import { Product, getProductStock } from "@/data/mockData";
 import { useCartStore, useWishlistStore, useUIStore } from "@/store";
 import { haptic } from "@/utils/haptics";
@@ -322,17 +322,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </h3>
 
           {/* Rating Stars */}
-          <div className="flex items-center text-amber-500 gap-0.5 pt-0.5">
-            {[...Array(5)].map((_, i) => (
-              <Star
-                key={i}
-                className={`w-2.5 h-2.5 sm:w-3 sm:h-3 ${
-                  i < Math.floor(product.rating || 4)
-                    ? "fill-amber-400 text-amber-400"
-                    : "fill-slate-200 text-slate-200"
-                }`}
-              />
-            ))}
+          <div className="flex items-center pt-0.5">
+            <StarRating rating={Number(product.rating || 4)} size={12} />
           </div>
 
           {/* Deal Tag / Stock Advisory Slot */}

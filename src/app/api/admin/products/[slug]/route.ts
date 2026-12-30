@@ -40,6 +40,7 @@ export async function PATCH(
       stock,
       inStock,
       description,
+      shortDescription,
       images,
       videoUrl,
       features,
@@ -182,6 +183,11 @@ export async function PATCH(
           ? { ...internalKeys, ...incomingSpecs }
           : { ...existingSpecs };
 
+        if (Array.isArray(shortDescription)) {
+          mergedSpecs._shortDescription = shortDescription
+            .map((v: unknown) => String(v).trim())
+            .filter(Boolean);
+        }
         if (Array.isArray(whatsIncluded)) {
           mergedSpecs._whatsIncluded = whatsIncluded;
         }

@@ -16,6 +16,7 @@ import {
   Truck,
 } from "lucide-react";
 import { useWishlistStore, CartItem } from "@/store";
+import { QuantityInput } from "@/components/ui/QuantityInput";
 import { useUIStore } from "@/store/useUIStore";
 import { getProductStock } from "@/data/mockData";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/orderChannel";
@@ -352,9 +353,22 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           >
                             <Minus className="w-3 h-3" />
                           </button>
-                          <span className="text-xs font-bold px-1.5 text-slate-900 min-w-[18px] text-center">
-                            {item.quantity}
-                          </span>
+                          <QuantityInput
+                            value={item.quantity}
+                            max={maxStock}
+                            onChangeQuantity={(newQty) => {
+                              haptic.light();
+                              const delta = newQty - item.quantity;
+                              if (delta !== 0) {
+                                onUpdateQuantity(
+                                  item.product.id,
+                                  delta,
+                                  item.variant?.id,
+                                );
+                              }
+                            }}
+                            className="w-9 h-6 text-xs font-bold text-slate-900 bg-transparent hover:bg-slate-50 focus:bg-blue-50/70 focus:ring-1 focus:ring-[#2563EB]/40 rounded"
+                          />
                           <button
                             onClick={() => {
                               haptic.light();

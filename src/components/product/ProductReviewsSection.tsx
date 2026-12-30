@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
+import { StarRating } from "@/components/ui/StarRating";
 import {
   Star,
   CheckCircle,
@@ -778,14 +779,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
               <span className="text-xs text-slate-400 font-bold sm:hidden">/ 5.0</span>
             </div>
             <div className="flex flex-col items-end sm:items-center gap-1">
-              <div className="flex items-center gap-0.5">
-                {[1, 2, 3, 4, 5].map((s) => (
-                  <Star
-                    key={s}
-                    className={`w-3.5 h-3.5 ${s <= Math.round(dynamicAvgRating) ? "fill-amber-400 text-amber-400" : "fill-slate-200 text-slate-200"}`}
-                  />
-                ))}
-              </div>
+              <StarRating rating={dynamicAvgRating} size={15} />
               <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">
                 {dynamicTotalReviews} verified reviews
               </span>
@@ -923,18 +917,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsProps> = ({
 
                     {/* 2. Star Rating + Verified Purchase + Featured Review Badge */}
                     <div className="flex items-center gap-2.5 flex-wrap pt-0.5">
-                      <div className="flex items-center gap-0.5">
-                        {[1, 2, 3, 4, 5].map((s) => (
-                          <Star
-                            key={s}
-                            className={`w-3.5 h-3.5 ${
-                              s <= activeReview.rating
-                                ? "fill-amber-400 text-amber-400"
-                                : "fill-slate-200 text-slate-200"
-                            }`}
-                          />
-                        ))}
-                      </div>
+                      <StarRating rating={Number(activeReview.rating || 0)} size={14} />
                       {activeReview.verified && (
                         <span className="text-xs font-bold text-[#C45500]">
                           Verified Purchase

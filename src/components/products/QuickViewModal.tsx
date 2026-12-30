@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
+import { StarRating } from "@/components/ui/StarRating";
 import {
   X,
   Star,
@@ -595,29 +596,7 @@ const QuickViewModalContent: React.FC<{
 
               {/* Rating Row */}
               <div className="flex items-center gap-2 text-xs">
-                <div className="flex items-center gap-1">
-                  {[1, 2, 3, 4, 5].map((star) => {
-                    const currentRating = Number(fullProduct.rating || 4.5);
-                    const fillPercentage = Math.max(
-                      0,
-                      Math.min(100, (currentRating - (star - 1)) * 100)
-                    );
-
-                    return (
-                      <div key={star} className="relative w-3.5 h-3.5 shrink-0">
-                        <Star className="w-3.5 h-3.5 text-slate-300 fill-transparent" />
-                        {fillPercentage > 0 && (
-                          <div
-                            className="absolute inset-0 overflow-hidden"
-                            style={{ width: `${fillPercentage}%` }}
-                          >
-                            <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                <StarRating rating={Number(fullProduct.rating || 4.5)} size={14} />
                 <span className="font-semibold text-slate-700 text-xs">
                   {Number(fullProduct.rating || 4.5).toFixed(1)}
                 </span>

@@ -5,7 +5,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { getOptimizedImageUrl } from "@/lib/cloudinaryUrl";
 import {
-  Star,
   Heart,
   Zap,
   Flame,
@@ -13,6 +12,7 @@ import {
   Plus,
   Minus,
 } from "lucide-react";
+import { StarRating } from "@/components/ui/StarRating";
 import { AddToCartIcon } from "@/components/icons/AddToCartIcon";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { Product, getProductStock } from "@/data/mockData";
@@ -202,18 +202,7 @@ export const TopDealsProductCard: React.FC<TopDealsProductCardProps> = ({
 
           {/* Star Ratings */}
           <div className="flex items-center gap-1 text-[10px] text-slate-500">
-            <div className="flex items-center text-amber-400 gap-0.5">
-              {[...Array(5)].map((_, i) => (
-                <Star
-                  key={i}
-                  className={`w-2.5 h-2.5 ${
-                    i < Math.floor(product.rating || 5)
-                      ? "fill-amber-400 text-amber-400"
-                      : "fill-slate-200 text-slate-200"
-                  }`}
-                />
-              ))}
-            </div>
+            <StarRating rating={Number(product.rating || 4.9)} size={11} />
             <span className="font-bold text-slate-700 text-[10px]">
               {product.rating?.toFixed(1) || "4.9"}
             </span>
