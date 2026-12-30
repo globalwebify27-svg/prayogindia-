@@ -23,6 +23,7 @@ import {
   PRODUCT_BTN_WHATSAPP,
 } from "./productButtonStyles";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
+import { openProductWhatsAppShare } from "@/components/product/ShareProductButton";
 import { recordProductView } from "@/utils/recentProducts";
 import { cn } from "@/lib/utils";
 
@@ -234,6 +235,33 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             <div className="absolute right-full top-1/2 -translate-y-1/2 mr-2 pointer-events-none opacity-0 translate-x-1 group-hover/wish:opacity-100 group-hover/wish:translate-x-0 transition-all duration-150 z-50 flex items-center drop-shadow-md">
               <span className="bg-[#18181B] text-white text-[11px] font-medium px-2.5 py-1 rounded-md whitespace-nowrap select-none">
                 {itemIsWishlisted ? "Remove from wishlist" : "Add to wishlist"}
+              </span>
+              <div className="w-0 h-0 border-y-[4px] border-y-transparent border-l-[4px] border-l-[#18181B] shrink-0" />
+            </div>
+          </div>
+
+          {/* 3. Share on WhatsApp with Reference Tooltip */}
+          <div className="relative group/share flex items-center justify-end">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                haptic.light();
+                openProductWhatsAppShare({
+                  product,
+                  discountPercentage: discountPercent,
+                });
+              }}
+              className="w-7 h-7 rounded-full bg-white/95 backdrop-blur-xs border border-slate-200/90 text-slate-700 hover:text-[#25D366] hover:border-emerald-200 hover:bg-emerald-50/60 shadow-sm flex items-center justify-center active:scale-90 transition-all cursor-pointer"
+              aria-label="Share on WhatsApp"
+            >
+              <WhatsAppIcon className="w-3.5 h-3.5 text-[#25D366]" />
+            </button>
+
+            <div className="absolute right-full top-1/2 -translate-y-1/2 mr-2 pointer-events-none opacity-0 translate-x-1 group-hover/share:opacity-100 group-hover/share:translate-x-0 transition-all duration-150 z-50 flex items-center drop-shadow-md">
+              <span className="bg-[#18181B] text-white text-[11px] font-medium px-2.5 py-1 rounded-md whitespace-nowrap select-none">
+                Share on WhatsApp
               </span>
               <div className="w-0 h-0 border-y-[4px] border-y-transparent border-l-[4px] border-l-[#18181B] shrink-0" />
             </div>
