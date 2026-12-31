@@ -41,6 +41,7 @@ import {
   List,
   FileSpreadsheet,
   UploadCloud,
+  ScanBarcode,
 } from "lucide-react";
 import { calculateProductUnitEconomics } from "@/lib/profitAndIncentive";
 import { ShippingTagType } from "@/data/productShippingConfig";
@@ -2200,12 +2201,12 @@ export default function AdminProductsPage() {
                       className="w-4 h-4 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/20 cursor-pointer"
                     />
                   </th>
-                  <th className="py-3.5 px-4 font-semibold">Product Name</th>
-                  <th className="py-3.5 px-4 font-semibold">ID &amp; Create Date</th>
-                  <th className="py-3.5 px-4 font-semibold">Price</th>
-                  <th className="py-3.5 px-4 font-semibold">Stock</th>
-                  <th className="py-3.5 px-4 font-semibold">Status</th>
-                  <th className="py-3.5 px-4 font-semibold text-right">Action</th>
+                  <th className="py-3 px-2.5 font-semibold">Product Name</th>
+                  <th className="py-3 px-2.5 font-semibold whitespace-nowrap">ID &amp; Date</th>
+                  <th className="py-3 px-2.5 font-semibold whitespace-nowrap">Price</th>
+                  <th className="py-3 px-2.5 font-semibold whitespace-nowrap">Stock</th>
+                  <th className="py-3 px-2.5 font-semibold whitespace-nowrap">Status</th>
+                  <th className="py-3 px-3 font-semibold text-right whitespace-nowrap">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -2338,7 +2339,7 @@ export default function AdminProductsPage() {
                         isSelected ? "bg-blue-50/30" : ""
                       }`}
                     >
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-3">
                         <input
                           type="checkbox"
                           checked={isSelected}
@@ -2347,24 +2348,24 @@ export default function AdminProductsPage() {
                         />
                       </td>
 
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200/80 overflow-hidden relative shrink-0 flex items-center justify-center">
+                      <td className="py-3 px-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200/80 overflow-hidden relative shrink-0 flex items-center justify-center">
                             {imgUrl ? (
                               <Image
                                 src={imgUrl}
                                 alt={p.name}
-                                width={80}
-                                height={80}
+                                width={72}
+                                height={72}
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <Package className="w-5 h-5 text-slate-300 stroke-[1.5]" />
+                              <Package className="w-4 h-4 text-slate-300 stroke-[1.5]" />
                             )}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <h4 className="font-semibold text-slate-900 text-xs sm:text-sm truncate max-w-xs hover:text-[#2563EB] transition-colors">
+                              <h4 className="font-semibold text-slate-900 text-xs sm:text-[13px] truncate max-w-[160px] xl:max-w-[230px] hover:text-[#2563EB] transition-colors">
                                 {p.name}
                               </h4>
                               {p.hideFromStorefront && (
@@ -2383,25 +2384,25 @@ export default function AdminProductsPage() {
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4 font-mono">
+                      <td className="py-3 px-2.5 font-mono whitespace-nowrap">
                         <div className="font-semibold text-slate-800 text-xs">
                           {displayId}
                         </div>
-                        <div className="text-[11px] text-slate-400 font-sans">
+                        <div className="text-[10.5px] text-slate-400 font-sans">
                           {displayDate}
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-900 text-xs sm:text-sm">
+                      <td className="py-3 px-2.5 whitespace-nowrap">
+                        <div className="font-semibold text-slate-900 text-xs sm:text-[13px] tabular-nums">
                           ₹{p.price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
-                        <div className="text-[11px] text-slate-400">
-                          Sell Price ₹{(p.mrp || p.price * 1.05).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        <div className="text-[10.5px] text-slate-400 tabular-nums">
+                          MRP ₹{(p.mrp || p.price * 1.05).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-2.5 whitespace-nowrap">
                         {(() => {
                           const currentStock = p.stock ?? 0;
                           const draftValue = stockDrafts[p.id];
@@ -2444,7 +2445,7 @@ export default function AdminProductsPage() {
                                   }
                                 }}
                                 disabled={savingBulkStock}
-                                className={`w-20 px-2.5 py-1 text-xs font-semibold tabular-nums rounded-lg border transition-colors focus:outline-none focus:ring-2 ${
+                                className={`w-16 px-2 py-1 text-xs font-semibold tabular-nums rounded-lg border transition-colors focus:outline-none focus:ring-2 ${
                                   isDirty
                                     ? "bg-amber-50/70 border-amber-400 text-amber-900 focus:ring-amber-200 focus:border-amber-500"
                                     : "bg-white border-slate-200 text-slate-700 hover:border-slate-300 focus:ring-blue-100 focus:border-[#2563EB]"
@@ -2460,10 +2461,10 @@ export default function AdminProductsPage() {
                         })()}
                       </td>
 
-                      <td className="py-3.5 px-4">{statusBadge}</td>
+                      <td className="py-3 px-2.5 whitespace-nowrap">{statusBadge}</td>
 
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="py-3 px-3 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
                             onClick={async () => {
@@ -2500,7 +2501,7 @@ export default function AdminProductsPage() {
                                 ? "Showing in Homepage Popular Products (click to remove)"
                                 : "Show in Homepage Popular Products"
                             }
-                            className={`px-2 py-1 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                            className={`px-2 py-1 text-[11px] font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap ${
                               p.isPopular
                                 ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
                                 : "bg-white text-slate-500 border-slate-200 hover:text-amber-700 hover:border-amber-200"
@@ -2508,10 +2509,17 @@ export default function AdminProductsPage() {
                           >
                             {p.isPopular ? "★ Popular" : "☆ Popular"}
                           </button>
+                          <a
+                            href={`/admin/barcodes?sku=${encodeURIComponent(p.sku || p.id)}`}
+                            title="Generate & print barcode sticker"
+                            className="p-1.5 text-slate-500 hover:text-[#2563EB] hover:bg-blue-50/60 rounded-lg transition-colors inline-flex items-center justify-center shrink-0"
+                          >
+                            <ScanBarcode className="w-3.5 h-3.5" />
+                          </a>
                           <button
                             type="button"
                             onClick={() => handleOpenEdit(p)}
-                            className="px-2.5 py-1 text-xs font-semibold text-slate-600 hover:text-[#2563EB] hover:bg-blue-50/60 rounded-lg transition-colors cursor-pointer"
+                            className="px-2 py-1 text-xs font-semibold text-slate-600 hover:text-[#2563EB] hover:bg-blue-50/60 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                           >
                             Edit
                           </button>
@@ -2519,7 +2527,7 @@ export default function AdminProductsPage() {
                             href={`/products/${p.slug || p.id}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="px-2 py-1 text-xs font-semibold text-slate-400 hover:text-slate-800 rounded-lg transition-colors"
+                            className="px-1.5 py-1 text-xs font-semibold text-slate-400 hover:text-slate-800 rounded-lg transition-colors whitespace-nowrap"
                           >
                             View
                           </a>

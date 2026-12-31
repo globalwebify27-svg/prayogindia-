@@ -57,6 +57,7 @@ import {
   ExternalLink,
   TrendingUp,
   ShieldAlert,
+  ScanBarcode,
 } from "lucide-react";
 import { PrayogLogo } from "@/components/PrayogLogo";
 
@@ -155,6 +156,11 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Products Catalog",
         href: "/admin/products",
         icon: Package,
+      },
+      {
+        label: "Barcode Generator",
+        href: "/admin/barcodes",
+        icon: ScanBarcode,
       },
       {
         label: "Categories Master",
