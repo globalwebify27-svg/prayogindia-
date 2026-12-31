@@ -20,7 +20,10 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
-  const rawCode = (searchParams.get("code") || "").trim();
+  const incomingCode = (searchParams.get("code") || "").trim();
+  // Support scanning encoded pipe-delimited barcode payloads like "SKU:PRG4020|N:b2b product|P:1230"
+  const skuMatch = incomingCode.match(/(?:^|\|)SKU:([^|]+)/i);
+  const rawCode = skuMatch ? skuMatch[1].trim() : incomingCode;
   if (!rawCode) {
     return NextResponse.json(
       { success: false, message: "Barcode or SKU is required." },

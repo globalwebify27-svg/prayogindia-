@@ -5,8 +5,33 @@ import { usePathname } from "next/navigation";
 import { ChevronRight, ChevronDown, X } from "lucide-react";
 import { useCartStore, selectCartCount } from "@/store";
 
+interface ActiveProductSnapshot {
+  id: string;
+  name: string;
+  sku?: string;
+  slug?: string;
+  price: number;
+  mrp?: number;
+  inStock?: boolean;
+  image?: string;
+  shortDescription?: string[];
+  description?: string;
+}
+
+function toAbsoluteUrl(raw?: string): string {
+  if (!raw) return "";
+  if (/^https?:\/\//i.test(raw)) return raw;
+  const origin =
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "https://prayogindia-six.vercel.app";
+  return `${origin}${raw.startsWith("/") ? "" : "/"}${raw}`;
+}
+
 export const FloatingWhatsAppWidget: React.FC = () => {
   const [isOpen, setIsOpen] = useState(true);
+  const [activeProduct, setActiveProduct] =
+    useState<ActiveProductSnapshot | null>(null);
   const widgetRef = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
   const cartCount = useCartStore(selectCartCount);
@@ -14,6 +39,29 @@ export const FloatingWhatsAppWidget: React.FC = () => {
   // Customer-facing mobile pages have a bottom bar (sticky action bar or MobileBottomNav)
   const isProductPage =
     pathname?.startsWith("/products/") || pathname?.startsWith("/product/");
+
+  // Listen for the active product broadcast from ProductDetailView
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!isProductPage) {
+      setActiveProduct(null);
+      return;
+    }
+    const w = window as unknown as {
+      __PRAYOG_ACTIVE_PRODUCT__?: ActiveProductSnapshot | null;
+    };
+    if (w.__PRAYOG_ACTIVE_PRODUCT__) {
+      setActiveProduct(w.__PRAYOG_ACTIVE_PRODUCT__);
+    }
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<ActiveProductSnapshot | null>).detail;
+      setActiveProduct(detail || null);
+    };
+    window.addEventListener("prayog:active-product", handler);
+    return () => {
+      window.removeEventListener("prayog:active-product", handler);
+    };
+  }, [isProductPage, pathname]);
   const hasStickyBottomBar = true;
   const mobileBottomOffset =
     isProductPage && cartCount > 0 ? 136 : hasStickyBottomBar ? 96 : 20;
@@ -107,8 +155,61 @@ export const FloatingWhatsAppWidget: React.FC = () => {
     };
   }, [isOpen]);
 
-  const WHATSAPP_URL =
-    "https://wa.me/918709789641?text=Hi%20Prayog%20India%2C%20I%20have%20an%20inquiry%20regarding%20products.";
+  const WHATSAPP_URL = (() => {
+    if (!isProductPage || !activeProduct) {
+      return "https://wa.me/918709789641?text=Hi%20Prayog%20India%2C%20I%20have%20an%20inquiry%20regarding%20products.";
+    }
+    const price = Number(activeProduct.price || 0);
+    const mrp = Number(activeProduct.mrp || 0);
+    const discountPct =
+      mrp > price && mrp > 0 ? Math.round(((mrp - price) / mrp) * 100) : 0;
+    const priceLine =
+      mrp > price && discountPct > 0
+        ? `Price: ₹${price.toLocaleString("en-IN")} (MRP ₹${mrp.toLocaleString("en-IN")} • ${discountPct}% OFF)`
+        : `Price: ₹${price.toLocaleString("en-IN")} (Incl. GST)`;
+    const productPageUrl =
+      typeof window !== "undefined"
+        ? window.location.href
+        : `https://prayogindia-six.vercel.app/products/${activeProduct.slug || activeProduct.id}`;
+    const imageUrl = toAbsoluteUrl(activeProduct.image);
+
+    const shortLines = Array.isArray(activeProduct.shortDescription)
+      ? activeProduct.shortDescription.map((s) => s.trim()).filter(Boolean).slice(0, 5)
+      : [];
+    const descFallback =
+      shortLines.length === 0 && activeProduct.description?.trim()
+        ? [
+            activeProduct.description.trim().length > 200
+              ? `${activeProduct.description.trim().slice(0, 197).trim()}...`
+              : activeProduct.description.trim(),
+          ]
+        : [];
+    const detailsLines =
+      shortLines.length > 0
+        ? shortLines.map((line, i) => `${i + 1}. ${line}`)
+        : descFallback;
+
+    const lines = [
+      "Hi Prayog India, I would like to inquire about this product:",
+      "",
+      `*${activeProduct.name}*`,
+      ...(activeProduct.sku ? [`SKU: ${activeProduct.sku}`] : []),
+      priceLine,
+      activeProduct.inStock === false
+        ? "Availability: Out of Stock"
+        : "Availability: In Stock",
+    ];
+
+    if (detailsLines.length > 0) {
+      lines.push("", "*Product Details:*", ...detailsLines);
+    }
+    if (imageUrl) {
+      lines.push("", `Image: ${imageUrl}`);
+    }
+    lines.push("", `Product Link: ${productPageUrl}`);
+
+    return `https://wa.me/918709789641?text=${encodeURIComponent(lines.join("\n"))}`;
+  })();
 
   // Pointer event handlers for mobile dragging
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -300,10 +401,35 @@ export const FloatingWhatsAppWidget: React.FC = () => {
               <h4 className="text-[19px] font-bold text-slate-900 tracking-tight leading-snug">
                 Hi there!
               </h4>
-              <p className="text-[15px] font-semibold text-slate-800 leading-snug">
-                How can I help you?
+              <p className="text-[14px] font-medium text-slate-600 leading-snug">
+                {isProductPage && activeProduct
+                  ? "Have a question about this product?"
+                  : "How can I help you?"}
               </p>
             </div>
+
+            {/* Active Product Preview Strip (when on a product page) */}
+            {isProductPage && activeProduct && (
+              <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                {activeProduct.image && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={activeProduct.image}
+                    alt={activeProduct.name}
+                    className="w-11 h-11 rounded-lg object-contain bg-white border border-slate-200 shrink-0 p-0.5"
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-slate-900 truncate">
+                    {activeProduct.name}
+                  </div>
+                  <div className="text-[10.5px] font-mono text-slate-500 mt-0.5 truncate">
+                    {activeProduct.sku ? `${activeProduct.sku} · ` : ""}₹
+                    {Number(activeProduct.price || 0).toLocaleString("en-IN")}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Dark Action Button: Chat with us > */}
             <a

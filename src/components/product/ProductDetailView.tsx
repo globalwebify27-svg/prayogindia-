@@ -165,6 +165,50 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     }
   }, [router]);
 
+  // Share the currently viewed product with the floating WhatsApp widget (zero extra fetch,
+  // works for storefront AND B2B-only products alike).
+  useEffect(() => {
+    if (typeof window === "undefined" || !product?.id) return;
+    const w = window as unknown as {
+      __PRAYOG_ACTIVE_PRODUCT__?: {
+        id: string;
+        name: string;
+        sku?: string;
+        slug?: string;
+        price: number;
+        mrp?: number;
+        inStock?: boolean;
+        image?: string;
+        shortDescription?: string[];
+        description?: string;
+      } | null;
+    };
+    const primaryImage =
+      (Array.isArray(product.images) && product.images.find(Boolean)) ||
+      product.image ||
+      "";
+    const payload = {
+      id: product.id,
+      name: product.name,
+      sku: selectedVariant?.sku || product.sku,
+      slug: product.slug || slug,
+      price: selectedVariant?.price ?? product.price,
+      mrp: selectedVariant?.mrp ?? product.mrp,
+      inStock: selectedVariant ? selectedVariant.inStock : product.inStock,
+      image: primaryImage,
+      shortDescription: Array.isArray(product.shortDescription)
+        ? product.shortDescription
+        : [],
+      description: product.description || "",
+    };
+    w.__PRAYOG_ACTIVE_PRODUCT__ = payload;
+    window.dispatchEvent(new CustomEvent("prayog:active-product", { detail: payload }));
+    return () => {
+      w.__PRAYOG_ACTIVE_PRODUCT__ = null;
+      window.dispatchEvent(new CustomEvent("prayog:active-product", { detail: null }));
+    };
+  }, [product, selectedVariant, slug]);
+
   const buyNowTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     return () => {

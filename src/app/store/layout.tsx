@@ -26,6 +26,7 @@ import {
   FileText,
   PanelLeftClose,
   PanelLeftOpen,
+  ScanBarcode,
 } from "lucide-react";
 import { PrayogLogo } from "@/components/PrayogLogo";
 import { ConfirmLogoutModal } from "@/components/ui/ConfirmLogoutModal";
@@ -137,6 +138,11 @@ export default function StoreManagerLayout({
           label: "Local Inventory",
           href: "/store/inventory",
           icon: Boxes,
+        },
+        {
+          label: "Barcode Generator",
+          href: "/store/barcodes",
+          icon: ScanBarcode,
         },
         {
           label: "Stock Transfers",
