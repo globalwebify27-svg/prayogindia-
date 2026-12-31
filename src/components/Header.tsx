@@ -275,6 +275,8 @@ export const Header: React.FC<HeaderProps> = ({
 
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
   const [hoveredCategorySlug, setHoveredCategorySlug] = useState<string | null>(null);
+  const [hoveredSubSlug, setHoveredSubSlug] = useState<string | null>(null);
+  const [hoveredSubSubSlug, setHoveredSubSubSlug] = useState<string | null>(null);
   const [flyoutTopOffset, setFlyoutTopOffset] = useState<number>(0);
   const [popupCategories, setPopupCategories] = useState(POPUP_CATEGORIES);
   useEffect(() => {
@@ -283,18 +285,38 @@ export const Header: React.FC<HeaderProps> = ({
       .then((res) => res.json())
       .then((json) => {
         if (!active || !json?.success || !Array.isArray(json.data)) return;
+        type LiveSubNode = {
+          id?: string;
+          name: string;
+          slug: string;
+          children?: LiveSubNode[];
+        };
         const liveList = json.data as Array<{
           id?: string;
           name: string;
           slug: string;
-          subcategories?: Array<{ id?: string; name: string; slug: string }>;
+          subcategories?: LiveSubNode[];
         }>;
         const liveBySlug = new Map(liveList.map((c) => [c.slug, c]));
 
         const merged = POPUP_CATEGORIES.map((cat) => {
           const liveMatch = liveBySlug.get(cat.slug);
           if (!liveMatch) return cat;
-          const mergedSubs = [...cat.subcategories];
+          const liveSubBySlug = new Map(
+            (liveMatch.subcategories ?? []).map((s) => [s.slug, s]),
+          );
+          const mergedSubs = cat.subcategories.map((existingSub) => {
+            const liveSub =
+              liveSubBySlug.get(existingSub.slug) ||
+              (liveMatch.subcategories ?? []).find(
+                (s) => s.name.toLowerCase() === existingSub.name.toLowerCase(),
+              );
+            if (!liveSub || !liveSub.children?.length) return existingSub;
+            return {
+              ...existingSub,
+              children: liveSub.children,
+            } as typeof existingSub & { children?: LiveSubNode[] };
+          });
           for (const sub of liveMatch.subcategories ?? []) {
             if (
               !mergedSubs.some(
@@ -310,7 +332,8 @@ export const Header: React.FC<HeaderProps> = ({
                 description: "",
                 image: "",
                 productCount: 0,
-              });
+                children: sub.children || [],
+              } as (typeof mergedSubs)[number] & { children?: LiveSubNode[] });
             }
           }
           return { ...cat, subcategories: mergedSubs };
@@ -331,7 +354,8 @@ export const Header: React.FC<HeaderProps> = ({
                 description: "",
                 image: "",
                 productCount: 0,
-              })),
+                children: s.children || [],
+              })) as (typeof POPUP_CATEGORIES)[number]["subcategories"],
             });
           }
         }
@@ -344,6 +368,18 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
 
   const activeCategory = popupCategories.find((c) => c.slug === hoveredCategorySlug);
+  type SubWithChildren = {
+    id?: string;
+    name: string;
+    slug: string;
+    children?: SubWithChildren[];
+  };
+  const activeSubcategory = (
+    activeCategory?.subcategories as SubWithChildren[] | undefined
+  )?.find((s) => s.slug === hoveredSubSlug);
+  const activeSubSubcategory = activeSubcategory?.children?.find(
+    (ss) => ss.slug === hoveredSubSubSlug,
+  );
 
   // Dropdown hover & mobile accordion states
   const [isScrolled, setIsScrolled] = useState(false);
@@ -415,6 +451,8 @@ export const Header: React.FC<HeaderProps> = ({
     categoryCloseTimerRef.current = setTimeout(() => {
       setCategoryDropdownOpen(false);
       setHoveredCategorySlug(null);
+      setHoveredSubSlug(null);
+      setHoveredSubSubSlug(null);
     }, 150);
   };
 
@@ -423,6 +461,8 @@ export const Header: React.FC<HeaderProps> = ({
     e: React.MouseEvent<HTMLDivElement>
   ) => {
     setHoveredCategorySlug(slug);
+    setHoveredSubSlug(null);
+    setHoveredSubSubSlug(null);
     if (leftCategoryListRef.current) {
       const listRect = leftCategoryListRef.current.getBoundingClientRect();
       const rowRect = e.currentTarget.getBoundingClientRect();
@@ -469,6 +509,8 @@ export const Header: React.FC<HeaderProps> = ({
     const handleScroll = () => {
       setCategoryDropdownOpen(false);
       setHoveredCategorySlug(null);
+      setHoveredSubSlug(null);
+      setHoveredSubSubSlug(null);
       setSearchExpanded(false);
       setAccountDropdownOpen(false);
       setIsScrolled(window.scrollY > 10);
@@ -1609,33 +1651,56 @@ export const Header: React.FC<HeaderProps> = ({
                   </div>
                 </div>
 
-                {/* 2. Right Subcategories Flyout Popup Panel */}
+                {/* 2. Right Subcategories Flyout Popup Panel (Level 2 -> Level 3 -> Level 4) */}
                 {hoveredCategorySlug && activeCategory && activeCategory.subcategories && activeCategory.subcategories.length > 0 && (
                   <div
                     style={{ top: `${flyoutTopOffset}px` }}
                     className="absolute left-full ml-1 w-64 sm:w-72 bg-white rounded-2xl shadow-2xl border border-slate-200/90 p-2.5 z-50 animate-in fade-in slide-in-from-left-1 duration-150 before:absolute before:-left-3 before:top-0 before:w-4 before:h-full before:content-['']"
                   >
                     <div className="space-y-0.5">
-                      {activeCategory.subcategories.map((sub) => (
-                        <Link
-                          key={sub.slug}
-                          href={`/categories/${activeCategory.slug}/${sub.slug}`}
-                          prefetch={true}
-                          onMouseEnter={() =>
-                            router.prefetch(
-                              `/categories/${activeCategory.slug}/${sub.slug}`,
-                            )
-                          }
-                          onClick={() => {
-                            setCategoryDropdownOpen(false);
-                            setHoveredCategorySlug(null);
-                          }}
-                          className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide text-slate-700 hover:text-[#0A233F] hover:bg-slate-100 transition-colors group/sub"
-                        >
-                          <span className="truncate">{sub.name}</span>
-                          <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover/sub:text-[#0A233F] group-hover/sub:translate-x-0.5 transition-all shrink-0" />
-                        </Link>
-                      ))}
+                      {(activeCategory.subcategories as SubWithChildren[]).map((sub) => {
+                        const isSubHovered = hoveredSubSlug === sub.slug;
+                        const subHasChildren = Boolean(sub.children && sub.children.length > 0);
+                        return (
+                          <div
+                            key={sub.slug}
+                            onMouseEnter={() => {
+                              setHoveredSubSlug(sub.slug);
+                              setHoveredSubSubSlug(null);
+                              router.prefetch(
+                                `/categories/${activeCategory.slug}/${sub.slug}`,
+                              );
+                            }}
+                          >
+                            <Link
+                              href={`/categories/${activeCategory.slug}/${sub.slug}`}
+                              prefetch={true}
+                              onClick={() => {
+                                setCategoryDropdownOpen(false);
+                                setHoveredCategorySlug(null);
+                                setHoveredSubSlug(null);
+                                setHoveredSubSubSlug(null);
+                              }}
+                              className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide transition-colors group/sub ${
+                                isSubHovered
+                                  ? "text-[#0A233F] bg-slate-100"
+                                  : "text-slate-700 hover:text-[#0A233F] hover:bg-slate-100"
+                              }`}
+                            >
+                              <span className="truncate">{sub.name}</span>
+                              <ChevronRight
+                                className={`w-3.5 h-3.5 transition-all shrink-0 ${
+                                  subHasChildren
+                                    ? isSubHovered
+                                      ? "text-[#0A233F] translate-x-0.5"
+                                      : "text-slate-400"
+                                    : "text-slate-300 group-hover/sub:text-[#0A233F] group-hover/sub:translate-x-0.5"
+                                }`}
+                              />
+                            </Link>
+                          </div>
+                        );
+                      })}
                     </div>
 
                     <div className="mt-2 pt-2 border-t border-slate-100">
@@ -1644,6 +1709,8 @@ export const Header: React.FC<HeaderProps> = ({
                         onClick={() => {
                           setCategoryDropdownOpen(false);
                           setHoveredCategorySlug(null);
+                          setHoveredSubSlug(null);
+                          setHoveredSubSubSlug(null);
                         }}
                         className="flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider text-[#2563EB] hover:text-[#0A233F] hover:bg-blue-50/60 transition-colors group/all"
                       >
@@ -1651,6 +1718,114 @@ export const Header: React.FC<HeaderProps> = ({
                         <ArrowRight className="w-3 h-3 group-hover/all:translate-x-0.5 transition-transform" />
                       </Link>
                     </div>
+
+                    {/* Level 3: Sub-Subcategories Flyout Panel (exact match to Level 2 styling) */}
+                    {activeSubcategory &&
+                      activeSubcategory.children &&
+                      activeSubcategory.children.length > 0 && (
+                        <div className="absolute left-full top-0 ml-1 w-64 sm:w-72 bg-white rounded-2xl shadow-2xl border border-slate-200/90 p-2.5 z-50 animate-in fade-in slide-in-from-left-1 duration-150 before:absolute before:-left-3 before:top-0 before:w-4 before:h-full before:content-['']">
+                          <div className="space-y-0.5">
+                            {activeSubcategory.children.map((subSub) => {
+                              const isSSHovered = hoveredSubSubSlug === subSub.slug;
+                              const ssHasChildren = Boolean(
+                                subSub.children && subSub.children.length > 0,
+                              );
+                              return (
+                                <div
+                                  key={subSub.slug}
+                                  onMouseEnter={() => setHoveredSubSubSlug(subSub.slug)}
+                                >
+                                  <Link
+                                    href={`/categories/${subSub.slug}`}
+                                    prefetch={true}
+                                    onClick={() => {
+                                      setCategoryDropdownOpen(false);
+                                      setHoveredCategorySlug(null);
+                                      setHoveredSubSlug(null);
+                                      setHoveredSubSubSlug(null);
+                                    }}
+                                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide transition-colors group/subsub ${
+                                      isSSHovered
+                                        ? "text-[#0A233F] bg-slate-100"
+                                        : "text-slate-700 hover:text-[#0A233F] hover:bg-slate-100"
+                                    }`}
+                                  >
+                                    <span className="truncate">{subSub.name}</span>
+                                    <ChevronRight
+                                      className={`w-3.5 h-3.5 transition-all shrink-0 ${
+                                        ssHasChildren
+                                          ? isSSHovered
+                                            ? "text-[#0A233F] translate-x-0.5"
+                                            : "text-slate-400"
+                                          : "text-slate-300 group-hover/subsub:text-[#0A233F] group-hover/subsub:translate-x-0.5"
+                                      }`}
+                                    />
+                                  </Link>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <div className="mt-2 pt-2 border-t border-slate-100">
+                            <Link
+                              href={`/categories/${activeCategory.slug}/${activeSubcategory.slug}`}
+                              onClick={() => {
+                                setCategoryDropdownOpen(false);
+                                setHoveredCategorySlug(null);
+                                setHoveredSubSlug(null);
+                                setHoveredSubSubSlug(null);
+                              }}
+                              className="flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider text-[#2563EB] hover:text-[#0A233F] hover:bg-blue-50/60 transition-colors group/all"
+                            >
+                              <span>VIEW ALL {activeSubcategory.name}</span>
+                              <ArrowRight className="w-3 h-3 group-hover/all:translate-x-0.5 transition-transform" />
+                            </Link>
+                          </div>
+
+                          {/* Level 4: Sub-Sub-Subcategories Flyout Panel (exact match to Level 2 styling) */}
+                          {activeSubSubcategory &&
+                            activeSubSubcategory.children &&
+                            activeSubSubcategory.children.length > 0 && (
+                              <div className="absolute left-full top-0 ml-1 w-64 sm:w-72 bg-white rounded-2xl shadow-2xl border border-slate-200/90 p-2.5 z-50 animate-in fade-in slide-in-from-left-1 duration-150 before:absolute before:-left-3 before:top-0 before:w-4 before:h-full before:content-['']">
+                                <div className="space-y-0.5">
+                                  {activeSubSubcategory.children.map((lvl4) => (
+                                    <Link
+                                      key={lvl4.slug}
+                                      href={`/categories/${lvl4.slug}`}
+                                      prefetch={true}
+                                      onClick={() => {
+                                        setCategoryDropdownOpen(false);
+                                        setHoveredCategorySlug(null);
+                                        setHoveredSubSlug(null);
+                                        setHoveredSubSubSlug(null);
+                                      }}
+                                      className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wide text-slate-700 hover:text-[#0A233F] hover:bg-slate-100 transition-colors group/lvl4"
+                                    >
+                                      <span className="truncate">{lvl4.name}</span>
+                                      <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover/lvl4:text-[#0A233F] group-hover/lvl4:translate-x-0.5 transition-all shrink-0" />
+                                    </Link>
+                                  ))}
+                                </div>
+
+                                <div className="mt-2 pt-2 border-t border-slate-100">
+                                  <Link
+                                    href={`/categories/${activeSubSubcategory.slug}`}
+                                    onClick={() => {
+                                      setCategoryDropdownOpen(false);
+                                      setHoveredCategorySlug(null);
+                                      setHoveredSubSlug(null);
+                                      setHoveredSubSubSlug(null);
+                                    }}
+                                    className="flex items-center justify-between px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider text-[#2563EB] hover:text-[#0A233F] hover:bg-blue-50/60 transition-colors group/all"
+                                  >
+                                    <span>VIEW ALL {activeSubSubcategory.name}</span>
+                                    <ArrowRight className="w-3 h-3 group-hover/all:translate-x-0.5 transition-transform" />
+                                  </Link>
+                                </div>
+                              </div>
+                            )}
+                        </div>
+                      )}
                   </div>
                 )}
               </div>

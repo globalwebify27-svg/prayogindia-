@@ -38,9 +38,11 @@ const LEVEL_STYLES: Record<number, string> = {
   0: "bg-[#00AEEF]/10 text-[#00AEEF] border border-[#00AEEF]/20",
   1: "bg-emerald-50 text-emerald-700 border border-emerald-200",
   2: "bg-purple-50 text-purple-700 border border-purple-200",
+  3: "bg-amber-50 text-amber-700 border border-amber-200",
 };
 
-const LEVEL_LABELS = ["Parent", "Subcategory", "Nested"];
+const LEVEL_LABELS = ["Category", "Subcategory", "Sub-Sub", "Level 4"];
+const CHILD_ACTION_LABELS = ["Subcategory", "Sub-Sub", "Level 4"];
 
 // ── A single row in the category tree ──
 function CategoryRow({
@@ -120,21 +122,25 @@ function CategoryRow({
           {(node.productCount ?? 0).toLocaleString()} products
         </span>
         <span
-          className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md ${LEVEL_STYLES[node.level]}`}
+          className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md ${
+            LEVEL_STYLES[node.level] || "bg-slate-100 text-slate-600 border border-slate-200"
+          }`}
         >
-          {LEVEL_LABELS[node.level]}
+          {LEVEL_LABELS[node.level] || `Level ${node.level + 1}`}
         </span>
 
         {/* Actions */}
-        {node.level < 2 && (
+        {node.level < 3 && (
           <button
             type="button"
             onClick={() => onAddChild(node)}
             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold text-slate-600 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200/80 cursor-pointer transition-colors"
-            title={`Add Subcategory under ${node.name}`}
+            title={`Add ${CHILD_ACTION_LABELS[node.level] || "child category"} under ${node.name}`}
           >
             <Plus className="w-3 h-3" />
-            <span className="hidden sm:inline">Subcategory</span>
+            <span className="hidden sm:inline">
+              {CHILD_ACTION_LABELS[node.level] || "Child"}
+            </span>
           </button>
         )}
         <button
@@ -237,7 +243,7 @@ export default function AdminCategoriesPage() {
           }
           const transform = (
             cats: ApiCategoryNode[],
-            level: 0 | 1 | 2 = 0,
+            level: number = 0,
           ): CategoryNode[] =>
             cats.map((c) => ({
               id: c.id,
@@ -253,7 +259,7 @@ export default function AdminCategoriesPage() {
               productCount: c._count?.products || 0,
               sortOrder: 0,
               children: c.children?.length
-                ? transform(c.children, (level + 1) as 0 | 1 | 2)
+                ? transform(c.children, level + 1)
                 : undefined,
             }));
           const transformed = transform(data.data);
@@ -590,165 +596,202 @@ export default function AdminCategoriesPage() {
 
       {/* ── Edit Category Modal ── */}
       {editingNode && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto animate-in fade-in">
-          <div className="bg-white rounded-3xl border border-slate-200 w-full max-w-2xl shadow-2xl overflow-hidden my-8">
-            <div className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
-              <div>
-                <span className="text-[9px] font-black uppercase text-[#00AEEF] tracking-wider">
-                  EDIT CATEGORY
-                </span>
-                <h3 className="text-base font-black">{editingNode.name}</h3>
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl border border-slate-200 w-full max-w-2xl shadow-2xl overflow-hidden my-6 flex flex-col max-h-[90vh]">
+            {/* Clean White Header */}
+            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-white shrink-0">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-base font-bold text-slate-900 truncate">
+                    Edit Category
+                  </h3>
+                  <span
+                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                      LEVEL_STYLES[editingNode.level] ||
+                      "bg-slate-100 text-slate-600 border border-slate-200"
+                    }`}
+                  >
+                    {LEVEL_LABELS[editingNode.level] ||
+                      `Level ${editingNode.level + 1}`}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5 font-mono truncate">
+                  /{editingNode.slug} · {editingNode.productCount} products
+                </p>
               </div>
               <button
+                type="button"
                 onClick={() => setEditingNode(null)}
-                className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 cursor-pointer"
+                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer transition-colors shrink-0"
+                aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-6 space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-black text-slate-700 uppercase mb-1">
-                    Category Name
+
+            {/* Body */}
+            <div className="p-6 space-y-5 overflow-y-auto text-xs flex-1">
+              {/* General Details */}
+              <div className="space-y-4">
+                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  General Details
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-slate-700">
+                      Category Name <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={editingNode.name}
+                      onChange={(e) =>
+                        setEditingNode({ ...editingNode, name: e.target.value })
+                      }
+                      className="w-full h-9 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 px-3 rounded-lg text-xs font-medium text-slate-900 focus:outline-none transition-colors"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-slate-700">
+                      URL Slug
+                    </label>
+                    <div className="flex items-center">
+                      <span className="h-9 inline-flex items-center bg-slate-50 border border-r-0 border-slate-200 px-2.5 rounded-l-lg text-slate-400 font-mono">
+                        /
+                      </span>
+                      <input
+                        type="text"
+                        value={editingNode.slug}
+                        onChange={(e) =>
+                          setEditingNode({ ...editingNode, slug: e.target.value })
+                        }
+                        className="flex-1 h-9 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 px-3 rounded-r-lg font-mono text-xs text-slate-900 focus:outline-none transition-colors"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Description
+                  </label>
+                  <textarea
+                    value={editingNode.description}
+                    onChange={(e) =>
+                      setEditingNode({
+                        ...editingNode,
+                        description: e.target.value,
+                      })
+                    }
+                    rows={2}
+                    placeholder="Short overview shown on the category storefront page..."
+                    className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 px-3 py-2 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors resize-none"
+                  />
+                </div>
+              </div>
+
+              {/* Media & Inventory */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1 border-t border-slate-100">
+                <div className="sm:col-span-2 space-y-1.5 pt-3">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Banner Image URL
+                  </label>
+                  <input
+                    type="url"
+                    value={editingNode.bannerUrl}
+                    onChange={(e) =>
+                      setEditingNode({
+                        ...editingNode,
+                        bannerUrl: e.target.value,
+                      })
+                    }
+                    placeholder="https://images.unsplash.com/..."
+                    className="w-full h-9 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 px-3 rounded-lg font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors"
+                  />
+                </div>
+                <div className="space-y-1.5 pt-3">
+                  <label className="block text-xs font-medium text-slate-700">
+                    Mapped Products
+                  </label>
+                  <input
+                    type="number"
+                    value={editingNode.productCount}
+                    onChange={(e) =>
+                      setEditingNode({
+                        ...editingNode,
+                        productCount: parseInt(e.target.value, 10) || 0,
+                      })
+                    }
+                    className="w-full h-9 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 px-3 rounded-lg font-mono text-xs font-semibold text-slate-900 focus:outline-none transition-colors tabular-nums"
+                  />
+                </div>
+              </div>
+              {editingNode.bannerUrl && (
+                <div className="h-24 rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                  <Image
+                    src={editingNode.bannerUrl}
+                    alt="Category banner preview"
+                    width={600}
+                    height={160}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+
+              {/* SEO Metadata */}
+              <div className="bg-slate-50/80 border border-slate-200/80 rounded-xl p-4 space-y-3">
+                <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Search Engine Optimization (SEO)
+                </h4>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    SEO Title
                   </label>
                   <input
                     type="text"
-                    value={editingNode.name}
+                    value={editingNode.seoTitle}
                     onChange={(e) =>
-                      setEditingNode({ ...editingNode, name: e.target.value })
+                      setEditingNode({ ...editingNode, seoTitle: e.target.value })
                     }
-                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-bold text-slate-900"
+                    className="w-full h-9 bg-white border border-slate-200 hover:border-slate-300 focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 px-3 rounded-lg text-xs text-slate-900 focus:outline-none transition-colors"
                   />
                 </div>
-                <div>
-                  <label className="block font-black text-slate-700 uppercase mb-1">
-                    SEO Slug (URL)
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700">
+                    SEO Meta Description
                   </label>
-                  <div className="flex items-center">
-                    <span className="bg-slate-100 border border-r-0 border-slate-200 px-2.5 py-2.5 rounded-l-xl text-slate-400 font-mono">
-                      /
-                    </span>
-                    <input
-                      type="text"
-                      value={editingNode.slug}
-                      onChange={(e) =>
-                        setEditingNode({ ...editingNode, slug: e.target.value })
-                      }
-                      className="flex-1 bg-slate-50 border border-slate-200 p-2.5 rounded-r-xl font-mono font-bold text-slate-900"
-                    />
-                  </div>
+                  <textarea
+                    value={editingNode.seoDescription}
+                    onChange={(e) =>
+                      setEditingNode({
+                        ...editingNode,
+                        seoDescription: e.target.value,
+                      })
+                    }
+                    rows={2}
+                    placeholder="Concise summary for search engines (recommended 140–160 characters)..."
+                    className="w-full bg-white border border-slate-200 hover:border-slate-300 focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 px-3 py-2 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none transition-colors resize-none"
+                  />
                 </div>
               </div>
+            </div>
 
-              <div>
-                <label className="block font-black text-slate-700 uppercase mb-1">
-                  Category Description
-                </label>
-                <textarea
-                  value={editingNode.description}
-                  onChange={(e) =>
-                    setEditingNode({
-                      ...editingNode,
-                      description: e.target.value,
-                    })
-                  }
-                  rows={2}
-                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium text-slate-900"
-                />
-              </div>
-
-              <div>
-                <label className="block font-black text-slate-700 uppercase mb-1">
-                  SEO Title
-                </label>
-                <input
-                  type="text"
-                  value={editingNode.seoTitle}
-                  onChange={(e) =>
-                    setEditingNode({ ...editingNode, seoTitle: e.target.value })
-                  }
-                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium text-slate-900"
-                />
-              </div>
-
-              <div>
-                <label className="block font-black text-slate-700 uppercase mb-1">
-                  SEO Meta Description
-                </label>
-                <textarea
-                  value={editingNode.seoDescription}
-                  onChange={(e) =>
-                    setEditingNode({
-                      ...editingNode,
-                      seoDescription: e.target.value,
-                    })
-                  }
-                  rows={2}
-                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-medium text-slate-900"
-                />
-              </div>
-
-              <div>
-                <label className="block font-black text-slate-700 uppercase mb-1">
-                  Category Banner Image URL
-                </label>
-                <input
-                  type="url"
-                  value={editingNode.bannerUrl}
-                  onChange={(e) =>
-                    setEditingNode({
-                      ...editingNode,
-                      bannerUrl: e.target.value,
-                    })
-                  }
-                  placeholder="https://images.unsplash.com/..."
-                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-slate-900"
-                />
-                {editingNode.bannerUrl && (
-                  <div className="mt-2 h-20 rounded-xl overflow-hidden border border-slate-200">
-                    <Image
-                      src={editingNode.bannerUrl}
-                      alt="banner preview"
-                      width={400}
-                      height={160}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <label className="block font-black text-slate-700 uppercase mb-1">
-                  Product Count
-                </label>
-                <input
-                  type="number"
-                  value={editingNode.productCount}
-                  onChange={(e) =>
-                    setEditingNode({
-                      ...editingNode,
-                      productCount: parseInt(e.target.value) || 0,
-                    })
-                  }
-                  className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-slate-900"
-                />
-              </div>
-
-              <div className="pt-4 border-t border-slate-100 flex justify-end gap-2">
-                <button
-                  onClick={() => setEditingNode(null)}
-                  className="px-4 py-2.5 rounded-xl font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSaveEdit}
-                  className="bg-[#00AEEF] text-white px-6 py-2.5 rounded-xl font-black flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Save className="w-4 h-4" /> Save Changes
-                </button>
-              </div>
+            {/* Footer */}
+            <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50/70 flex items-center justify-end gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setEditingNode(null)}
+                className="h-9 px-4 rounded-lg text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveEdit}
+                className="h-9 px-5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span>Save Changes</span>
+              </button>
             </div>
           </div>
         </div>

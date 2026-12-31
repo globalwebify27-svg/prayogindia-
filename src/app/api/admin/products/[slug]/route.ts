@@ -256,11 +256,33 @@ export async function PATCH(
         if (typeof body.hideFromStorefront === "boolean") {
           mergedSpecs._hideFromStorefront = body.hideFromStorefront;
         }
+        if (typeof body.subSubcategory === "string") {
+          mergedSpecs._subSubcategory = body.subSubcategory.trim();
+        }
+        if (typeof body.subSubSubcategory === "string") {
+          mergedSpecs._subSubSubcategory = body.subSubSubcategory.trim();
+        }
+        if (Array.isArray(body.categoryPath)) {
+          mergedSpecs._categoryPath = body.categoryPath
+            .map((v: unknown) => String(v).trim())
+            .filter(Boolean);
+        }
+        let hasDirectCategoryId = false;
+        if (typeof body.categoryId === "string" && body.categoryId.trim()) {
+          const directCat = await db.category.findUnique({
+            where: { id: body.categoryId.trim() },
+            select: { id: true },
+          });
+          if (directCat) {
+            updateData.categoryId = directCat.id;
+            hasDirectCategoryId = true;
+          }
+        }
 
         updateData.specifications = mergedSpecs;
 
         // Handle canonical Parent Category & Subcategory association cleanly without conflict
-        if (categoryName || typeof subcategory === "string") {
+        if (!hasDirectCategoryId && (categoryName || typeof subcategory === "string")) {
           const resolvedCategory = await resolveDbProductCategoryForWrite({
             categoryId: existing.categoryId,
             categoryName: categoryName || undefined,

@@ -7,6 +7,7 @@ export interface CategoryTreeSubcategory {
   name: string;
   slug: string;
   image?: string | null;
+  children?: CategoryTreeSubcategory[];
 }
 
 export interface CategoryTreeItem {

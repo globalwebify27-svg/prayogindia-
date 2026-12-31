@@ -14,21 +14,36 @@ export async function GET() {
 
   if (process.env.DATABASE_URL) {
     try {
-      const categories = await db.category.findMany({
+      const flat = await db.category.findMany({
         include: {
-          children: {
-            include: {
-              children: true,
-              _count: { select: { products: true } },
-            },
-          },
           _count: { select: { products: true } },
         },
-        where: { parentId: null }, // Top-level only, children included
         orderBy: { name: "asc" },
       });
 
-      return NextResponse.json({ success: true, data: categories });
+      type FlatCat = (typeof flat)[number];
+      type TreeNode = FlatCat & { children: TreeNode[]; level: number };
+      const byId = new Map<string, TreeNode>();
+      for (const c of flat) {
+        byId.set(c.id, { ...c, children: [], level: 0 });
+      }
+      const roots: TreeNode[] = [];
+      for (const node of byId.values()) {
+        if (node.parentId && byId.has(node.parentId)) {
+          byId.get(node.parentId)!.children.push(node);
+        } else {
+          roots.push(node);
+        }
+      }
+      const assignLevels = (nodes: TreeNode[], depth: number) => {
+        for (const n of nodes) {
+          n.level = depth;
+          assignLevels(n.children, depth + 1);
+        }
+      };
+      assignLevels(roots, 0);
+
+      return NextResponse.json({ success: true, data: roots });
     } catch (error: unknown) {
       return NextResponse.json(
         { success: false, message: (error instanceof Error ? error.message : String(error)) },

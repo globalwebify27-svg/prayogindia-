@@ -88,6 +88,10 @@ export async function GET(request: Request) {
           { category: { name: { contains: category, mode: "insensitive" } } },
           { category: { parent: { slug: { equals: category, mode: "insensitive" } } } },
           { category: { parent: { name: { contains: category, mode: "insensitive" } } } },
+          { category: { parent: { parent: { slug: { equals: category, mode: "insensitive" } } } } },
+          { category: { parent: { parent: { name: { contains: category, mode: "insensitive" } } } } },
+          { category: { parent: { parent: { parent: { slug: { equals: category, mode: "insensitive" } } } } } },
+          { category: { parent: { parent: { parent: { name: { contains: category, mode: "insensitive" } } } } } },
         ];
       }
 

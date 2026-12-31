@@ -76,6 +76,9 @@ interface ProductItemRow {
   category?: string | { name: string };
   categoryName?: string;
   subcategory?: string;
+  subSubcategory?: string;
+  subSubSubcategory?: string;
+  categoryPath?: string[];
   price: number;
   mrp?: number;
   purchasePrice?: number | null;
@@ -785,14 +788,16 @@ export default function AdminProductsPage() {
   const [quickCatModal, setQuickCatModal] = useState<{
     mode: "category" | "subcategory";
     initialName: string;
+    targetLevel?: 1 | 2 | 3 | 4;
+    parentOverride?: { id?: string | null; name: string; slug: string } | null;
   } | null>(null);
 
   const handleCreateCategory = (name: string) => {
-    setQuickCatModal({ mode: "category", initialName: name.trim() });
+    setQuickCatModal({ mode: "category", initialName: name.trim(), targetLevel: 1 });
   };
 
   const handleCreateSubcategory = (name: string) => {
-    setQuickCatModal({ mode: "subcategory", initialName: name.trim() });
+    setQuickCatModal({ mode: "subcategory", initialName: name.trim(), targetLevel: 2 });
   };
 
   const canonicalCategoryTree: CategoryTreeItem[] = React.useMemo(
@@ -806,6 +811,72 @@ export default function AdminProductsPage() {
   const [newBrand, setNewBrand] = useState("Prayog India");
   const [newCategory, setNewCategory] = useState("Electronic Components");
   const [newSubcategory, setNewSubcategory] = useState("Resistors");
+  const [newSubSubcategory, setNewSubSubcategory] = useState("");
+  const [newSubSubSubcategory, setNewSubSubSubcategory] = useState("");
+
+  // Recursive DB lookup helpers for Levels 1 -> 2 -> 3 -> 4
+  type RecursiveDbCat = DbCategoryRecord & { children?: RecursiveDbCat[] };
+  const findDbNodeByName = (
+    nodes: RecursiveDbCat[] | undefined,
+    name: string,
+  ): RecursiveDbCat | undefined => {
+    if (!nodes || !name.trim()) return undefined;
+    const target = name.trim().toLowerCase();
+    return nodes.find((n) => n.name.trim().toLowerCase() === target);
+  };
+
+  const level1DbNode = React.useMemo(
+    () => findDbNodeByName(dbCategoryRows as RecursiveDbCat[], newCategory),
+    [dbCategoryRows, newCategory],
+  );
+  const level2DbNode = React.useMemo(
+    () => findDbNodeByName(level1DbNode?.children, newSubcategory),
+    [level1DbNode, newSubcategory],
+  );
+  const availableSubSubcategories = React.useMemo(
+    () => (level2DbNode?.children || []).map((c) => c.name),
+    [level2DbNode],
+  );
+  const level3DbNode = React.useMemo(
+    () => findDbNodeByName(level2DbNode?.children, newSubSubcategory),
+    [level2DbNode, newSubSubcategory],
+  );
+  const availableSubSubSubcategories = React.useMemo(
+    () => (level3DbNode?.children || []).map((c) => c.name),
+    [level3DbNode],
+  );
+  const level4DbNode = React.useMemo(
+    () => findDbNodeByName(level3DbNode?.children, newSubSubSubcategory),
+    [level3DbNode, newSubSubSubcategory],
+  );
+
+  const handleCreateSubSubcategory = (name: string) => {
+    setQuickCatModal({
+      mode: "subcategory",
+      initialName: name.trim(),
+      targetLevel: 3,
+      parentOverride: level2DbNode
+        ? { id: level2DbNode.id, name: level2DbNode.name, slug: level2DbNode.slug }
+        : {
+            name: newSubcategory,
+            slug: newSubcategory.toLowerCase().replace(/\s+/g, "-"),
+          },
+    });
+  };
+
+  const handleCreateSubSubSubcategory = (name: string) => {
+    setQuickCatModal({
+      mode: "subcategory",
+      initialName: name.trim(),
+      targetLevel: 4,
+      parentOverride: level3DbNode
+        ? { id: level3DbNode.id, name: level3DbNode.name, slug: level3DbNode.slug }
+        : {
+            name: newSubSubcategory,
+            slug: newSubSubcategory.toLowerCase().replace(/\s+/g, "-"),
+          },
+    });
+  };
 
   // Dynamic available subcategories strictly belonging to the selected Parent Category
   const availableSubcategories = React.useMemo(() => {
@@ -1273,6 +1344,8 @@ export default function AdminProductsPage() {
     setNewBrand("Prayog India");
     setNewCategory("Development Boards");
     setNewSubcategory("Arduino");
+    setNewSubSubcategory("");
+    setNewSubSubSubcategory("");
     setNewPrice("");
     setNewMrp("");
     setNewPurchasePrice("");
@@ -1370,6 +1443,8 @@ export default function AdminProductsPage() {
     setNewSubcategory(
       resolvedCat.subcategory || parentNode?.subcategories?.[0]?.name || "General",
     );
+    setNewSubSubcategory(p.subSubcategory || "");
+    setNewSubSubSubcategory(p.subSubSubcategory || "");
     setNewPrice(String(p.price ?? ""));
     setNewMrp(String(p.mrp ?? (p.price ? Math.round(p.price * 1.3) : "")));
     setNewPurchasePrice(
@@ -1643,8 +1718,17 @@ export default function AdminProductsPage() {
       name: newName.trim(),
       sku: newSku.toUpperCase().trim(),
       brand: newBrand.trim(),
+      categoryId: level4DbNode?.id || level3DbNode?.id || level2DbNode?.id || undefined,
       categoryName: newCategory,
       subcategory: newSubcategory.trim(),
+      subSubcategory: newSubSubcategory.trim(),
+      subSubSubcategory: newSubSubSubcategory.trim(),
+      categoryPath: [
+        newCategory.trim(),
+        newSubcategory.trim(),
+        newSubSubcategory.trim(),
+        newSubSubSubcategory.trim(),
+      ].filter(Boolean),
       price: parsedPrice,
       mrp: parsedMrp,
       purchasePrice:
@@ -2864,7 +2948,11 @@ export default function AdminProductsPage() {
                               : availableSubcategories[0] || "General"
                           }
                           options={availableSubcategories}
-                          onChange={(val) => setNewSubcategory(val)}
+                          onChange={(val) => {
+                            setNewSubcategory(val);
+                            setNewSubSubcategory("");
+                            setNewSubSubSubcategory("");
+                          }}
                           onCreate={handleCreateSubcategory}
                           createLabel={(name) => `Create subcategory "${name}"`}
                           placeholder="Select subcategory"
@@ -2873,6 +2961,50 @@ export default function AdminProductsPage() {
                         />
                       </div>
                     </div>
+
+                    {/* Optional Level 3 (Sub-Subcategory) & Level 4 (Sub-Sub-Subcategory) */}
+                    {newSubcategory && newSubcategory !== "General" && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Sub-Subcategory{" "}
+                            <span className="font-normal text-slate-400">(Level 3 · Optional)</span>
+                          </label>
+                          <SearchableSelect
+                            value={newSubSubcategory}
+                            options={availableSubSubcategories}
+                            onChange={(val) => {
+                              setNewSubSubcategory(val);
+                              setNewSubSubSubcategory("");
+                            }}
+                            onCreate={handleCreateSubSubcategory}
+                            createLabel={(name) => `Create sub-subcategory "${name}"`}
+                            placeholder="None (optional)"
+                            searchPlaceholder="Search or add sub-subcategory..."
+                            emptyText="No match — click below to create it"
+                          />
+                        </div>
+
+                        {newSubSubcategory && (
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              Sub-Sub-Subcategory{" "}
+                              <span className="font-normal text-slate-400">(Level 4 · Optional)</span>
+                            </label>
+                            <SearchableSelect
+                              value={newSubSubSubcategory}
+                              options={availableSubSubSubcategories}
+                              onChange={(val) => setNewSubSubSubcategory(val)}
+                              onCreate={handleCreateSubSubSubcategory}
+                              createLabel={(name) => `Create level 4 "${name}"`}
+                              placeholder="None (optional)"
+                              searchPlaceholder="Search or add level 4 category..."
+                              emptyText="No match — click below to create it"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* Price, MRP, Purchase Price, GST & Initial Stock */}
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 p-4 bg-slate-50/80 rounded-2xl border border-slate-200/80">
@@ -5147,6 +5279,9 @@ export default function AdminProductsPage() {
         mode={quickCatModal?.mode || "category"}
         initialName={quickCatModal?.initialName || ""}
         parentCategory={(() => {
+          if (quickCatModal?.parentOverride) {
+            return quickCatModal.parentOverride;
+          }
           const parentNode = canonicalCategoryTree.find(
             (c) => c.name === newCategory,
           );
@@ -5157,11 +5292,21 @@ export default function AdminProductsPage() {
         onClose={() => setQuickCatModal(null)}
         onCreated={async ({ name, mode }) => {
           await refreshDbCategories();
-          if (mode === "category") {
+          const lvl = quickCatModal?.targetLevel;
+          if (mode === "category" || lvl === 1) {
             setNewCategory(name);
             setNewSubcategory("General");
+            setNewSubSubcategory("");
+            setNewSubSubSubcategory("");
+          } else if (lvl === 3) {
+            setNewSubSubcategory(name);
+            setNewSubSubSubcategory("");
+          } else if (lvl === 4) {
+            setNewSubSubSubcategory(name);
           } else {
             setNewSubcategory(name);
+            setNewSubSubcategory("");
+            setNewSubSubSubcategory("");
           }
         }}
       />

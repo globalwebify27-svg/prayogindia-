@@ -14,12 +14,64 @@ export async function GET() {
       const dbCategories = await db.category.findMany({
         include: {
           parent: { select: { id: true, name: true, slug: true, image: true } },
-          children: { orderBy: { name: "asc" } },
+          children: {
+            orderBy: { name: "asc" },
+            include: {
+              children: {
+                orderBy: { name: "asc" },
+                include: {
+                  children: { orderBy: { name: "asc" } },
+                },
+              },
+            },
+          },
         },
         orderBy: { name: "asc" },
       });
       if (dbCategories.length > 0) {
-        const tree = buildCanonicalCategoryTree(dbCategories);
+        const mapChildren = (
+          nodes: typeof dbCategories[number]["children"],
+        ): Array<{
+          id: string;
+          name: string;
+          slug: string;
+          image?: string | null;
+          children?: Array<{
+            id: string;
+            name: string;
+            slug: string;
+            image?: string | null;
+          }>;
+        }> =>
+          (nodes || []).map((child) => ({
+            id: child.id,
+            name: child.name,
+            slug: child.slug,
+            image: child.image || null,
+            children:
+              "children" in child && Array.isArray(child.children)
+                ? mapChildren(child.children as typeof dbCategories[number]["children"])
+                : [],
+          }));
+
+        const dbChildrenBySlug = new Map<
+          string,
+          ReturnType<typeof mapChildren>
+        >();
+        for (const c of dbCategories) {
+          if (Array.isArray(c.children) && c.children.length > 0) {
+            dbChildrenBySlug.set(c.slug, mapChildren(c.children));
+          }
+        }
+
+        const tree = buildCanonicalCategoryTree(dbCategories).map((parent) => ({
+          ...parent,
+          subcategories: parent.subcategories.map((sub) => ({
+            ...sub,
+            children: dbChildrenBySlug.get(sub.slug) || [],
+          })),
+        }));
+
         return NextResponse.json(
           {
             success: true,

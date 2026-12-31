@@ -26,7 +26,7 @@ export interface CategoryNode {
   name: string;
   slug: string;
   parentId: string | null;
-  level: 0 | 1 | 2; // 0 = parent, 1 = subcategory, 2 = nested
+  level: number; // 0 = category, 1 = subcategory, 2 = sub-sub, 3 = sub-sub-sub
   description: string;
   seoTitle?: string;
   seoDescription?: string;

@@ -116,6 +116,17 @@ export async function GET(request: Request) {
           stock: liveStock,
           inStock: liveStock > 0,
           subcategory: resolvedCat.subcategory,
+          subSubcategory:
+            typeof rawSpecs._subSubcategory === "string"
+              ? rawSpecs._subSubcategory
+              : "",
+          subSubSubcategory:
+            typeof rawSpecs._subSubSubcategory === "string"
+              ? rawSpecs._subSubSubcategory
+              : "",
+          categoryPath: Array.isArray(rawSpecs._categoryPath)
+            ? rawSpecs._categoryPath.map((v: unknown) => String(v)).filter(Boolean)
+            : [resolvedCat.categoryName, resolvedCat.subcategory].filter(Boolean),
           videoUrl: rawSpecs._videoUrl || "",
           gstPercent: p.gstRate ?? 18,
           shortDescription: Array.isArray(rawSpecs._shortDescription)
@@ -356,6 +367,13 @@ export async function POST(request: Request) {
       _whatsIncluded: Array.isArray(whatsIncluded) ? whatsIncluded : [],
       _documents: Array.isArray(documents) ? documents : [],
       _subcategory: typeof subcategory === "string" ? subcategory.trim() : "",
+      _subSubcategory:
+        typeof body.subSubcategory === "string" ? body.subSubcategory.trim() : "",
+      _subSubSubcategory:
+        typeof body.subSubSubcategory === "string" ? body.subSubSubcategory.trim() : "",
+      _categoryPath: Array.isArray(body.categoryPath)
+        ? body.categoryPath.map((v: unknown) => String(v).trim()).filter(Boolean)
+        : [],
       _videoUrl: typeof videoUrl === "string" ? videoUrl.trim() : "",
       _popular: Boolean(body.isPopular),
       _hideFromStorefront: Boolean(body.hideFromStorefront),
