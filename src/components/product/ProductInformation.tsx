@@ -577,32 +577,35 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
 
       {/* ── 7. Desktop CTA (Add to Cart & Buy Now) ── */}
       <div id="main-product-cta" className="hidden sm:block pt-2">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 w-full">
           {/* Secondary ADD TO CART Button / In-Cart Stepper */}
           {currentStock ? (
             currentQuantityInCart > 0 && !isBuyingNow ? (
-              <div className="h-11 rounded-xl bg-[#0B0F6B] text-white flex items-center justify-between px-2 shadow-xs border border-blue-900/30 select-none">
+              <div className="flex-1 h-11 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 flex items-center justify-between px-1.5 shadow-2xs select-none">
                 <button
                   type="button"
                   onClick={() => storeUpdateCartQty(product.id, -1, selectedVariant?.id)}
-                  className="w-8 h-8 rounded-lg hover:bg-white/15 active:bg-white/25 flex items-center justify-center text-white cursor-pointer active:scale-90 transition-all font-bold"
+                  className="w-8 h-8 rounded-lg hover:bg-slate-200/80 active:bg-slate-300/70 flex items-center justify-center text-slate-700 cursor-pointer active:scale-95 transition-all"
                   title="Reduce quantity"
                   aria-label="Reduce quantity"
                 >
-                  <Minus className="w-4 h-4 stroke-[3]" />
+                  <Minus className="w-4 h-4 stroke-[2.2]" />
                 </button>
-                <QuantityInput
-                  value={currentQuantityInCart}
-                  max={getProductStock(product, selectedVariant)}
-                  onChangeQuantity={(newQty) => {
-                    const delta = newQty - currentQuantityInCart;
-                    if (delta !== 0) {
-                      storeUpdateCartQty(product.id, delta, selectedVariant?.id);
-                      updateQuantity(newQty);
-                    }
-                  }}
-                  className="w-12 h-8 font-mono font-black text-base text-white bg-transparent hover:bg-white/10 focus:bg-white/15 focus:ring-1 focus:ring-white/40 rounded-lg mx-0.5"
-                />
+                <div className="flex items-center gap-1.5">
+                  <ShoppingCart className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                  <QuantityInput
+                    value={currentQuantityInCart}
+                    max={getProductStock(product, selectedVariant)}
+                    onChangeQuantity={(newQty) => {
+                      const delta = newQty - currentQuantityInCart;
+                      if (delta !== 0) {
+                        storeUpdateCartQty(product.id, delta, selectedVariant?.id);
+                        updateQuantity(newQty);
+                      }
+                    }}
+                    className="w-12 h-8 font-mono font-bold text-sm text-slate-900 bg-transparent hover:bg-white focus:bg-white focus:ring-1 focus:ring-blue-500 rounded-md"
+                  />
+                </div>
                 <button
                   type="button"
                   onClick={(e) => {
@@ -626,11 +629,11 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
                       duration: 3000,
                     });
                   }}
-                  className="w-8 h-8 rounded-lg hover:bg-white/15 active:bg-white/25 flex items-center justify-center text-white cursor-pointer active:scale-90 transition-all font-bold"
+                  className="w-8 h-8 rounded-lg hover:bg-slate-200/80 active:bg-slate-300/70 flex items-center justify-center text-slate-700 cursor-pointer active:scale-95 transition-all"
                   title="Add more"
                   aria-label="Add more"
                 >
-                  <Plus className="w-4 h-4 stroke-[3]" />
+                  <Plus className="w-4 h-4 stroke-[2.2]" />
                 </button>
               </div>
             ) : (
@@ -638,12 +641,13 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
                 id="pdp-add-to-cart-btn"
                 type="button"
                 onClick={handleAddToCartClick}
-                className={`flex-initial min-w-[140px] h-11 px-6 rounded-xl text-[15px] font-semibold whitespace-nowrap transition-all duration-200 ease-out flex items-center justify-center cursor-pointer select-none ${addedAnimation
-                  ? "bg-emerald-600 border border-emerald-600 text-white shadow-xs scale-[1.01]"
-                  : "bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-900 border border-slate-300 hover:border-slate-400 shadow-2xs active:scale-[0.98]"
+                className={`flex-1 h-11 px-5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all duration-150 ease-out flex items-center justify-center gap-2 cursor-pointer select-none ${addedAnimation
+                  ? "bg-emerald-600 border border-emerald-600 text-white shadow-xs"
+                  : "bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-900 border border-slate-300 hover:border-slate-400 shadow-2xs active:scale-[0.99]"
                   }`}
               >
-                <span>{addedAnimation ? "Added to Cart!" : "Add to Cart"}</span>
+                <ShoppingCart className={`w-4 h-4 shrink-0 ${addedAnimation ? "text-white" : "text-slate-600"}`} />
+                <span>{addedAnimation ? "Added to Cart" : "Add to Cart"}</span>
               </button>
             )
           ) : (
@@ -651,7 +655,7 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
               href={`https://wa.me/918709789641?text=Hi%20Prayog%20India%2C%20I%20want%20to%20inquire%20about%20availability%20of%20${encodeURIComponent(product.name)}%20(SKU:%20${encodeURIComponent(currentSku)})`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-initial min-w-[150px] h-11 px-6 rounded-xl text-[15px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs shadow-emerald-600/20 whitespace-nowrap transition-all duration-200 ease-out flex items-center justify-center cursor-pointer active:scale-[0.98]"
+              className="flex-1 h-11 px-5 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-2xs whitespace-nowrap transition-all duration-150 ease-out flex items-center justify-center cursor-pointer active:scale-[0.99]"
             >
               <span>Ask for Availability</span>
             </a>
@@ -664,39 +668,22 @@ export const ProductInformation: React.FC<ProductInfoProps> = ({
               disabled={isBuyingNow}
               onMouseEnter={() => router.prefetch("/checkout")}
               onClick={handleBuyNowClick}
-              className="flex-initial min-w-[130px] h-11 px-6 rounded-xl text-[15px] font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] disabled:opacity-85 disabled:cursor-wait shadow-xs hover:shadow-sm whitespace-nowrap transition-all duration-200 ease-out flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98] select-none"
+              className="flex-1 h-11 px-5 rounded-xl text-sm font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] disabled:opacity-80 disabled:cursor-wait shadow-xs shadow-blue-600/15 whitespace-nowrap transition-all duration-150 ease-out flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99] select-none"
             >
               {isBuyingNow && <Loader2 className="w-4 h-4 animate-spin shrink-0" />}
               <span>{isBuyingNow ? "Proceeding..." : "Buy Now"}</span>
             </button>
           )}
 
-          {/* Secondary Actions: Wishlist & Share */}
-          <div className="flex items-center gap-3.5 ml-1.5">
-            <button
-              type="button"
-              onClick={() => onToggleWishlist(product)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-red-600 transition-colors cursor-pointer select-none"
-            >
-              <Heart
-                className={`w-4 h-4 ${isWishlisted ? "fill-red-500 text-red-500" : "text-slate-400"
-                  }`}
-              />
-              <span className="uppercase tracking-wider">
-                {isWishlisted ? "Saved" : "Add to Wishlist"}
-              </span>
-            </button>
-
-            <span className="h-4 w-px bg-slate-200 shrink-0" aria-hidden="true" />
-
-            <ShareProductButton
-              product={product}
-              price={currentPrice}
-              mrp={currentMrp}
-              sku={currentSku}
-              discountPercentage={discountPercentage}
-            />
-          </div>
+          {/* Secondary Action: Share */}
+          <ShareProductButton
+            product={product}
+            price={currentPrice}
+            mrp={currentMrp}
+            sku={currentSku}
+            discountPercentage={discountPercentage}
+            variant="button"
+          />
         </div>
       </div>
 

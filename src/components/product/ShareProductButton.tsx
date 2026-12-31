@@ -85,6 +85,7 @@ export function openProductWhatsAppShare({
 
 interface ShareProductButtonProps extends ProductShareOptions {
   className?: string;
+  variant?: "inline" | "button";
 }
 
 export const ShareProductButton: React.FC<ShareProductButtonProps> = ({
@@ -94,19 +95,27 @@ export const ShareProductButton: React.FC<ShareProductButtonProps> = ({
   sku,
   discountPercentage = 0,
   className = "",
+  variant = "inline",
 }) => {
+  const baseClass =
+    variant === "button"
+      ? "h-11 px-4 rounded-xl border border-slate-300 bg-white hover:bg-emerald-50/70 hover:border-emerald-300 text-sm font-semibold text-slate-700 hover:text-emerald-700 shadow-2xs inline-flex items-center justify-center gap-2 transition-all duration-150 cursor-pointer select-none shrink-0 active:scale-[0.99]"
+      : "inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#25D366] transition-colors cursor-pointer select-none";
+
   return (
     <button
       type="button"
       onClick={() =>
         openProductWhatsAppShare({ product, price, mrp, sku, discountPercentage })
       }
-      className={`inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#25D366] transition-colors cursor-pointer select-none ${className}`}
+      className={`${baseClass} ${className}`}
       title="Share on WhatsApp"
       aria-label="Share on WhatsApp"
     >
       <WhatsAppIcon className="w-4 h-4 text-[#25D366] shrink-0" />
-      <span className="uppercase tracking-wider">Share</span>
+      <span className={variant === "button" ? "" : "uppercase tracking-wider"}>
+        Share
+      </span>
     </button>
   );
 };

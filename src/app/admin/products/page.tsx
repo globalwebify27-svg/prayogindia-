@@ -42,7 +42,6 @@ import {
   FileSpreadsheet,
   UploadCloud,
 } from "lucide-react";
-import { PRODUCTS } from "@/data/mockData";
 import { calculateProductUnitEconomics } from "@/lib/profitAndIncentive";
 import { ShippingTagType } from "@/data/productShippingConfig";
 import { CATEGORIES_HIERARCHY } from "@/data/categoriesHierarchy";
@@ -116,12 +115,29 @@ interface ProductItemRow {
   indexFollow?: boolean;
   structuredDataType?: string;
   seoSlug?: string;
+  createdAt?: string | null;
+}
+
+interface AdminProductsLiveStats {
+  totalProducts: number;
+  activeProducts: number;
+  lowStockProducts: number;
+  outOfStockProducts: number;
+  totalOrders: number;
+  totalCustomers: number;
+  weeklyRevenue: number;
+  weeklyOrders: number;
+  growthRatePct: number;
 }
 
 export default function AdminProductsPage() {
-  const [products, setProducts] = useState<ProductItemRow[]>(
-    PRODUCTS as unknown as ProductItemRow[],
+  const [products, setProducts] = useState<ProductItemRow[]>([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState<string | null>(null);
+  const [liveStats, setLiveStats] = useState<AdminProductsLiveStats | null>(
+    null,
   );
+  const [statsLoading, setStatsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
@@ -935,28 +951,76 @@ export default function AdminProductsPage() {
 
   const refreshProductList = React.useCallback(async () => {
     try {
-      const res = await fetch("/api/admin/products?limit=50");
+      const res = await fetch("/api/admin/products?limit=50", {
+        cache: "no-store",
+      });
       const json = await res.json();
-      if (json.success && json.data?.items?.length > 0) {
+      if (res.ok && json.success && Array.isArray(json.data?.items)) {
         setProducts(json.data.items);
+        setProductsError(null);
+      } else {
+        setProductsError(json?.message || "Failed to load products.");
       }
     } catch {
-      // Keep mock fallback
+      setProductsError("Network error while loading products.");
+    } finally {
+      setProductsLoading(false);
     }
   }, []);
 
   useEffect(() => {
     let ignore = false;
     async function startFetching() {
-      try {
-        const res = await fetch("/api/admin/products?limit=50");
-        const json = await res.json();
-        if (!ignore && json.success && json.data?.items?.length > 0) {
-          setProducts(json.data.items);
-        }
-      } catch {
-        // Keep mock fallback
-      }
+      const productsPromise = fetch("/api/admin/products?limit=50", {
+        cache: "no-store",
+      })
+        .then((res) => res.json().then((json) => ({ ok: res.ok, json })))
+        .then(({ ok, json }) => {
+          if (ignore) return;
+          if (ok && json?.success && Array.isArray(json.data?.items)) {
+            setProducts(json.data.items);
+            setProductsError(null);
+          } else {
+            setProductsError(json?.message || "Failed to load products.");
+          }
+        })
+        .catch(() => {
+          if (!ignore) {
+            setProductsError("Network error while loading products.");
+          }
+        })
+        .finally(() => {
+          if (!ignore) setProductsLoading(false);
+        });
+
+      const statsPromise = fetch("/api/admin/dashboard/stats", {
+        cache: "no-store",
+      })
+        .then((res) => res.json().then((json) => ({ ok: res.ok, json })))
+        .then(({ ok, json }) => {
+          if (ignore || !ok || !json?.success || !json.data) return;
+          const m = json.data.metrics || {};
+          const s = json.data.salesAnalytics || {};
+          setLiveStats({
+            totalProducts: Number(m.totalProducts ?? 0),
+            activeProducts: Number(m.activeProducts ?? 0),
+            lowStockProducts: Number(m.lowStockProducts ?? 0),
+            outOfStockProducts: Number(m.outOfStockProducts ?? 0),
+            totalOrders: Number(m.totalOrders ?? 0),
+            totalCustomers: Number(m.totalCustomers ?? 0),
+            weeklyRevenue: Number(s.weeklyRevenue ?? 0),
+            weeklyOrders: Number(s.weeklyOrders ?? 0),
+            growthRatePct: Number(s.growthRatePct ?? 0),
+          });
+        })
+        .catch(() => {
+          // Leave liveStats null; cards show clean fallback rather than fake numbers
+        })
+        .finally(() => {
+          if (!ignore) setStatsLoading(false);
+        });
+
+      await Promise.all([productsPromise, statsPromise]);
     }
     startFetching();
     return () => {
@@ -1805,7 +1869,7 @@ export default function AdminProductsPage() {
         </div>
       </div>
 
-      {/* 2. Top Metric Cards (Image 1 Exact Layout) */}
+      {/* 2. Top Metric Cards (100% Live Data) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* TOTAL PRODUCTS */}
         <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs hover:shadow-xs transition-shadow">
@@ -1817,21 +1881,24 @@ export default function AdminProductsPage() {
               </span>
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2.5">
-            {products.length > 50 ? products.length.toLocaleString() : "1,248"}
+          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2.5 tabular-nums">
+            {statsLoading && productsLoading ? (
+              <div className="h-8 w-20 rounded-lg bg-slate-100 animate-pulse" />
+            ) : (
+              (liveStats?.totalProducts ?? products.length).toLocaleString("en-IN")
+            )}
           </div>
           <div className="flex items-center justify-between text-xs mt-3 pt-1 border-t border-slate-50">
-            <span className="inline-flex items-center gap-0.5 text-emerald-600 font-bold">
-              <TrendingUp className="w-3.5 h-3.5" />
-              +4.2%
+            <span className="text-slate-600 font-semibold tabular-nums">
+              {statsLoading ? "—" : `${(liveStats?.activeProducts ?? 0).toLocaleString("en-IN")} active`}
             </span>
-            <span className="text-slate-400 text-[11px] font-medium">
-              Last 7 days
+            <span className="text-slate-400 text-[11px] font-medium tabular-nums">
+              {statsLoading ? "" : `${(liveStats?.outOfStockProducts ?? 0).toLocaleString("en-IN")} out of stock`}
             </span>
           </div>
         </div>
 
-        {/* TOTAL REVENUE */}
+        {/* WEEKLY REVENUE */}
         <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs hover:shadow-xs transition-shadow">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -1841,17 +1908,38 @@ export default function AdminProductsPage() {
               </span>
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2.5">
-            ₹84,320
+          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2.5 tabular-nums">
+            {statsLoading ? (
+              <div className="h-8 w-28 rounded-lg bg-slate-100 animate-pulse" />
+            ) : liveStats ? (
+              `₹${Math.round(liveStats.weeklyRevenue).toLocaleString("en-IN")}`
+            ) : (
+              "—"
+            )}
           </div>
           <div className="flex items-center justify-between text-xs mt-3 pt-1 border-t border-slate-50">
-            <span className="inline-flex items-center gap-0.5 text-emerald-600 font-bold">
-              <TrendingUp className="w-3.5 h-3.5" />
-              +12.5%
-            </span>
-            <span className="text-slate-400 text-[11px] font-medium">
-              Last 7 days
-            </span>
+            {statsLoading || !liveStats ? (
+              <span className="text-slate-400 text-[11px]">Last 7 days</span>
+            ) : (
+              <>
+                <span
+                  className={`inline-flex items-center gap-0.5 font-bold tabular-nums ${
+                    liveStats.growthRatePct >= 0 ? "text-emerald-600" : "text-rose-500"
+                  }`}
+                >
+                  {liveStats.growthRatePct >= 0 ? (
+                    <TrendingUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <TrendingDown className="w-3.5 h-3.5" />
+                  )}
+                  {liveStats.growthRatePct >= 0 ? "+" : ""}
+                  {liveStats.growthRatePct.toFixed(1)}%
+                </span>
+                <span className="text-slate-400 text-[11px] font-medium">
+                  Last 7 days
+                </span>
+              </>
+            )}
           </div>
         </div>
 
@@ -1865,13 +1953,18 @@ export default function AdminProductsPage() {
               </span>
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2.5">
-            142
+          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2.5 tabular-nums">
+            {statsLoading ? (
+              <div className="h-8 w-16 rounded-lg bg-slate-100 animate-pulse" />
+            ) : liveStats ? (
+              liveStats.totalOrders.toLocaleString("en-IN")
+            ) : (
+              "—"
+            )}
           </div>
           <div className="flex items-center justify-between text-xs mt-3 pt-1 border-t border-slate-50">
-            <span className="inline-flex items-center gap-0.5 text-rose-500 font-bold">
-              <TrendingDown className="w-3.5 h-3.5" />
-              -1.4%
+            <span className="text-slate-600 font-semibold tabular-nums">
+              {statsLoading || !liveStats ? "—" : `${liveStats.weeklyOrders.toLocaleString("en-IN")} this week`}
             </span>
             <span className="text-slate-400 text-[11px] font-medium">
               Last 7 days
@@ -1889,16 +1982,21 @@ export default function AdminProductsPage() {
               </span>
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2.5">
-            3,240
+          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2.5 tabular-nums">
+            {statsLoading ? (
+              <div className="h-8 w-16 rounded-lg bg-slate-100 animate-pulse" />
+            ) : liveStats ? (
+              liveStats.totalCustomers.toLocaleString("en-IN")
+            ) : (
+              "—"
+            )}
           </div>
           <div className="flex items-center justify-between text-xs mt-3 pt-1 border-t border-slate-50">
-            <span className="inline-flex items-center gap-0.5 text-emerald-600 font-bold">
-              <TrendingUp className="w-3.5 h-3.5" />
-              +2.1%
+            <span className="text-slate-500 font-medium">
+              Registered accounts
             </span>
             <span className="text-slate-400 text-[11px] font-medium">
-              Last 7 days
+              Live
             </span>
           </div>
         </div>
@@ -2022,7 +2120,72 @@ export default function AdminProductsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredProducts.map((p) => {
+                {productsLoading ? (
+                  Array.from({ length: 6 }).map((_, idx) => (
+                    <tr key={`skeleton-${idx}`} className="animate-pulse">
+                      <td className="py-3.5 px-4">
+                        <div className="w-4 h-4 rounded bg-slate-100" />
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-slate-100 shrink-0" />
+                          <div className="space-y-1.5 flex-1 max-w-[200px]">
+                            <div className="h-3.5 w-3/4 rounded bg-slate-100" />
+                            <div className="h-2.5 w-1/2 rounded bg-slate-100" />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="space-y-1.5">
+                          <div className="h-3 w-20 rounded bg-slate-100" />
+                          <div className="h-2.5 w-16 rounded bg-slate-100" />
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="space-y-1.5">
+                          <div className="h-3.5 w-16 rounded bg-slate-100" />
+                          <div className="h-2.5 w-20 rounded bg-slate-100" />
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="h-7 w-20 rounded-lg bg-slate-100" />
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="h-6 w-20 rounded-full bg-slate-100" />
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex justify-end gap-1.5">
+                          <div className="h-7 w-16 rounded-lg bg-slate-100" />
+                          <div className="h-7 w-12 rounded-lg bg-slate-100" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : productsError ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 px-4 text-center">
+                      <p className="text-xs font-semibold text-red-600">{productsError}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProductsLoading(true);
+                          refreshProductList();
+                        }}
+                        className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-black transition-colors cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Retry
+                      </button>
+                    </td>
+                  </tr>
+                ) : filteredProducts.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 px-4 text-center text-xs text-slate-500">
+                      No products found matching your current filter.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredProducts.map((p) => {
                   const isSelected = selectedProductIds.includes(p.id);
                   const rawImg =
                     p.images && p.images.length > 0
@@ -2032,13 +2195,18 @@ export default function AdminProductsPage() {
                       : p.image;
                   const imgUrl = (rawImg && typeof rawImg === "string" && !rawImg.includes("photo-1553406830-ef2513450d76")) ? rawImg : "";
 
-                  const categoryName =
-                    typeof p.category === "object"
-                      ? p.category?.name
-                      : p.category || "General";
+                  const categoryName = getProductCategory(p);
 
                   const displayId = p.sku ? `#${p.sku}` : `#PRG-${p.id.slice(0, 8)}`;
-                  const displayDate = "Jan 01, 2024";
+                  const parsedDate = p.createdAt ? new Date(p.createdAt) : null;
+                  const displayDate =
+                    parsedDate && !Number.isNaN(parsedDate.getTime())
+                      ? parsedDate.toLocaleDateString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })
+                      : "—";
 
                   const isOutOfStock = p.stock === 0;
                   const isInactive = p.inStock === false;
@@ -2260,7 +2428,8 @@ export default function AdminProductsPage() {
                       </td>
                     </tr>
                   );
-                })}
+                })
+                )}
               </tbody>
             </table>
           </div>

@@ -155,10 +155,22 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const router = useRouter();
   const openB2BModal = useUIStore((s) => s.openB2BModal);
 
-  // Warm the /checkout route ahead of time so clicking "Buy Now" navigates instantly
+  // Warm the /checkout route ahead of time so clicking "Buy Now" navigates instantly.
+  // In production, router.prefetch handles this; in dev, Next.js skips prefetch so we
+  // warm the route compilation once in the background.
   useEffect(() => {
     router.prefetch("/checkout");
+    if (process.env.NODE_ENV === "development") {
+      fetch("/checkout", { priority: "low" }).catch(() => {});
+    }
   }, [router]);
+
+  const buyNowTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (buyNowTimerRef.current) clearTimeout(buyNowTimerRef.current);
+    };
+  }, []);
   const mounted = useSyncExternalStore(
     () => () => {},
     () => true,
@@ -396,6 +408,10 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     storeAddToCart(prod, selectedVariant || undefined, qty, {
       openDrawer: false,
     });
+    if (buyNowTimerRef.current) clearTimeout(buyNowTimerRef.current);
+    buyNowTimerRef.current = setTimeout(() => {
+      setIsBuyingNow(false);
+    }, 8000);
     router.push("/checkout");
   };
 
