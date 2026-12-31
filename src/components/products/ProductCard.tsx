@@ -12,6 +12,7 @@ import {
   Minus,
 } from "lucide-react";
 import { StarRating } from "@/components/ui/StarRating";
+import { QuantityInput } from "@/components/ui/QuantityInput";
 import { Product, getProductStock } from "@/data/mockData";
 import { useCartStore, useWishlistStore, useUIStore } from "@/store";
 import { haptic } from "@/utils/haptics";
@@ -418,9 +419,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               >
                 <Minus className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.8]" />
               </button>
-              <span className="font-black text-xs sm:text-sm text-white px-2 tabular-nums">
-                {cartQuantity}
-              </span>
+              <QuantityInput
+                value={cartQuantity}
+                max={getProductStock(product, activeVariant)}
+                onChangeQuantity={(newQty) => {
+                  const delta = newQty - cartQuantity;
+                  if (delta !== 0) {
+                    updateQuantity(product.id, delta, selectedVariantId);
+                  }
+                }}
+                className="w-14 h-6 sm:h-7 font-black text-xs sm:text-sm text-white bg-transparent hover:bg-white/10 focus:bg-white/15 focus:ring-1 focus:ring-white/40 rounded-md tabular-nums"
+              />
               <button
                 type="button"
                 onClick={handleIncrement}
