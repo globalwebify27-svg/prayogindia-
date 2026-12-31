@@ -31,18 +31,33 @@ export async function GET(request: Request, { params }: Props) {
       }
 
       if (dbProduct) {
+        const rawSpecs = dbProduct.specifications && typeof dbProduct.specifications === "object"
+          ? (dbProduct.specifications as Record<string, unknown>)
+          : {};
+        if (rawSpecs._hideFromStorefront) {
+          return NextResponse.json(
+            { success: false, message: "Product not found." },
+            { status: 404 },
+          );
+        }
+
         // Retrieve Related Products in Same Category
-        const related = await db.product.findMany({
+        const relatedRaw = await db.product.findMany({
           where: {
             categoryId: dbProduct.categoryId,
             NOT: { id: dbProduct.id },
           },
-          take: 4,
+          take: 8,
         });
-
-        const rawSpecs = dbProduct.specifications && typeof dbProduct.specifications === "object"
-          ? (dbProduct.specifications as Record<string, unknown>)
-          : {};
+        const related = relatedRaw
+          .filter((r) => {
+            const rSpecs =
+              r.specifications && typeof r.specifications === "object"
+                ? (r.specifications as Record<string, unknown>)
+                : null;
+            return !rSpecs?._hideFromStorefront;
+          })
+          .slice(0, 4);
         const rawShipping = (rawSpecs._shipping as Record<string, unknown>) || {};
         const shippingTag = (rawShipping.shippingTag as string) || (rawSpecs.shippingTag as string) || dbProduct.tags?.[0] || "Standard Express";
         const hasBatteryTag = shippingTag === "Battery Product" || shippingTag.toLowerCase().includes("battery") || (Array.isArray(dbProduct.tags) && dbProduct.tags.some((t: string) => t.toLowerCase().includes("battery")));

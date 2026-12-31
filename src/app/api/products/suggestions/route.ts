@@ -38,17 +38,28 @@ export async function GET(request: Request) {
           slug: true,
           price: true,
           mrp: true,
+          specifications: true,
           images: {
             take: 1,
             select: { imageUrl: true },
           },
         },
-        take: limit,
+        take: limit * 2,
       });
+
+      const visibleSuggestions = suggestions
+        .filter((s) => {
+          const specs =
+            s.specifications && typeof s.specifications === "object"
+              ? (s.specifications as Record<string, unknown>)
+              : null;
+          return !specs?._hideFromStorefront;
+        })
+        .slice(0, limit);
 
       return NextResponse.json({
         success: true,
-        data: suggestions.map((s) => ({
+        data: visibleSuggestions.map((s) => ({
           id: s.id,
           name: s.name,
           slug: s.slug,

@@ -90,6 +90,7 @@ interface ProductItemRow {
   dimensionsCm?: { length: number; width: number; height: number };
   shippingTag?: string;
   isPopular?: boolean;
+  hideFromStorefront?: boolean;
   airFreightAllowed?: boolean;
   surfaceFreightAllowed?: boolean;
   localPickupAllowed?: boolean;
@@ -905,6 +906,7 @@ export default function AdminProductsPage() {
   // Freight Modes Checklist & Custom Charges
   const [airFreightAllowed, setAirFreightAllowed] = useState(true);
   const [isPopular, setIsPopular] = useState(false);
+  const [hideFromStorefront, setHideFromStorefront] = useState(false);
   const [surfaceFreightAllowed, setSurfaceFreightAllowed] = useState(true);
   const [localPickupAllowed, setLocalPickupAllowed] = useState(true);
   const [airFreightCharge, setAirFreightCharge] = useState("149");
@@ -1324,6 +1326,7 @@ export default function AdminProductsPage() {
     setSerpPreviewDevice("desktop");
 
     setIsPopular(false);
+    setHideFromStorefront(false);
     setActiveTab("general");
     setShowCreateModal(true);
   };
@@ -1488,6 +1491,7 @@ export default function AdminProductsPage() {
     setIsDangerousGoods(false);
     const rawShip = (rawSpecs?._shipping as unknown as Record<string, unknown>) || {};
     setIsPopular(Boolean(p.isPopular));
+    setHideFromStorefront(Boolean(p.hideFromStorefront));
     setAirFreightAllowed(
       typeof p.airFreightAllowed === "boolean"
         ? p.airFreightAllowed
@@ -1675,6 +1679,7 @@ export default function AdminProductsPage() {
       },
       shippingTag,
       isPopular,
+      hideFromStorefront,
       airFreightAllowed,
       surfaceFreightAllowed,
       localPickupAllowed,
@@ -2274,9 +2279,19 @@ export default function AdminProductsPage() {
                             )}
                           </div>
                           <div className="min-w-0">
-                            <h4 className="font-semibold text-slate-900 text-xs sm:text-sm truncate max-w-xs hover:text-[#2563EB] transition-colors">
-                              {p.name}
-                            </h4>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h4 className="font-semibold text-slate-900 text-xs sm:text-sm truncate max-w-xs hover:text-[#2563EB] transition-colors">
+                                {p.name}
+                              </h4>
+                              {p.hideFromStorefront && (
+                                <span
+                                  title="Hidden from public website and mobile app — available in B2B quotations and billing"
+                                  className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/90 whitespace-nowrap"
+                                >
+                                  B2B Only
+                                </span>
+                              )}
+                            </div>
                             <p className="text-[11px] text-slate-400 font-medium truncate">
                               {categoryName}
                             </p>
@@ -3021,6 +3036,31 @@ export default function AdminProductsPage() {
                         />
                       </div>
                     </div>
+
+                    {/* Storefront Visibility Control (B2B / Billing Only) */}
+                    <label className="flex items-start justify-between gap-4 bg-slate-50/80 border border-slate-200/80 rounded-2xl p-4 cursor-pointer hover:border-slate-300 transition-colors">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-slate-800">
+                            Hide from Website &amp; Mobile App
+                          </span>
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white text-slate-600 border border-slate-200">
+                            B2B / Billing Only
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 leading-relaxed">
+                          Keep this product in inventory and available for B2B
+                          quotations, billing, and POS, while hiding it from the
+                          public website and mobile app.
+                        </p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={hideFromStorefront}
+                        onChange={(e) => setHideFromStorefront(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/20 cursor-pointer shrink-0"
+                      />
+                    </label>
 
                     {/* Product Description */}
                     <div>

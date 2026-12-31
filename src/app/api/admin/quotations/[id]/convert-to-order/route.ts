@@ -5,6 +5,8 @@ import { getAuthenticatedStaff } from "@/lib/staffAuth";
 import { getAuthenticatedAdmin } from "@/lib/adminAuth";
 import { getSecurityHeaders } from "@/lib/security";
 import { syncOrderProfitAndIncentives } from "@/lib/profitAndIncentive";
+import { convertReservationsForQuotationTx } from "@/lib/stockFreezeEngine";
+import { invalidateProductsApiCache } from "@/lib/productsCache";
 import {
   getStoredQuotations,
   saveStoredQuotation,
@@ -374,6 +376,18 @@ export async function POST(
           },
         });
 
+        // Convert any active approved Stock Freeze Reservations into this order allocation (zero double deduction)
+        await convertReservationsForQuotationTx(tx, {
+          quotationId: quotation.id,
+          orderId: order.id,
+          orderNumber,
+          actor: {
+            id: staff.id,
+            name: staff.name || "Staff",
+            role: "role" in staff ? String(staff.role) : "SUPER_ADMIN",
+          },
+        });
+
         // Update quotation status and convertedAt
         const updatedQuotation = await tx.quotation.update({
           where: { id: quotation.id },
@@ -412,6 +426,7 @@ export async function POST(
       });
 
       updateStoredQuotationStatus(id, "CONVERTED");
+      invalidateProductsApiCache();
 
       await syncOrderProfitAndIncentives(result.order.id).catch((err) => {
         console.warn("B2B quotation conversion profit/incentive sync skipped:", err);

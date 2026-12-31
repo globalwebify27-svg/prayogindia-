@@ -253,6 +253,9 @@ export async function PATCH(
         if (typeof body.isPopular === "boolean") {
           mergedSpecs._popular = body.isPopular;
         }
+        if (typeof body.hideFromStorefront === "boolean") {
+          mergedSpecs._hideFromStorefront = body.hideFromStorefront;
+        }
 
         updateData.specifications = mergedSpecs;
 

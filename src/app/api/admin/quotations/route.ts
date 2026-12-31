@@ -415,15 +415,47 @@ export async function POST(request: Request) {
 
     if (isDatabaseAvailable()) {
       try {
-        if (
-          !reqStoreId &&
-          !isFieldStaff &&
-          postStaffRole !== "STORE_MANAGER"
-        ) {
-          const defaultStore = await db.store.findFirst({
+        // Resolve store code/slug (e.g. "ranchi", "patna") or UUID to a real Store.id
+        const resolvedStore = await db.store.findFirst({
+          where: finalStoreId
+            ? {
+                OR: [
+                  { id: finalStoreId },
+                  { code: { equals: finalStoreId, mode: "insensitive" } },
+                ],
+              }
+            : { OR: [{ isCentralHub: true }, { code: "RANCHI" }] },
+          select: { id: true },
+        });
+        if (resolvedStore) {
+          finalStoreId = resolvedStore.id;
+        } else {
+          const fallbackStore = await db.store.findFirst({
             where: { OR: [{ isCentralHub: true }, { code: "RANCHI" }] },
+            select: { id: true },
           });
-          if (defaultStore) finalStoreId = defaultStore.id;
+          if (fallbackStore) finalStoreId = fallbackStore.id;
+        }
+
+        // Guard against non-DB mock productIds causing QuotationItem_productId_fkey failure
+        const candidateProductIds = Array.from(
+          new Set(
+            quotationItemsData
+              .map((it) => it.productId)
+              .filter((id): id is string => Boolean(id)),
+          ),
+        );
+        if (candidateProductIds.length > 0) {
+          const existingProducts = await db.product.findMany({
+            where: { id: { in: candidateProductIds } },
+            select: { id: true },
+          });
+          const validProductIdSet = new Set(existingProducts.map((p) => p.id));
+          for (const it of quotationItemsData) {
+            if (it.productId && !validProductIdSet.has(it.productId)) {
+              it.productId = null;
+            }
+          }
         }
 
         const changedByRole = (

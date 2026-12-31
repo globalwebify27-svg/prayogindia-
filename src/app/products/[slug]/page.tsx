@@ -53,6 +53,14 @@ const getProduct = cache(async function getProduct(rawSlug: string): Promise<Pro
       }
 
       if (dbProduct) {
+        const specsObj =
+          dbProduct.specifications && typeof dbProduct.specifications === "object"
+            ? (dbProduct.specifications as Record<string, unknown>)
+            : null;
+        if (specsObj?._hideFromStorefront) {
+          return null;
+        }
+
         const mockFallbackEnriched =
           mockFallback ||
           PRODUCTS.find(

@@ -172,6 +172,7 @@ export async function GET(request: Request) {
           isFragileItem: Boolean(rawShipping.isFragileItem),
           isDangerousGoods: Boolean(rawShipping.isDangerousGoods),
           isPopular: Boolean(rawSpecs._popular),
+          hideFromStorefront: Boolean(rawSpecs._hideFromStorefront),
         };
       });
 
@@ -357,6 +358,7 @@ export async function POST(request: Request) {
       _subcategory: typeof subcategory === "string" ? subcategory.trim() : "",
       _videoUrl: typeof videoUrl === "string" ? videoUrl.trim() : "",
       _popular: Boolean(body.isPopular),
+      _hideFromStorefront: Boolean(body.hideFromStorefront),
       airFreightAllowed: finalShipping.airFreightAllowed,
       surfaceFreightAllowed: finalShipping.surfaceFreightAllowed,
       localPickupAllowed: finalShipping.localPickupAllowed,

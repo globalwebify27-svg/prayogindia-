@@ -21,8 +21,14 @@ import {
   ShieldCheck,
   MoreHorizontal,
   ArrowLeft,
+  AlertTriangle,
+  Lock,
 } from "lucide-react";
 import { PRODUCTS, Product } from "@/data/mockData";
+import {
+  RequestStockFreezeModal,
+  type StockFreezeQuotationInput,
+} from "@/components/b2b/RequestStockFreezeModal";
 import { PrayogLogo } from "@/components/PrayogLogo";
 import { numberToIndianWords } from "@/lib/numberToWords";
 import { STORES, StoreId } from "@/data/storeConfig";
@@ -1031,6 +1037,136 @@ export default function QuotationsPage() {
   // Once-per-quotation permission: null = not asked yet, true = include, false = names only
   const [includeDescriptions, setIncludeDescriptions] = useState<boolean | null>(null);
   const [descPermissionProduct, setDescPermissionProduct] = useState<Product | null>(null);
+  const [liveStockMap, setLiveStockMap] = useState<
+    Record<string, { physicalStock: number; reservedStock: number; availableStock: number }>
+  >({});
+  const [freezeModalQuote, setFreezeModalQuote] =
+    useState<StockFreezeQuotationInput | null>(null);
+  const [savingDraftForFreeze, setSavingDraftForFreeze] = useState(false);
+
+  const createItemIdsKey = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          items
+            .map((it) => it.productId)
+            .filter((id): id is string => Boolean(id && id.trim() !== "")),
+        ),
+      )
+        .sort()
+        .join(","),
+    [items],
+  );
+
+  useEffect(() => {
+    if (!createItemIdsKey || !selectedStoreId) return;
+    let ignore = false;
+    fetch(
+      `/api/stock-freeze/availability?storeId=${encodeURIComponent(
+        selectedStoreId,
+      )}&productIds=${encodeURIComponent(createItemIdsKey)}`,
+      { cache: "no-store" },
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!ignore && json?.success && json.data) {
+          setLiveStockMap(json.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, [createItemIdsKey, selectedStoreId]);
+
+  const getCreateItemStockInfo = (item: { productId?: string; productSku?: string }) => {
+    if (item.productId && liveStockMap[item.productId]) {
+      return liveStockMap[item.productId];
+    }
+    const matched = PRODUCTS.find(
+      (p) =>
+        (item.productId && p.id === item.productId) ||
+        (item.productSku &&
+          item.productSku !== "PRG-CUSTOM" &&
+          p.sku?.toLowerCase() === item.productSku.toLowerCase()),
+    );
+    if (matched && typeof matched.stock === "number") {
+      return {
+        physicalStock: matched.stock,
+        reservedStock: 0,
+        availableStock: matched.stock,
+      };
+    }
+    return null;
+  };
+
+  const handleSaveDraftAndFreeze = async () => {
+    if (!compName.trim() || !custMobile.trim() || !custEmail.trim()) {
+      alert("Please fill Company / Organization, Mobile, and Email first.");
+      return;
+    }
+    if (items.length === 0) {
+      alert("Please add at least one product first.");
+      return;
+    }
+    setSavingDraftForFreeze(true);
+    try {
+      const res = await fetch("/api/admin/quotations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storeId: selectedStoreId,
+          institutionType: instType,
+          companyName: compName,
+          customerName: custName,
+          customerEmail: custEmail,
+          customerPhone: custMobile,
+          gstin: gstinInput,
+          billingAddress: billingAddr,
+          shippingAddress: shippingAddr,
+          validUntil: new Date(Date.now() + validDays * 86400000).toISOString(),
+          taxRate: gstRate,
+          shippingCharge: shippingFee,
+          notes: encodeItemDescsMeta(notes, items, includeDescriptions === true),
+          terms,
+          status: "DRAFT",
+          items,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success || !data?.data) {
+        alert(data?.message || "Failed to save quotation before requesting stock freeze.");
+        return;
+      }
+      const saved = data.data;
+      fetchQuotations();
+      setFreezeModalQuote({
+        id: saved.id,
+        quoteNumber: saved.quoteNumber,
+        companyName: saved.companyName,
+        storeId: saved.storeId || selectedStoreId,
+        items: (saved.items || items).map(
+          (it: {
+            id?: string;
+            productId?: string | null;
+            productName: string;
+            productSku: string;
+            quantity: number;
+          }) => ({
+            id: it.id,
+            productId: it.productId,
+            productName: it.productName,
+            productSku: it.productSku,
+            quantity: it.quantity,
+          }),
+        ),
+      });
+    } catch {
+      alert("Network error while saving quotation.");
+    } finally {
+      setSavingDraftForFreeze(false);
+    }
+  };
 
   const resolveProductDescription = (product: { id?: string; sku?: string; name?: string; description?: string; shortDescription?: string[] }) => {
     if (product.description && product.description.trim()) {
@@ -1814,13 +1950,20 @@ export default function QuotationsPage() {
                       const discounted =
                         item.unitPrice * (1 - item.discountPct / 100);
                       const lineTot = Math.round(discounted * item.quantity * 100) / 100;
+                      const stockInfo = getCreateItemStockInfo(item);
+                      const exceedsStock =
+                        Boolean(stockInfo) &&
+                        item.productSku !== "PRG-CUSTOM" &&
+                        item.quantity > (stockInfo?.availableStock ?? Infinity);
                       return (
                         <tr
                           id={`quote-item-row-${idx}`}
                           key={idx}
                           className={`transition-colors duration-300 ${highlightedRowIdx === idx
                               ? "bg-amber-50/90 ring-2 ring-inset ring-amber-400/70"
-                              : "bg-white"
+                              : exceedsStock
+                                ? "bg-amber-50/30"
+                                : "bg-white"
                             }`}
                         >
                           <td className="py-2 px-3 align-top">
@@ -1850,6 +1993,39 @@ export default function QuotationsPage() {
                                 placeholder="Optional product description..."
                                 className="w-full mt-1.5 bg-white border border-slate-200/80 focus:border-[#003E7E] px-2.5 py-1.5 rounded-md text-[11px] leading-relaxed text-slate-600 placeholder:text-slate-400 focus:outline-none resize-y"
                               />
+                            )}
+                            {stockInfo && item.productSku !== "PRG-CUSTOM" && (
+                              exceedsStock ? (
+                                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                                  <span className="inline-flex items-center gap-1.5 font-medium">
+                                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                    Only <strong>{stockInfo.availableStock}</strong> available
+                                    {stockInfo.reservedStock > 0
+                                      ? ` (${stockInfo.physicalStock} physical · ${stockInfo.reservedStock} reserved)`
+                                      : ` (${stockInfo.physicalStock} in stock)`}
+                                    {" "}— {item.quantity} requested.
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={savingDraftForFreeze}
+                                    onClick={handleSaveDraftAndFreeze}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-amber-300 text-[#2563EB] hover:bg-blue-50 font-semibold text-[10.5px] cursor-pointer whitespace-nowrap disabled:opacity-60"
+                                  >
+                                    <Lock className="w-3 h-3" />
+                                    <span>{savingDraftForFreeze ? "Saving..." : "Request Stock Freeze"}</span>
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="mt-1 flex items-center gap-1.5 text-[10.5px] font-medium text-slate-500">
+                                  <span className={`w-1.5 h-1.5 rounded-full ${stockInfo.availableStock > 5 ? "bg-emerald-500" : stockInfo.availableStock > 0 ? "bg-amber-500" : "bg-rose-500"}`} />
+                                  <span>
+                                    Available: <strong className="text-slate-700 tabular-nums">{stockInfo.availableStock}</strong>
+                                    {stockInfo.reservedStock > 0
+                                      ? ` · ${stockInfo.reservedStock} reserved`
+                                      : ` of ${stockInfo.physicalStock}`}
+                                  </span>
+                                </div>
+                              )
                             )}
                           </td>
                           <td className="py-2 px-3">
@@ -1893,7 +2069,11 @@ export default function QuotationsPage() {
                                   Number(e.target.value),
                                 )
                               }
-                              className="w-full h-8 bg-slate-50/70 focus:bg-white border border-slate-200 focus:border-[#003E7E] px-2 rounded-lg text-xs font-semibold text-slate-900 text-center tabular-nums focus:outline-none"
+                              className={`w-full h-8 px-2 rounded-lg text-xs font-semibold text-center tabular-nums focus:outline-none border ${
+                                exceedsStock
+                                  ? "bg-amber-50 border-amber-400 text-amber-900 focus:border-amber-500"
+                                  : "bg-slate-50/70 focus:bg-white border-slate-200 focus:border-[#003E7E] text-slate-900"
+                              }`}
                             />
                           </td>
                           <td className="py-2 px-3">
@@ -2269,13 +2449,27 @@ export default function QuotationsPage() {
           </div>
 
           {/* Footer Actions */}
-          <div className="px-6 py-4 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end gap-2.5">
+          <div className="px-6 py-4 bg-slate-50/60 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setIsCreatingNew(false)}
               className="h-9 px-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer transition-colors"
             >
               Cancel
+            </button>
+            <button
+              type="button"
+              disabled={savingDraftForFreeze || items.filter((i) => i.productId).length === 0}
+              onClick={handleSaveDraftAndFreeze}
+              className="h-9 px-4 rounded-lg border border-blue-200 bg-white hover:bg-blue-50 text-[#2563EB] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+              title="Save this quotation and send one stock freeze request for all selected products"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>
+                {savingDraftForFreeze
+                  ? "Saving..."
+                  : `Request Stock Freeze (${items.filter((i) => i.productId).length})`}
+              </span>
             </button>
             <button
               type="submit"
@@ -4752,6 +4946,17 @@ export default function QuotationsPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {freezeModalQuote && (
+        <RequestStockFreezeModal
+          quotation={freezeModalQuote}
+          onClose={() => {
+            setFreezeModalQuote(null);
+            setIsCreatingNew(false);
+            fetchQuotations();
+          }}
+        />
       )}
     </div>
   );

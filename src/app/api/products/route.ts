@@ -3,15 +3,13 @@ import { db } from "@/lib/db";
 import { PRODUCTS } from "@/data/mockData";
 import { resolveCanonicalCategoryPair } from "@/lib/categoryResolver";
 import type { Prisma } from "@prisma/client";
+import {
+  getCachedProductsApiPayload,
+  setCachedProductsApiPayload,
+} from "@/lib/productsCache";
 
 // Allowed Predefined Sorting Whitelist
 const ALLOWED_SORT_OPTIONS = ["newest", "price-asc", "price-desc", "name"];
-
-const PRODUCTS_CACHE_TTL_MS = 120_000;
-const productsApiCache = new Map<
-  string,
-  { payload: Record<string, unknown>; expiresAt: number }
->();
 
 // GET /api/products - Customer Product List with Search, Multi-Filter, Safe Sort & Server Pagination
 // Supports ?tag=new-arrivals | trending | deals for dynamic homepage sections
@@ -71,9 +69,9 @@ export async function GET(request: Request) {
     // 1. PostgreSQL Relational Database Mode
     if (process.env.DATABASE_URL) {
       const cacheKey = searchParams.toString();
-      const cached = productsApiCache.get(cacheKey);
-      if (cached && cached.expiresAt > Date.now()) {
-        return NextResponse.json(cached.payload, {
+      const cached = getCachedProductsApiPayload(cacheKey);
+      if (cached) {
+        return NextResponse.json(cached, {
           headers: {
             "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300",
             "X-Cache": "HIT",
@@ -208,17 +206,26 @@ export async function GET(request: Request) {
         db.product.count({ where }),
       ]);
 
+      // Hide B2B-only / storefront-hidden products from public website & mobile app
+      const visibleProducts = products.filter((p) => {
+        const specs =
+          p.specifications && typeof p.specifications === "object"
+            ? (p.specifications as Record<string, unknown>)
+            : null;
+        return !specs?._hideFromStorefront;
+      });
+
       // Post-filter deals: keep only items with ≥20% discount
       const filteredProducts =
         tag === "deals"
-          ? products.filter(
+          ? visibleProducts.filter(
               (p) =>
                 p.mrp &&
                 p.price &&
                 p.mrp > 0 &&
                 (p.mrp - p.price) / p.mrp >= 0.2,
             )
-          : products;
+          : visibleProducts;
 
       // Online Storefront Rule: Availability is strictly calculated from Ranchi Main Branch
       const mappedProducts = filteredProducts.map((p) => {
@@ -280,14 +287,7 @@ export async function GET(request: Request) {
         source: "database",
       };
 
-      if (productsApiCache.size >= 25) {
-        const firstKey = productsApiCache.keys().next().value;
-        if (firstKey !== undefined) productsApiCache.delete(firstKey);
-      }
-      productsApiCache.set(cacheKey, {
-        payload: responsePayload,
-        expiresAt: Date.now() + PRODUCTS_CACHE_TTL_MS,
-      });
+      setCachedProductsApiPayload(cacheKey, responsePayload);
 
       return NextResponse.json(responsePayload, {
         headers: {

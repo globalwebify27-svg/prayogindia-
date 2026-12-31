@@ -63,6 +63,8 @@ model Store {
   orders               Order[]
   b2bCompanies         B2BCompany[]
   auditLogs            AuditLog[]
+  stockFreezeRequests  StockFreezeRequest[]
+  stockReservations    StockReservation[]
 
   @@index([code])
 }
@@ -229,6 +231,9 @@ model StaffUser {
   incentivePayouts         IncentivePayout[]
   discountApprovalRequests DiscountApprovalRequest[] @relation("DiscountRequestStaff")
   discountApprovalReviews  DiscountApprovalRequest[] @relation("DiscountRequestReviewer")
+  stockFreezeRequests      StockFreezeRequest[]      @relation("StockFreezeRequester")
+  stockFreezeReviews       StockFreezeRequest[]      @relation("StockFreezeReviewer")
+  releasedReservations     StockReservation[]        @relation("StockReservationReleaser")
 
   @@index([username])
   @@index([storeId])
@@ -356,6 +361,7 @@ model User {
   reviews            Review[]
   rewardTransactions RewardTransaction[]
   quotations         Quotation[]
+  stockFreezeRequests StockFreezeRequest[]
   authIdentities     CustomerAuthIdentity[]
   sessions           CustomerSession[]
 
@@ -493,6 +499,8 @@ model Product {
   purchaseOrderItems    PurchaseOrderItem[]
   quotationItems        QuotationItem[]
   incentiveRules        IncentiveRule[]
+  stockFreezeItems      StockFreezeRequestItem[]
+  stockReservations     StockReservation[]
 
   @@index([slug])
   @@index([categoryId])
@@ -1285,6 +1293,8 @@ model Quotation {
   revisions          QuotationRevision[]
   proformaInvoices   ProformaInvoice[]
   invoices           Invoice[]
+  stockFreezeRequests StockFreezeRequest[]
+  stockReservations  StockReservation[]
 
   @@index([storeId])
   @@index([userId])
@@ -1797,5 +1807,155 @@ model DiscountApprovalRequest {
   @@index([staffUserId])
   @@index([storeId])
   @@index([expiresAt])
+}
+
+// ─────────────────────────────────────────────
+// B2B Stock Freeze / Inventory Reservation System
+// ─────────────────────────────────────────────
+enum StockFreezeStatus {
+  PENDING_APPROVAL
+  PARTIALLY_APPROVED
+  APPROVED
+  REJECTED
+  EXPIRED
+  RELEASED
+  CONVERTED_TO_ORDER
+}
+
+enum StockFreezeItemStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  RELEASED
+  CONVERTED
+}
+
+model StockFreezeRequest {
+  id              String            @id @default(uuid())
+  requestNumber   String            @unique // e.g. SFR-2026-0001
+  quotationId     String
+  quotation       Quotation         @relation(fields: [quotationId], references: [id], onDelete: Restrict)
+  storeId         String
+  store           Store             @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  customerId      String?
+  customer        User?             @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  companyName     String
+  customerName    String
+  customerPhone   String
+  requestedById   String
+  requestedBy     StaffUser         @relation("StockFreezeRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+  reviewedById    String?
+  reviewedBy      StaffUser?        @relation("StockFreezeReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt      DateTime?
+  status          StockFreezeStatus @default(PENDING_APPROVAL)
+  durationHours   Int?
+  expiresAt       DateTime?
+  requestNote     String?
+  adminNote       String?
+  rejectionReason String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  items           StockFreezeRequestItem[]
+  reservations    StockReservation[]
+  logs            StockReservationLog[]
+
+  @@index([status])
+  @@index([quotationId])
+  @@index([storeId])
+  @@index([requestedById])
+  @@index([expiresAt])
+  @@index([createdAt])
+  @@map("stock_freeze_requests")
+}
+
+model StockFreezeRequestItem {
+  id                    String                @id @default(uuid())
+  requestId             String
+  request               StockFreezeRequest    @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  quotationItemId       String?
+  productId             String
+  product               Product               @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productName           String
+  productSku            String
+  physicalStockSnapshot Int                   @default(0)
+  availableStockSnapshot Int                  @default(0)
+  requestedQty          Int
+  approvedQty           Int                   @default(0)
+  status                StockFreezeItemStatus @default(PENDING)
+  rejectionReason       String?
+  reviewedAt            DateTime?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  reservations          StockReservation[]
+
+  @@index([requestId])
+  @@index([productId])
+  @@index([status])
+  @@map("stock_freeze_request_items")
+}
+
+model StockReservation {
+  id            String                 @id @default(uuid())
+  requestId     String
+  request       StockFreezeRequest     @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  requestItemId String
+  requestItem   StockFreezeRequestItem @relation(fields: [requestItemId], references: [id], onDelete: Restrict)
+  storeId       String
+  store         Store                  @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  productId     String
+  product       Product                @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quotationId   String
+  quotation     Quotation              @relation(fields: [quotationId], references: [id], onDelete: Restrict)
+  orderId       String?
+  reservedQty   Int
+  status        StockFreezeItemStatus  @default(APPROVED) // APPROVED | EXPIRED | RELEASED | CONVERTED
+  expiresAt     DateTime
+  releasedAt    DateTime?
+  releasedById  String?
+  releasedBy    StaffUser?             @relation("StockReservationReleaser", fields: [releasedById], references: [id], onDelete: SetNull)
+  releaseReason String?
+  convertedAt   DateTime?
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+
+  logs          StockReservationLog[]
+
+  @@index([storeId, productId, status])
+  @@index([quotationId, status])
+  @@index([requestId])
+  @@index([expiresAt, status])
+  @@map("stock_reservations")
+}
+
+model StockReservationLog {
+  id               String             @id @default(uuid())
+  requestId        String
+  request          StockFreezeRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  reservationId    String?
+  reservation      StockReservation?  @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+  productId        String?
+  action           String             // REQUESTED | APPROVED | PARTIALLY_APPROVED | QTY_MODIFIED | REJECTED | EXPIRED | RELEASED | CONVERTED_TO_ORDER | CONFLICT
+  actorStaffId     String?
+  actorName        String?
+  actorRole        String?
+  requestedQty     Int?
+  approvedQty      Int?
+  previousReserved Int?
+  newReserved      Int?
+  availableAfter   Int?
+  reason           String?
+  metadata         Json?
+  isReadBySalesman Boolean            @default(false)
+  isReadByAdmin    Boolean            @default(false)
+  createdAt        DateTime           @default(now())
+
+  @@index([requestId])
+  @@index([reservationId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("stock_reservation_logs")
 }
 

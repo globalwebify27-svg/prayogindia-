@@ -125,6 +125,12 @@ const NAV_GROUPS: NavGroup[] = [
         badge: "B2B",
       },
       {
+        label: "Stock Freeze Requests",
+        href: "/admin/stock-freeze",
+        icon: Lock,
+        badge: "ADMIN",
+      },
+      {
         label: "B2B Relationships",
         href: "/admin/relationships",
         icon: Handshake,
@@ -416,6 +422,22 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const [filterQuery, setFilterQuery] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [pendingFreezeCount, setPendingFreezeCount] = useState<number>(0);
+
+  useEffect(() => {
+    let ignore = false;
+    fetch("/api/stock-freeze/summary", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!ignore && json?.success && typeof json.data?.pendingCount === "number") {
+          setPendingFreezeCount(json.data.pendingCount);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, [pathname]);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const collapsed = useSyncExternalStore(
@@ -793,7 +815,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                           <span className="truncate">{item.label}</span>
                         </div>
 
-                        {item.badge && (
+                        {item.href === "/admin/stock-freeze" && pendingFreezeCount > 0 ? (
+                          <div className="shrink-0 pl-1.5">
+                            <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950 tabular-nums">
+                              {pendingFreezeCount}
+                            </span>
+                          </div>
+                        ) : item.badge && (
                           <div className="shrink-0 pl-1.5">
                             {renderBadge(item.badge, isActive)}
                           </div>

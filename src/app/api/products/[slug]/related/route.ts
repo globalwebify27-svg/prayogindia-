@@ -32,15 +32,24 @@ export async function GET(
       });
 
       if (currentProduct) {
-        const relatedProducts = await db.product.findMany({
+        const relatedRaw = await db.product.findMany({
           where: {
             categoryId: currentProduct.categoryId,
             id: { not: currentProduct.id },
             inStock: true,
           },
           include: { category: true, images: true, variants: true },
-          take: limit,
+          take: limit * 2,
         });
+        const relatedProducts = relatedRaw
+          .filter((r) => {
+            const rSpecs =
+              r.specifications && typeof r.specifications === "object"
+                ? (r.specifications as Record<string, unknown>)
+                : null;
+            return !rSpecs?._hideFromStorefront;
+          })
+          .slice(0, limit);
 
         return NextResponse.json({
           success: true,

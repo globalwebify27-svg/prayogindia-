@@ -14,8 +14,10 @@ import {
   Building2,
   Printer,
   X,
+  Lock,
 } from "lucide-react";
 import { B2BQueryForm } from "@/components/b2b/B2BQueryForm";
+import { RequestStockFreezeModal } from "@/components/b2b/RequestStockFreezeModal";
 import {
   openPrintableQuotationPdf,
   stripQuotationMetaNotes,
@@ -96,6 +98,7 @@ export default function StoreQuotationsPage() {
   const [search, setSearch] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [freezeQuote, setFreezeQuote] = useState<QuotationRow | null>(null);
 
   const loadQuotations = useCallback(async () => {
     setLoading(true);
@@ -405,7 +408,17 @@ export default function StoreQuotationsPage() {
                       </div>
                     )}
 
-                    <div className="flex items-center justify-end gap-2 pt-1">
+                    <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
+                      {q.status !== "CONVERTED" && q.status !== "CANCELLED" && (
+                        <button
+                          type="button"
+                          onClick={() => setFreezeQuote(q)}
+                          className="h-8 px-3 rounded-lg bg-white hover:bg-blue-50 text-[#2563EB] border border-blue-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                          <span>Request Stock Freeze</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => openPrintableQuotationPdf(q)}
@@ -468,6 +481,28 @@ export default function StoreQuotationsPage() {
             />
           </div>
         </div>
+      )}
+
+      {freezeQuote && (
+        <RequestStockFreezeModal
+          quotation={{
+            id: freezeQuote.id,
+            quoteNumber: freezeQuote.quoteNumber,
+            companyName: freezeQuote.companyName,
+            storeId: (freezeQuote as unknown as { storeId?: string }).storeId,
+            items: (freezeQuote.items || []).map((it) => ({
+              id: (it as unknown as { id?: string }).id,
+              productId: (it as unknown as { productId?: string | null }).productId,
+              productName: it.productName,
+              productSku: it.productSku,
+              quantity: it.quantity,
+            })),
+          }}
+          onClose={() => setFreezeQuote(null)}
+          onSubmitted={() => {
+            void loadQuotations();
+          }}
+        />
       )}
     </div>
   );
