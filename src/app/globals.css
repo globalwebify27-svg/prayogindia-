@@ -905,3 +905,52 @@ div[data-nextjs-dev-overlay-container] {
     print-color-adjust: exact !important;
   }
 }
+
+/* Smooth GPU-composited loading shimmer & card reveal transitions */
+@keyframes prayogShimmerSlide {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.prayog-shimmer {
+  background: linear-gradient(
+    90deg,
+    #f1f5f9 0%,
+    #e2e8f0 20%,
+    #f8fafc 40%,
+    #f1f5f9 100%
+  );
+  background-size: 200% 100%;
+  animation: prayogShimmerSlide 1.4s ease-in-out infinite;
+}
+
+@keyframes prayogCardFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.prayog-fade-in {
+  animation: prayogCardFadeIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prayog-shimmer {
+    animation: none;
+    background: #f1f5f9;
+  }
+  .prayog-fade-in {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}

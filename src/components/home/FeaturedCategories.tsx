@@ -3,10 +3,12 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ProductCard } from "@/components/products/ProductCard";
+import { ProductCardSkeleton } from "@/components/products/ProductCardSkeleton";
 import { Product } from "@/data/mockData";
 import { isProductInCategory } from "@/lib/categoryResolver";
 import {
   getCachedPopularProducts,
+  hasCachedPopularProducts,
   fetchAndCacheLiveCatalog,
   getCachedProducts,
 } from "@/lib/productCatalogCache";
@@ -359,21 +361,31 @@ export const FeaturedCategories: React.FC<Props> = ({
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
   const [activeTab, setActiveTab] = useState("all");
-  const [liveCatalog, setLiveCatalog] = useState<PopularProduct[]>(() =>
-    getCachedPopularProducts(POPULAR_PRODUCTS_DATA)
-  );
+  const [liveCatalog, setLiveCatalog] = useState<PopularProduct[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // Sync with live products added from Admin seamlessly in the background
+  // Hydrate from cache after mount and sync live products smoothly (prevents hydration mismatch & card flashing)
   useEffect(() => {
     let isMounted = true;
+    const hasCache = hasCachedPopularProducts();
+    if (hasCache) {
+      setLiveCatalog(getCachedPopularProducts(POPULAR_PRODUCTS_DATA));
+      setIsLoading(false);
+    }
+
     fetchAndCacheLiveCatalog(POPULAR_PRODUCTS_DATA)
       .then(({ popular }) => {
         if (isMounted) {
-          setLiveCatalog(popular);
+          setLiveCatalog(popular.length > 0 ? popular : POPULAR_PRODUCTS_DATA);
+          setIsLoading(false);
         }
       })
       .catch((err) => {
         console.warn("FeaturedCategories: API fetch error", err);
+        if (isMounted) {
+          if (!hasCache) setLiveCatalog(POPULAR_PRODUCTS_DATA);
+          setIsLoading(false);
+        }
       });
 
     return () => {
@@ -543,25 +555,34 @@ export const FeaturedCategories: React.FC<Props> = ({
               touchAction: "pan-x pan-y",
             }}
           >
-            {filteredProducts.map((product) => {
-              const isWishlisted = wishlistIds.includes(product.id);
+            {isLoading
+              ? [...Array(6)].map((_, idx) => (
+                  <div
+                    key={`popular-skel-${idx}`}
+                    className="w-[200px] sm:w-[225px] md:w-[240px] shrink-0 snap-start flex flex-col"
+                  >
+                    <ProductCardSkeleton />
+                  </div>
+                ))
+              : filteredProducts.map((product) => {
+                  const isWishlisted = wishlistIds.includes(product.id);
 
-              return (
-                <div
-                  key={product.id}
-                  className="w-[200px] sm:w-[225px] md:w-[240px] shrink-0 snap-start flex flex-col"
-                >
-                  <ProductCard
-                    product={product}
-                    onAddToCart={onAddToCart}
-                    onToggleWishlist={onToggleWishlist}
-                    onQuickView={onQuickView}
-                    isWishlisted={isWishlisted}
-                    className="w-full"
-                  />
-                </div>
-              );
-            })}
+                  return (
+                    <div
+                      key={product.id}
+                      className="w-[200px] sm:w-[225px] md:w-[240px] shrink-0 snap-start flex flex-col prayog-fade-in"
+                    >
+                      <ProductCard
+                        product={product}
+                        onAddToCart={onAddToCart}
+                        onToggleWishlist={onToggleWishlist}
+                        onQuickView={onQuickView}
+                        isWishlisted={isWishlisted}
+                        className="w-full"
+                      />
+                    </div>
+                  );
+                })}
           </div>
         </div>
       </div>

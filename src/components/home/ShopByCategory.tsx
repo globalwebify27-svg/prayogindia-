@@ -218,28 +218,37 @@ function getBadgeIcon(icon?: string) {
 }
 
 export const ShopByCategory: React.FC<Props> = ({ onSelectCategory }) => {
-  const [categories, setCategories] = useState<CategoryCardItem[]>(DEFAULT_CATEGORY_SHOWCASE);
-  const [loading, setLoading] = useState(false);
+  const [categories, setCategories] = useState<CategoryCardItem[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
+    let hasCached = false;
+
+    // Instant hydrate from session cache after mount (prevents SSR mismatch & card flicker)
+    if (typeof window !== "undefined") {
+      const cached = sessionStorage.getItem("prayog_category_showcase");
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setCategories(parsed);
+            setLoading(false);
+            hasCached = true;
+          }
+        } catch {}
+      }
+    }
+
     async function loadShowcaseCategories() {
       try {
-        // Instant check in session storage if available
-        if (typeof window !== "undefined") {
-          const cached = sessionStorage.getItem("prayog_category_showcase");
-          if (cached) {
-            try {
-              const parsed = JSON.parse(cached);
-              if (Array.isArray(parsed) && parsed.length > 0) {
-                setCategories(parsed);
-              }
-            } catch {}
-          }
-        }
-
         const res = await fetch("/api/category-showcase?activeOnly=true");
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (isMounted && !hasCached) {
+            setCategories(DEFAULT_CATEGORY_SHOWCASE);
+          }
+          return;
+        }
         const json = await res.json();
         if (
           isMounted &&
@@ -251,9 +260,14 @@ export const ShopByCategory: React.FC<Props> = ({ onSelectCategory }) => {
           if (typeof window !== "undefined") {
             sessionStorage.setItem("prayog_category_showcase", JSON.stringify(json.data));
           }
+        } else if (isMounted && !hasCached) {
+          setCategories(DEFAULT_CATEGORY_SHOWCASE);
         }
       } catch (err) {
         console.warn("Could not load dynamic category showcase:", err);
+        if (isMounted && !hasCached) {
+          setCategories(DEFAULT_CATEGORY_SHOWCASE);
+        }
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -281,20 +295,23 @@ export const ShopByCategory: React.FC<Props> = ({ onSelectCategory }) => {
             </div>
           </div>
           {/* Mobile skeleton */}
-          <div className="flex sm:hidden gap-2.5 overflow-hidden py-1">
+          <div className="flex sm:hidden gap-2 overflow-hidden py-1">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="w-[110px] shrink-0 h-[120px] rounded-2xl bg-slate-100 animate-pulse" />
+              <div key={i} className="w-[calc(25%-5px)] min-w-[70px] shrink-0 h-[106px] rounded-xl prayog-shimmer border border-slate-100" />
             ))}
           </div>
           {/* Desktop skeleton */}
           <div className="hidden sm:grid grid-cols-5 gap-2.5 lg:gap-3">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className={`${i === 0 ? "col-span-2" : "col-span-1"} h-[172px] rounded-xl bg-slate-100 animate-pulse`} />
+              <div
+                key={i}
+                className={`${i === 0 ? "col-span-2" : "col-span-1"} h-[155px] lg:h-[172px] rounded-xl prayog-shimmer border border-slate-100`}
+              />
             ))}
           </div>
           <div className="hidden sm:grid grid-cols-4 gap-2.5 lg:gap-3 mt-3">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="col-span-1 h-[172px] rounded-xl bg-slate-100 animate-pulse" />
+              <div key={i} className="col-span-1 h-[155px] lg:h-[172px] rounded-xl prayog-shimmer border border-slate-100" />
             ))}
           </div>
         </div>
@@ -389,7 +406,7 @@ export const ShopByCategory: React.FC<Props> = ({ onSelectCategory }) => {
         </div>
 
         {/* Desktop View (>= sm): Grid Layout */}
-        <div className="hidden sm:block space-y-2.5 sm:space-y-3">
+        <div className="hidden sm:block space-y-2.5 sm:space-y-3 prayog-fade-in">
           {/* Row 1: 5-Column Grid Layout */}
           <div className="grid grid-cols-5 gap-2.5 lg:gap-3 touch-pan-y">
             {topRow.map((cat, idx) => {

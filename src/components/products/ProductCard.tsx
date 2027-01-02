@@ -59,6 +59,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const showToast = useUIStore((s) => s.showToast);
 
   const [isAdded, setIsAdded] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
   const [selectedVariantId] = useState<
     string | undefined
   >(product.variants?.[0]?.id);
@@ -304,6 +305,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 : "opacity-100"
             }`}
           >
+            {!imgLoaded && (
+              <div className="absolute inset-0 prayog-shimmer" aria-hidden="true" />
+            )}
             <Image
               src={getOptimizedImageUrl(primaryImage, {
                 width: 350,
@@ -312,9 +316,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               alt={product.name}
               fill
               sizes="(max-width: 640px) 180px, 280px"
+              onLoad={() => setImgLoaded(true)}
               className={cn(
-                "object-cover group-hover:scale-105 transition-transform duration-500 ease-out",
-                !isInStock && "opacity-70 grayscale-[25%]"
+                "object-cover group-hover:scale-105 transition-[transform,opacity] duration-500 ease-out",
+                imgLoaded ? "opacity-100" : "opacity-0",
+                !isInStock && imgLoaded && "opacity-70 grayscale-[25%]"
               )}
             />
           </div>

@@ -4,8 +4,13 @@ import React, { useState, useEffect, useMemo } from "react";
 import { ArrowRight } from "lucide-react";
 import { PRODUCTS, Product } from "@/data/mockData";
 import { ProductCard } from "@/components/products/ProductCard";
+import { ProductCardSkeleton } from "@/components/products/ProductCardSkeleton";
 import { isProductInCategory } from "@/lib/categoryResolver";
-import { getCachedProducts, fetchAndCacheLiveCatalog } from "@/lib/productCatalogCache";
+import {
+  getCachedProducts,
+  hasCachedProducts,
+  fetchAndCacheLiveCatalog,
+} from "@/lib/productCatalogCache";
 
 export const isProductInShelfCategory = isProductInCategory;
 
@@ -24,16 +29,30 @@ export const ProductGridSection: React.FC<ProductSectionProps> = ({
   wishlistIds = [],
   onSeeAll,
 }) => {
-  const [liveProducts, setLiveProducts] = useState<Product[]>(() => getCachedProducts());
+  const [liveProducts, setLiveProducts] = useState<Product[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
+    const hasCache = hasCachedProducts();
+    if (hasCache) {
+      setLiveProducts(getCachedProducts());
+      setIsLoading(false);
+    }
+
     fetchAndCacheLiveCatalog([])
       .then(({ products }) => {
-        if (isMounted) setLiveProducts(products);
+        if (isMounted) {
+          setLiveProducts(products.length > 0 ? products : PRODUCTS);
+          setIsLoading(false);
+        }
       })
       .catch((err) => {
         console.warn("ProductGridSection: Failed to fetch products from API", err);
+        if (isMounted) {
+          if (!hasCache) setLiveProducts(PRODUCTS);
+          setIsLoading(false);
+        }
       });
 
     return () => {
@@ -147,68 +166,101 @@ export const ProductGridSection: React.FC<ProductSectionProps> = ({
 
         {/* Mobile: 2 Independent Swipeable Rows */}
         <div className="sm:hidden space-y-3">
-          {/* Row 1 */}
-          <div
-            className="flex gap-3 items-stretch overflow-x-auto pb-1 scrollbar-none snap-x snap-mandatory touch-pan-x touch-pan-y -mx-3.5 px-3.5"
-            style={{ touchAction: "pan-x pan-y" }}
-          >
-            {row1Products.map((product) => (
-              <div
-                key={product.id}
-                className="w-[165px] xs:w-[178px] shrink-0 snap-start h-full flex flex-col"
-              >
-                <ProductCard
-                  product={product}
-                  onAddToCart={onAddToCart}
-                  onToggleWishlist={onToggleWishlist}
-                  onQuickView={onQuickView}
-                  isWishlisted={wishlistIds.includes(product.id)}
-                />
+          {isLoading ? (
+            <>
+              <div className="flex gap-3 overflow-hidden -mx-3.5 px-3.5">
+                {[...Array(3)].map((_, idx) => (
+                  <div key={`m-skel-1-${idx}`} className="w-[165px] xs:w-[178px] shrink-0">
+                    <ProductCardSkeleton />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+              <div className="flex gap-3 overflow-hidden -mx-3.5 px-3.5">
+                {[...Array(3)].map((_, idx) => (
+                  <div key={`m-skel-2-${idx}`} className="w-[165px] xs:w-[178px] shrink-0">
+                    <ProductCardSkeleton />
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Row 1 */}
+              <div
+                className="flex gap-3 items-stretch overflow-x-auto pb-1 scrollbar-none snap-x snap-mandatory touch-pan-x touch-pan-y -mx-3.5 px-3.5 prayog-fade-in"
+                style={{ touchAction: "pan-x pan-y" }}
+              >
+                {row1Products.map((product) => (
+                  <div
+                    key={product.id}
+                    className="w-[165px] xs:w-[178px] shrink-0 snap-start h-full flex flex-col"
+                  >
+                    <ProductCard
+                      product={product}
+                      onAddToCart={onAddToCart}
+                      onToggleWishlist={onToggleWishlist}
+                      onQuickView={onQuickView}
+                      isWishlisted={wishlistIds.includes(product.id)}
+                    />
+                  </div>
+                ))}
+              </div>
 
-          {/* Row 2 */}
-          <div
-            className="flex gap-3 items-stretch overflow-x-auto pb-1 scrollbar-none snap-x snap-mandatory touch-pan-x touch-pan-y -mx-3.5 px-3.5"
-            style={{ touchAction: "pan-x pan-y" }}
-          >
-            {row2Products.map((product) => (
+              {/* Row 2 */}
               <div
-                key={product.id}
-                className="w-[165px] xs:w-[178px] shrink-0 snap-start h-full flex flex-col"
+                className="flex gap-3 items-stretch overflow-x-auto pb-1 scrollbar-none snap-x snap-mandatory touch-pan-x touch-pan-y -mx-3.5 px-3.5 prayog-fade-in"
+                style={{ touchAction: "pan-x pan-y" }}
               >
-                <ProductCard
-                  product={product}
-                  onAddToCart={onAddToCart}
-                  onToggleWishlist={onToggleWishlist}
-                  onQuickView={onQuickView}
-                  isWishlisted={wishlistIds.includes(product.id)}
-                />
+                {row2Products.map((product) => (
+                  <div
+                    key={product.id}
+                    className="w-[165px] xs:w-[178px] shrink-0 snap-start h-full flex flex-col"
+                  >
+                    <ProductCard
+                      product={product}
+                      onAddToCart={onAddToCart}
+                      onToggleWishlist={onToggleWishlist}
+                      onQuickView={onQuickView}
+                      isWishlisted={wishlistIds.includes(product.id)}
+                    />
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          )}
         </div>
 
         {/* Desktop / Tablet: Responsive Multi-Column Grid */}
         <div className="hidden sm:grid sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4.5 items-stretch">
-          {top10.map((product, index) => (
-            <div
-              key={product.id}
-              className={`h-full flex flex-col
-                ${index >= 6 ? "sm:hidden md:flex" : ""}
-                ${index >= 8 ? "md:hidden xl:flex" : ""}
-              `}
-            >
-              <ProductCard
-                product={product}
-                onAddToCart={onAddToCart}
-                onToggleWishlist={onToggleWishlist}
-                onQuickView={onQuickView}
-                isWishlisted={wishlistIds.includes(product.id)}
-              />
-            </div>
-          ))}
+          {isLoading
+            ? [...Array(10)].map((_, index) => (
+                <div
+                  key={`d-skel-${index}`}
+                  className={`h-full flex flex-col
+                    ${index >= 6 ? "sm:hidden md:flex" : ""}
+                    ${index >= 8 ? "md:hidden xl:flex" : ""}
+                  `}
+                >
+                  <ProductCardSkeleton />
+                </div>
+              ))
+            : top10.map((product, index) => (
+                <div
+                  key={product.id}
+                  className={`h-full flex flex-col prayog-fade-in
+                    ${index >= 6 ? "sm:hidden md:flex" : ""}
+                    ${index >= 8 ? "md:hidden xl:flex" : ""}
+                  `}
+                >
+                  <ProductCard
+                    product={product}
+                    onAddToCart={onAddToCart}
+                    onToggleWishlist={onToggleWishlist}
+                    onQuickView={onQuickView}
+                    isWishlisted={wishlistIds.includes(product.id)}
+                  />
+                </div>
+              ))}
         </div>
       </div>
     </section>

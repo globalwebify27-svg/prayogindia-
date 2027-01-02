@@ -232,7 +232,11 @@ export async function POST(request: Request) {
           throw rawErr;
         }
       }
-    } else if (effectiveName || effectivePhone || (effectiveEmail && !dbUser.email)) {
+    } else if (
+      (effectiveName && effectiveName !== dbUser.name) ||
+      (effectivePhone && effectivePhone !== dbUser.phone) ||
+      (effectiveEmail && !dbUser.email)
+    ) {
       try {
         dbUser = await db.user.update({
           where: { id: dbUser.id },
@@ -596,12 +600,13 @@ export async function POST(request: Request) {
         ? (dbUser.customerType as CustomerType)
         : CustomerType.B2C;
 
-    const newOrder = await db.$transaction(async (tx) => {
-      const centralHub = await tx.store.findFirst({
-        where: { OR: [{ code: "RANCHI" }, { isCentralHub: true }] },
-        select: { id: true },
-      });
+    // Fetch central hub store once outside the interactive transaction
+    const centralHub = await db.store.findFirst({
+      where: { OR: [{ code: "RANCHI" }, { isCentralHub: true }] },
+      select: { id: true },
+    });
 
+    const newOrder = await db.$transaction(async (tx) => {
       // 4a. Create Order
       const order = await tx.order.create({
         data: {
@@ -651,15 +656,12 @@ export async function POST(request: Request) {
           .catch(() => {});
       }
 
-      // 4d. Store Inventory online fulfillment & rewards credit
-      const ranchiBranch = await tx.store.findFirst({
-        where: { OR: [{ code: "RANCHI" }, { isCentralHub: true }] },
-      });
-      if (ranchiBranch && order.items.length > 0) {
+      // 4d. Store Inventory online fulfillment (reuses centralHub fetched before transaction)
+      if (centralHub && order.items.length > 0) {
         const itemPIds = order.items.map((i) => i.productId);
         const inventories = await tx.storeInventory.findMany({
           where: {
-            storeId: ranchiBranch.id,
+            storeId: centralHub.id,
             productId: { in: itemPIds },
           },
         });
@@ -687,7 +689,7 @@ export async function POST(request: Request) {
               }),
               tx.inventoryTransaction.create({
                 data: {
-                  storeId: ranchiBranch.id,
+                  storeId: centralHub.id,
                   productId: item.productId,
                   orderId: order.id,
                   transactionType: "ONLINE_FULFILLMENT",
@@ -888,20 +890,20 @@ export async function POST(request: Request) {
         }
 
         if (postOps.length > 0) {
-          await Promise.all(postOps);
+          Promise.all(postOps).catch((rewardErr: unknown) => {
+            console.warn("[Orders] Non-blocking reward update failed:", getErrMsg(rewardErr));
+          });
         }
       } catch (rewardErr: unknown) {
         console.warn("[Orders] Post-transaction reward update failed (non-fatal):", getErrMsg(rewardErr));
       }
     } else {
-      // Guest escrow coins
-      try {
-        const escrowCoins = Math.floor(newOrder.totalAmount / 100);
-        await db.order.update({
-          where: { id: newOrder.id },
-          data: { rewardPointsEarned: escrowCoins },
-        });
-      } catch {}
+      // Guest escrow coins (non-blocking)
+      const escrowCoins = Math.floor(newOrder.totalAmount / 100);
+      db.order.update({
+        where: { id: newOrder.id },
+        data: { rewardPointsEarned: escrowCoins },
+      }).catch(() => {});
     }
 
     // Trigger Non-Blocking Customer Notification & Optional Email (B9)
